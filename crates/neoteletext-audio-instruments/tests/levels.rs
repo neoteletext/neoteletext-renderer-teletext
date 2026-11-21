@@ -237,7 +237,7 @@ fn at_the_reference_level(mut player: Player) {
 
 #[test]
 fn every_instrument_plays_its_reference_note_at_the_reference_level() {
-    // synth303 is held to it by its own test below, while its fault is open.
+    // synth303 is held to it by its own test below.
     for player in players().into_iter().filter(|player| player.name != SYNTH303) {
         at_the_reference_level(player);
     }
@@ -245,7 +245,6 @@ fn every_instrument_plays_its_reference_note_at_the_reference_level() {
 
 #[cfg(feature = "synth303")]
 #[test]
-#[ignore = "fault: synth303's reference note (key 57, 220 Hz) stands at -24.3 dBFS RMS, 1.3 dB under the reference level; its gain was set on key 45, reported for a Fable fix"]
 fn synth303_plays_its_reference_note_at_the_reference_level() {
     at_the_reference_level(synth303());
 }

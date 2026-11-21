@@ -31,11 +31,16 @@ const COEFFICIENT_BITS: u32 = 31;
 /// sawtooth through the open filter, with no resonance, at the volume
 /// envelope's peak, then stands near [`crate::REFERENCE_LEVEL_TENTHS`].
 ///
-/// Source: own choice, measured with the demonstration's reference note
-/// (`examples/synth303_demo.rs` prints it): the gain at which a held A of
-/// 110 Hz with CUT OFF FREQ full, RESONANCE and ENV MOD at nothing and
-/// VOLUME full stands at -23.0 dBFS RMS over its first second.
-pub const OUTPUT_GAIN: i32 = (ONE_Q28 as i64 * 2445 / 10000) as i32;
+/// Source: own choice: the gain at which the reference note stands at
+/// [`crate::REFERENCE_LEVEL_TENTHS`] (`tests/levels.rs`, and
+/// `examples/synth303_demo.rs` prints it): the A of 220 Hz, key 57, held
+/// below the accent with CUT OFF FREQ full, RESONANCE and ENV MOD at
+/// nothing and VOLUME full, over its first second, the volume envelope
+/// falling after it. With the gain of 2445 ten-thousandths that the A an
+/// octave lower was first set by, the reference note stood 1.3 dB under
+/// the level: the open filter with no resonance passes less of the
+/// higher note.
+pub const OUTPUT_GAIN: i32 = (ONE_Q28 as i64 * 2835 / 10000) as i32;
 
 /// The right shift from a control's whole range to the most of it that a
 /// sample of output moves it: the whole in 1,024 samples, 21 ms.

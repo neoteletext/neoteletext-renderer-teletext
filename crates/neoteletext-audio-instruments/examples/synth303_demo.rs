@@ -34,6 +34,8 @@ const BARS: usize = 8;
 const TAIL: f64 = 1.5;
 /// The velocities of a plain and of an accented note.
 const PLAIN: u8 = 80;
+/// The key of the reference note: the A below middle C, 220 Hz.
+const REFERENCE_KEY: u8 = 57;
 const ACCENTED: u8 = 120;
 
 /// One step of the pattern: its key, or a rest; whether it is accented;
@@ -94,13 +96,14 @@ fn levels(samples: &[i16]) -> (f64, f64) {
     (20.0 * (peak / 32_768.0).log10(), 10.0 * (square / 32_768.0f64.powi(2)).log10())
 }
 
-/// The reference note the output's gain is set by: a held A of 110 Hz on
+/// The reference note the output's gain is set by, as `tests/levels.rs`
+/// plays it: a held A of 220 Hz on
 /// the sawtooth with the filter open, no resonance and no envelope, over
 /// its first second.
 fn reference() -> (f64, f64) {
     let mut synth303 = Synth303::new();
     synth303.set_patch(&Patch { cutoff: 127, resonance: 0, env_mod: 0, ..Patch::DEFAULT });
-    synth303.event(0x90, 45, PLAIN);
+    synth303.event(0x90, REFERENCE_KEY, PLAIN);
     let mut samples = vec![0i16; SAMPLE_RATE as usize];
     synth303.render(&mut samples);
     levels(&samples)
