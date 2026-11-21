@@ -1,0 +1,3781 @@
+=== 
+status 2
+--- stdout
+--- stderr
+neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 and 3.5)
+
+Usage: neottx <COMMAND>
+
+Commands:
+  list          List the pages and sub-pages found, with counts and error statistics
+  show          Display one page in the terminal
+  view          Browse pages interactively in the terminal
+  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render        Write one page, or all, as image files
+  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text          Write one page, or all, as UTF-8 text
+  convert       Convert between formats
+  slice         Convert raw sampled video to T42 with quality statistics
+  services      List the teletext streams, languages and subtitle pages of a transport stream
+  service-info  Print the broadcast service data of packet 8/30
+  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check         Check TTI page files for authoring problems
+  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font          Work with loaded fonts (area FNT)
+  help          Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+=== -h
+status 0
+--- stdout
+neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 and 3.5)
+
+Usage: neottx <COMMAND>
+
+Commands:
+  list          List the pages and sub-pages found, with counts and error statistics
+  show          Display one page in the terminal
+  view          Browse pages interactively in the terminal
+  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render        Write one page, or all, as image files
+  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text          Write one page, or all, as UTF-8 text
+  convert       Convert between formats
+  slice         Convert raw sampled video to T42 with quality statistics
+  services      List the teletext streams, languages and subtitle pages of a transport stream
+  service-info  Print the broadcast service data of packet 8/30
+  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check         Check TTI page files for authoring problems
+  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font          Work with loaded fonts (area FNT)
+  help          Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+--- stderr
+=== --help
+status 0
+--- stdout
+neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 and 3.5)
+
+Usage: neottx <COMMAND>
+
+Commands:
+  list          List the pages and sub-pages found, with counts and error statistics
+  show          Display one page in the terminal
+  view          Browse pages interactively in the terminal
+  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render        Write one page, or all, as image files
+  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text          Write one page, or all, as UTF-8 text
+  convert       Convert between formats
+  slice         Convert raw sampled video to T42 with quality statistics
+  services      List the teletext streams, languages and subtitle pages of a transport stream
+  service-info  Print the broadcast service data of packet 8/30
+  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check         Check TTI page files for authoring problems
+  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font          Work with loaded fonts (area FNT)
+  help          Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+--- stderr
+=== -V
+status 0
+--- stdout
+neottx 0.1.0
+--- stderr
+=== --version
+status 0
+--- stdout
+neottx 0.1.0
+--- stderr
+=== help
+status 0
+--- stdout
+neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 and 3.5)
+
+Usage: neottx <COMMAND>
+
+Commands:
+  list          List the pages and sub-pages found, with counts and error statistics
+  show          Display one page in the terminal
+  view          Browse pages interactively in the terminal
+  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render        Write one page, or all, as image files
+  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text          Write one page, or all, as UTF-8 text
+  convert       Convert between formats
+  slice         Convert raw sampled video to T42 with quality statistics
+  services      List the teletext streams, languages and subtitle pages of a transport stream
+  service-info  Print the broadcast service data of packet 8/30
+  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check         Check TTI page files for authoring problems
+  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font          Work with loaded fonts (area FNT)
+  help          Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+--- stderr
+=== help	list
+status 0
+--- stdout
+List the pages and sub-pages found, with counts and error statistics
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== help	font
+status 0
+--- stdout
+Work with loaded fonts (area FNT)
+
+Usage: neottx font <COMMAND>
+
+Commands:
+  convert  Convert a BDF font of another cell size to the 12 x 10 form, only where the conversion is exact: 5 x 10 and 6 x 10 with every pixel doubled in width, 5 x 9 and 6 x 9 the same below a blank line, and 12 x 20 with identical line pairs halved
+  sets     Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+  library  List a font library's fonts by title, with their SHA-256 and the sets their `c` lines state, from its index (REQ-FNT-004); no font is read or fetched
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+--- stderr
+=== help	font	sets
+status 0
+--- stdout
+Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+
+Usage: neottx font sets [OPTIONS] <FONT>
+
+Arguments:
+  <FONT>  The loaded font, 12 x 10 or 12 x 20
+
+Options:
+      --library-line <NAME>  Print only the font library's `c` line (REQ-FNT-004) for the font under this file name
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                 Print help
+--- stderr
+=== list	-h
+status 0
+--- stdout
+List the pages and sub-pages found, with counts and error statistics
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== list	--help
+status 0
+--- stdout
+List the pages and sub-pages found, with counts and error statistics
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== list
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+
+Usage: neottx list <INPUT>
+
+For more information, try '--help'.
+=== show	-h
+status 0
+--- stdout
+Display one page in the terminal
+
+Usage: neottx show [OPTIONS] <INPUT> <PAGE>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+  <PAGE>   Page, e.g. 100 or 100/0003
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+      --scale <SCALE>        Whole-number scale factor; 0 fits the terminal [default: 0]
+      --aspect               Stretch height by 1.2 for 4:3 proportions (REQ-RND-004)
+      --reveal               Show concealed text
+      --font <FONT>          Draw text in this loaded font, a 12 x 10 or 12 x 20 BDF file (REQ-FNT-002, REQ-FNT-008), instead of the compiled font: a file, or an `http` or `https` address, which needs `--font-sha256` and is fetched by the confined fetcher process (REQ-FNT-003)
+      --font-sha256 <HEX>    The SHA-256 the `--font` file must have, as a font library's index gives it (REQ-FNT-003, REQ-FNT-004): a file with any other is refused
+      --regis-font <FILE>    For a ReGIS picture: alphabet 0 in this ReGIS font file (the text form `regis::Font::parse` reads) instead of the VT340 font compiled in (renderer parity PAR-7)
+      --naplps-font <FILE>   For a NAPLPS picture: this stroke font file instead of the one compiled in (PAR-7)
+      --graphics <GRAPHICS>  Graphics protocol [default: auto] [possible values: auto, kitty, sixel, iterm2, text]
+      --legacy-mosaics       Write separated mosaics with contiguous characters, for older fonts
+      --colours8             Use 8 colours instead of 24-bit colour
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== show	--help
+status 0
+--- stdout
+Display one page in the terminal
+
+Usage: neottx show [OPTIONS] <INPUT> <PAGE>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+  <PAGE>
+          Page, e.g. 100 or 100/0003
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+      --scale <SCALE>
+          Whole-number scale factor; 0 fits the terminal
+          
+          [default: 0]
+
+      --aspect
+          Stretch height by 1.2 for 4:3 proportions (REQ-RND-004)
+
+      --reveal
+          Show concealed text
+
+      --font <FONT>
+          Draw text in this loaded font, a 12 x 10 or 12 x 20 BDF file (REQ-FNT-002, REQ-FNT-008), instead of the compiled font: a file, or an `http` or `https` address, which needs `--font-sha256` and is fetched by the confined fetcher process (REQ-FNT-003)
+
+      --font-sha256 <HEX>
+          The SHA-256 the `--font` file must have, as a font library's index gives it (REQ-FNT-003, REQ-FNT-004): a file with any other is refused
+
+      --regis-font <FILE>
+          For a ReGIS picture: alphabet 0 in this ReGIS font file (the text form `regis::Font::parse` reads) instead of the VT340 font compiled in (renderer parity PAR-7)
+
+      --naplps-font <FILE>
+          For a NAPLPS picture: this stroke font file instead of the one compiled in (PAR-7)
+
+      --graphics <GRAPHICS>
+          Graphics protocol
+
+          Possible values:
+          - auto:   Detect
+          - kitty:  The kitty graphics protocol
+          - sixel:  Sixel graphics
+          - iterm2: iTerm2 inline images
+          - text:   Characters with ANSI colour
+          
+          [default: auto]
+
+      --legacy-mosaics
+          Write separated mosaics with contiguous characters, for older fonts
+
+      --colours8
+          Use 8 colours instead of 24-bit colour
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== show
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+  <PAGE>
+
+Usage: neottx show <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== view	-h
+status 0
+--- stdout
+Browse pages interactively in the terminal
+
+Usage: neottx view [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+      --scale <SCALE>        Whole-number scale factor; 0 fits the terminal [default: 0]
+      --aspect               Stretch height by 1.2 for 4:3 proportions (REQ-RND-004)
+      --reveal               Show concealed text
+      --font <FONT>          Draw text in this loaded font, a 12 x 10 or 12 x 20 BDF file (REQ-FNT-002, REQ-FNT-008), instead of the compiled font: a file, or an `http` or `https` address, which needs `--font-sha256` and is fetched by the confined fetcher process (REQ-FNT-003)
+      --font-sha256 <HEX>    The SHA-256 the `--font` file must have, as a font library's index gives it (REQ-FNT-003, REQ-FNT-004): a file with any other is refused
+      --regis-font <FILE>    For a ReGIS picture: alphabet 0 in this ReGIS font file (the text form `regis::Font::parse` reads) instead of the VT340 font compiled in (renderer parity PAR-7)
+      --naplps-font <FILE>   For a NAPLPS picture: this stroke font file instead of the one compiled in (PAR-7)
+      --graphics <GRAPHICS>  Graphics protocol [default: auto] [possible values: auto, kitty, sixel, iterm2, text]
+      --legacy-mosaics       Write separated mosaics with contiguous characters, for older fonts
+      --colours8             Use 8 colours instead of 24-bit colour
+      --back-key <KEY>       A key that goes Back, as a remote control's configurable key; one character the viewer does not already use
+      --forward-key <KEY>    A key that goes Forward, as `--back-key` goes Back
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== view	--help
+status 0
+--- stdout
+Browse pages interactively in the terminal
+
+Usage: neottx view [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+      --scale <SCALE>
+          Whole-number scale factor; 0 fits the terminal
+          
+          [default: 0]
+
+      --aspect
+          Stretch height by 1.2 for 4:3 proportions (REQ-RND-004)
+
+      --reveal
+          Show concealed text
+
+      --font <FONT>
+          Draw text in this loaded font, a 12 x 10 or 12 x 20 BDF file (REQ-FNT-002, REQ-FNT-008), instead of the compiled font: a file, or an `http` or `https` address, which needs `--font-sha256` and is fetched by the confined fetcher process (REQ-FNT-003)
+
+      --font-sha256 <HEX>
+          The SHA-256 the `--font` file must have, as a font library's index gives it (REQ-FNT-003, REQ-FNT-004): a file with any other is refused
+
+      --regis-font <FILE>
+          For a ReGIS picture: alphabet 0 in this ReGIS font file (the text form `regis::Font::parse` reads) instead of the VT340 font compiled in (renderer parity PAR-7)
+
+      --naplps-font <FILE>
+          For a NAPLPS picture: this stroke font file instead of the one compiled in (PAR-7)
+
+      --graphics <GRAPHICS>
+          Graphics protocol
+
+          Possible values:
+          - auto:   Detect
+          - kitty:  The kitty graphics protocol
+          - sixel:  Sixel graphics
+          - iterm2: iTerm2 inline images
+          - text:   Characters with ANSI colour
+          
+          [default: auto]
+
+      --legacy-mosaics
+          Write separated mosaics with contiguous characters, for older fonts
+
+      --colours8
+          Use 8 colours instead of 24-bit colour
+
+      --back-key <KEY>
+          A key that goes Back, as a remote control's configurable key; one character the viewer does not already use
+
+      --forward-key <KEY>
+          A key that goes Forward, as `--back-key` goes Back
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== view
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+
+Usage: neottx view <INPUT>
+
+For more information, try '--help'.
+=== probe	-h
+status 0
+--- stdout
+Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+
+Usage: neottx probe [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+      --select <SELECTIONS>  A place to select after the channel's own, such as 302 or 302/0002?a=1; give it more than once for several
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== probe	--help
+status 0
+--- stdout
+Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+
+Usage: neottx probe [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+      --select <SELECTIONS>
+          A place to select after the channel's own, such as 302 or 302/0002?a=1; give it more than once for several
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== probe
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+
+Usage: neottx probe <INPUT>
+
+For more information, try '--help'.
+=== render	-h
+status 0
+--- stdout
+Write one page, or all, as image files
+
+Usage: neottx render [OPTIONS] --output <OUTPUT> <INPUT> <PAGE>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+  <PAGE>   Page, e.g. 100, 100/0003, or `all`
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -o, --output <OUTPUT>      Output file, or directory for `all`
+      --scale <SCALE>        Whole-number scale factor; 0 fits the terminal [default: 0]
+      --aspect               Stretch height by 1.2 for 4:3 proportions (REQ-RND-004)
+      --reveal               Show concealed text
+      --font <FONT>          Draw text in this loaded font, a 12 x 10 or 12 x 20 BDF file (REQ-FNT-002, REQ-FNT-008), instead of the compiled font: a file, or an `http` or `https` address, which needs `--font-sha256` and is fetched by the confined fetcher process (REQ-FNT-003)
+      --font-sha256 <HEX>    The SHA-256 the `--font` file must have, as a font library's index gives it (REQ-FNT-003, REQ-FNT-004): a file with any other is refused
+      --regis-font <FILE>    For a ReGIS picture: alphabet 0 in this ReGIS font file (the text form `regis::Font::parse` reads) instead of the VT340 font compiled in (renderer parity PAR-7)
+      --naplps-font <FILE>   For a NAPLPS picture: this stroke font file instead of the one compiled in (PAR-7)
+      --image <IMAGE>        Image format [default: png] [possible values: png, ppm]
+      --frames <TICKS>       Play the page for this many ticks of a sixtieth of a second, 1 to 36000, from tick 0, and write a sequence of images: each is named with -NNNNN, its tick in five digits, before the output's extension
+      --frame-step <K>       Write an image every this many ticks, and always the last [default: 1]
+      --script <FILE>        A text file of timed operations, one a line, `<tick> <operation>` in ascending tick: `move`, `show`, `hide`, `look`, `order`, `frame`, `cycle`, `stop_cycle` and `reset` on a sprite's number (or `control:<n>`), and `record <ANIMATE|SPRITES|FRAME> <hexadecimal body>`. `-` reads standard input
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== render	--help
+status 0
+--- stdout
+Write one page, or all, as image files
+
+Usage: neottx render [OPTIONS] --output <OUTPUT> <INPUT> <PAGE>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+  <PAGE>
+          Page, e.g. 100, 100/0003, or `all`
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -o, --output <OUTPUT>
+          Output file, or directory for `all`
+
+      --scale <SCALE>
+          Whole-number scale factor; 0 fits the terminal
+          
+          [default: 0]
+
+      --aspect
+          Stretch height by 1.2 for 4:3 proportions (REQ-RND-004)
+
+      --reveal
+          Show concealed text
+
+      --font <FONT>
+          Draw text in this loaded font, a 12 x 10 or 12 x 20 BDF file (REQ-FNT-002, REQ-FNT-008), instead of the compiled font: a file, or an `http` or `https` address, which needs `--font-sha256` and is fetched by the confined fetcher process (REQ-FNT-003)
+
+      --font-sha256 <HEX>
+          The SHA-256 the `--font` file must have, as a font library's index gives it (REQ-FNT-003, REQ-FNT-004): a file with any other is refused
+
+      --regis-font <FILE>
+          For a ReGIS picture: alphabet 0 in this ReGIS font file (the text form `regis::Font::parse` reads) instead of the VT340 font compiled in (renderer parity PAR-7)
+
+      --naplps-font <FILE>
+          For a NAPLPS picture: this stroke font file instead of the one compiled in (PAR-7)
+
+      --image <IMAGE>
+          Image format
+
+          Possible values:
+          - png: Portable Network Graphics with alpha
+          - ppm: Binary Portable Pixmap
+          
+          [default: png]
+
+      --frames <TICKS>
+          Play the page for this many ticks of a sixtieth of a second, 1 to 36000, from tick 0, and write a sequence of images: each is named with -NNNNN, its tick in five digits, before the output's extension
+
+      --frame-step <K>
+          Write an image every this many ticks, and always the last
+          
+          [default: 1]
+
+      --script <FILE>
+          A text file of timed operations, one a line, `<tick> <operation>` in ascending tick: `move`, `show`, `hide`, `look`, `order`, `frame`, `cycle`, `stop_cycle` and `reset` on a sprite's number (or `control:<n>`), and `record <ANIMATE|SPRITES|FRAME> <hexadecimal body>`. `-` reads standard input
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== render
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --output <OUTPUT>
+  <INPUT>
+  <PAGE>
+
+Usage: neottx render --output <OUTPUT> <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== rules-run	-h
+status 0
+--- stdout
+Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+
+Usage: neottx rules-run [OPTIONS] <TABLE> <INPUTS>
+
+Arguments:
+  <TABLE>   The table: the program protocol's `rules` message as JSON, or the table's image as bytes or as hexadecimal text
+  <INPUTS>  The inputs, one a line in ascending tick: `<tick> key down|up char|name|physical <key>`, `<tick> pointer <x> <y> <buttons>`, `<tick> level <audio channel> <0-255>`, `<tick> rectangle <n> <x> <y> <width> <height>` (an object's bounding rectangle), `<tick> cue <audio channel> <n>`, `<tick> painted page` or `<tick> painted object <n>` (a painting finished) and `<tick> command <record type> <hexadecimal body>` (a record the server sends directly)
+
+Options:
+      --page <PAGE>        The page an image is the table of, e.g. 101 or 101/0001: the image holds neither its page nor its sub-code. A `rules` message names its own [default: 100]
+      --frames <TICKS>     Evaluate this many ticks from tick 0; by default, to the tick after the last input
+      --picture <PICTURE>  Whose picture the page is: its size, and the pixels of one unit of an object's position [default: teletext] [possible values: teletext, regis, naplps]
+      --no-sandbox         Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help               Print help (see more with '--help')
+--- stderr
+=== rules-run	--help
+status 0
+--- stdout
+Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+
+Usage: neottx rules-run [OPTIONS] <TABLE> <INPUTS>
+
+Arguments:
+  <TABLE>
+          The table: the program protocol's `rules` message as JSON, or the table's image as bytes or as hexadecimal text
+
+  <INPUTS>
+          The inputs, one a line in ascending tick: `<tick> key down|up char|name|physical <key>`, `<tick> pointer <x> <y> <buttons>`, `<tick> level <audio channel> <0-255>`, `<tick> rectangle <n> <x> <y> <width> <height>` (an object's bounding rectangle), `<tick> cue <audio channel> <n>`, `<tick> painted page` or `<tick> painted object <n>` (a painting finished) and `<tick> command <record type> <hexadecimal body>` (a record the server sends directly)
+
+Options:
+      --page <PAGE>
+          The page an image is the table of, e.g. 101 or 101/0001: the image holds neither its page nor its sub-code. A `rules` message names its own
+          
+          [default: 100]
+
+      --frames <TICKS>
+          Evaluate this many ticks from tick 0; by default, to the tick after the last input
+
+      --picture <PICTURE>
+          Whose picture the page is: its size, and the pixels of one unit of an object's position
+
+          Possible values:
+          - teletext: A teletext page: 480 by 500 dots, positions in cells of 12 by 20
+          - regis:    A ReGIS picture: 800 by 480 pixels
+          - naplps:   A NAPLPS picture: the teletext raster's 480 by 500 dots, positions in dots (RAS-5, DEC-6853)
+          
+          [default: teletext]
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== rules-run
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <TABLE>
+  <INPUTS>
+
+Usage: neottx rules-run <TABLE> <INPUTS>
+
+For more information, try '--help'.
+=== text	-h
+status 0
+--- stdout
+Write one page, or all, as UTF-8 text
+
+Usage: neottx text [OPTIONS] <INPUT> <PAGE>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+  <PAGE>   Page, e.g. 100, 100/0003, or `all`
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+      --reveal               Show concealed text
+      --legacy-mosaics       Write separated mosaics with contiguous characters, for older fonts
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== text	--help
+status 0
+--- stdout
+Write one page, or all, as UTF-8 text
+
+Usage: neottx text [OPTIONS] <INPUT> <PAGE>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+  <PAGE>
+          Page, e.g. 100, 100/0003, or `all`
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+      --reveal
+          Show concealed text
+
+      --legacy-mosaics
+          Write separated mosaics with contiguous characters, for older fonts
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== text
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+  <PAGE>
+
+Usage: neottx text <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== convert	-h
+status 0
+--- stdout
+Convert between formats
+
+Usage: neottx convert [OPTIONS] --output <OUTPUT> --to <TO> <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -o, --output <OUTPUT>      Output file; for `--to channel`, the channel's folder
+      --to <TO>              Output format [possible values: t42, tti, edittf, channel]
+      --page <PAGE>          Only this magazine and page, e.g. 100
+      --regis <FILE>         A ReGIS file to carry as the sub-page's picture
+      --naplps <FILE>        A NAPLPS file to carry as the sub-page's picture
+      --objects <FILE>       A NAPLPS picture's objects: the JSON of the program protocol's `naplps_objects` message without `type`, `connections`, `page` and `sub` (`{"objects": [...], "title": "..."}`)
+      --links <FILE>         The picture's links: a JSON array as `regis_links` and `naplps_links` give theirs, each `{"drawing": n, "target": "200"}` or `{"object": n, "target": "200"}`
+      --cursor <N>           The drawing or object that is the picture's cursor, 0 for none
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== convert	--help
+status 0
+--- stdout
+Convert between formats
+
+Usage: neottx convert [OPTIONS] --output <OUTPUT> --to <TO> <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -o, --output <OUTPUT>
+          Output file; for `--to channel`, the channel's folder
+
+      --to <TO>
+          Output format
+
+          Possible values:
+          - t42:     T42 packets
+          - tti:     TTI page files
+          - edittf:  edit.tf page addresses, one page a line (REQ-INP-016)
+          - channel: A static channel's folder: page files, sub-pages' files and their lists, and the bundle (DEC-2413)
+
+      --page <PAGE>
+          Only this magazine and page, e.g. 100
+
+      --regis <FILE>
+          A ReGIS file to carry as the sub-page's picture
+
+      --naplps <FILE>
+          A NAPLPS file to carry as the sub-page's picture
+
+      --objects <FILE>
+          A NAPLPS picture's objects: the JSON of the program protocol's `naplps_objects` message without `type`, `connections`, `page` and `sub` (`{"objects": [...], "title": "..."}`)
+
+      --links <FILE>
+          The picture's links: a JSON array as `regis_links` and `naplps_links` give theirs, each `{"drawing": n, "target": "200"}` or `{"object": n, "target": "200"}`
+
+      --cursor <N>
+          The drawing or object that is the picture's cursor, 0 for none
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== convert
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --output <OUTPUT>
+  --to <TO>
+  <INPUT>
+
+Usage: neottx convert --output <OUTPUT> --to <TO> <INPUT>
+
+For more information, try '--help'.
+=== slice	-h
+status 0
+--- stdout
+Convert raw sampled video to T42 with quality statistics
+
+Usage: neottx slice [OPTIONS] --output <OUTPUT> <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>          Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>        Compatibility profile [default: en300706]
+      --pid <PID>                Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>        Transport stream programme whose first teletext stream to use
+      --duration <DURATION>      Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                     Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>            Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>          Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>            Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding              Turn character rounding off (REQ-RND-012)
+      --single-start-box         Accept a single Start Box (decision E.17)
+      --variant <LETTER>         The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>        Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows       In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...               Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox               Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>         Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>              Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -o, --output <OUTPUT>          Output T42 file
+      --preset <PRESET>          Capture geometry preset [default: bt8x8]
+      --sample-rate <HZ>         Sample rate in hertz
+      --samples-per-line <N>     Samples in each line of the file
+      --sample-size <BITS>       Bits in each sample: 8, or 16 as two bytes least significant first [possible values: 8, 16]
+      --lines-per-field <N>      Lines in each field of the file
+      --used-lines <FIRST-LAST>  The lines of each field that are sliced, counted from 0: FIRST-LAST
+      --first-lines <A,B>        The television line number of the first line of each field: A,B
+  -h, --help                     Print help (see more with '--help')
+--- stderr
+=== slice	--help
+status 0
+--- stdout
+Convert raw sampled video to T42 with quality statistics
+
+Usage: neottx slice [OPTIONS] --output <OUTPUT> <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -o, --output <OUTPUT>
+          Output T42 file
+
+      --preset <PRESET>
+          Capture geometry preset
+          
+          [default: bt8x8]
+
+      --sample-rate <HZ>
+          Sample rate in hertz
+
+      --samples-per-line <N>
+          Samples in each line of the file
+
+      --sample-size <BITS>
+          Bits in each sample: 8, or 16 as two bytes least significant first
+          
+          [possible values: 8, 16]
+
+      --lines-per-field <N>
+          Lines in each field of the file
+
+      --used-lines <FIRST-LAST>
+          The lines of each field that are sliced, counted from 0: FIRST-LAST
+
+      --first-lines <A,B>
+          The television line number of the first line of each field: A,B
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== slice
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --output <OUTPUT>
+  <INPUT>
+
+Usage: neottx slice --output <OUTPUT> <INPUT>
+
+For more information, try '--help'.
+=== services	-h
+status 0
+--- stdout
+List the teletext streams, languages and subtitle pages of a transport stream
+
+Usage: neottx services [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== services	--help
+status 0
+--- stdout
+List the teletext streams, languages and subtitle pages of a transport stream
+
+Usage: neottx services [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== services
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+
+Usage: neottx services <INPUT>
+
+For more information, try '--help'.
+=== service-info	-h
+status 0
+--- stdout
+Print the broadcast service data of packet 8/30
+
+Usage: neottx service-info [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== service-info	--help
+status 0
+--- stdout
+Print the broadcast service data of packet 8/30
+
+Usage: neottx service-info [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== service-info
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+
+Usage: neottx service-info <INPUT>
+
+For more information, try '--help'.
+=== contents	-h
+status 0
+--- stdout
+Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+
+Usage: neottx contents [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== contents	--help
+status 0
+--- stdout
+Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+
+Usage: neottx contents [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== contents
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+
+Usage: neottx contents <INPUT>
+
+For more information, try '--help'.
+=== html	-h
+status 0
+--- stdout
+Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+
+Usage: neottx html [OPTIONS] --address <ADDRESS> <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+      --address <ADDRESS>    The channel's address on the web, ending in `/`: what the "Open in NeoTeletext" links name
+      --public <PUBLIC>      A page to show the web: its title, its picture, and its text hidden and declared for search engines, all readable by anyone. Give it once for each page
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== html	--help
+status 0
+--- stdout
+Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+
+Usage: neottx html [OPTIONS] --address <ADDRESS> <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+      --address <ADDRESS>
+          The channel's address on the web, ending in `/`: what the "Open in NeoTeletext" links name
+
+      --public <PUBLIC>
+          A page to show the web: its title, its picture, and its text hidden and declared for search engines, all readable by anyone. Give it once for each page
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== html
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --address <ADDRESS>
+  <INPUT>
+
+Usage: neottx html --address <ADDRESS> <INPUT>
+
+For more information, try '--help'.
+=== check	-h
+status 0
+--- stdout
+Check TTI page files for authoring problems
+
+Usage: neottx check [OPTIONS] [FILES]...
+
+Arguments:
+  [FILES]...  TTI files, or ReGIS (`.regis`) and NAPLPS (`.naplps`, `.nap`) pictures, checked as the server checks them (PAR-7)
+
+Options:
+      --descriptor <DESCRIPTOR>  A channel's `channel.ttx`, or a service's descriptor, to resolve link targets against
+      --no-sandbox               Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                     Print help
+--- stderr
+=== check	--help
+status 0
+--- stdout
+Check TTI page files for authoring problems
+
+Usage: neottx check [OPTIONS] [FILES]...
+
+Arguments:
+  [FILES]...  TTI files, or ReGIS (`.regis`) and NAPLPS (`.naplps`, `.nap`) pictures, checked as the server checks them (PAR-7)
+
+Options:
+      --descriptor <DESCRIPTOR>  A channel's `channel.ttx`, or a service's descriptor, to resolve link targets against
+      --no-sandbox               Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                     Print help
+--- stderr
+=== check
+status 0
+--- stdout
+--- stderr
+=== write-text	-h
+status 0
+--- stdout
+Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+
+Usage: neottx write-text [OPTIONS] --page <PAGE> <INPUT> <OUTPUT>
+
+Arguments:
+  <INPUT>   The UTF-8 text
+  <OUTPUT>  The TTI file to write, or with `--picture` the picture file
+
+Options:
+      --set <SET>            The set: english, german, swedish-finnish-hungarian, italian, french, portuguese-spanish, czech-slovak, polish, turkish, serbian-croatian-slovenian, romanian, estonian, lettish-lithuanian, cyrillic-serbian-croatian, russian-bulgarian, cyrillic-ukrainian, greek, hebrew, arabic-table44, hausa-fula, west-african, ewe, kabyle-tamazight, azerbaijani, kanuri-mossi, igbo, vietnamese, ukrainian, belarusian, macedonian, serbian, kyrgyz-mongolian, tatar, tajik, georgian, armenian, tifinagh, persian, urdu, pashto, sindhi, sorani, uyghur, balochi, arabic, japanese-romaji, hiragana or katakana
+      --language <LANGUAGE>  The language instead of a set, as a BCP 47 tag such as ru, sr-Latn or ja-Latn, from the engine's table of languages (REQ-2181)
+      --level <LEVEL>        The presentation level the page is written for: neoteletext (NeoTeletext's own receivers, with row set triplets) or 3.5 (Level 3.5 and below, the standard's means only) (REQ-2151) [default: neoteletext] [possible values: neoteletext, 3.5]
+      --page <PAGE>          The page number, 100 to 8FF
+      --picture <PICTURE>    Write a ReGIS or NAPLPS picture of the text instead of a TTI page: 40 columns on rows 1 to 23, each line wrapped as for a page, in `--language`'s provided set (renderer parity PAR-10) [possible values: regis, naplps]
+      --to <TO>              With `--picture`, write a static channel's sub-page instead of a picture file: OUTPUT is the channel's folder, and `--page` names the page and sub-code, e.g. 200/0001 (PAR-10, PAR-8) [possible values: channel]
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== write-text	--help
+status 0
+--- stdout
+Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+
+Usage: neottx write-text [OPTIONS] --page <PAGE> <INPUT> <OUTPUT>
+
+Arguments:
+  <INPUT>
+          The UTF-8 text
+
+  <OUTPUT>
+          The TTI file to write, or with `--picture` the picture file
+
+Options:
+      --set <SET>
+          The set: english, german, swedish-finnish-hungarian, italian, french, portuguese-spanish, czech-slovak, polish, turkish, serbian-croatian-slovenian, romanian, estonian, lettish-lithuanian, cyrillic-serbian-croatian, russian-bulgarian, cyrillic-ukrainian, greek, hebrew, arabic-table44, hausa-fula, west-african, ewe, kabyle-tamazight, azerbaijani, kanuri-mossi, igbo, vietnamese, ukrainian, belarusian, macedonian, serbian, kyrgyz-mongolian, tatar, tajik, georgian, armenian, tifinagh, persian, urdu, pashto, sindhi, sorani, uyghur, balochi, arabic, japanese-romaji, hiragana or katakana
+
+      --language <LANGUAGE>
+          The language instead of a set, as a BCP 47 tag such as ru, sr-Latn or ja-Latn, from the engine's table of languages (REQ-2181)
+
+      --level <LEVEL>
+          The presentation level the page is written for: neoteletext (NeoTeletext's own receivers, with row set triplets) or 3.5 (Level 3.5 and below, the standard's means only) (REQ-2151)
+          
+          [default: neoteletext]
+          [possible values: neoteletext, 3.5]
+
+      --page <PAGE>
+          The page number, 100 to 8FF
+
+      --picture <PICTURE>
+          Write a ReGIS or NAPLPS picture of the text instead of a TTI page: 40 columns on rows 1 to 23, each line wrapped as for a page, in `--language`'s provided set (renderer parity PAR-10)
+
+          Possible values:
+          - regis:  ReGIS
+          - naplps: NAPLPS
+
+      --to <TO>
+          With `--picture`, write a static channel's sub-page instead of a picture file: OUTPUT is the channel's folder, and `--page` names the page and sub-code, e.g. 200/0001 (PAR-10, PAR-8)
+          
+          [possible values: channel]
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== write-text
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --page <PAGE>
+  --set <SET>
+  <INPUT>
+  <OUTPUT>
+
+Usage: neottx write-text --page <PAGE> --set <SET> <INPUT> <OUTPUT>
+
+For more information, try '--help'.
+=== sound	-h
+status 0
+--- stdout
+Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+
+Usage: neottx sound [OPTIONS] --page <PAGE> <INPUT> <OUTPUT>
+
+Arguments:
+  <INPUT>   A WAVE file of 16-bit PCM at one of the profile's rates, or with `--codec opus` an Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
+  <OUTPUT>  The T42 file to write
+
+Options:
+      --page <PAGE>        The page the sound belongs to, 100 to 8FF
+      --channel <CHANNEL>  The channel, 0 to 3 [default: 0]
+      --gain <GAIN>        The gain, 0 to 100 per cent [default: 80]
+      --codec <CODEC>      `ima` (IMA ADPCM, a quarter of the size) or `pcm`, from a WAVE file; or `opus`, an encoder's packets from an Ogg Opus file [default: ima]
+      --handle <HANDLE>    The sound's handle, 0 to 255 [default: 1]
+      --loop               Repeat the sound until a later command stops it
+      --repeat <REPEAT>    Times the whole sequence is written, as a carousel repeats it. With `--live`, times the sound is sent, one run after another [default: 1]
+      --live               Send the sound live (REQ-AUD-014): block by block, at the pace a player reads the file, between repeats of the latest record
+      --pace <PACE>        With `--live`, the packets a second the file is played at [default: 320]
+      --no-sandbox         Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help               Print help
+--- stderr
+=== sound	--help
+status 0
+--- stdout
+Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+
+Usage: neottx sound [OPTIONS] --page <PAGE> <INPUT> <OUTPUT>
+
+Arguments:
+  <INPUT>   A WAVE file of 16-bit PCM at one of the profile's rates, or with `--codec opus` an Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
+  <OUTPUT>  The T42 file to write
+
+Options:
+      --page <PAGE>        The page the sound belongs to, 100 to 8FF
+      --channel <CHANNEL>  The channel, 0 to 3 [default: 0]
+      --gain <GAIN>        The gain, 0 to 100 per cent [default: 80]
+      --codec <CODEC>      `ima` (IMA ADPCM, a quarter of the size) or `pcm`, from a WAVE file; or `opus`, an encoder's packets from an Ogg Opus file [default: ima]
+      --handle <HANDLE>    The sound's handle, 0 to 255 [default: 1]
+      --loop               Repeat the sound until a later command stops it
+      --repeat <REPEAT>    Times the whole sequence is written, as a carousel repeats it. With `--live`, times the sound is sent, one run after another [default: 1]
+      --live               Send the sound live (REQ-AUD-014): block by block, at the pace a player reads the file, between repeats of the latest record
+      --pace <PACE>        With `--live`, the packets a second the file is played at [default: 320]
+      --no-sandbox         Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help               Print help
+--- stderr
+=== sound
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --page <PAGE>
+  <INPUT>
+  <OUTPUT>
+
+Usage: neottx sound --page <PAGE> <INPUT> <OUTPUT>
+
+For more information, try '--help'.
+=== qr	-h
+status 0
+--- stdout
+Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+
+Usage: neottx qr [OPTIONS] --page <PAGE> <TEXT> <OUTPUT>
+
+Arguments:
+  <TEXT>    The text
+  <OUTPUT>  The TTI file to write
+
+Options:
+      --page <PAGE>      The page, 100 to 8FF
+      --row <ROW>        The first row of the code [default: 2]
+      --column <COLUMN>  The column the code starts at [default: 0]
+  -h, --help             Print help
+--- stderr
+=== qr	--help
+status 0
+--- stdout
+Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+
+Usage: neottx qr [OPTIONS] --page <PAGE> <TEXT> <OUTPUT>
+
+Arguments:
+  <TEXT>    The text
+  <OUTPUT>  The TTI file to write
+
+Options:
+      --page <PAGE>      The page, 100 to 8FF
+      --row <ROW>        The first row of the code [default: 2]
+      --column <COLUMN>  The column the code starts at [default: 0]
+  -h, --help             Print help
+--- stderr
+=== qr
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --page <PAGE>
+  <TEXT>
+  <OUTPUT>
+
+Usage: neottx qr --page <PAGE> <TEXT> <OUTPUT>
+
+For more information, try '--help'.
+=== keyboard	-h
+status 0
+--- stdout
+Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+
+Usage: neottx keyboard [OPTIONS] <CHANNEL>
+
+Arguments:
+  <CHANNEL>  The channel's push WebSocket, `ws://` or `wss://`
+
+Options:
+      --relay <RELAY>          The qrkeyboard relay [default: https://qrkeyboard.com]
+      --pin                    Pair with a PIN shown here, rather than a key in the QR
+      --name <NAME>            The name the phone shows [default: neottx]
+      --qr-page <QR_PAGE>      Also write the QR as this page, for the channel to show
+      --qr-output <QR_OUTPUT>  The TTI file of that page
+      --proxy <URL>            Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -h, --help                   Print help
+--- stderr
+=== keyboard	--help
+status 0
+--- stdout
+Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+
+Usage: neottx keyboard [OPTIONS] <CHANNEL>
+
+Arguments:
+  <CHANNEL>  The channel's push WebSocket, `ws://` or `wss://`
+
+Options:
+      --relay <RELAY>          The qrkeyboard relay [default: https://qrkeyboard.com]
+      --pin                    Pair with a PIN shown here, rather than a key in the QR
+      --name <NAME>            The name the phone shows [default: neottx]
+      --qr-page <QR_PAGE>      Also write the QR as this page, for the channel to show
+      --qr-output <QR_OUTPUT>  The TTI file of that page
+      --proxy <URL>            Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -h, --help                   Print help
+--- stderr
+=== keyboard
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <CHANNEL>
+
+Usage: neottx keyboard <CHANNEL>
+
+For more information, try '--help'.
+=== font	-h
+status 0
+--- stdout
+Work with loaded fonts (area FNT)
+
+Usage: neottx font <COMMAND>
+
+Commands:
+  convert  Convert a BDF font of another cell size to the 12 x 10 form, only where the conversion is exact: 5 x 10 and 6 x 10 with every pixel doubled in width, 5 x 9 and 6 x 9 the same below a blank line, and 12 x 20 with identical line pairs halved
+  sets     Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+  library  List a font library's fonts by title, with their SHA-256 and the sets their `c` lines state, from its index (REQ-FNT-004); no font is read or fetched
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+--- stderr
+=== font	--help
+status 0
+--- stdout
+Work with loaded fonts (area FNT)
+
+Usage: neottx font <COMMAND>
+
+Commands:
+  convert  Convert a BDF font of another cell size to the 12 x 10 form, only where the conversion is exact: 5 x 10 and 6 x 10 with every pixel doubled in width, 5 x 9 and 6 x 9 the same below a blank line, and 12 x 20 with identical line pairs halved
+  sets     Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+  library  List a font library's fonts by title, with their SHA-256 and the sets their `c` lines state, from its index (REQ-FNT-004); no font is read or fetched
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+--- stderr
+=== font
+status 2
+--- stdout
+--- stderr
+Work with loaded fonts (area FNT)
+
+Usage: neottx font <COMMAND>
+
+Commands:
+  convert  Convert a BDF font of another cell size to the 12 x 10 form, only where the conversion is exact: 5 x 10 and 6 x 10 with every pixel doubled in width, 5 x 9 and 6 x 9 the same below a blank line, and 12 x 20 with identical line pairs halved
+  sets     Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+  library  List a font library's fonts by title, with their SHA-256 and the sets their `c` lines state, from its index (REQ-FNT-004); no font is read or fetched
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+=== fetch	-h
+status 0
+--- stdout
+The fetcher process of live mode (REQ-SEC-018); started by `view`
+
+Usage: neottx fetch [OPTIONS] <ADDRESS>
+
+Arguments:
+  <ADDRESS>  The live source
+
+Options:
+      --no-sandbox                 Run without the sandbox
+      --allow-local <ALLOW_LOCAL>  Local-network addresses allowed
+      --proxy <PROXY>              The proxy
+      --walk                       Walk a live feed's whole service (REQ-186)
+      --font                       Fetch the font file at the address, send it and end (REQ-123); started by `render --font ADDRESS`
+  -h, --help                       Print help
+--- stderr
+=== fetch	--help
+status 0
+--- stdout
+The fetcher process of live mode (REQ-SEC-018); started by `view`
+
+Usage: neottx fetch [OPTIONS] <ADDRESS>
+
+Arguments:
+  <ADDRESS>  The live source
+
+Options:
+      --no-sandbox                 Run without the sandbox
+      --allow-local <ALLOW_LOCAL>  Local-network addresses allowed
+      --proxy <PROXY>              The proxy
+      --walk                       Walk a live feed's whole service (REQ-186)
+      --font                       Fetch the font file at the address, send it and end (REQ-123); started by `render --font ADDRESS`
+  -h, --help                       Print help
+--- stderr
+=== fetch
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <ADDRESS>
+
+Usage: neottx fetch <ADDRESS>
+
+For more information, try '--help'.
+=== sandbox-test	-h
+status 0
+--- stdout
+Apply the sandbox, then try to open a file, start a program and open a network connection; all three must fail (REQ-SEC-017 verification)
+
+Usage: neottx sandbox-test
+
+Options:
+  -h, --help  Print help
+--- stderr
+=== sandbox-test	--help
+status 0
+--- stdout
+Apply the sandbox, then try to open a file, start a program and open a network connection; all three must fail (REQ-SEC-017 verification)
+
+Usage: neottx sandbox-test
+
+Options:
+  -h, --help  Print help
+--- stderr
+=== sandbox-test
+status 0
+--- stdout
+open file blocked: true
+start program blocked: true
+network blocked: true
+--- stderr
+=== font	convert	-h
+status 0
+--- stdout
+Convert a BDF font of another cell size to the 12 x 10 form, only where the conversion is exact: 5 x 10 and 6 x 10 with every pixel doubled in width, 5 x 9 and 6 x 9 the same below a blank line, and 12 x 20 with identical line pairs halved
+
+Usage: neottx font convert [OPTIONS] <INPUT> <OUTPUT>
+
+Arguments:
+  <INPUT>   The source font
+  <OUTPUT>  The 12 x 10 font to write
+
+Options:
+      --map <MAP>   For a font not in ISO10646: one `code<TAB>U+XXXX` line per character, the code as the font's ENCODING writes it
+      --no-sandbox  Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help        Print help
+--- stderr
+=== font	convert	--help
+status 0
+--- stdout
+Convert a BDF font of another cell size to the 12 x 10 form, only where the conversion is exact: 5 x 10 and 6 x 10 with every pixel doubled in width, 5 x 9 and 6 x 9 the same below a blank line, and 12 x 20 with identical line pairs halved
+
+Usage: neottx font convert [OPTIONS] <INPUT> <OUTPUT>
+
+Arguments:
+  <INPUT>   The source font
+  <OUTPUT>  The 12 x 10 font to write
+
+Options:
+      --map <MAP>   For a font not in ISO10646: one `code<TAB>U+XXXX` line per character, the code as the font's ENCODING writes it
+      --no-sandbox  Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help        Print help
+--- stderr
+=== font	convert
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <INPUT>
+  <OUTPUT>
+
+Usage: neottx font convert <INPUT> <OUTPUT>
+
+For more information, try '--help'.
+=== font	sets	-h
+status 0
+--- stdout
+Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+
+Usage: neottx font sets [OPTIONS] <FONT>
+
+Arguments:
+  <FONT>  The loaded font, 12 x 10 or 12 x 20
+
+Options:
+      --library-line <NAME>  Print only the font library's `c` line (REQ-FNT-004) for the font under this file name
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                 Print help
+--- stderr
+=== font	sets	--help
+status 0
+--- stdout
+Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+
+Usage: neottx font sets [OPTIONS] <FONT>
+
+Arguments:
+  <FONT>  The loaded font, 12 x 10 or 12 x 20
+
+Options:
+      --library-line <NAME>  Print only the font library's `c` line (REQ-FNT-004) for the font under this file name
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                 Print help
+--- stderr
+=== font	sets
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <FONT>
+
+Usage: neottx font sets <FONT>
+
+For more information, try '--help'.
+=== font	library	-h
+status 0
+--- stdout
+List a font library's fonts by title, with their SHA-256 and the sets their `c` lines state, from its index (REQ-FNT-004); no font is read or fetched
+
+Usage: neottx font library [OPTIONS] <LIBRARY>
+
+Arguments:
+  <LIBRARY>  The library's folder, or its `fonts.txt`
+
+Options:
+      --no-sandbox  Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help        Print help
+--- stderr
+=== font	library	--help
+status 0
+--- stdout
+List a font library's fonts by title, with their SHA-256 and the sets their `c` lines state, from its index (REQ-FNT-004); no font is read or fetched
+
+Usage: neottx font library [OPTIONS] <LIBRARY>
+
+Arguments:
+  <LIBRARY>  The library's folder, or its `fonts.txt`
+
+Options:
+      --no-sandbox  Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help        Print help
+--- stderr
+=== font	library
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <LIBRARY>
+
+Usage: neottx font library <LIBRARY>
+
+For more information, try '--help'.
+=== help	nosuch
+status 2
+--- stdout
+--- stderr
+error: unrecognized subcommand 'nosuch'
+
+Usage: neottx <COMMAND>
+
+For more information, try '--help'.
+=== help	list	extra
+status 2
+--- stdout
+--- stderr
+error: unrecognized subcommand 'extra'
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== help	help
+status 0
+--- stdout
+Print this message or the help of the given subcommand(s)
+
+Usage: neottx help [COMMAND]...
+
+Arguments:
+  [COMMAND]...  Print help for the subcommand(s)
+--- stderr
+=== list	-V
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '-V' found
+
+  tip: to pass '-V' as a value, use '-- -V'
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== convert	x	-o	y	--to	t42	--regis	a	--naplps	b
+status 2
+--- stdout
+--- stderr
+error: the argument '--regis <FILE>' cannot be used with '--naplps <FILE>'
+
+Usage: neottx convert --output <OUTPUT> --to <TO> --regis <FILE> <INPUT>
+
+For more information, try '--help'.
+=== convert	x	-o	y	--to	t42	--naplps	b	--regis	a
+status 2
+--- stdout
+--- stderr
+error: the argument '--naplps <FILE>' cannot be used with '--regis <FILE>'
+
+Usage: neottx convert --output <OUTPUT> --to <TO> --naplps <FILE> <INPUT>
+
+For more information, try '--help'.
+=== list	x	--pid
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--pid <PID>' but none was supplied
+
+For more information, try '--help'.
+=== list	x	--format
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--format <FORMAT>' but none was supplied
+  [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+
+For more information, try '--help'.
+=== list	x	--pid	70000
+status 2
+--- stdout
+--- stderr
+error: invalid value '70000' for '--pid <PID>': 70000 is not in 0..=65535
+
+For more information, try '--help'.
+=== render	x	1	-o
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--output <OUTPUT>' but none was supplied
+
+For more information, try '--help'.
+=== list	x	y
+status 2
+--- stdout
+--- stderr
+error: unexpected argument 'y' found
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== font	nosuch
+status 2
+--- stdout
+--- stderr
+error: unrecognized subcommand 'nosuch'
+
+Usage: neottx font <COMMAND>
+
+For more information, try '--help'.
+=== list	x	--walk	--walk
+status 2
+--- stdout
+--- stderr
+error: the argument '--walk' cannot be used multiple times
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== render	x	1	-o	
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--output <OUTPUT>' but none was supplied
+
+For more information, try '--help'.
+=== view	x	--back-key	ab
+status 2
+--- stdout
+--- stderr
+error: invalid value 'ab' for '--back-key <KEY>': too many characters in string
+
+For more information, try '--help'.
+=== list	x	--allow-local	foo
+status 2
+--- stdout
+--- stderr
+error: invalid value 'foo' for '--allow-local <IP>': invalid IP address syntax
+
+For more information, try '--help'.
+=== list	x	--lvel	2
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '--lvel' found
+
+  tip: a similar argument exists: '--level'
+
+Usage: neottx list --level <LEVEL> <INPUT>
+
+For more information, try '--help'.
+=== lst
+status 2
+--- stdout
+--- stderr
+error: unrecognized subcommand 'lst'
+
+  tip: a similar subcommand exists: 'list'
+
+Usage: neottx <COMMAND>
+
+For more information, try '--help'.
+=== render	x	1	-o	y	--frames	0
+status 2
+--- stdout
+--- stderr
+error: invalid value '0' for '--frames <TICKS>': 0 is not in 1..=36000
+
+For more information, try '--help'.
+=== render	x	1	-o	y	--frame-step	2
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --frames <TICKS>
+
+Usage: neottx render --output <OUTPUT> --frames <TICKS> --frame-step <K> <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== write-text	--page	1	a	b
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --set <SET>
+
+Usage: neottx write-text --page <PAGE> --set <SET> <INPUT> <OUTPUT>
+
+For more information, try '--help'.
+=== list	x	--region	-1
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '-1' found
+
+  tip: to pass '-1' as a value, use '-- -1'
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== list	x	--pages	99999999999999999999999
+status 2
+--- stdout
+--- stderr
+error: invalid value '99999999999999999999999' for '--pages <PAGES>': number too large to fit in target type
+
+For more information, try '--help'.
+=== keyboard	ws://x	--qr-page	100
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --qr-output <QR_OUTPUT>
+
+Usage: neottx keyboard --qr-page <QR_PAGE> --qr-output <QR_OUTPUT> <CHANNEL>
+
+For more information, try '--help'.
+=== list	--help	x
+status 0
+--- stdout
+List the pages and sub-pages found, with counts and error statistics
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>
+          Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>
+          Input format, overriding detection
+
+          Possible values:
+          - t42:          42-byte packets
+          - t42-reversed: 42-byte packets, bit-reversed
+          - t42-framed:   43-byte packets with the framing code
+          - t42-run-in:   45-byte packets with run-in and framing code
+          - ts:           MPEG transport stream, 188-byte packets
+          - m2ts:         192-byte transport stream packets
+          - ts204:        204-byte transport stream packets
+          - pes:          Raw PES packets
+          - sliced:       Linux sliced VBI records, little-endian
+          - sliced-be:    Linux sliced VBI records, big-endian
+          - tti:          TTI page files
+          - ep1:          EP1 page files
+          - edittf:       edit.tf or zxnet page addresses
+          - dump:         Raw screen dumps
+
+      --profile <PROFILE>
+          Compatibility profile
+          
+          [default: en300706]
+
+      --pid <PID>
+          Transport stream packet identifier of the teletext stream to use
+
+      --program <PROGRAM>
+          Transport stream programme whose first teletext stream to use
+
+      --duration <DURATION>
+          Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+
+      --walk
+          Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+
+      --pages <PAGES>
+          Pages and sub-pages to keep in memory
+          
+          [default: 4096]
+
+      --region <REGION>
+          Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+
+      --parity <PARITY>
+          Parity failure policy (decision E.8)
+
+          Possible values:
+          - keep-good: Keep the last character that passed
+          - space:     Show failed characters as spaces
+          - marker:    Show a visible error marker
+
+      --level <LEVEL>
+          Presentation level, overriding the profile's (REQ-CLI-007)
+
+          Possible values:
+          - 1:   Level 1.0
+          - 1.5: Level 1.5
+          - 2.5: Level 2.5
+          - 3.5: Level 3.5
+
+      --no-rounding
+          Turn character rounding off (REQ-RND-012)
+
+      --single-start-box
+          Accept a single Start Box (decision E.17)
+
+      --variant <LETTER>
+          The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+
+      --colours <COLOURS>
+          Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+
+      --dump-repeated-rows
+          In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+
+  -v, --verbose...
+          Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+
+      --no-sandbox
+          Run without the operating-system sandbox (REQ-SEC-017)
+
+      --allow-local <IP>
+          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+
+      --proxy <URL>
+          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+=== list	x	--format=
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--format <FORMAT>' but none was supplied
+  [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+
+For more information, try '--help'.
+=== list	-x
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '-x' found
+
+  tip: to pass '-x' as a value, use '-- -x'
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== list	x	-vh
+status 0
+--- stdout
+List the pages and sub-pages found, with counts and error statistics
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== list	x	--verbose=2
+status 2
+--- stdout
+--- stderr
+error: unexpected value '2' for '--verbose...' found; no more were expected
+
+Usage: neottx list --verbose... <INPUT>
+
+For more information, try '--help'.
+=== list	x	--	--walk
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '--walk' found
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== list	x	--pid	-5
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '-5' found
+
+  tip: to pass '-5' as a value, use '-- -5'
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== list	x	--format	tz
+status 2
+--- stdout
+--- stderr
+error: invalid value 'tz' for '--format <FORMAT>'
+  [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+
+For more information, try '--help'.
+=== list	x	--level	2	--level	3
+status 2
+--- stdout
+--- stderr
+error: invalid value '2' for '--level <LEVEL>'
+  [possible values: 1, 1.5, 2.5, 3.5]
+
+  tip: a similar value exists: '2.5'
+
+For more information, try '--help'.
+=== render	x	1	-o	y	-o	z
+status 2
+--- stdout
+--- stderr
+error: the argument '--output <OUTPUT>' cannot be used multiple times
+
+Usage: neottx render [OPTIONS] --output <OUTPUT> <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== check	a	--no-sandbox	--no-sandbox
+status 2
+--- stdout
+--- stderr
+error: the argument '--no-sandbox' cannot be used multiple times
+
+Usage: neottx check [OPTIONS] [FILES]...
+
+For more information, try '--help'.
+=== list	x	-h	--bogus
+status 0
+--- stdout
+List the pages and sub-pages found, with counts and error statistics
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  Input: a file, `-` for standard input, `zxnet:<name>` for a live feed, or an `http` or `https` address: a folder ending in `/` is a channel, and any other address a service's descriptor. A `neottx://` link opens the address it wraps
+
+Options:
+      --format <FORMAT>      Input format, overriding detection [possible values: t42, t42-reversed, t42-framed, t42-run-in, ts, m2ts, ts204, pes, sliced, sliced-be, tti, ep1, edittf, dump]
+      --profile <PROFILE>    Compatibility profile [default: en300706]
+      --pid <PID>            Transport stream packet identifier of the teletext stream to use
+      --program <PROGRAM>    Transport stream programme whose first teletext stream to use
+      --duration <DURATION>  Seconds to collect pages from a live feed before acting (REQ-CLI-002): 20, or 600 with `--walk`
+      --walk                 Walk a zxnet feed's whole service, page by page, at the feed's own pace (REQ-186, DEC-2456)
+      --pages <PAGES>        Pages and sub-pages to keep in memory [default: 4096]
+      --region <REGION>      Character set region, the Table 32 group 0 to 15 (decision E.4). By default it follows the language a transport stream declares
+      --parity <PARITY>      Parity failure policy (decision E.8) [possible values: keep-good, space, marker]
+      --level <LEVEL>        Presentation level, overriding the profile's (REQ-CLI-007) [possible values: 1, 1.5, 2.5, 3.5]
+      --no-rounding          Turn character rounding off (REQ-RND-012)
+      --single-start-box     Accept a single Start Box (decision E.17)
+      --variant <LETTER>     The SAA5246A's national option ROM variant, E, H, T, J, K, L, I or S: C12 to C14 then choose among its sets alone (REQ-PRF-003). The saa5246a profile's is E
+      --colours <COLOURS>    Your own colours in place of Table 30's, before any page redefines them (REQ-RND-005): up to 32 colours separated by commas, each three hexadecimal digits of red, green and blue, replacing the Colour Map from entry 0; the first eight are the Level 1 colours, and entry 8 stays transparent. For example `000,F00,0F0,FF0,00F,F0F,0FF,CCC`
+      --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
+  -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
+  -h, --help                 Print help (see more with '--help')
+--- stderr
+=== list	x	--bogus	-h
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '--bogus' found
+
+  tip: to pass '--bogus' as a value, use '-- --bogus'
+
+Usage: neottx list <INPUT>
+
+For more information, try '--help'.
+=== render	x
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --output <OUTPUT>
+  <PAGE>
+
+Usage: neottx render --output <OUTPUT> <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== render
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --output <OUTPUT>
+  <INPUT>
+  <PAGE>
+
+Usage: neottx render --output <OUTPUT> <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== -h	list
+status 0
+--- stdout
+neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 and 3.5)
+
+Usage: neottx <COMMAND>
+
+Commands:
+  list          List the pages and sub-pages found, with counts and error statistics
+  show          Display one page in the terminal
+  view          Browse pages interactively in the terminal
+  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render        Write one page, or all, as image files
+  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text          Write one page, or all, as UTF-8 text
+  convert       Convert between formats
+  slice         Convert raw sampled video to T42 with quality statistics
+  services      List the teletext streams, languages and subtitle pages of a transport stream
+  service-info  Print the broadcast service data of packet 8/30
+  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check         Check TTI page files for authoring problems
+  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font          Work with loaded fonts (area FNT)
+  help          Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+--- stderr
+=== --bogus
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '--bogus' found
+
+Usage: neottx <COMMAND>
+
+For more information, try '--help'.
+=== list	-o
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '-o' found
+
+  tip: to pass '-o' as a value, use '-- -o'
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== write-text	--language	ru	--set	english	--page	1	a	b
+status 2
+--- stdout
+--- stderr
+error: the argument '--language <LANGUAGE>' cannot be used with '--set <SET>'
+
+Usage: neottx write-text --page <PAGE> --language <LANGUAGE> <INPUT> <OUTPUT>
+
+For more information, try '--help'.
+=== list	x	--walk=yes
+status 2
+--- stdout
+--- stderr
+error: unexpected value 'yes' for '--walk' found; no more were expected
+
+Usage: neottx list --walk <INPUT>
+
+For more information, try '--help'.
+=== list	x	--pi	3
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '--pi' found
+
+  tip: a similar argument exists: '--pid'
+
+Usage: neottx list --pid <PID> <INPUT>
+
+For more information, try '--help'.
+=== font	help
+status 0
+--- stdout
+Work with loaded fonts (area FNT)
+
+Usage: neottx font <COMMAND>
+
+Commands:
+  convert  Convert a BDF font of another cell size to the 12 x 10 form, only where the conversion is exact: 5 x 10 and 6 x 10 with every pixel doubled in width, 5 x 9 and 6 x 9 the same below a blank line, and 12 x 20 with identical line pairs halved
+  sets     Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+  library  List a font library's fonts by title, with their SHA-256 and the sets their `c` lines state, from its index (REQ-FNT-004); no font is read or fetched
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+--- stderr
+=== font	help	sets
+status 0
+--- stdout
+Report the character sets a loaded font conforms for (REQ-FNT-011): for each set, whether it conforms, the positions it draws, the SAA5050 cell profile, and the first rule that fails
+
+Usage: neottx font sets [OPTIONS] <FONT>
+
+Arguments:
+  <FONT>  The loaded font, 12 x 10 or 12 x 20
+
+Options:
+      --library-line <NAME>  Print only the font library's `c` line (REQ-FNT-004) for the font under this file name
+      --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                 Print help
+--- stderr
+=== check	a	--descriptor
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--descriptor <DESCRIPTOR>' but none was supplied
+
+For more information, try '--help'.
+=== view	x	--back-key	
+status 2
+--- stdout
+--- stderr
+error: invalid value '' for '--back-key <KEY>': cannot parse char from empty string
+
+For more information, try '--help'.
+=== view	x	--graphics	TEXT
+status 2
+--- stdout
+--- stderr
+error: invalid value 'TEXT' for '--graphics <GRAPHICS>'
+  [possible values: auto, kitty, sixel, iterm2, text]
+
+For more information, try '--help'.
+=== list	x	--colours=
+status 2
+--- stdout
+--- stderr
+error: invalid value '' for '--colours <COLOURS>': "" is not three hexadecimal digits of red, green and blue
+
+For more information, try '--help'.
+=== html	x	--address
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--address <ADDRESS>' but none was supplied
+
+For more information, try '--help'.
+=== render	x	all	-o	d	--font-sha256	ab
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --font <FONT>
+
+Usage: neottx render --output <OUTPUT> --font <FONT> --font-sha256 <HEX> <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== fetch	a	--font	--walk
+status 2
+--- stdout
+--- stderr
+error: the argument '--font' cannot be used with '--walk'
+
+Usage: neottx fetch --font <ADDRESS>
+
+For more information, try '--help'.
+=== render	x	1	-o	y	--frames	5	--frame-step	0
+status 2
+--- stdout
+--- stderr
+error: invalid value '0' for '--frame-step <K>': 0 is not in 1..=4294967295
+
+For more information, try '--help'.
+=== list	x	--pid=
+status 2
+--- stdout
+--- stderr
+error: invalid value '' for '--pid <PID>': cannot parse integer from empty string
+
+For more information, try '--help'.
+=== list	x	--pages=
+status 2
+--- stdout
+--- stderr
+error: invalid value '' for '--pages <PAGES>': cannot parse integer from empty string
+
+For more information, try '--help'.
+=== list	x	--duration	99999999999999999999
+status 2
+--- stdout
+--- stderr
+error: invalid value '99999999999999999999' for '--duration <DURATION>': number too large to fit in target type
+
+For more information, try '--help'.
+=== list	x	--duration	-
+status 2
+--- stdout
+--- stderr
+error: invalid value '-' for '--duration <DURATION>': invalid digit found in string
+
+For more information, try '--help'.
+=== sound	--page	1	--gain	300	a	b
+status 2
+--- stdout
+--- stderr
+error: invalid value '300' for '--gain <GAIN>': 300 is not in 0..=255
+
+For more information, try '--help'.
+=== sound	--page	1	--pace	5000000000	a	b
+status 2
+--- stdout
+--- stderr
+error: invalid value '5000000000' for '--pace <PACE>': 5000000000 is not in 0..=4294967295
+
+For more information, try '--help'.
+=== slice	x	-o	y	--sample-size	12
+status 2
+--- stdout
+--- stderr
+error: invalid value '12' for '--sample-size <BITS>'
+  [possible values: 8, 16]
+
+For more information, try '--help'.
+=== list	x	--region	abc
+status 2
+--- stdout
+--- stderr
+error: invalid value 'abc' for '--region <REGION>': invalid digit found in string
+
+For more information, try '--help'.
+=== list	x	--variant	Q
+status 2
+--- stdout
+--- stderr
+error: invalid value 'Q' for '--variant <LETTER>': expected one of E, H, T, J, K, L, I or S
+
+For more information, try '--help'.
+=== list	x	--colours	1,2,3,4
+status 2
+--- stdout
+--- stderr
+error: invalid value '1,2,3,4' for '--colours <COLOURS>': "1" is not three hexadecimal digits of red, green and blue
+
+For more information, try '--help'.
+=== render	x	1	-oy	--frames	36001
+status 2
+--- stdout
+--- stderr
+error: invalid value '36001' for '--frames <TICKS>': 36001 is not in 1..=36000
+
+For more information, try '--help'.
+=== render	x	1	-o=y	--frames	36001
+status 2
+--- stdout
+--- stderr
+error: invalid value '36001' for '--frames <TICKS>': 36001 is not in 1..=36000
+
+For more information, try '--help'.
+=== render	x	1	-vo	y	--frames	36001
+status 2
+--- stdout
+--- stderr
+error: invalid value '36001' for '--frames <TICKS>': 36001 is not in 1..=36000
+
+For more information, try '--help'.
+=== write-text	--picture	regis	--set	english	--page	1	a	b
+status 2
+--- stdout
+--- stderr
+error: the argument '--picture <PICTURE>' cannot be used with '--set <SET>'
+
+Usage: neottx write-text --page <PAGE> --picture <PICTURE> <INPUT> <OUTPUT>
+
+For more information, try '--help'.
+=== write-text	--to	channel	--language	el	--page	1	a	b
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --picture <PICTURE>
+
+Usage: neottx write-text --page <PAGE> --picture <PICTURE> --to <TO> --language <LANGUAGE> <INPUT> <OUTPUT>
+
+For more information, try '--help'.
+=== convert	x	-o	y	--to	t42	--objects	o
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --naplps <FILE>
+
+Usage: neottx convert --output <OUTPUT> --to <TO> --naplps <FILE> --objects <FILE> <INPUT>
+
+For more information, try '--help'.
+=== check	--descriptor
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--descriptor <DESCRIPTOR>' but none was supplied
+
+For more information, try '--help'.
+=== qr	text	--page	150	--row
+status 2
+--- stdout
+--- stderr
+error: a value is required for '--row <ROW>' but none was supplied
+
+For more information, try '--help'.
+=== keyboard	ws://x	--qr-output	o
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --qr-page <QR_PAGE>
+
+Usage: neottx keyboard --qr-output <QR_OUTPUT> --qr-page <QR_PAGE> <CHANNEL>
+
+For more information, try '--help'.
+=== list	x	--bogus
+status 2
+--- stdout
+--- stderr
+error: unexpected argument '--bogus' found
+
+  tip: to pass '--bogus' as a value, use '-- --bogus'
+
+Usage: neottx list <INPUT>
+
+For more information, try '--help'.
+=== list	x	--level	2
+status 2
+--- stdout
+--- stderr
+error: invalid value '2' for '--level <LEVEL>'
+  [possible values: 1, 1.5, 2.5, 3.5]
+
+  tip: a similar value exists: '2.5'
+
+For more information, try '--help'.
+=== list	x	--region	16
+status 2
+--- stdout
+--- stderr
+error: invalid value '16' for '--region <REGION>': 16 is not in 0..16
+
+For more information, try '--help'.
+=== nosuch
+status 2
+--- stdout
+--- stderr
+error: unrecognized subcommand 'nosuch'
+
+Usage: neottx <COMMAND>
+
+For more information, try '--help'.
+=== list	x	--format	t42	--format	ts
+status 2
+--- stdout
+--- stderr
+error: the argument '--format <FORMAT>' cannot be used multiple times
+
+Usage: neottx list [OPTIONS] <INPUT>
+
+For more information, try '--help'.
+=== render	x	100
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  --output <OUTPUT>
+
+Usage: neottx render --output <OUTPUT> <INPUT> <PAGE>
+
+For more information, try '--help'.
+=== write-text	--set	english	--language	ru	--page	100	a	b
+status 2
+--- stdout
+--- stderr
+error: the argument '--set <SET>' cannot be used with '--language <LANGUAGE>'
+
+Usage: neottx write-text --page <PAGE> --set <SET> <INPUT> <OUTPUT>
+
+For more information, try '--help'.
+=== render	x	100	-o	y	--image	gif
+status 2
+--- stdout
+--- stderr
+error: invalid value 'gif' for '--image <IMAGE>'
+  [possible values: png, ppm]
+
+For more information, try '--help'.
+=== list	x	--pid	abc
+status 2
+--- stdout
+--- stderr
+error: invalid value 'abc' for '--pid <PID>': invalid digit found in string
+
+For more information, try '--help'.
+=== list	x	--colours	GGG
+status 2
+--- stdout
+--- stderr
+error: invalid value 'GGG' for '--colours <COLOURS>': "GGG" is not three hexadecimal digits of red, green and blue
+
+For more information, try '--help'.

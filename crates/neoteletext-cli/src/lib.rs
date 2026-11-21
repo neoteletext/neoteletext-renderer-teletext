@@ -23,6 +23,7 @@ mod ansi;
 mod args;
 #[cfg(any(feature = "view", feature = "keyboard"))]
 mod clock;
+mod command_line;
 mod commands;
 mod frame;
 mod image;
@@ -42,6 +43,19 @@ mod terminal;
 mod view;
 
 pub use run::run;
+
+/// Reads `arguments` as neottx's command line, without running anything:
+/// the text to print instead of running, if any, and whether it is a
+/// usage error. For the fuzz target of the parser (REQ-TST-040), which
+/// reads the command line as untrusted input.
+#[doc(hidden)]
+#[must_use]
+pub fn read_command_line(arguments: impl IntoIterator<Item = std::ffi::OsString>) -> Option<(String, bool)> {
+    match command_line::parse(&args::NEOTTX, arguments) {
+        command_line::Outcome::Run(_) => None,
+        command_line::Outcome::Print { text, error } => Some((text, error)),
+    }
+}
 
 use neoteletext_input::MAX_MESSAGE;
 

@@ -3,8 +3,8 @@
 
 use crate::args::{Cli, Command, FontCommand};
 use crate::commands;
-use clap::Parser;
 use neoteletext_app::{exit, sandbox};
+use std::io::Write as _;
 use std::process::ExitCode;
 
 /// Runs `neottx` with the process's arguments, returning its exit status.
@@ -14,11 +14,17 @@ use std::process::ExitCode;
 /// arguments on, and split it would be a table in pieces.
 #[must_use]
 pub fn run() -> ExitCode {
-    let cli = match Cli::try_parse() {
+    let cli = match Cli::parse(std::env::args_os().skip(1)) {
         Ok(cli) => cli,
-        Err(error) => {
-            let _ = error.print();
-            return if error.use_stderr() { ExitCode::from(exit::USAGE) } else { ExitCode::SUCCESS };
+        // Written whole, and a closed pipe ignored, as `neottx --help |
+        // head` must not fail.
+        Err((text, true)) => {
+            let _ = std::io::stderr().write_all(text.as_bytes());
+            return ExitCode::from(exit::USAGE);
+        }
+        Err((text, false)) => {
+            let _ = std::io::stdout().write_all(text.as_bytes());
+            return ExitCode::SUCCESS;
         }
     };
     let result = match cli.command {

@@ -2,9 +2,9 @@
 
 use crate::ansi::MosaicStyle;
 use crate::args::{GraphicsChoice, RasterArgs};
+use crate::command_line::Choice;
 use crate::image::Scale;
 use crate::terminal::{self, Display, TextArea};
-use clap::ValueEnum;
 pub use neoteletext_app::Failure;
 use neoteletext_app::exit;
 use neoteletext_app::sandbox::{self, Policy};
@@ -60,14 +60,14 @@ pub use sequence::MAX_SEQUENCE_TICKS;
 pub use service_info::service_info;
 pub use services::services;
 pub use show::show;
-pub use slice::{SliceGeometry, slice};
+pub use slice::{SliceGeometry, first_lines, slice, used_lines};
 pub use sound::{PLAYER_PACKETS_PER_SECOND, SoundOptions, sound};
 pub use text::text;
 pub use view::view;
 pub use write_text::{TextChoice, write_text};
 
 /// The picture language of `write-text --picture` (renderer parity PAR-10).
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PictureChoice {
     /// ReGIS.
     Regis,
@@ -76,7 +76,7 @@ pub enum PictureChoice {
 }
 
 /// Image file formats (REQ-RND-007).
-#[derive(ValueEnum, Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum ImageFormat {
     /// Portable Network Graphics with alpha.
     Png,
@@ -85,7 +85,7 @@ pub enum ImageFormat {
 }
 
 /// Conversion targets (REQ-CLI-001 `convert`).
-#[derive(ValueEnum, Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum ConvertTarget {
     /// T42 packets.
     T42,
@@ -96,6 +96,36 @@ pub enum ConvertTarget {
     /// A static channel's folder: page files, sub-pages' files and their
     /// lists, and the bundle (DEC-2413).
     Channel,
+}
+
+impl PictureChoice {
+    /// Every language, in the order of [`Self::CHOICES`].
+    pub(crate) const ALL: [Self; 2] = [Self::Regis, Self::Naplps];
+    /// Their names on the command line, and what they mean.
+    pub(crate) const CHOICES: [Choice; 2] = [Choice::new("regis", "ReGIS"), Choice::new("naplps", "NAPLPS")];
+}
+
+impl ImageFormat {
+    /// Every format, in the order of [`Self::CHOICES`].
+    pub(crate) const ALL: [Self; 2] = [Self::Png, Self::Ppm];
+    /// Their names on the command line, and what they mean.
+    pub(crate) const CHOICES: [Choice; 2] =
+        [Choice::new("png", "Portable Network Graphics with alpha"), Choice::new("ppm", "Binary Portable Pixmap")];
+}
+
+impl ConvertTarget {
+    /// Every target, in the order of [`Self::CHOICES`].
+    pub(crate) const ALL: [Self; 4] = [Self::T42, Self::Tti, Self::Edittf, Self::Channel];
+    /// Their names on the command line, and what they mean.
+    pub(crate) const CHOICES: [Choice; 4] = [
+        Choice::new("t42", "T42 packets"),
+        Choice::new("tti", "TTI page files"),
+        Choice::new("edittf", "edit.tf page addresses, one page a line (REQ-INP-016)"),
+        Choice::new(
+            "channel",
+            "A static channel's folder: page files, sub-pages' files and their lists, and the bundle (DEC-2413)",
+        ),
+    ];
 }
 
 /// What a page argument selects (REQ-CLI-003).

@@ -1,0 +1,106 @@
+//! The command line answers as it always has (REQ-CLI-001, REQ-CLI-002,
+//! REQ-CLI-005; DEC-7168 item 3): the help of every command in summary and
+//! in full, the version, and the usage errors, each with its exit status,
+//! its standard output and its standard error, byte for byte.
+//!
+//! `command_line/expected.txt` was written by neottx at engine commit
+//! 54d796b9, before its parser was replaced by the program's own, for the
+//! same arguments. Each case is `=== ` and the arguments separated by tabs,
+//! then `status N`, then `--- stdout` and `--- stderr`, each followed by
+//! what was written.
+
+mod common;
+
+use std::ffi::OsString;
+use std::process::Command;
+
+/// One case: the arguments, and what the program answered.
+struct Case {
+    arguments: Vec<String>,
+    status: i32,
+    stdout: String,
+    stderr: String,
+}
+
+fn cases() -> Vec<Case> {
+    let text = include_str!("command_line/expected.txt");
+    let mut cases = Vec::new();
+    for block in text.split("=== ").skip(1) {
+        let (arguments, rest) = block.split_once('\n').expect("the arguments' line");
+        let (status, rest) = rest.split_once('\n').expect("the status line");
+        let rest = rest.strip_prefix("--- stdout\n").expect("standard output");
+        let (stdout, stderr) = rest.split_once("--- stderr\n").expect("standard error");
+        cases.push(Case {
+            arguments: if arguments.is_empty() {
+                Vec::new()
+            } else {
+                arguments.split('\t').map(str::to_owned).collect()
+            },
+            status: status.strip_prefix("status ").expect("a status").parse().expect("a number"),
+            stdout: stdout.to_owned(),
+            stderr: stderr.to_owned(),
+        });
+    }
+    cases
+}
+
+/// Every case answers exactly as it did.
+#[test]
+fn every_command_line_answers_as_it_always_has() {
+    let cases = cases();
+    assert!(cases.len() > 150, "the cases were read: {}", cases.len());
+    let mut wrong = Vec::new();
+    for case in &cases {
+        let output = Command::new(env!("CARGO_BIN_EXE_neottx"))
+            .args(case.arguments.iter().map(OsString::from))
+            .current_dir(common::folder("command-line"))
+            .output()
+            .expect("run neottx");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if output.status.code() != Some(case.status) || stdout != case.stdout || stderr != case.stderr {
+            wrong.push(format!(
+                "neottx {:?}: status {:?}, expected {}\n--- stdout\n{stdout}--- expected\n{}--- stderr\n{stderr}--- expected\n{}",
+                case.arguments,
+                output.status.code(),
+                case.status,
+                case.stdout,
+                case.stderr
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{} of {} cases differ:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
+}
+
+/// The forms every caller of neottx uses, read as before: options and
+/// positional arguments in any order, `--name=value`, `-o` with its value
+/// attached, `-vv`, `-` as standard input, `--` before a value that looks
+/// like an option, and an option repeated where it may be.
+#[test]
+fn the_forms_callers_use_are_read() {
+    let folder = common::folder("command-line-forms");
+    let page = folder.join("page.tti");
+    std::fs::write(&page, "PN,10000\r\nOL,1,Hello\r\n").expect("write a page");
+    let page = page.to_str().expect("a UTF-8 path");
+    for arguments in [
+        vec!["text", page, "100"],
+        vec!["text", "--level", "1", page, "100"],
+        vec!["text", page, "--level=2.5", "100", "-vv"],
+        vec!["text", "-v", "-v", page, "100", "--format", "tti"],
+        vec!["text", "--format=tti", "--", page, "100"],
+    ] {
+        let output = common::neottx(&arguments);
+        assert_eq!(output.status.code(), Some(0), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
+        assert!(String::from_utf8_lossy(&output.stdout).contains("Hello"), "{arguments:?}");
+    }
+    let png = folder.join("out.png");
+    let png = png.to_str().expect("a UTF-8 path");
+    for output_option in
+        [vec!["-o".to_owned(), png.to_owned()], vec![format!("-o{png}")], vec![format!("--output={png}")]]
+    {
+        let mut arguments: Vec<&str> = vec!["render", "--format", "tti", page, "100"];
+        arguments.extend(output_option.iter().map(String::as_str));
+        let output = common::neottx(&arguments);
+        assert_eq!(output.status.code(), Some(0), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+}

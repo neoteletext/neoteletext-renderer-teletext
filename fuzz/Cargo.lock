@@ -364,6 +364,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "itoa"
+version = "1.0.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
 name = "jobserver"
 version = "0.1.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -424,6 +430,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "memchr"
+version = "2.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+
+[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -459,6 +471,11 @@ version = "0.1.0"
 source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=60e8816088bb9e1eec21caab7dff23bb6945bbf9#60e8816088bb9e1eec21caab7dff23bb6945bbf9"
 
 [[package]]
+name = "naplps-fonts"
+version = "0.1.0"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=60e8816088bb9e1eec21caab7dff23bb6945bbf9#60e8816088bb9e1eec21caab7dff23bb6945bbf9"
+
+[[package]]
 name = "neoteletext-app"
 version = "0.1.0"
 dependencies = [
@@ -484,6 +501,26 @@ name = "neoteletext-audio-instruments"
 version = "0.1.0"
 
 [[package]]
+name = "neoteletext-cli"
+version = "0.1.0"
+dependencies = [
+ "naplps",
+ "naplps-fonts",
+ "neoteletext-app",
+ "neoteletext-audio",
+ "neoteletext-audio-instruments",
+ "neoteletext-core",
+ "neoteletext-formats",
+ "neoteletext-image",
+ "neoteletext-input",
+ "neoteletext-rules",
+ "neoteletext-web",
+ "regis",
+ "regis-fonts",
+ "serde_json",
+]
+
+[[package]]
 name = "neoteletext-core"
 version = "0.1.0"
 
@@ -491,7 +528,10 @@ version = "0.1.0"
 name = "neoteletext-formats"
 version = "0.1.0"
 dependencies = [
+ "naplps",
  "neoteletext-core",
+ "regis",
+ "unicode-bidi",
 ]
 
 [[package]]
@@ -502,6 +542,7 @@ dependencies = [
  "neoteletext-app",
  "neoteletext-audio",
  "neoteletext-audio-instruments",
+ "neoteletext-cli",
  "neoteletext-core",
  "neoteletext-formats",
  "neoteletext-http3",
@@ -764,6 +805,11 @@ version = "0.1.0"
 source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=5cab7d74219f3d6def0d04a929565dcb91356c8b#5cab7d74219f3d6def0d04a929565dcb91356c8b"
 
 [[package]]
+name = "regis-fonts"
+version = "0.1.0"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=5cab7d74219f3d6def0d04a929565dcb91356c8b#5cab7d74219f3d6def0d04a929565dcb91356c8b"
+
+[[package]]
 name = "regis-minify"
 version = "0.1.0"
 source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=5cab7d74219f3d6def0d04a929565dcb91356c8b#5cab7d74219f3d6def0d04a929565dcb91356c8b"
@@ -854,6 +900,48 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a4ae55de56877481d112a559bbc12667635fdaf5e005712fd4e2b2fa50ffc884"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "serde"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "serde_core"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+dependencies = [
+ "serde_derive",
+]
+
+[[package]]
+name = "serde_derive"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.6",
+]
+
+[[package]]
+name = "serde_json"
+version = "1.0.154"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+dependencies = [
+ "itoa",
+ "memchr",
+ "serde",
+ "serde_core",
+ "zmij",
 ]
 
 [[package]]
@@ -952,6 +1040,12 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "unicode-bidi"
+version = "0.3.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
 
 [[package]]
 name = "unicode-ident"
@@ -1136,6 +1230,12 @@ name = "zlib-rs"
 version = "0.6.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112"
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zune-core"

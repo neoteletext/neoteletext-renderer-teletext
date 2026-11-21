@@ -48,6 +48,10 @@ neoteletext-app = { path = "../crates/neoteletext-app", default-features = false
 # (REQ-SEC-003).
 neoteletext-qrkeyboard = { path = "../crates/neoteletext-qrkeyboard" }
 neoteletext-picture = { path = "../crates/neoteletext-picture" }
+# neottx's command-line parser (DEC-7168 item 3). The parser needs none of
+# the program's optional areas, since the commands are the same in every
+# build; `sound` is kept because `rules-run` reads sound records with it.
+neoteletext-cli = { path = "../crates/neoteletext-cli", default-features = false, features = ["sound"] }
 # The HTTP/3 layer's readers, at either end (REQ-6986).
 neoteletext-http3 = { path = "../crates/neoteletext-http3" }
 
@@ -362,6 +366,13 @@ bench = false
 [[bin]]
 name = "qrkeyboard_pairing"
 path = "fuzz_targets/qrkeyboard_pairing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "command_line"
+path = "fuzz_targets/command_line.rs"
 test = false
 doc = false
 bench = false

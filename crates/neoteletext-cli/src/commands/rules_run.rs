@@ -79,7 +79,7 @@ const DEFAULT_LAYER: u8 = 1;
 /// Whose picture the table's page is: its size in pixels, and how many of
 /// them one unit of an object's position is (ANIM-6: cells for a teletext
 /// sprite, pixels for a ReGIS drawing, raster dots for a NAPLPS object).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, clap::ValueEnum)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Picture {
     /// A teletext page: 480 by 500 dots, positions in cells of 12 by 20.
     Teletext,
@@ -91,6 +91,21 @@ pub enum Picture {
 }
 
 impl Picture {
+    /// Every picture, in the order of [`Self::CHOICES`].
+    pub(crate) const ALL: [Self; 3] = [Self::Teletext, Self::Regis, Self::Naplps];
+    /// Their names on the command line, and what they mean.
+    pub(crate) const CHOICES: [crate::command_line::Choice; 3] = [
+        crate::command_line::Choice::new(
+            "teletext",
+            "A teletext page: 480 by 500 dots, positions in cells of 12 by 20",
+        ),
+        crate::command_line::Choice::new("regis", "A ReGIS picture: 800 by 480 pixels"),
+        crate::command_line::Choice::new(
+            "naplps",
+            "A NAPLPS picture: the teletext raster's 480 by 500 dots, positions in dots (RAS-5, DEC-6853)",
+        ),
+    ];
+
     /// The picture's width and height (page-rules.md RULE-13).
     const fn size(self) -> (u16, u16) {
         match self {
