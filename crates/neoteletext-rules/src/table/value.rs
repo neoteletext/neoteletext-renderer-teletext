@@ -4,8 +4,8 @@
 
 use super::{Fault, TargetKind};
 use crate::limits::{
-    AUDIO_CHANNELS, FIRST_FAMILY, LAST_FAMILY, MAX_BUTTON, MAX_CONTROL, MAX_MIDI_NUMBER, MAX_PARAMETER, MAX_PART,
-    MAX_SYNTH_CLASS, MAX_TIMER_TICKS, MAX_VARIANT, PAGE_TIMER, TIMERS, VARIABLES,
+    AUDIO_CHANNELS, BANK_CODEC, FIRST_FAMILY, LAST_FAMILY, MAX_BUTTON, MAX_CONTROL, MAX_MIDI_NUMBER, MAX_PARAMETER,
+    MAX_PART, MAX_SYNTH_CLASS, MAX_TIMER_TICKS, MAX_VARIANT, PAGE_TIMER, TIMERS, VARIABLES,
 };
 use crate::wire::{Reader, Writer};
 
@@ -397,6 +397,7 @@ impl Value {
         let family = self.family();
         let in_range = usize::from(self.a) < AUDIO_CHANNELS
             && (FIRST_FAMILY..=LAST_FAMILY).contains(&family)
+            && family != BANK_CODEC
             && self.variant() <= MAX_VARIANT
             && self.part() <= MAX_PART
             && self.class() <= MAX_SYNTH_CLASS;
