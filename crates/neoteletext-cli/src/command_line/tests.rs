@@ -112,6 +112,23 @@ fn a_path_may_be_any_bytes_and_text_must_be_utf8() {
     assert!(text.starts_with("error: invalid UTF-8 was detected\n"), "{text}");
 }
 
+/// A value given inline keeps its bytes: a path names the file given, and
+/// text that is not UTF-8 is refused, not changed (TODO-7184 finding F2).
+#[cfg(unix)]
+#[test]
+fn an_inline_value_keeps_its_bytes() {
+    use std::os::unix::ffi::OsStringExt as _;
+    let bytes = |prefix: &[u8], last: u8| OsString::from_vec([prefix, b"a", &[last], b".png"].concat());
+    for (token, last) in [(&b"--output="[..], 0xFF), (b"-o", 0xFE), (b"-o=", 0xFD)] {
+        let arguments = [OsString::from("run"), OsString::from("in"), bytes(token, last)];
+        let Outcome::Run(matches) = parse(&PROGRAM, arguments) else { panic!("an inline path of any bytes is read") };
+        assert_eq!(matches.path("output"), Some(bytes(b"", last).into()), "{token:?}");
+    }
+    let arguments = [OsString::from("run"), OsString::from("in"), OsString::from_vec(b"--name=\xFF".to_vec())];
+    let Outcome::Print { text, error: true } = parse(&PROGRAM, arguments) else { panic!("inline text must be UTF-8") };
+    assert!(text.starts_with("error: invalid UTF-8 was detected\n"), "{text}");
+}
+
 /// The constant check of defaults written as text.
 #[test]
 fn decimal_reads_digits_only() {

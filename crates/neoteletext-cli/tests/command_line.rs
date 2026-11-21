@@ -133,3 +133,41 @@ fn an_option_followed_by_the_end_of_options_is_refused() {
         assert!(output.stdout.is_empty(), "{arguments:?}");
     }
 }
+
+/// A value given inline keeps its bytes, as it did before the parser was
+/// replaced: `--output=` names exactly the file given, and `--proxy=` text
+/// that is not UTF-8 ends with status 2 rather than being changed
+/// (TODO-7184 finding F2).
+#[cfg(unix)]
+#[test]
+fn an_inline_value_keeps_its_bytes() {
+    use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
+    let folder = common::folder("command-line-inline-bytes");
+    let page = folder.join("page.tti");
+    std::fs::write(&page, "PN,10000\r\nOL,1,Hello\r\n").expect("write a page");
+    let folder_bytes = folder.as_os_str().as_bytes();
+    let name = |last: u8| [folder_bytes, b"/a", &[last], b".png"].concat();
+    for (prefix, last) in [(&b"--output="[..], 0xFF), (b"-o", 0xFE)] {
+        let output = Command::new(env!("CARGO_BIN_EXE_neottx"))
+            .args([OsString::from("render"), OsString::from_vec([prefix, &name(last)].concat())])
+            .args([page.as_os_str(), "100".as_ref()])
+            .output()
+            .expect("run neottx");
+        assert_eq!(output.status.code(), Some(0), "{prefix:?}: {}", String::from_utf8_lossy(&output.stderr));
+        assert!(std::path::Path::new(std::ffi::OsStr::from_bytes(&name(last))).is_file(), "{prefix:?}");
+    }
+    let mut written: Vec<Vec<u8>> = std::fs::read_dir(&folder)
+        .expect("read the folder")
+        .map(|entry| entry.expect("an entry").file_name().into_vec())
+        .collect();
+    written.sort();
+    assert_eq!(written, [b"a\xFE.png".to_vec(), b"a\xFF.png".to_vec(), b"page.tti".to_vec()]);
+    let output = Command::new(env!("CARGO_BIN_EXE_neottx"))
+        .args([OsString::from("text"), page.clone().into_os_string(), OsString::from("100")])
+        .arg(OsString::from_vec(b"--proxy=\xFF".to_vec()))
+        .output()
+        .expect("run neottx");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).starts_with("error: invalid UTF-8 was detected"));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "");
+}

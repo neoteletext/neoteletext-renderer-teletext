@@ -324,12 +324,18 @@ impl<'path> Leaf<'path> {
         token: &OsStr,
         tokens: &mut std::iter::Peekable<impl Iterator<Item = OsString>>,
     ) -> Result<(), Outcome> {
-        let text = token.to_string_lossy();
-        let body = text.strip_prefix("--").unwrap_or(&text);
-        let (name, inline) = match body.split_once('=') {
-            Some((name, value)) => (name, Some(OsString::from(value))),
+        // The name and the value are split on the token's own bytes, so
+        // that the value keeps them: a lossy conversion would turn a byte
+        // that is not UTF-8 into U+FFFD, naming another file (TODO-7184
+        // finding F2).
+        let bytes = token.as_encoded_bytes();
+        let body = bytes.strip_prefix(b"--").unwrap_or(bytes);
+        let (name, inline) = match body.iter().position(|&byte| byte == b'=') {
+            Some(at) => (body.get(..at).unwrap_or_default(), body.get(at.saturating_add(1)..)),
             None => (body, None),
         };
+        let name = String::from_utf8_lossy(name);
+        let name = name.as_ref();
         if name == "help" {
             return Err(Outcome::print(help(self.path, true)));
         }
@@ -351,6 +357,7 @@ impl<'path> Leaf<'path> {
                 )),
             ));
         };
+        let inline = inline.map(inline_value).transpose().map_err(Self::error)?;
         self.option(place, inline, tokens)
     }
 
@@ -360,19 +367,27 @@ impl<'path> Leaf<'path> {
         token: &OsStr,
         tokens: &mut std::iter::Peekable<impl Iterator<Item = OsString>>,
     ) -> Result<(), Outcome> {
-        let text = token.to_string_lossy();
-        let letters = text.strip_prefix('-').unwrap_or(&text);
-        for (at, letter) in letters.char_indices() {
+        // Read on the token's own bytes, so that a value attached keeps
+        // them (TODO-7184 finding F2).
+        let bytes = token.as_encoded_bytes();
+        let mut letters = bytes.strip_prefix(b"-").unwrap_or(bytes);
+        while !letters.is_empty() {
+            // A byte that is not UTF-8 is a letter no option has.
+            let letter = letters
+                .utf8_chunks()
+                .next()
+                .and_then(|chunk| chunk.valid().chars().next())
+                .unwrap_or(char::REPLACEMENT_CHARACTER);
             if letter == 'h' {
                 return Err(Outcome::print(help(self.path, false)));
             }
             let Some(place) = self.place(|arg| arg.short == Some(letter)) else {
                 return Err(Self::unknown_short(self.path, letter));
             };
+            letters = letters.get(letter.len_utf8()..).unwrap_or_default();
             if self.args.get(place).is_some_and(|arg| arg.takes_value()) {
-                let rest = letters.get(at.saturating_add(letter.len_utf8())..).unwrap_or_default();
-                let rest = rest.strip_prefix('=').unwrap_or(rest);
-                let inline = (!rest.is_empty()).then(|| OsString::from(rest));
+                let rest = letters.strip_prefix(b"=").unwrap_or(letters);
+                let inline = (!rest.is_empty()).then(|| inline_value(rest)).transpose().map_err(Self::error)?;
                 return self.option(place, inline, tokens);
             }
             self.option(place, None, tokens)?;
@@ -564,6 +579,28 @@ impl<'path> Leaf<'path> {
     }
 }
 
+/// A value given in the same token as its option, from the token's bytes
+/// after the option's name: the bytes themselves where the platform can
+/// make an `OsString` of them safely (Unix), and otherwise only when they
+/// are UTF-8, refused as clap refused them rather than changed.
+#[cfg_attr(unix, expect(clippy::unnecessary_wraps, reason = "only the other platforms refuse a value"))]
+fn inline_value(bytes: &[u8]) -> Result<OsString, UsageError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        Ok(OsStr::from_bytes(bytes).to_os_string())
+    }
+    #[cfg(not(unix))]
+    {
+        std::str::from_utf8(bytes).map(OsString::from).map_err(|_| invalid_utf8())
+    }
+}
+
+/// The refusal of text that is not UTF-8.
+fn invalid_utf8() -> UsageError {
+    UsageError::new("invalid UTF-8 was detected".to_owned())
+}
+
 /// `a value is required`, with the choices when there are some.
 fn value_required(arg: &Arg) -> UsageError {
     let error = UsageError::new(format!("a value is required for '{}' but none was supplied", arg.display()));
@@ -585,7 +622,7 @@ fn check(arg: &Arg, value: &OsStr) -> Result<(), UsageError> {
         return if value.is_empty() { Err(value_required(arg)) } else { Ok(()) };
     }
     let Some(text) = value.to_str() else {
-        return Err(UsageError::new("invalid UTF-8 was detected".to_owned()));
+        return Err(invalid_utf8());
     };
     let invalid = |reason: String| UsageError::new(format!("invalid value '{text}' for '{}': {reason}", arg.display()));
     match arg.value {
