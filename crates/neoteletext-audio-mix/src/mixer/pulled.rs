@@ -16,7 +16,7 @@
 //! heard from that buffer's first samples, not from wherever in a block the
 //! buffer before it ended.
 
-use super::{FRACTION_BITS, Mixer, Playing, VOICES};
+use super::{FRACTION_BITS, Mixer, Playing, Taps, VOICES};
 use crate::sinc::{TAPS, TAPS_BEFORE};
 use crate::sound::{Sound, SoundKey};
 use alloc::vec::Vec;
@@ -54,14 +54,21 @@ pub trait Pull {
     /// the audio thread, and must not allocate or wait. A source applies
     /// what is queued for the sound's instrument, then renders the block
     /// (RULE-62).
-    fn pull(&mut self, voice: usize, key: SoundKey, block: &mut [i16]);
+    ///
+    /// `taps` holds what the voices numbered below `voice` gave the mix
+    /// over the last [`TAP_SAMPLES`](super::TAP_SAMPLES) output samples,
+    /// the newest being the sample before this block's first: the input of
+    /// a source that makes its samples from other voices, an effect
+    /// (DEC-7022 item 1). A source that makes its own sound, as a local
+    /// sound's instrument does, ignores it.
+    fn pull(&mut self, voice: usize, key: SoundKey, taps: &Taps<'_>, block: &mut [i16]);
 }
 
 /// The source of [`Mixer::render`], which has none: silence.
 pub(super) struct Silence;
 
 impl Pull for Silence {
-    fn pull(&mut self, _voice: usize, _key: SoundKey, block: &mut [i16]) {
+    fn pull(&mut self, _voice: usize, _key: SoundKey, _taps: &Taps<'_>, block: &mut [i16]) {
         block.fill(0);
     }
 }
@@ -141,7 +148,7 @@ impl Mixer {
                 let wanted = usize::try_from(call_needs.saturating_sub(sound.written())).unwrap_or(0);
                 let mut block = [0_i16; LOCAL_BLOCK_SAMPLES];
                 let Some(block) = block.get_mut(..wanted.clamp(1, LOCAL_BLOCK_SAMPLES)) else { break };
-                source.pull(index, playing.key, block);
+                source.pull(index, playing.key, &self.taps.for_voice(index), block);
                 sound.write_live(block);
             }
         }

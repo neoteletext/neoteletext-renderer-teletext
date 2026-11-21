@@ -12,12 +12,14 @@ mod cues;
 mod meter;
 mod pulled;
 mod stream;
+mod taps;
 
 pub(crate) use cues::Marks;
 pub use cues::{HeardCue, MAX_PENDING_CUE_MARKS};
 
 pub use meter::{PEAK_FULL_SCALE, PEAK_PER_LEVEL, meter_level};
 pub use pulled::{LOCAL_BLOCK_SAMPLES, PULLED_LOOKAHEAD_SAMPLES, PULLED_RATE_HZ, Pull};
+pub use taps::{TAP_SAMPLES, Taps};
 
 /// Voices, one for each channel of the audio profile.
 pub const VOICES: usize = 4;
@@ -58,6 +60,9 @@ pub struct Mixer {
     peaks: [u16; VOICES],
     /// Cue marks dropped (RULE-109).
     cue_marks_dropped: u32,
+    /// What each voice gave the mix over the last pulled block, for a
+    /// pulled voice to read (DEC-7022 item 1).
+    taps: taps::TapRings,
 }
 
 /// A sound on a voice.
@@ -108,6 +113,7 @@ impl Mixer {
             metered: 0,
             peaks: [0; VOICES],
             cue_marks_dropped: 0,
+            taps: taps::TapRings::new(),
         }
     }
 
@@ -156,10 +162,13 @@ impl Mixer {
         self.collect();
     }
 
-    /// Forgets every sound and silences every voice at once.
+    /// Forgets every sound and silences every voice at once. The taps are
+    /// emptied with them, so that a pulled voice started afterwards hears
+    /// nothing of what played before (DEC-7022 item 1).
     pub fn clear(&mut self) {
         self.voices = [Voice::default(); VOICES];
         self.sounds.clear();
+        self.taps = taps::TapRings::new();
     }
 
     /// Starts a sound on a voice, ramping out what it played; or, with
@@ -284,13 +293,20 @@ impl Mixer {
     /// come, this one counted, for what a pulled voice is fed.
     fn mixed_sample(&mut self, pulling: bool, wanted: usize, source: &mut dyn Pull) -> i32 {
         self.update_ducks();
-        let mut sum: i32 = 0;
-        for index in 0..VOICES {
+        let mut values = [0_i32; VOICES];
+        for (index, place) in values.iter_mut().enumerate() {
             if pulling {
                 self.feed(index, wanted, source);
             }
             let value = self.voice_sample(index);
             self.note_peak(index, value);
+            *place = value;
+        }
+        // Kept once every voice has its sample, so that every ring stands at
+        // the same output sample whichever voice is pulled (DEC-7022 item 1).
+        self.taps.write(&values);
+        let mut sum: i32 = 0;
+        for value in values {
             sum = sum.saturating_add(value);
         }
         let master = self.master.advance();
