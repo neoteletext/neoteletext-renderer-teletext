@@ -15,6 +15,13 @@
 //! what a source renders from a message queued before a device buffer is
 //! heard from that buffer's first samples, not from wherever in a block the
 //! buffer before it ended.
+//!
+//! A pulled voice is also where an effect runs (DEC-7022 item 1): beside
+//! each block to fill the source is given the [`Taps`], what the voices
+//! numbered below this one gave the mix over the last block, and it may
+//! name those voices in a take mask ([`Pull::take_mask`]) to replace their
+//! direct path with its own samples. A local sound's source ignores the
+//! first and leaves the second empty.
 
 use super::{FRACTION_BITS, Mixer, Playing, Taps, VOICES, taps};
 use crate::sinc::{TAPS, TAPS_BEFORE};
