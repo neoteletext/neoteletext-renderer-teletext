@@ -367,6 +367,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "qrkeyboard_frames"
+path = "fuzz_targets/qrkeyboard_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "picture_convert"
 path = "fuzz_targets/picture_convert.rs"
 test = false

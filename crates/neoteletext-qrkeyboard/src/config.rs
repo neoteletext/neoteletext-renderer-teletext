@@ -3,8 +3,6 @@
 //! `withDefaults`), so that the hash the phone computes over what the
 //! relay gives it equals the hash in the QR (`crypto.ts` `configHash`).
 
-use sha2::{Digest, Sha256};
-
 use crate::json::Value;
 use crate::{Error, PROTOCOL_VERSION};
 
@@ -180,7 +178,7 @@ impl ScreenConfig {
 /// The hash of any configuration value (`crypto.ts` `configHash`).
 #[must_use]
 pub fn hash(config: &Value) -> [u8; CONFIG_HASH_BYTES] {
-    let digest = Sha256::digest(config.canonical().as_bytes());
+    let digest = crate::crypto::sha256(config.canonical().as_bytes());
     let mut hash = [0_u8; CONFIG_HASH_BYTES];
     for (target, source) in hash.iter_mut().zip(digest.iter()) {
         *target = *source;

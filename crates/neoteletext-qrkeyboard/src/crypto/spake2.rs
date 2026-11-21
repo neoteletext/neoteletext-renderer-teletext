@@ -1,12 +1,10 @@
 //! SPAKE2 (RFC 9382) on P-256, for pairing with a PIN.
 
-use super::{CONFIRM_BYTES, Role, SECRET_BYTES, hkdf};
+use super::{CONFIRM_BYTES, Role, SECRET_BYTES, hkdf, hmac_sha256, sha256};
 use crate::Error;
-use hmac::{Hmac, Mac};
 use p256::elliptic_curve::ops::Reduce;
 use p256::elliptic_curve::sec1::{FromSec1Point, ToSec1Point};
 use p256::{AffinePoint, FieldBytes, ProjectivePoint, Scalar, Sec1Point};
-use sha2::{Digest, Sha256};
 
 /// A P-256 scalar's bytes.
 pub(super) const SCALAR_BYTES: usize = 32;
@@ -43,8 +41,7 @@ pub(super) fn reduce(bytes: &[u8; SCALAR_BYTES]) -> Scalar {
 /// `qrkb/spake2/v1:<code>:<pin>`, reduced, and 1 in place of 0.
 #[must_use]
 pub fn password_scalar(code: &str, pin: &str) -> Scalar {
-    let digest: [u8; SCALAR_BYTES] = Sha256::digest(format!("qrkb/spake2/v1:{code}:{pin}").as_bytes()).into();
-    let scalar = reduce(&digest);
+    let scalar = reduce(&sha256(format!("qrkb/spake2/v1:{code}:{pin}").as_bytes()));
     if scalar == Scalar::ZERO { Scalar::ONE } else { scalar }
 }
 
@@ -129,15 +126,11 @@ impl Spake2 {
         length_prefixed(&mut transcript, phone_share);
         length_prefixed(&mut transcript, &shared);
         length_prefixed(&mut transcript, &self.password.to_bytes());
-        let hash = Sha256::digest(&transcript);
-        let secret = hkdf(&[], &hash, "qrkb/ke");
-        let confirmation = hkdf(&[], &hash, "qrkb/kc");
-        let confirm = |label: &[u8]| -> Option<[u8; CONFIRM_BYTES]> {
-            let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(&confirmation).ok()?;
-            mac.update(label);
-            Some(mac.finalize().into_bytes().into())
-        };
-        let (device, phone) = (confirm(b"CA")?, confirm(b"CB")?);
+        let hash = sha256(&transcript);
+        let secret = hkdf(&[], &hash, "qrkb/ke")?;
+        let confirmation = hkdf(&[], &hash, "qrkb/kc")?;
+        let confirm = |label: &[u8]| -> [u8; CONFIRM_BYTES] { hmac_sha256(&confirmation, label) };
+        let (device, phone) = (confirm(b"CA"), confirm(b"CB"));
         let (confirm_out, confirm_expected) = if self.role == Role::Device { (device, phone) } else { (phone, device) };
         Some(Spake2Result { secret, confirm_out, confirm_expected })
     }

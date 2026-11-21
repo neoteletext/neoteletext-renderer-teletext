@@ -134,7 +134,7 @@ impl Pairing {
         let (first, second) = salt.split_at_mut(SALT_BYTES);
         first.copy_from_slice(&device);
         second.copy_from_slice(&phone);
-        let (sealer, opener) = directional_keys(secret, self.role, &salt);
+        let (sealer, opener) = directional_keys(secret, self.role, &salt)?;
         Some(Outcome::Paired(Box::new((sealer, opener))))
     }
 }

@@ -11,8 +11,7 @@
 //!   join code and the configuration hash, and HKDF derives the secret and
 //!   the confirmation key.
 
-use hkdf::Hkdf;
-use sha2::Sha256;
+use ring::rand::SecureRandom;
 use subtle::ConstantTimeEq;
 
 use crate::Error;
@@ -41,24 +40,67 @@ pub enum Role {
     Phone,
 }
 
-pub(super) fn hkdf(salt: &[u8], secret: &[u8], info: &str) -> [u8; SECRET_BYTES] {
+/// SHA-256's digest (FIPS 180-4 section 6.2).
+pub const SHA256_BYTES: usize = 32;
+
+// Each derived key and each confirmation is one SHA-256 digest long, so
+// ring's own output lengths are the ones this module names.
+const _: () = assert!(SECRET_BYTES == SHA256_BYTES && CONFIRM_BYTES == SHA256_BYTES);
+
+/// SHA-256 of `bytes` (`WebCrypto`'s `digest("SHA-256", …)`).
+#[must_use]
+pub fn sha256(bytes: &[u8]) -> [u8; SHA256_BYTES] {
+    let mut out = [0_u8; SHA256_BYTES];
+    // `ring::digest::SHA256` gives `SHA256_BYTES` bytes, so every byte of
+    // `out` is written.
+    for (target, source) in out.iter_mut().zip(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref()) {
+        *target = *source;
+    }
+    out
+}
+
+/// HKDF-SHA-256 (RFC 5869) to one 32-byte key: extract with `salt`, expand
+/// with `info`, as `WebCrypto`'s `deriveBits` with `HKDF` does. `None` only
+/// if ring refuses the length, which it does not for one digest's worth
+/// (RFC 5869 section 2.3 allows 255 digests).
+pub(super) fn hkdf(salt: &[u8], secret: &[u8], info: &str) -> Option<[u8; SECRET_BYTES]> {
     let mut out = [0_u8; SECRET_BYTES];
-    // 32 bytes is far below HKDF-SHA-256's limit of 255 blocks.
-    let _ = Hkdf::<Sha256>::new(Some(salt), secret).expand(info.as_bytes(), &mut out);
+    // `HKDF_SHA256` as the key type asks for the digest's length, which the
+    // assertion above shows is `SECRET_BYTES`.
+    ring::hkdf::Salt::new(ring::hkdf::HKDF_SHA256, salt)
+        .extract(secret)
+        .expand(&[info.as_bytes()], ring::hkdf::HKDF_SHA256)
+        .and_then(|key| key.fill(&mut out))
+        .ok()?;
+    Some(out)
+}
+
+/// HMAC-SHA-256 (RFC 2104) of `message` under `key`.
+pub(super) fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; CONFIRM_BYTES] {
+    let mut out = [0_u8; CONFIRM_BYTES];
+    let tag = ring::hmac::sign(&ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key), message);
+    for (target, source) in out.iter_mut().zip(tag.as_ref()) {
+        *target = *source;
+    }
     out
 }
 
 /// The two keys of a connection: `salt` is the device's salt then the
-/// phone's (`deriveDirectionalKeys`).
+/// phone's (`deriveDirectionalKeys`). `None` only if ring refuses a key,
+/// which it does not for these lengths.
 #[must_use]
-pub fn directional_keys(secret: &[u8; SECRET_BYTES], role: Role, salt: &[u8; 2 * SALT_BYTES]) -> (Sealer, Opener) {
-    let phone_to_device = hkdf(salt, secret, "qrkb/p2d/v2");
-    let device_to_phone = hkdf(salt, secret, "qrkb/d2p/v2");
+pub fn directional_keys(
+    secret: &[u8; SECRET_BYTES],
+    role: Role,
+    salt: &[u8; 2 * SALT_BYTES],
+) -> Option<(Sealer, Opener)> {
+    let phone_to_device = hkdf(salt, secret, "qrkb/p2d/v2")?;
+    let device_to_phone = hkdf(salt, secret, "qrkb/d2p/v2")?;
     let (send, receive) = match role {
         Role::Device => (device_to_phone, phone_to_device),
         Role::Phone => (phone_to_device, device_to_phone),
     };
-    (Sealer::new(&send), Opener::new(&receive))
+    Some((Sealer::new(&send)?, Opener::new(&receive)?))
 }
 
 /// Whether two byte strings are equal, in time that does not depend on
@@ -74,12 +116,14 @@ pub fn constant_time_equal(left: &[u8], right: &[u8]) -> bool {
     bool::from(left.ct_eq(right))
 }
 
-/// Random bytes from the operating system.
+/// Random bytes from the operating system, through ring's `SystemRandom`,
+/// which asks the operating system's own generator for every call and
+/// keeps no state of its own.
 ///
 /// # Errors
 /// When the operating system has none to give.
 pub fn random(bytes: &mut [u8]) -> Result<(), Error> {
-    getrandom::getrandom(bytes).map_err(|error| Error::Network(format!("no random numbers: {error}")))
+    ring::rand::SystemRandom::new().fill(bytes).map_err(|error| Error::Network(format!("no random numbers: {error}")))
 }
 
 #[cfg(test)]
