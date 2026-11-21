@@ -26,6 +26,8 @@ mod similar;
 mod tests;
 
 pub(crate) use parse::{Matches, Outcome, parse};
+#[cfg(test)]
+pub(crate) use similar::{LONGEST_NAME_COMPARED, NEVER_SIMILAR_RATIO};
 
 /// One command: the program itself, or one of its commands.
 #[derive(Debug)]

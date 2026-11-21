@@ -124,3 +124,31 @@ fn every_command_reads_only_arguments_it_has() {
         assert!(matches.unknown().is_empty(), "{path:?} reads {:?}, which it does not have", matches.unknown());
     }
 }
+
+/// Every name a tip may suggest, the commands', the options' and the
+/// choices', is short enough that a name longer than the similarity's
+/// limit could never be like it, so the limit loses no tip (TODO-7184
+/// finding I1).
+#[test]
+fn every_name_is_short_enough_for_the_similarity_limit() {
+    fn names(spec: &'static Spec, out: &mut Vec<&'static str>) {
+        out.push(spec.name);
+        for arg in spec.arguments() {
+            out.extend(arg.long);
+            if let Value::Choices(choices) = arg.value {
+                out.extend(choices.iter().map(|choice| choice.name));
+            }
+        }
+        for sub in spec.subcommands {
+            names(sub, out);
+        }
+    }
+    let mut all = Vec::new();
+    names(&NEOTTX, &mut all);
+    assert!(all.len() > 100, "{} names", all.len());
+    let longest = all.iter().copied().max_by_key(|name| name.chars().count()).unwrap();
+    assert!(
+        longest.chars().count() * command_line::NEVER_SIMILAR_RATIO <= command_line::LONGEST_NAME_COMPARED,
+        "'{longest}' is too long for the limit"
+    );
+}

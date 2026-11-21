@@ -11,10 +11,35 @@
 /// command line's tips have always used.
 const THRESHOLD: f64 = 0.7;
 
+/// The longest typed name, in characters, compared with the names a
+/// command has. Jaro's similarity costs about half the typed name's length
+/// times each candidate's, and a command line can hold an argument of
+/// megabytes (TODO-7184 finding I1), so a longer name gets no tip. No tip
+/// is lost: matches are at most the shorter name's length, so the
+/// similarity is at most (candidate ÷ typed + 1 + 1) ÷ 3, which is not
+/// above [`THRESHOLD`] once the typed name is `NEVER_SIMILAR_RATIO` times
+/// the candidate's length, and every name neottx has is at most that
+/// fraction of this limit (checked by a test of the command line's
+/// description).
+pub(crate) const LONGEST_NAME_COMPARED: usize = 256;
+
+/// How many times a candidate's length a typed name must be for the
+/// candidate never to be suggested: at this ratio the similarity is at most
+/// (1 ÷ 11 + 2) ÷ 3, under [`THRESHOLD`] (asserted by a test). Ten is the
+/// exact bound; eleven keeps clear of rounding.
+#[cfg(test)]
+pub(crate) const NEVER_SIMILAR_RATIO: usize = 11;
+
 /// Jaro's similarity of `left` and `right`, from 0 (nothing in common) to
 /// 1 (equal).
+#[cfg(test)]
 fn jaro(left: &str, right: &str) -> f64 {
     let left: Vec<char> = left.chars().collect();
+    jaro_of(&left, right)
+}
+
+/// Jaro's similarity of the characters `left` and of `right`.
+fn jaro_of(left: &[char], right: &str) -> f64 {
     let right: Vec<char> = right.chars().collect();
     if left.is_empty() && right.is_empty() {
         return 1.0;
@@ -55,13 +80,18 @@ fn count(value: usize) -> f64 {
 }
 
 /// The candidate most similar to `typed`, if one is similar enough; of
-/// equals, the last.
+/// equals, the last. A name longer than [`LONGEST_NAME_COMPARED`] is like
+/// none.
 pub(super) fn most_similar<'candidate>(
     typed: &str,
     candidates: impl Iterator<Item = &'candidate str>,
 ) -> Option<&'candidate str> {
+    let typed: Vec<char> = typed.chars().take(LONGEST_NAME_COMPARED.saturating_add(1)).collect();
+    if typed.len() > LONGEST_NAME_COMPARED {
+        return None;
+    }
     candidates
-        .map(|candidate| (jaro(typed, candidate), candidate))
+        .map(|candidate| (jaro_of(&typed, candidate), candidate))
         .filter(|(similarity, _)| *similarity > THRESHOLD)
         .max_by(|(a, _), (b, _)| a.total_cmp(b))
         .map(|(_, candidate)| candidate)
@@ -90,5 +120,25 @@ mod tests {
         assert_eq!(most_similar("2", ["1", "1.5", "2.5", "3.5"].into_iter()), Some("2.5"));
         assert_eq!(most_similar("lst", ["list", "show", "view"].into_iter()), Some("list"));
         assert_eq!(most_similar("bogus", ["format", "level"].into_iter()), None);
+    }
+
+    /// A typed name the ratio times a candidate's length is never similar
+    /// enough to it, so the limit loses no tip.
+    #[test]
+    fn the_ratio_rules_out_a_tip() {
+        assert!((1.0 / count(NEVER_SIMILAR_RATIO) + 2.0) / 3.0 < THRESHOLD);
+        let candidate = "abc";
+        let typed = candidate.repeat(NEVER_SIMILAR_RATIO);
+        assert_eq!(most_similar(&typed, [candidate].into_iter()), None);
+    }
+
+    /// A name longer than the limit gets no tip, however like a candidate
+    /// it starts; one at the limit is still compared.
+    #[test]
+    fn a_very_long_name_is_not_compared() {
+        let at_limit = "a".repeat(LONGEST_NAME_COMPARED);
+        assert_eq!(most_similar(&at_limit, [at_limit.as_str()].into_iter()), Some(at_limit.as_str()));
+        let longer = "a".repeat(LONGEST_NAME_COMPARED + 1);
+        assert_eq!(most_similar(&longer, [longer.as_str()].into_iter()), None);
     }
 }
