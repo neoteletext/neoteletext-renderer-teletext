@@ -18,7 +18,7 @@ pub const TAG_PAKE_SHARE: u8 = 0xE0;
 pub const TAG_PAKE_CONFIRM: u8 = 0xE2;
 
 /// How the two ends share a secret.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone)]
 pub enum Secret {
     /// No-PIN mode: the random key the QR carries.
     Key([u8; SECRET_BYTES]),

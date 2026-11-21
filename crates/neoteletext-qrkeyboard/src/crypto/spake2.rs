@@ -79,7 +79,7 @@ pub struct Spake2 {
 }
 
 /// What a finished run gives.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone)]
 pub struct Spake2Result {
     /// The pairing secret.
     pub secret: [u8; SECRET_BYTES],
