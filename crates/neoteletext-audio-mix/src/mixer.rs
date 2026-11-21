@@ -19,7 +19,7 @@ pub use cues::{HeardCue, MAX_PENDING_CUE_MARKS};
 
 pub use meter::{PEAK_FULL_SCALE, PEAK_PER_LEVEL, meter_level};
 pub use pulled::{LOCAL_BLOCK_SAMPLES, PULLED_LOOKAHEAD_SAMPLES, PULLED_RATE_HZ, Pull};
-pub use taps::{TAP_SAMPLES, Taps};
+pub use taps::{TAKE_MASK_ALL, TAP_SAMPLES, Taps};
 
 /// Voices, one for each channel of the audio profile.
 pub const VOICES: usize = 4;
@@ -87,6 +87,9 @@ struct Playing {
     fade_ms: u16,
     /// Stopping: it ends when its gain reaches zero.
     stopping: bool,
+    /// A pulled sound's take mask (DEC-7022 item 1): the lower voices whose
+    /// direct path it replaces, a bit each, as its source last gave it.
+    take: u8,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -305,9 +308,11 @@ impl Mixer {
         // Kept once every voice has its sample, so that every ring stands at
         // the same output sample whichever voice is pulled (DEC-7022 item 1).
         self.taps.write(&values);
+        let direct = self.direct_levels();
         let mut sum: i32 = 0;
-        for value in values {
-            sum = sum.saturating_add(value);
+        for (value, level) in values.into_iter().zip(direct) {
+            // A voice no other takes is summed as it is, bit for bit.
+            sum = sum.saturating_add(if level == UNITY { value } else { scale(value, level) });
         }
         let master = self.master.advance();
         scale(sum, master)
@@ -393,6 +398,39 @@ impl Mixer {
         total
     }
 
+    /// The level of each voice's direct path in the sum (DEC-7022 item 1):
+    /// [`UNITY`] for a voice no pulled voice takes, and otherwise what the
+    /// strongest taker's gain leaves of it. A taker's gain ramps from zero
+    /// when it starts and to zero when it stops, so the one ramp fades the
+    /// taker in and the taken voice's direct path out together, and back;
+    /// a taker held below full gain leaves the rest of the direct path.
+    /// It reads each gain after [`Mixer::voice_sample`] advanced it: the
+    /// level the taker's own sample was mixed at.
+    fn direct_levels(&self) -> [i32; VOICES] {
+        let mut direct = [UNITY; VOICES];
+        for voice in &self.voices {
+            for playing in [voice.playing, voice.outgoing].into_iter().flatten() {
+                // The usual case, and every local sound's: nothing taken.
+                if playing.take == 0 {
+                    continue;
+                }
+                // The mask was its source's while the sound was pulled; a
+                // sound defined again under its key as a stored one has no
+                // source and takes nothing.
+                if !self.sounds.iter().any(|sound| sound.key() == playing.key && sound.is_pulled()) {
+                    continue;
+                }
+                let left = UNITY.saturating_sub(playing.gain.level()).clamp(0, UNITY);
+                for (taken, level) in direct.iter_mut().enumerate() {
+                    if taps::takes(playing.take, taken) {
+                        *level = (*level).min(left);
+                    }
+                }
+            }
+        }
+        direct
+    }
+
     /// Sets each voice's duck ramp toward the lowest level any other
     /// sounding voice asks for.
     fn update_ducks(&mut self) {
@@ -465,6 +503,7 @@ fn begin(start: &Start, source: Source, output_rate: u32) -> Playing {
         duck_percent: start.duck_percent,
         fade_ms: start.fade_ms,
         stopping: false,
+        take: 0,
     };
     set_step(&mut playing, nominal);
     playing

@@ -5,8 +5,9 @@
 //! hand one voice's samples to another.
 //!
 //! The mixer keeps, for each voice, a ring of the voice's sample after its
-//! gain and ducking and before the master volume and the mute, held to 16
-//! bits, for the last [`TAP_SAMPLES`] output samples. [`Pull::pull`] is given the rings as a [`Taps`] beside
+//! gain and ducking and before the take ([`Pull::take_mask`]), the master
+//! volume and the mute, held to 16 bits, for the last [`TAP_SAMPLES`]
+//! output samples. [`Pull::pull`] is given the rings as a [`Taps`] beside
 //! the block to fill. The rings hold what was mixed before the output
 //! sample the block is pulled for, so a pulled voice hears its inputs one
 //! pulled block late: at most [`LOCAL_BLOCK_SAMPLES`] samples.
@@ -22,6 +23,7 @@
 //! tap sample and a pulled sample last the same time (DEC-7022 item 5).
 //!
 //! [`Pull::pull`]: super::Pull::pull
+//! [`Pull::take_mask`]: super::Pull::take_mask
 
 use super::{LOCAL_BLOCK_SAMPLES, VOICES};
 
@@ -30,11 +32,28 @@ use super::{LOCAL_BLOCK_SAMPLES, VOICES};
 /// input sample for every sample it fills (DEC-7022 item 1: "for the last
 /// 128 frames").
 pub const TAP_SAMPLES: usize = LOCAL_BLOCK_SAMPLES;
+/// Every voice's bit of a take mask: bit `n` is voice `n`.
+pub const TAKE_MASK_ALL: u8 = (1 << VOICES) - 1;
+// A take mask holds a bit for each voice.
+const _: () = assert!(VOICES <= u8::BITS as usize);
+
 /// Each voice's ring of tap samples, all written at the same place.
 pub(super) type Rings = [[i16; TAP_SAMPLES]; VOICES];
 
 /// Rings that hold silence, for [`Taps::silent`].
 static SILENT_RINGS: Rings = [[0; TAP_SAMPLES]; VOICES];
+
+/// The bits of a take mask a pulled voice on voice `reader` may set, and
+/// the voices it may read: those numbered below its own.
+pub(super) fn below(reader: usize) -> u8 {
+    let bits = u32::try_from(reader.min(VOICES)).unwrap_or(0);
+    1_u8.checked_shl(bits).map_or(TAKE_MASK_ALL, |bit| bit.saturating_sub(1)) & TAKE_MASK_ALL
+}
+
+/// Whether take mask `mask` names voice `voice`.
+pub(super) fn takes(mask: u8, voice: usize) -> bool {
+    u32::try_from(voice).ok().and_then(|voice| mask.checked_shr(voice)).is_some_and(|bits| bits & 1 == 1)
+}
 
 /// The mixer's rings and where the next sample of each is written.
 #[derive(Clone, Copy, Debug)]
