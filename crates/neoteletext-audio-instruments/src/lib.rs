@@ -24,6 +24,7 @@
 //! Behind the feature `synth53`, also not on by default, is synth53 (module `synth53`).
 //! Behind the feature `synth8`, not on by default either, is synth8 (module `synth8`).
 //! Behind the feature `synth80`, not on by default either, is synth80 (module `synth80`).
+//! Behind the feature `synth303`, not on by default either, is synth303 (module `synth303`).
 //!
 //! Behind the feature `interface`, also not on by default, is what the
 //! server needs of every family without its synthesis (`server.md`,
@@ -97,6 +98,8 @@ pub mod midi;
 pub mod output;
 #[cfg(feature = "interface")]
 pub mod synth106;
+#[cfg(feature = "synth303")]
+pub mod synth303;
 #[cfg(feature = "synth53")]
 pub mod synth53;
 /// synth53, synth52 and synth51's programming interface alone, without
