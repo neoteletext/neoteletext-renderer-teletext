@@ -182,7 +182,7 @@ fn a_rule_event_counts_one_and_what_is_no_input_counts_nothing() {
     }
 }
 
-// RULE-46, RULE-49 (REQ-6528): under protocol version 10 a receiver never
+// RULE-46, RULE-49 (REQ-6528): since protocol version 10 a receiver never
 // writes a viewer's input at the top level of the stream.
 #[test]
 fn a_viewers_input_is_never_sent_bare() {
@@ -278,7 +278,7 @@ fn key(action: Action, key: KeyCode) -> Item<'static> {
     Item::Event(Event::Key(Key { on: ON, lost: false, action, key, mods: 0, text: Some("a"), base: Some('q') }))
 }
 
-/// Sends `item` as a receiver under protocol version 10 does: a viewer's
+/// Sends `item` as a receiver since protocol version 10 does: a viewer's
 /// input as the session's capabilities carry it, inside a rule's
 /// `RULE_EVENT` (RULE-46), and anything else as it is. Gives the bytes of
 /// the input carried, or of the message for anything else, and `None`
@@ -636,4 +636,43 @@ fn a_session_that_keeps_nothing_never_offers_resume() {
     assert_eq!(opening(&mut session, 0, None), [Event::Hello { version: VERSION, caps: SELECT_CAP, agent: None }]);
     let resume = Some(Resumption { token: TOKEN, taken: None });
     assert_eq!(session.welcome(VERSION, SELECT_CAP | RESUME_CAP, resume), Err(WelcomeError::Caps));
+}
+
+// REQ-6927 items 1 and 2, DEC-6953 items 1 to 3: the protocol is version 11;
+// a session told its connection is version 10 says 10 in HELLO, does not
+// offer bit 26 and takes a WELCOME of version 10, which never agrees it;
+// on a connection of version 11 it offers bit 26 and takes it agreed.
+#[test]
+fn a_session_speaks_its_connections_version_and_offers_bit_26_only_under_11() {
+    use crate::caps::{MAGAZINE_SOUND_CAP, SELECT_CAP};
+    assert_eq!((VERSION, crate::OLDEST_VERSION), (11, 10));
+    let offered = SELECT_CAP | MAGAZINE_SOUND_CAP;
+
+    let mut session = Session::new(offered);
+    assert_eq!(session.version(), 11);
+    assert_eq!(opening(&mut session, 0, None), [Event::Hello { version: 11, caps: offered, agent: None }]);
+    assert_eq!(session.welcome(10, SELECT_CAP, None), Err(WelcomeError::Version(10)), "not the connection's");
+    assert_eq!(session.state(), State::Refused);
+    let mut session = Session::new(offered);
+    opening(&mut session, 0, None);
+    assert_eq!(session.welcome(11, offered, None), Ok(Welcomed::New));
+    assert_eq!(session.caps() & MAGAZINE_SOUND_CAP, MAGAZINE_SOUND_CAP);
+
+    // A channel of version 10.
+    let mut session = Session::new(offered);
+    assert!(session.set_version(10));
+    assert_eq!(opening(&mut session, 0, None), [Event::Hello { version: 10, caps: SELECT_CAP, agent: None }]);
+    assert_eq!(session.welcome(10, SELECT_CAP, None), Ok(Welcomed::New));
+    assert_eq!(session.caps() & MAGAZINE_SOUND_CAP, 0);
+    // The version outlives the connection, until the next is told.
+    session.close();
+    assert_eq!(opening(&mut session, 0, None), [Event::Hello { version: 10, caps: SELECT_CAP, agent: None }]);
+    // A channel of version 10 that agreed bit 26 all the same is refused.
+    assert_eq!(session.welcome(10, offered, None), Err(WelcomeError::Caps));
+
+    // A version not spoken changes nothing.
+    let mut session = Session::new(offered);
+    assert!(!session.set_version(9));
+    assert!(!session.set_version(12));
+    assert_eq!(session.version(), 11);
 }

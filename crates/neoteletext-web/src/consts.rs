@@ -317,7 +317,41 @@ pub const INVALID_PACKET_REPORT_SECONDS: u64 = 20;
 /// DEC-1759 lesson 14): `neottx.` and the input protocol's
 /// version, `neoteletext_input::VERSION`. The wire vectors' test asserts
 /// that the two agree, and the server imports this one.
-pub const PUSH_SUBPROTOCOL: &str = "neottx.10";
+pub const PUSH_SUBPROTOCOL: &str = "neottx.11";
+/// The subprotocol of the oldest version still spoken,
+/// `neoteletext_input::OLDEST_VERSION` (REQ-6927 item 2, DEC-6953 item 1).
+pub const PUSH_SUBPROTOCOL_OLDEST: &str = "neottx.10";
+/// What a receiver offers in `Sec-WebSocket-Protocol` (DEC-6953 item 1):
+/// every subprotocol it speaks, the newest first. A channel answers with
+/// the newest of them it speaks, and the name it answers with is the
+/// connection's version ([`push_version`]).
+pub const PUSH_SUBPROTOCOLS: &str = "neottx.11, neottx.10";
+// A response's subprotocol is kept in room for one name.
+const _: () = assert!(PUSH_SUBPROTOCOL_OLDEST.len() == PUSH_SUBPROTOCOL.len());
+
+/// The protocol version a push subprotocol's name says (DEC-6953 item 1):
+/// `neoteletext_input::VERSION` for [`PUSH_SUBPROTOCOL`],
+/// `neoteletext_input::OLDEST_VERSION` for [`PUSH_SUBPROTOCOL_OLDEST`], and
+/// `None` for any other name, which is another server's or a version not
+/// spoken.
+#[must_use]
+pub fn push_version(name: &[u8]) -> Option<u32> {
+    if name == PUSH_SUBPROTOCOL.as_bytes() {
+        Some(neoteletext_input::VERSION)
+    } else if name == PUSH_SUBPROTOCOL_OLDEST.as_bytes() {
+        Some(neoteletext_input::OLDEST_VERSION)
+    } else {
+        None
+    }
+}
+
+/// The subprotocol a channel answers a request with, whose
+/// `Sec-WebSocket-Protocol` value is `offered` (DEC-6953 item 1): the
+/// newest it speaks of those offered, or `None` when none is.
+#[must_use]
+pub fn push_subprotocol_for(offered: &[u8]) -> Option<&'static str> {
+    [PUSH_SUBPROTOCOL, PUSH_SUBPROTOCOL_OLDEST].into_iter().find(|name| crate::ws::offers_subprotocol(offered, name))
+}
 /// The first of the close codes that say stop (DOC-1919,
 /// DEC-1759 lesson 10): the fault will be there on the next attempt, so a
 /// receiver does not try again. A code of this range nobody has defined yet
@@ -506,6 +540,42 @@ pub const MAX_FRAME_TICKS: u32 = 120;
 pub const MAX_OPEN_FRAMES: usize = 4;
 /// The most bytes of a page's sprite sheet of one kind (ANIM-17).
 pub const MAX_SHEET_BYTES: usize = 65_536;
+
+// ---------------------------------------------------------------------------
+// Painting as a show (DEC-7031 item 1; REQ-7024, REQ-7025)
+// ---------------------------------------------------------------------------
+
+/// The slowest line speed a PAINT record states, in bits a second
+/// (DEC-7031 item 1): the 300 bits a second of the earliest videotex
+/// modems.
+pub const MIN_LINE_SPEED: u32 = 300;
+/// The fastest line speed a PAINT record states, in bits a second
+/// (DEC-7031 item 1): the fastest of the standard serial speeds.
+pub const MAX_LINE_SPEED: u32 = 115_200;
+/// The bits one byte takes on an asynchronous serial line (REQ-7024): the
+/// start bit, eight data bits and the stop bit.
+pub const LINE_BITS_PER_BYTE: u32 = 10;
+/// The ticks of the presentation clock in which a line of a given speed
+/// delivers as many bytes as its speed is bits a second (DEC-7031 item 1):
+/// a receiver paces a stream at `speed` bytes each `LINE_PACE_TICKS` ticks.
+pub const LINE_PACE_TICKS: u32 = LINE_BITS_PER_BYTE * PRESENTATION_TICKS_PER_SECOND;
+/// The greatest default paint rate a PAINT record states (DEC-7031 item
+/// 1): the greatest rate of a ReGIS numbered drawing's own `T` (DEC-6382
+/// item 1), in the same unit.
+pub const MAX_DEFAULT_PAINT_RATE: u16 = 32_767;
+
+/// The bytes a line of `speed` bits a second has delivered when it has run
+/// for `run_ticks` ticks of the presentation clock (REQ-7024), rounded
+/// down: what a receiver has fed its renderer of a paced stream by then.
+/// It stops at the greatest value rather than wrap.
+#[must_use]
+pub const fn line_bytes(run_ticks: u64, speed: u32) -> u64 {
+    // The pace's ticks are a product of two constants that are not 0.
+    match run_ticks.saturating_mul(speed as u64).checked_div(LINE_PACE_TICKS as u64) {
+        Some(bytes) => bytes,
+        None => 0,
+    }
+}
 
 // ---------------------------------------------------------------------------
 // The user agent's defaults (REQ-WEB-004, REQ-SEC-011, REQ-SEC-020)
