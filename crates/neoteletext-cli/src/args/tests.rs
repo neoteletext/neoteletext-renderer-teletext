@@ -152,3 +152,53 @@ fn every_name_is_short_enough_for_the_similarity_limit() {
         "'{longest}' is too long for the limit"
     );
 }
+
+/// Each choice's name is read as the value written beside it, so that the
+/// two arrays of each kind of choice, `CHOICES` and `ALL`, tied only by
+/// their order, agree (TODO-7184 finding I2). The pairs are written out
+/// here a second time; a reordering of either array fails.
+#[test]
+fn every_choice_name_reads_as_its_value() {
+    fn pairs<T: std::fmt::Debug>(choices: &[Choice], all: &[T]) -> Vec<String> {
+        assert_eq!(choices.len(), all.len());
+        choices.iter().zip(all).map(|(choice, value)| format!("{} {value:?}", choice.name)).collect()
+    }
+    assert_eq!(
+        pairs(&FormatChoice::CHOICES, &FormatChoice::ALL),
+        [
+            "t42 T42",
+            "t42-reversed T42Reversed",
+            "t42-framed T42Framed",
+            "t42-run-in T42RunIn",
+            "ts Ts",
+            "m2ts M2ts",
+            "ts204 Ts204",
+            "pes Pes",
+            "sliced Sliced",
+            "sliced-be SlicedBe",
+            "tti Tti",
+            "ep1 Ep1",
+            "edittf Edittf",
+            "dump Dump",
+        ]
+    );
+    assert_eq!(
+        pairs(&ParityChoice::CHOICES, &ParityChoice::ALL),
+        ["keep-good KeepGood", "space Space", "marker Marker"]
+    );
+    assert_eq!(
+        pairs(&LevelChoice::CHOICES, &LevelChoice::ALL),
+        ["1 Level1", "1.5 Level15", "2.5 Level25", "3.5 Level35"]
+    );
+    assert_eq!(
+        pairs(&GraphicsChoice::CHOICES, &GraphicsChoice::ALL),
+        ["auto Auto", "kitty Kitty", "sixel Sixel", "iterm2 Iterm2", "text Text"]
+    );
+    assert_eq!(pairs(&PictureChoice::CHOICES, &PictureChoice::ALL), ["regis Regis", "naplps Naplps"]);
+    assert_eq!(pairs(&ImageFormat::CHOICES, &ImageFormat::ALL), ["png Png", "ppm Ppm"]);
+    assert_eq!(
+        pairs(&ConvertTarget::CHOICES, &ConvertTarget::ALL),
+        ["t42 T42", "tti Tti", "edittf Edittf", "channel Channel"]
+    );
+    assert_eq!(pairs(&Picture::CHOICES, &Picture::ALL), ["teletext Teletext", "regis Regis", "naplps Naplps"]);
+}
