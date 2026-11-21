@@ -16,7 +16,7 @@
 use crate::analog::diode::{SLOPE_BITS, UNIT};
 use crate::analog::envelope::ENVELOPE_ONE;
 use crate::analog::filter::ONE_Q28;
-use crate::analog::fixed::mul_high_unsigned;
+use crate::analog::fixed::{mul_high_unsigned, scale};
 pub use crate::analog::octave::{CENTS, OCTAVE, OCTAVE_BITS, SEMITONES, cents, keys, octaves};
 use crate::analog::octave::{ONE_Q30, square_root};
 use crate::analog::{Oversampling, frequency};
@@ -28,8 +28,27 @@ use crate::midi::DATA_MAX;
 /// are small enough for its equations to settle in the passes they are
 /// given, however far the envelope and the accent open it.
 ///
+/// It is also what carries the filter's own oscillation above the CUT OFF
+/// FREQ knob's range ([`LOOP_LIFT_FITTED`]), which reaches 39 kHz at
+/// [`CURRENT_CEILING`]: that is below half the voice's rate, 96 kHz, so
+/// the ladder makes it where the circuit does, and the decimators that
+/// bring the voice to the output rate take off what of it lies above the
+/// output's band, as they do the oscillator's harmonics. Nothing is done
+/// to it before them.
+///
 /// Source: own choice, as synthD's ladder, whose measurements were the
-/// reason for it there.
+/// reason for it there. For the oscillation: own choice, measured on this
+/// filter standing in oscillation at every 10 uA from 340 to 630 uA and
+/// brought to the output rate by the voice's two decimators: below 20 kHz
+/// nothing of it is left above the measurement's floor, 93 dB below the
+/// oscillation, until 570 uA, and from there its fifth harmonic, folded
+/// from the voice's rate, 80 to 86 dB below it. An oscillation between 24
+/// and 28 kHz (360 to 440 uA) leaves an image between 20 and 24 kHz, as
+/// any sound there does at the decimators' edge. The alternatives: a
+/// ceiling below the output's band, as a rate of 16 kHz was, stops the
+/// current at 343 uA where the circuit goes on to 630; eight times the
+/// output rate doubles the voice's cost for the 6 dB the fifth harmonic
+/// would then fall further.
 pub const OVERSAMPLING: Oversampling = Oversampling::FourTimes;
 /// The voice's rate in hertz.
 pub const RATE: u32 = OVERSAMPLING.rate();
@@ -386,13 +405,29 @@ pub const fn ladder_frequency(picoamperes: i64) -> u32 {
     }
 }
 
-/// The highest rate the ladder is opened to, in thousandths of a hertz:
-/// its resonance is then at 22.6 kHz, above what is heard.
+/// The most current the ladder carries, in picoamperes: the envelope and
+/// the accent together ask for more than the control's own transistor can
+/// pass, and it saturates.
 ///
-/// Source: own choice. The envelope and the accent together ask for more
-/// current than the control's own transistors can pass, and no document
-/// says where the circuit stops.
-pub const CUTOFF_CEILING: u32 = 16_000_000;
+/// Source: `validation/vcf_high_ceiling.txt`: with CUTOFF, ENV MOD, ACCENT
+/// and RESONANCE full the simulated filter's current is 616.6 uA at the
+/// highest control of 16 accented sixteenths at 120 crotchets a minute,
+/// 629.0 uA at 300, and 632.2 uA with the accent's capacitor at 12 V,
+/// beyond any accent: "the ladder current's ceiling is about 630 uA"
+/// (`validation/README.md`, "VCF above the CUTOFF knob's range"). The
+/// circuit comes to it by degrees (at 120 crotchets a minute it passes
+/// 616.6 uA where it is asked for 786); here the current is what is asked
+/// for until it reaches the ceiling, and the ceiling from there.
+pub const CURRENT_CEILING: i64 = 630_000_000;
+/// The highest rate the ladder is opened to, in thousandths of a hertz:
+/// that of [`CURRENT_CEILING`], 29.4 kHz, at which RESONANCE full rings at
+/// 38 kHz.
+pub const CUTOFF_CEILING: u32 = ladder_frequency(CURRENT_CEILING);
+/// The ladder block holds its lowest stage's integrator gain below one
+/// (`analog::diode`, "Bounds"): with this ratio of capacitors that is a
+/// rate of atan(18 / 33) / pi of the voice's, 0.1589. The ceiling must
+/// lie below it, or the block would stop the current short of it.
+const _: () = assert!(CUTOFF_CEILING as u64 * 10_000 < RATE as u64 * 1_000 * 1_589);
 
 /// The voltage of the filter's control node, where the envelope's and the
 /// accent's currents are summed and where the accent's capacitor rests,
@@ -452,21 +487,36 @@ pub const CUTOFF_SERIES: i64 = 100_000 + 117_800;
 /// through [`CUTOFF_SERIES`]. It divides.
 #[must_use]
 pub fn cutoff_current(rotation: i32) -> i64 {
-    let below = track(TRACK, audio_taper(rotation)).saturating_add(TRACK_FOOT);
+    wiper_current(audio_taper(rotation))
+}
+
+/// The ladder's current, in picoamperes, with a share of the CUTOFF track,
+/// 0 to [`TRAVEL`], below its wiper.
+const fn wiper_current(share: i32) -> i64 {
+    let below = track(TRACK, share).saturating_add(TRACK_FOOT);
     let whole = TRACK.saturating_add(TRACK_FOOT);
     let above = whole.saturating_sub(below);
     let wiper = over(
-        product(&[SUPPLY.into(), below.into()]).saturating_add(product(&[CONTROL_NODE.into(), above.into()])),
-        whole.into(),
+        product(&[SUPPLY as i128, below as i128]).saturating_add(product(&[CONTROL_NODE as i128, above as i128])),
+        whole as i128,
     );
     let source = parallel(above, below);
     // Microvolts over ohms are millions of picoamperes.
     let current = over(
-        product(&[wiper.saturating_sub(CUTOFF_NODE.into()), CUTOFF_SHARE.into()]),
-        source.saturating_add(CUTOFF_SERIES).into(),
+        product(&[wiper.saturating_sub(CUTOFF_NODE as i128), CUTOFF_SHARE as i128]),
+        source.saturating_add(CUTOFF_SERIES) as i128,
     );
-    i64::try_from(current).unwrap_or(0).max(0)
+    if current < 0 || current > i64::MAX as i128 { 0 } else { current as i64 }
 }
+
+/// The ladder's current with CUT OFF FREQ full, in picoamperes: 31.5 uA,
+/// the most the knob gives by itself. No rotation gives more, the taper's
+/// share never being above the whole track.
+pub const KNOB_FULL_CURRENT: i64 = wiper_current(TRAVEL);
+/// The step of the ladder's rate at [`KNOB_FULL_CURRENT`]: the top of the
+/// knob's range, above which only the envelope and the accent bring the
+/// cutoff.
+pub const KNOB_FULL_STEP: u32 = frequency(ladder_frequency(KNOB_FULL_CURRENT), RATE);
 
 /// The ladder's cutoff for a CUTOFF rotation, as the block's frequency
 /// step at the voice's rate. It divides.
@@ -607,7 +657,11 @@ pub const FEEDBACK_CORNERS: [u32; 3] = [4_271, 335, 16_367];
 /// divider is R98 / (R97 + R98), 0.18 (specification, section 5,
 /// "Resonance loop"); the ladder alone would oscillate at 17, and the
 /// loop's capacitors and the reader's load keep this one short of it at
-/// every cutoff (`validation/vcf_selfosc.csv`: "no").
+/// every place of the CUT OFF FREQ knob (`validation/vcf_selfosc.csv`:
+/// "no"). Their hold is a share of the ladder's current and falls as the
+/// current rises, so above the knob's range, where the envelope and the
+/// accent take the current, the loop does oscillate
+/// ([`LOOP_LIFT_FITTED`]).
 pub const RESONANCE_FULL: i64 = 17_451_000;
 /// What the RESONANCE wiper feeds, in ohms.
 ///
@@ -625,6 +679,158 @@ pub fn resonance(rotation: i32) -> i32 {
     let above = TRACK.saturating_sub(turned);
     let numerator = product(&[RESONANCE_FULL.into(), below.into(), 1 << SLOPE_BITS]);
     word(over(numerator, product(&[MILLION, above.saturating_add(below).into()]))).max(0)
+}
+
+/// How much more the gain around the loop is above the CUT OFF FREQ
+/// knob's range than [`resonance`] gives: at each ladder current, in
+/// billionths of an ampere, the excess in millionths. Between two currents
+/// it follows the straight line; from [`KNOB_FULL_CURRENT`], where it is
+/// nothing, it rises along one to the first; above the last it stays.
+///
+/// With it the filter at RESONANCE full does above the knob's range what
+/// the simulated circuit does: its ringing dies more and more slowly as
+/// the current rises from the knob's full place, 31.5 uA, stops dying at
+/// 79.8 uA (the simulation: 79.7 uA), ringing at 5.2 kHz, and above that
+/// grows into an oscillation that stands at a bounded height, from
+/// nothing at the threshold to 0.198 V peak to peak at the filter's
+/// output near 400 uA (the simulation: 0.197 V near 300 to 350 uA), at a
+/// frequency that rises with the current to 38 kHz at
+/// [`CURRENT_CEILING`] (the simulation: 39 kHz). What bounds it is the
+/// bending of the ladder's pairs, which no constant here sets.
+///
+/// Source: fitted to `validation/vcf_high_current.csv` (TM3 117.1 kohm,
+/// RESONANCE, CUTOFF and ENV MOD full; `validation/README.md`, "VCF above
+/// the CUTOFF knob's range"): at each of these currents, which are that
+/// file's, the gain at which this filter's small ringing dies or grows at
+/// the rate of the column `growth_rate_per_s`, found by halving on this
+/// filter in its own fixed point after a step of 25 mV at the waveform
+/// switch (5 mV, the file's own, from 220 uA up, where the ringing grows
+/// too fast for the larger to be followed). The file's 31.5 uA is not
+/// fitted: within the knob's range the gain stays the one fitted to the
+/// simulation's 25 responses there, with which the ringing at the knob's
+/// full place dies in 3.9 ms where this file has 5.04 ms; the rise from
+/// there to the first current is an own choice, no run lying between. No
+/// document says which part of the circuit the excess is (the simulation
+/// found the gain it needs to oscillate, not its cause); it is taken as
+/// the loop's, so RESONANCE scales it as it scales the rest, though only
+/// RESONANCE full was run.
+pub const LOOP_LIFT_FITTED: [(i64, i64); 19] = [
+    (39_998, 19_970),
+    (49_994, 20_100),
+    (57_745, 19_060),
+    (64_963, 17_630),
+    (70_003, 16_900),
+    (77_425, 16_940),
+    (80_068, 16_920),
+    (82_032, 16_746),
+    (85_784, 16_585),
+    (92_072, 16_373),
+    (99_923, 16_101),
+    (120_074, 15_251),
+    (159_880, 13_912),
+    (219_952, 12_444),
+    (299_942, 9_785),
+    (400_102, 7_335),
+    (484_118, 5_480),
+    (559_799, 3_044),
+    (628_490, 1_515),
+];
+
+/// Bits of a step of the ladder's rate below an entry of [`LOOP_LIFT`]:
+/// the entries are 2²³ of step apart, 375 Hz of rate and 8 uA of current,
+/// nearer than any two of the fitted currents whose excesses differ by
+/// more than two parts in ten thousand of the gain.
+///
+/// Source: own choice.
+const LIFT_STEP_BITS: u32 = 23;
+/// Entries of [`LOOP_LIFT`]: from [`KNOB_FULL_STEP`] to the first at or
+/// above [`CEILING_STEP`].
+const LIFT_ENTRIES: usize = (((CEILING_STEP - KNOB_FULL_STEP) >> LIFT_STEP_BITS) + 2) as usize;
+
+/// The excess of [`LOOP_LIFT_FITTED`] at a ladder current in picoamperes,
+/// in millionths.
+#[allow(
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "worked out by the compiler: a fault here stops the build, and no program"
+)]
+const fn fitted_lift(picoamperes: i64) -> i64 {
+    /// Picoamperes in a billionth of an ampere.
+    const NANO: i64 = 1_000;
+    let (mut from, mut index) = ((KNOB_FULL_CURRENT, 0), 0);
+    while index < LOOP_LIFT_FITTED.len() {
+        let to = (LOOP_LIFT_FITTED[index].0 * NANO, LOOP_LIFT_FITTED[index].1);
+        if picoamperes <= to.0 {
+            let along = if picoamperes > from.0 { picoamperes - from.0 } else { 0 };
+            return from.1 + ((to.1 - from.1) as i128 * along as i128 / (to.0 - from.0) as i128) as i64;
+        }
+        from = to;
+        index += 1;
+    }
+    from.1
+}
+/// The fitted currents rise from above the knob's own, so that each line
+/// has a length.
+#[allow(
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "worked out by the compiler: a fault here stops the build, and no program"
+)]
+const _: () = {
+    let (mut last, mut index) = (KNOB_FULL_CURRENT, 0);
+    while index < LOOP_LIFT_FITTED.len() {
+        let current = LOOP_LIFT_FITTED[index].0 * 1_000;
+        assert!(current > last);
+        last = current;
+        index += 1;
+    }
+};
+
+/// [`LOOP_LIFT_FITTED`] as a share in Q31 at each [`LIFT_STEP_BITS`] of
+/// step above [`KNOB_FULL_STEP`], the first entry nothing.
+#[allow(
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    reason = "worked out by the compiler: a fault here stops the build, and no program"
+)]
+const LOOP_LIFT: [i32; LIFT_ENTRIES] = {
+    let mut table = [0; LIFT_ENTRIES];
+    let mut entry = 0;
+    while entry < LIFT_ENTRIES {
+        // The current is as the rate, and the rate as the step.
+        let step = KNOB_FULL_STEP as i128 + ((entry as i128) << LIFT_STEP_BITS);
+        let current = (KNOB_FULL_CURRENT as i128 * step / KNOB_FULL_STEP as i128) as i64;
+        table[entry] = ((fitted_lift(current) as i128) << 31).div_euclid(MILLION) as i32;
+        entry += 1;
+    }
+    table
+};
+
+/// The excess of the gain around the loop at a cutoff, the step of the
+/// ladder's rate, as a share of the gain in Q31: nothing at and below
+/// [`KNOB_FULL_STEP`], and [`LOOP_LIFT_FITTED`] above it, along the
+/// straight line between the two nearest entries of its table. No
+/// division: it runs for each sample of output.
+#[inline]
+#[must_use]
+pub fn loop_lift(cutoff: u32) -> i32 {
+    let above = cutoff.saturating_sub(KNOB_FULL_STEP);
+    let index = (above >> LIFT_STEP_BITS) as usize;
+    let (Some(&before), Some(&after)) = (LOOP_LIFT.get(index), LOOP_LIFT.get(index.saturating_add(1))) else {
+        // Above the ceiling's entry the excess stays.
+        return LOOP_LIFT.last().copied().unwrap_or(0);
+    };
+    let part = (above & ((1 << LIFT_STEP_BITS) - 1)).cast_signed();
+    before.wrapping_add(scale(after.wrapping_sub(before), part << (31 - LIFT_STEP_BITS)))
+}
+
+/// The gain around the loop at a cutoff, for the gain [`resonance`] gives
+/// for the knob's place: that gain and its excess of [`loop_lift`], as a
+/// slope of the ladder block, Q26.
+#[inline]
+#[must_use]
+pub fn loop_gain(resonance: i32, cutoff: u32) -> i32 {
+    resonance.saturating_add(scale(resonance, loop_lift(cutoff)))
 }
 
 /// The resistors of the divider at the filter's input, in ohms.
@@ -1011,6 +1217,6 @@ pub fn sweep(table: &[i32; SWEEP], octaves: i32) -> i32 {
     let before = table.get(index).copied().unwrap_or(0);
     let after = table.get(index.saturating_add(1)).copied().unwrap_or(before);
     // The part in Q31, and the product doubled back.
-    let rise = crate::analog::fixed::scale(after.wrapping_sub(before), part << (31 - SWEEP_STEP_BITS));
+    let rise = scale(after.wrapping_sub(before), part << (31 - SWEEP_STEP_BITS));
     before.wrapping_add(rise)
 }

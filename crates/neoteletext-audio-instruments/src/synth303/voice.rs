@@ -49,9 +49,16 @@ pub const OUTPUT_GAIN: i32 = (ONE_Q28 as i64 * 2835 / 10000) as i32;
 /// which passes every place between two, and a control change that set it
 /// in no time would step a sounding note.
 const POT_SLEW_SHIFT: u32 = 10;
+/// The span of the ladder's rate the CUT OFF FREQ knob is taken to cross
+/// in those samples, in thousandths of a hertz.
+///
+/// Source: own choice: 16 kHz, eleven times the knob's own range, which it
+/// so crosses in 2 ms: the knob's law is an exponential, and most of its
+/// range in hertz is its last part.
+const CUTOFF_SLEW_SPAN: u32 = 16_000_000;
 /// The most a sample moves the cutoff's step, the envelope's depth and
 /// rest, the resonance and the volume.
-const CUTOFF_SLEW: i32 = (law::CEILING_STEP >> POT_SLEW_SHIFT).cast_signed();
+const CUTOFF_SLEW: i32 = (frequency(CUTOFF_SLEW_SPAN, RATE) >> POT_SLEW_SHIFT).cast_signed();
 /// See [`CUTOFF_SLEW`]: ENV MOD's depth is below four octaves, and its
 /// rest below two.
 const DEPTH_SLEW: i32 = (4 * law::OCTAVE) >> POT_SLEW_SHIFT;
@@ -138,7 +145,7 @@ impl Settings {
             accented_decay: law::decay(law::DECAY_TIMES.0),
             accent: law::accent(law::rotation(patch.accent), resonance),
             pots: Pots {
-                cutoff: law::cutoff_step(law::rotation(patch.cutoff)).min(law::CEILING_STEP).cast_signed(),
+                cutoff: law::cutoff_step(law::rotation(patch.cutoff)).min(law::KNOB_FULL_STEP).cast_signed(),
                 depth,
                 rest,
                 resonance: law::resonance(resonance),
@@ -389,6 +396,9 @@ pub struct Probe {
     /// The ladder's cutoff, the rate of its upper stages, as a frequency
     /// step at four times the output rate.
     pub cutoff: u32,
+    /// The gain around the resonance loop at that cutoff, as a slope of
+    /// the ladder block, Q26 ([`law::loop_gain`]).
+    pub resonance: i32,
     /// The amplifier's gain, in Q28 of the volume envelope's peak.
     pub gain: i32,
     /// The oscillator's pitch, in octaves from key 45 with 24 bits of
@@ -405,6 +415,9 @@ struct Control {
     height: i32,
     /// The amplifier's gain, in Q28.
     gain: i32,
+    /// The gain around the resonance loop at the cutoff as it stands, in
+    /// the ladder's Q26.
+    resonance: i32,
 }
 
 /// synth303.
@@ -528,8 +541,8 @@ impl Synth303 {
             envelope: MainEnvelope::new(),
             volume_envelope: VolumeEnvelope::new(),
             sweep: Sweep::new(),
-            control: Control { low: 0, height: 0, gain: 0 },
-            probe: Probe { envelope: 0, octaves: 0, sweep: 0, cutoff: 0, gain: 0, pitch: 0 },
+            control: Control { low: 0, height: 0, gain: 0, resonance: 0 },
+            probe: Probe { envelope: 0, octaves: 0, sweep: 0, cutoff: 0, resonance: 0, gain: 0, pitch: 0 },
             target: 0,
             pitch: 0,
             pitch_fraction: 0,
@@ -884,14 +897,18 @@ impl Synth303 {
         let octaves = pots.rest.saturating_add(apply(pots.depth, envelope)).saturating_add(swept);
         let cutoff = law::raise(pots.cutoff.cast_unsigned(), octaves).min(law::CEILING_STEP);
         self.ladder.set(cutoff);
+        // Above the knob's range the loop has more gain than the knob's
+        // law gives it, and there the filter oscillates as the circuit
+        // does.
+        let resonance = law::loop_gain(pots.resonance, cutoff);
 
         // The amplifier: its envelope's current and the accent's, which
         // no gate stops: an accented note dies away with the main
         // envelope after its key is up.
         let level = self.volume_envelope.tick();
         let gain = (level >> 2).saturating_add(self.sweep.loudness).clamp(0, GAIN_LIMIT);
-        self.control = Control { low, height: law::sweep(&law::SQUARE_DRIVE, pitch), gain };
-        self.probe = Probe { envelope, octaves, sweep: swept, cutoff, gain, pitch: tracked };
+        self.control = Control { low, height: law::sweep(&law::SQUARE_DRIVE, pitch), gain, resonance };
+        self.probe = Probe { envelope, octaves, sweep: swept, cutoff, resonance, gain, pitch: tracked };
         if self.volume_envelope.idle() && self.sweep.loudness < SILENT_GAIN {
             self.allocator.finished(0);
         }
@@ -926,7 +943,7 @@ impl Synth303 {
 
         // The filter: the ladder, the amplifier that reads it and bends,
         // and the resonance path back to the pair.
-        let (path, resonance) = (&self.path, self.pots.resonance);
+        let (path, resonance) = (&self.path, control.resonance);
         let slope = scale(resonance, self.passed);
         let top = self.ladder.tick(input, slope, |read| {
             let returned = path.iter().fold(saturate(read), |signal, capacitor| capacitor.peek_high_pass(signal));

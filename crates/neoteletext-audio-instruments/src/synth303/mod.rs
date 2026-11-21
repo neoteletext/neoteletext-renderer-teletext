@@ -21,9 +21,23 @@
 //!   others. The amplifier that reads it loads it and is coupled through
 //!   capacitors, so the filter passes little below 50 Hz; the resonance
 //!   path has three coupling capacitors more, which with the reader's
-//!   make a second, low resonance near 8 Hz. RESONANCE never brings it to
-//!   oscillation, and takes less hold the lower the cutoff. The filter
-//!   does not follow the keyboard.
+//!   make a second, low resonance near 8 Hz. RESONANCE takes less hold
+//!   the lower the cutoff, and at no place of CUT OFF FREQ does it bring
+//!   the filter to oscillation: the reader's load and the coupling
+//!   capacitors take from the loop a share that is the larger the smaller
+//!   the ladder's current, and the knob's full place gives 31.5 uA. The
+//!   envelope and the accent take the current higher, and there, with
+//!   RESONANCE full, the filter oscillates as the simulated circuit does
+//!   ([`law::LOOP_LIFT_FITTED`]): from 80 uA, two and a half times the
+//!   knob's full place, at 5.2 kHz, softly, to a bounded height that
+//!   comes to nearly four times the ringing a step of half a volt starts,
+//!   and higher in pitch as the current rises, to 38 kHz at the 630 uA at
+//!   which the control saturates ([`law::CURRENT_CEILING`]). Near the
+//!   threshold it takes hundreds of milliseconds to grow, longer than the
+//!   envelope stays there; well above it, one to nine. Above 300 uA it is
+//!   over 19 kHz, and what of it is above the output's band the
+//!   decimators take off ([`law::OVERSAMPLING`]). The filter does not
+//!   follow the keyboard.
 //! - **Cutoff.** An antilog converter: CUT OFF FREQ sets a current, and
 //!   ENV MOD how much of the main envelope multiplies it, lowering the
 //!   cutoff at rest as it raises the sweep.
@@ -85,6 +99,14 @@
 //!   chip's own curve and input range are in no document.
 //! - **The ladder's diodes and pairs are ideal and matched**, at one
 //!   temperature; the filter's output amplifier bends as one pair.
+//! - **Where the filter begins to oscillate is the simulation's**, 80 uA
+//!   of ladder current at RESONANCE full, which rests on stand-in models
+//!   of the circuit's dual transistors and could lie elsewhere on an
+//!   instrument; only RESONANCE full was simulated above the knob's
+//!   range. Within the knob's range the ringing at RESONANCE full dies a
+//!   fifth faster at the knob's full place than the simulation's (3.9 ms
+//!   for 5.04 ms). The control's saturation is a stop at 630 uA, where
+//!   the circuit comes to it by degrees.
 //! - **The oscillator's waveforms are the ideal ones** but for the square
 //!   wave's duty, height and falling top; the sawtooth's reset time is in
 //!   its tracking alone.
