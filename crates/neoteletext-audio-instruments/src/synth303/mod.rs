@@ -75,10 +75,11 @@
 //! - **Pitch bend** has a range of two semitones until registered
 //!   parameter 0 sets another.
 //!
-//! [`midi::Midi`] is the instrument the receiver plays. Its codec in the
-//! audio profile is to be 20, the next free
-//! ([`crate::midi::family::SYNTH303`]); the audio crate does not yet know
-//! it.
+//! [`midi::Midi`] is the instrument the receiver plays, under codec 20 of
+//! the audio profile ([`crate::midi::family::SYNTH303`]). The family
+//! document, `neoteletext-common/docs/audio/synth303.md`, states each of
+//! these as a numbered requirement (S303-n); [`interface`] is what the
+//! server needs of them, with no synthesis.
 //!
 //! # Whose work this is
 //!
@@ -117,10 +118,15 @@
 //! - **Mix in, the headphone amplifier and the output's tone** are left
 //!   out.
 
+pub mod interface;
+#[cfg(feature = "synth303")]
 pub mod law;
+#[cfg(feature = "synth303")]
 pub mod midi;
 pub mod patch;
+#[cfg(feature = "synth303")]
 mod voice;
 
 pub use patch::{PATCH_BYTES, Patch, PatchFault, Waveform};
+#[cfg(feature = "synth303")]
 pub use voice::{OUTPUT_GAIN, Probe, Synth303};

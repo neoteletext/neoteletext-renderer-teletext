@@ -8,23 +8,14 @@
 //! the pitch bend's range; everything synth303 does not take is passed
 //! over and counted.
 
-use crate::midi::common::{Action, Common, Config, Selected};
+use crate::midi::common::{Action, Common, Selected};
 use crate::midi::{
     Banks, ChannelMessage, Instrument, Message, Meter, Outcome, RPN_PITCH_BEND_SENSITIVITY, controller, status,
 };
 
+use super::Synth303;
+use super::interface::CONFIG;
 use super::patch::{self, bank_patch};
-use super::{Synth303, law};
-
-/// synth303's figures for the common layer: no bank select (one bank,
-/// reached by program changes), and controllers 99 and 98 select a
-/// non-registered parameter, to which data entry then changes nothing.
-pub const COMMON: Config = Config {
-    bend_range_cents: law::BEND_CENTS,
-    most_bend_range_cents: law::MOST_BEND_CENTS,
-    bank_select: false,
-    non_registered: true,
-};
 
 /// A switch pedal's value to the voice: down or up.
 const fn pedal(down: bool) -> u8 {
@@ -42,7 +33,7 @@ impl Midi {
     /// `synth303`, behind a fresh common layer.
     #[must_use]
     pub fn new(synth303: Synth303) -> Self {
-        Self { synth303, common: Common::new(COMMON) }
+        Self { synth303, common: Common::new(CONFIG) }
     }
 
     /// The instrument.

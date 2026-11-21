@@ -29,7 +29,11 @@
 
 use crate::midi::{Banks, DATA_MAX, MOST_BANK_PATCHES, Outcome};
 
-use super::law::TUNING_CENTRE;
+/// The value of the TUNING knob at its centre.
+///
+/// Source: own choice: the middle of the 128 places a controller gives a
+/// knob, the place of a centre detent.
+pub const TUNING_CENTRE: u8 = 64;
 
 /// Bytes of a patch.
 pub const PATCH_BYTES: usize = 8;

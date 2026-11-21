@@ -256,10 +256,10 @@ pub const PITCH_CV: i32 = 2_750;
 /// item 1: the service notes' "perfect fifth", taken over the owner's
 /// manual's 500 cents and the 1,096 cents the schematic as read gives.
 pub const TUNING_CENTS: i32 = 700;
-/// The value of the TUNING knob at its centre, and the values either side
-/// of it.
-pub const TUNING_CENTRE: u8 = 64;
-/// See [`TUNING_CENTRE`].
+
+pub use super::patch::TUNING_CENTRE;
+
+/// The values of the TUNING knob either side of [`TUNING_CENTRE`].
 const TUNING_SIDE: i32 = (KNOB_MAX - TUNING_CENTRE) as i32;
 
 /// What TUNING adds to the pitch, in octaves: a linear ("B") track
@@ -341,16 +341,7 @@ pub const SAW_SWING: i64 = 11_153_000 - 5_581_000;
 /// is the time to arrive.
 pub const SLIDE: u32 = 22_000;
 
-/// How far a full pitch bend moves the pitch before any message sets it,
-/// and the most it may be set to, in cents.
-///
-/// Source: own choice: the instrument has no bender. Two semitones is
-/// what a receiver assumes before registered parameter 0 says otherwise;
-/// two octaves is the most MIDI's data entry of semitones is commonly
-/// given.
-pub const BEND_CENTS: u16 = 200;
-/// See [`BEND_CENTS`].
-pub const MOST_BEND_CENTS: u16 = 2_400;
+pub use super::interface::{BEND_RANGE_CENTS as BEND_CENTS, MOST_BEND_RANGE_CENTS as MOST_BEND_CENTS};
 
 // ---------------------------------------------------------------------
 // The filter.

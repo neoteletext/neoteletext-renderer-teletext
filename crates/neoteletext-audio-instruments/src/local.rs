@@ -22,6 +22,8 @@ use crate::synth53;
 use crate::synth80;
 #[cfg(feature = "synth106")]
 use crate::synth106;
+#[cfg(feature = "synth303")]
+use crate::synth303;
 #[cfg(feature = "synthd")]
 use crate::synthd;
 
@@ -50,6 +52,9 @@ pub enum Local {
     /// synth80.
     #[cfg(feature = "synth80")]
     Synth80(synth80::midi::Midi),
+    /// synth303.
+    #[cfg(feature = "synth303")]
+    Synth303(synth303::midi::Midi),
 }
 
 /// Does `$then` with the [`Instrument`] `$value` holds, whichever it is,
@@ -69,13 +74,15 @@ macro_rules! with_instrument {
             Local::Synth8($instrument) => $then,
             #[cfg(feature = "synth80")]
             Local::Synth80($instrument) => $then,
+            #[cfg(feature = "synth303")]
+            Local::Synth303($instrument) => $then,
         }
     };
 }
 
 impl Local {
     /// The instrument a local sound's start names, new (MIDI-3): the family
-    /// of codec code `code`, 13 to 18; its `variant` (0, or 1 for synth60
+    /// of codec code `code`, 13 to 18 or 20; its `variant` (0, or 1 for synth60
     /// and synth52, 2 for synth51); and for synth8 its key mode `option`
     /// (`synth8::interface::KEY_MODE_WHOLE` and the others) and
     /// its split point `split`, a MIDI key. `None` for the synth6581
@@ -110,6 +117,8 @@ impl Local {
             }
             #[cfg(feature = "synth80")]
             (family::SYNTH80, 0) => Some(Self::Synth80(synth80::midi::Midi::new(synth80::Synth80::new()))),
+            #[cfg(feature = "synth303")]
+            (family::SYNTH303, 0) => Some(Self::Synth303(synth303::midi::Midi::new(synth303::Synth303::new()))),
             _ => None,
         }
     }

@@ -21,6 +21,7 @@ use crate::synth8::interface as synth8;
 use crate::synth53::interface as synth53;
 use crate::synth80::interface as synth80;
 use crate::synth106::interface as synth106;
+use crate::synth303::interface as synth303;
 use crate::synth6581::interface as synth6581;
 use crate::synthd::interface as synthd;
 
@@ -49,6 +50,8 @@ enum Tracker {
     Synth8(synth8::Tracker),
     /// synth80: one patch.
     Synth80(synth80::Tracker),
+    /// synth303: one panel.
+    Synth303(synth303::Tracker),
 }
 
 /// The readable patch fields of the family of codec code `code` and variant
@@ -66,6 +69,7 @@ pub fn fields(code: u8, variant: u8) -> Option<&'static [PatchField]> {
         (family::SYNTH53, variant) if synth53::Variant::from_tag(variant).is_some() => Some(&synth53::PARAMETERS),
         (family::SYNTH8, 0) => Some(&synth8::PARAMETERS),
         (family::SYNTH80, 0) => Some(&synth80::PARAMETERS),
+        (family::SYNTH303, 0) => Some(&synth303::PARAMETERS),
         _ => None,
     }
 }
@@ -103,6 +107,7 @@ impl Watched {
             }
             family::SYNTH8 => Tracker::Synth8(synth8::Tracker::new()),
             family::SYNTH80 => Tracker::Synth80(synth80::Tracker::new()),
+            family::SYNTH303 => Tracker::Synth303(synth303::Tracker::new()),
             _ => return None,
         };
         Some(Self { code, variant, performance: Performance::new(), tracker })
@@ -151,6 +156,7 @@ impl Watched {
             }
             Tracker::Synth8(tracker) => tracker.take(message),
             Tracker::Synth80(tracker) => tracker.take(message),
+            Tracker::Synth303(tracker) => tracker.take(message),
         }
     }
 
@@ -203,6 +209,7 @@ impl Watched {
             Tracker::Synth53(part) => synth53::read_parameter(part, number),
             Tracker::Synth8(tracker) => synth8::read_parameter(tracker, banks, part, number),
             Tracker::Synth80(tracker) => synth80::read_parameter(tracker, banks, number),
+            Tracker::Synth303(tracker) => synth303::read_parameter(tracker, banks, number),
         }
     }
 
