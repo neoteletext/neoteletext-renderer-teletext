@@ -431,7 +431,11 @@ impl<'path> Leaf<'path> {
                     Some(value) => value,
                     None => match tokens.peek() {
                         Some(next) if looks_like_option(next) => {
-                            if self.is_known_option(next) {
+                            // `--` is no value either: taken as the end of
+                            // options, it would drop this option without a
+                            // word, so that `--proxy --` connected directly
+                            // (REQ-521). clap refused it, as this does.
+                            if next == "--" || self.is_known_option(next) {
                                 return Err(Self::error(value_required(arg)));
                             }
                             // The next token is read as an option, and is

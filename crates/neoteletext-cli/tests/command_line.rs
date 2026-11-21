@@ -104,3 +104,32 @@ fn the_forms_callers_use_are_read() {
         assert_eq!(output.status.code(), Some(0), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
     }
 }
+
+/// An option that needs a value, followed by `--`, ends with status 2 and
+/// clap's words, as it did before the parser was replaced, rather than
+/// running without it: `--proxy --` connected directly (REQ-521; TODO-7184
+/// finding F1).
+#[test]
+fn an_option_followed_by_the_end_of_options_is_refused() {
+    let folder = common::folder("command-line-end-of-options");
+    let page = folder.join("page.tti");
+    std::fs::write(&page, "PN,10000\r\nOL,1,Hello\r\n").expect("write a page");
+    let page = page.to_str().expect("a UTF-8 path");
+    let png = folder.join("out.png");
+    let png = png.to_str().expect("a UTF-8 path");
+    for (arguments, option) in [
+        (vec!["text", page, "100", "--proxy", "--"], "--proxy <URL>"),
+        (vec!["render", "-o", png, "--font-sha256", "--", page, "100"], "--font-sha256 <HEX>"),
+    ] {
+        let output = common::neottx(&arguments);
+        assert_eq!(output.status.code(), Some(2), "{arguments:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            format!(
+                "error: a value is required for '{option}' but none was supplied\n\nFor more information, try '--help'.\n"
+            ),
+            "{arguments:?}"
+        );
+        assert!(output.stdout.is_empty(), "{arguments:?}");
+    }
+}

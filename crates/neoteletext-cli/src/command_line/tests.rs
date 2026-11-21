@@ -57,6 +57,17 @@ fn values_flags_and_the_end_of_options_are_read() {
     assert_eq!(matches.unknown(), ["no such argument"], "a wrong name asked for is noted");
 }
 
+/// An option that needs a value, followed by `--`, is refused for want of
+/// one rather than dropped (TODO-7184 finding F1).
+#[test]
+fn an_option_followed_by_the_end_of_options_has_no_value() {
+    for arguments in [&["in", "--name", "--"][..], &["in", "-o", "--", "x"], &["--byte", "--", "in"]] {
+        let text = refused(arguments);
+        assert!(text.starts_with("error: a value is required for '--"), "{arguments:?}: {text}");
+    }
+    assert_eq!(run(&["in", "--name=--"]).text("name"), Some("--".to_owned()), "given inline, `--` is a value");
+}
+
 /// A count stops at 255 rather than wrapping.
 #[test]
 fn a_count_saturates() {
