@@ -10,6 +10,8 @@
 //! - [`filter`]: a one-pole filter, the four-pole transistor ladder, the
 //!   four-pole amplifier cascade with its two outputs, and the two-pole
 //!   state-variable filter.
+//! - [`diode`]: the four-pole diode ladder, with whatever closes its loop
+//!   solved in the same sample.
 //! - [`envelope`]: the analogue envelope, and the one a processor
 //!   computes in steps.
 //! - [`lfo`]: the low-frequency oscillator, with its delay and fade.
@@ -141,6 +143,7 @@
 pub mod allocator;
 pub mod chorus;
 pub mod decimator;
+pub mod diode;
 pub mod drift;
 pub mod envelope;
 pub mod filter;
