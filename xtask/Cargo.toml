@@ -36,6 +36,7 @@ neoteletext-audio-instruments = { workspace = true, features = [
     "synth53",
     "synth8",
     "synth80",
+    "synth303",
 ] }
 
 [lints]

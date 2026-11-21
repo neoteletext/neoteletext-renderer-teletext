@@ -42,7 +42,7 @@ struct Section {
     layout: Layout,
 }
 
-const SECTIONS: [Section; 8] = [
+const SECTIONS: [Section; 9] = [
     Section {
         heading: "A.1 The synth6581 family (synth6581, synth8580): family code 12",
         code: family::SYNTH6581,
@@ -99,6 +99,13 @@ const SECTIONS: [Section; 8] = [
     Section {
         heading: "A.8 synth80: family code 18",
         code: family::SYNTH80,
+        variant: 0,
+        note: None,
+        layout: Layout::Ranges,
+    },
+    Section {
+        heading: "A.9 synth303: family code 20",
+        code: family::SYNTH303,
         variant: 0,
         note: None,
         layout: Layout::Ranges,
