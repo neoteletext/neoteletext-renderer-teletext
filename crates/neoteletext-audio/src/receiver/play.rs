@@ -8,7 +8,8 @@
     feature = "synthd",
     feature = "synth53",
     feature = "synth8",
-    feature = "synth80"
+    feature = "synth80",
+    feature = "synth303"
 ))]
 use super::instruments::Begun;
 use super::loss::Progress;
@@ -71,7 +72,8 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
             feature = "synthd",
             feature = "synth53",
             feature = "synth8",
-            feature = "synth80"
+            feature = "synth80",
+            feature = "synth303"
         ))]
         if entry.codec.is_instrument() {
             if !play.after_current {
@@ -262,7 +264,8 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
             feature = "synthd",
             feature = "synth53",
             feature = "synth8",
-            feature = "synth80"
+            feature = "synth80",
+            feature = "synth303"
         )),
         expect(unused_variables, reason = "only the lanes fade a stream out")
     )]
@@ -277,7 +280,8 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
             feature = "synthd",
             feature = "synth53",
             feature = "synth8",
-            feature = "synth80"
+            feature = "synth80",
+            feature = "synth303"
         ))]
         self.instruments.stop(index, fade_ms, self.now_ms, sink);
     }

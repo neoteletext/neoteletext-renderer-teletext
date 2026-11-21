@@ -86,7 +86,7 @@ pub struct ImaBlock<'a> {
 pub struct LocalStart<'a> {
     /// The sound.
     pub sound: SoundId,
-    /// The family: the code of its codec, 13 to 18
+    /// The family: the code of its codec, 13 to 18 or 20
     /// ([`crate::Codec::code`]).
     pub family: u8,
     /// The variant of the family the sound plays
