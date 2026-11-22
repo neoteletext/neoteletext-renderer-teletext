@@ -258,3 +258,48 @@ fn a_reader_used_again_forgets_the_last_files_script_line() {
     }
     assert_eq!(scripts, [Some("a.js".into()), Some("a.js".into())]);
 }
+
+/// Independent review of work package C1 (TODO-7290): a page of many `JS`
+/// lines keeps the first and records the rest within the page's bound on
+/// issues; nothing panics and the page is still read.
+#[test]
+fn many_script_lines_keep_the_first_and_stay_bounded() {
+    let mut text = std::string::String::from("PN,10000\nJS,first.js\n");
+    for index in 0..2000_u32 {
+        text.push_str("JS,n");
+        text.push_str(&std::string::ToString::to_string(&index));
+        text.push_str(".js\n");
+    }
+    text.push_str("OL,1,STILL SHOWN\n");
+    let (pages, diagnostics) = read(text.as_bytes());
+    assert_eq!(pages.len(), 1);
+    assert_eq!(script_of(&pages[0]), Some("first.js"));
+    assert!(pages[0].issues.len() <= crate::page::PAGE_ISSUES);
+    assert!(pages[0].issues.as_slice().iter().all(|issue| issue.kind == IssueKind::SecondScriptLine));
+    let second = diagnostics.iter().filter(|d| d.kind == DiagnosticKind::Page(IssueKind::SecondScriptLine)).count();
+    assert_eq!(second, 2000, "every later line is reported");
+    let (without, _) = read(b"PN,10000\nOL,1,STILL SHOWN\n");
+    assert_eq!(pages[0].rows, without[0].rows);
+}
+
+/// A `JS` line is a page line: one before the first `PN` belongs to the
+/// page at the default address, and is not carried to the page the `PN`
+/// line begins. Its code is read in either case, as every TTI code is
+/// (`OL` and `ol` alike); its name is not: the name keeps its case.
+#[test]
+fn a_script_line_belongs_to_its_own_page_only() {
+    let (pages, _) = read(b"JS,early.js\nOL,1,DEFAULT\nPN,20000\nOL,1,LATER\n");
+    assert_eq!(pages.iter().map(script_of).collect::<Vec<_>>(), [Some("early.js"), None]);
+    let (pages, _) = read(b"JS,early.js\nPN,20000\nOL,1,LATER\n");
+    assert_eq!(
+        pages.iter().map(|page| (page.address.mpp(), script_of(page))).collect::<Vec<_>>()[1..],
+        [(0x200, None)]
+    );
+    assert_eq!(script_of(&pages[0]), Some("early.js"), "a page of the script line alone, at the default address");
+    for (line, script) in [("js,boat.js", "boat.js"), ("Js,Boat.js", "Boat.js"), ("jS,BOAT.js", "BOAT.js")] {
+        let text = std::format!("PN,10000\n{line}\nOL,1,X\n");
+        let (pages, diagnostics) = read(text.as_bytes());
+        assert_eq!(script_of(&pages[0]), Some(script), "{line}");
+        assert_eq!(diagnostics, [], "{line}");
+    }
+}

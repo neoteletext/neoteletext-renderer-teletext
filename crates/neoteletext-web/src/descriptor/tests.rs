@@ -536,3 +536,84 @@ fn a_live_channels_scripts_are_ignored() {
         Some(DescriptorError::Invalid(Member::ScriptsChannel))
     );
 }
+
+/// Independent review of work package C1 (TODO-7290): the largest
+/// `scripts` member the rules allow, 800 sub-page keys each naming a
+/// script of the longest name, written without spaces, fits within the
+/// channel file's 64 KiB bound with room left for the other members; and
+/// the reader takes every entry of it.
+#[test]
+fn the_largest_scripts_member_fits_the_channel_files_bound() {
+    use crate::consts::DEFAULT_CHANNEL_FILE_LIMIT;
+    use crate::scripts::MAX_SCRIPT_PAGES;
+    use neoteletext_core::consts::MAX_SCRIPT_STEM;
+    let mut json = std::string::String::from(r#"{"name":"Largest","initial_page":"100","scripts":{"channel":""#);
+    json.push_str(&"c".repeat(MAX_SCRIPT_STEM));
+    json.push_str(r#".js","pages":{"#);
+    for index in 0..MAX_SCRIPT_PAGES {
+        let (page, sub) = (0x100 + index / 8, 0x3F70 + index % 8);
+        if index != 0 {
+            json.push(',');
+        }
+        let entry = std::format!("\"{page:03X}/{sub:04X}\":\"{index:0>MAX_SCRIPT_STEM$}.js\"");
+        json.push_str(&entry);
+    }
+    json.push_str("}}}");
+    assert!(json.len() <= DEFAULT_CHANNEL_FILE_LIMIT, "{} bytes", json.len());
+    let settings = Descriptor::parse_channel(json.as_bytes(), &settings_address("https")).unwrap();
+    assert_eq!(settings.scripts().pages, MAX_SCRIPT_PAGES);
+    let (_, entries) = page_entries(&json).unwrap();
+    assert_eq!(entries.len(), MAX_SCRIPT_PAGES);
+    assert_eq!(entries.first(), Some(&std::format!("100/3F70={:0>64}.js", 0)));
+    assert_eq!(entries.last(), Some(&std::format!("163/3F77={:0>64}.js", MAX_SCRIPT_PAGES - 1)));
+}
+
+/// Keys that look like a page's spelling but are not it are refused:
+/// written with an escape, in fullwidth digits, with a sign, a space or a
+/// second mark; and a sub-page key spelled with an escaped mark.
+#[test]
+fn a_scripts_key_that_only_looks_like_a_page_is_refused() {
+    let bs = char::from(0x5C_u8);
+    let escaped = [std::format!("10{bs}u0030"), std::format!("100{bs}/0002"), std::format!("{bs}u0031A0")];
+    for key in escaped.iter().map(std::string::String::as_str).chain([
+        "\u{ff11}\u{ff10}\u{ff10}",
+        "\u{ff11}A0",
+        "+100",
+        "100 ",
+        "100//0002",
+        "100/0002/0003",
+        "100/+002",
+        "100/ 002",
+        "100/0x02",
+        "100.tti",
+        "100/0002.t42",
+        "0x100",
+    ]) {
+        let json = std::format!(r#"{{"scripts":{{"pages":{{"{key}":"a.js"}}}}}}"#);
+        assert_eq!(
+            Descriptor::parse_channel(json.as_bytes(), &settings_address("https")).err(),
+            Some(DescriptorError::Invalid(Member::ScriptsPage)),
+            "{key:?}"
+        );
+    }
+    // A member's name, unlike a key of `scripts.pages` or a script's name,
+    // is compared after its escapes are decoded, as RFC 8259 section 8.3
+    // compares strings and as every other member of the file is read: an
+    // escaped `channel` is the member `channel`, and a second one is the
+    // same member named twice.
+    let escaped_channel = std::format!(r#"{{"scripts":{{"chann{bs}u0065l":"a.js"}}}}"#);
+    let settings = Descriptor::parse_channel(escaped_channel.as_bytes(), &settings_address("https")).unwrap();
+    assert_eq!(
+        settings.scripts().channel.map(|name| std::string::String::from(name.as_str())).as_deref(),
+        Some("a.js")
+    );
+    let twice = std::format!(r#"{{"scripts":{{"channel":"a.js","chann{bs}u0065l":"b.js"}}}}"#);
+    assert_eq!(
+        Descriptor::parse_channel(twice.as_bytes(), &settings_address("https")).err(),
+        Some(DescriptorError::Duplicate(Member::ScriptsChannel))
+    );
+    assert_eq!(
+        Descriptor::parse_channel(br#"{"Scripts":{}}"#, &settings_address("https")).err(),
+        Some(DescriptorError::Unknown)
+    );
+}

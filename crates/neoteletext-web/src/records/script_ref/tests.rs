@@ -154,3 +154,69 @@ fn the_audio_receiver_leaves_the_record_alone() {
     assert!(neoteletext_audio::record::is_channel_type(TYPE_SCRIPT_REF));
     assert!(!neoteletext_audio::record::is_input_type(TYPE_SCRIPT_REF));
 }
+
+// Independent review of work package C1 (TODO-7290): each range at its
+// limits and one past. Pages 100 and 8FF and sub-codes 0000 and 3F7E are
+// read; 0FF, 900, 3F7F and FFFF are not; a length byte one past the bytes
+// given, or one short, is refused as a length.
+#[test]
+fn each_field_is_read_at_its_limits_and_refused_one_past() {
+    for (page, sub) in [(0x100, 0x0000), (0x100, 0x3F7E), (0x8FF, 0x0000), (0x8FF, 0x3F7E), (0x1FF, 0x0001)] {
+        let read = read(&body(page, sub, 0, 7, b"boat.js")).unwrap();
+        assert_eq!((read.page.mpp(), read.subcode.value()), (page, sub), "{page:03X}/{sub:04X}");
+    }
+    for (page, sub, fault) in [
+        (0x0FF, 0x0000, RecordFault::BadValue("page")),
+        (0x900, 0x0000, RecordFault::BadValue("page")),
+        (0x000, 0x0000, RecordFault::BadValue("page")),
+        (0xFFFF, 0x0000, RecordFault::BadValue("page")),
+        (0x100, 0x3F7F, RecordFault::BadValue("sub-code")),
+        (0x100, 0xFFFF, RecordFault::BadValue("sub-code")),
+        (0x100, 0x4000, RecordFault::BadValue("sub-code")),
+    ] {
+        assert_eq!(read(&body(page, sub, 0, 7, b"boat.js")), Err(fault), "{page:03X}/{sub:04X}");
+    }
+    let longest = std::format!("{}.js", "a".repeat(64));
+    assert!(read(&body(PAGE, SUB, 0, 67, longest.as_bytes())).is_ok());
+    assert_eq!(read(&body(PAGE, SUB, 0, 67, &longest.as_bytes()[..66])), Err(RecordFault::Length), "one short");
+    assert_eq!(read(&body(PAGE, SUB, 0, 4, b"a.js")).map(|r| r.name), Ok(ScriptName::parse(b"a.js").unwrap()));
+    assert_eq!(read(&body(PAGE, SUB, 0, 5, b"a.js")), Err(RecordFault::Length), "a length one past the name");
+    assert_eq!(read(&body(PAGE, SUB, 0, 4, b"ab.js")), Err(RecordFault::Length), "a name one past its length");
+    assert_eq!(read(&body(PAGE, SUB, 0, 255, b"a.js")), Err(RecordFault::BadValue("script reference name length")));
+    // Every length byte but 4 to 67 is refused for its value, before the
+    // bytes after it are looked at.
+    for length in (0..=u8::MAX).filter(|length| !(4..=67).contains(length)) {
+        assert_eq!(
+            read(&body(PAGE, SUB, 0, length, b"boat.js")),
+            Err(RecordFault::BadValue("script reference name length")),
+            "{length}"
+        );
+    }
+}
+
+// DEC-7287 item 10: "a later one for the same page replaces the earlier" is
+// the receiver's to do. The record reader gives both records, in the order
+// they came, each whole, so that a receiver can keep the later; and a
+// record for another sub-page of the same page is a record of its own.
+#[test]
+fn two_records_for_one_sub_page_are_given_in_their_order() {
+    let mut reader = RecordReader::new();
+    let mut seen = Vec::new();
+    let other_sub = ScriptRefRecord { subcode: SubCode::new(3), ..record("third.js") };
+    for (id, script) in [(1, record("first.js")), (2, other_sub), (3, record("second.js"))] {
+        encode(script, 3, id, &mut |packet| {
+            if let Read::Record(ChannelRecord::ScriptRef(read)) = reader.push(&packet) {
+                seen.push(read);
+            }
+        })
+        .unwrap();
+    }
+    assert_eq!(seen, [record("first.js"), other_sub, record("second.js")]);
+    // What a receiver keeps, taking the later of two for one sub-page.
+    let mut kept: Vec<ScriptRefRecord> = Vec::new();
+    for script in seen {
+        kept.retain(|held| (held.page, held.subcode) != (script.page, script.subcode));
+        kept.push(script);
+    }
+    assert_eq!(kept, [other_sub, record("second.js")]);
+}
