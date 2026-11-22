@@ -479,11 +479,16 @@ source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=6
 name = "neoteletext-app"
 version = "0.1.0"
 dependencies = [
+ "embedded-io",
  "landlock",
  "libc",
  "neoteletext-core",
  "neoteletext-formats",
  "neoteletext-image",
+ "neoteletext-input",
+ "neoteletext-transport",
+ "neoteletext-web",
+ "rustls",
  "seccompiler",
 ]
 

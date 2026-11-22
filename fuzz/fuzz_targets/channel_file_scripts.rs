@@ -15,7 +15,9 @@
 //!   sub-code; and a live channel's are ignored;
 //! - a TTI sub-page has at most one script;
 //! - a `SCRIPT_REF` record is accepted only as its writer writes it: what
-//!   was read is written to the same bytes and reads back as it was.
+//!   was read is written to the same bytes and reads back as it was;
+//! - `may_load` passes, of any address, only the script's own file in the
+//!   folder over `http` or `https`, at the folder's origin or its upgrade.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -29,7 +31,7 @@ use neoteletext_web::descriptor::{ChannelScripts, Descriptor, page_scripts};
 use neoteletext_web::records::script_ref::{FIXED, MAX_BYTES, MIN_BYTES, encode, read};
 use neoteletext_web::records::{ChannelRecord, Read, RecordReader, TYPE_SCRIPT_REF, write_packets};
 use neoteletext_web::scripts::{MAX_SCRIPT_PAGES, MAX_TABLE_BYTES, may_load, script_url, table_add, table_find};
-use neoteletext_web::url::Url;
+use neoteletext_web::url::{Scheme, Url};
 
 /// A name a reader gave: a script name, whose address is its file in the
 /// channel's folder and nowhere else.
@@ -121,9 +123,42 @@ fn script_ref(data: &[u8], folder: &Url) {
     assert!(back, "what was written reads back as it was read");
 }
 
+/// `may_load` of an arbitrary address (TODO-7342, engine commit 88c64cc6):
+/// the bytes before the first line feed are a script's name and the rest
+/// an address, absolute or relative to the folder. What the rule passes is
+/// the file of that name in the folder, over `http` or `https`, with no
+/// query or fragment, at the folder's own origin or, for a plain `http`
+/// folder on the default port, the same host over `https` on its default
+/// port (REQ-WEB-021); nothing else.
+fn may_load_only_its_file(data: &[u8], folder: &Url) {
+    let Some(split) = data.iter().position(|&byte| byte == b'\n') else { return };
+    let (name, rest) = data.split_at(split);
+    let Some(name) = ScriptName::parse(name) else { return };
+    let Some(text) = rest.get(1..).and_then(|text| core::str::from_utf8(text).ok()) else { return };
+    let Ok(url) = folder.join(text) else { return };
+    if !may_load(folder, name, &url) {
+        return;
+    }
+    let file = script_url(folder, name).expect("a script name joins a folder");
+    assert!(matches!(url.scheme(), Scheme::Http | Scheme::Https), "{url:?} is not fetched over HTTP");
+    assert_eq!(url.host_text(), folder.host_text(), "{url:?} is on another host");
+    assert_eq!(url.path(), file.path(), "{url:?} is not the file of {name:?}");
+    assert!(url.query().is_none() && url.fragment().is_none(), "{url:?} has a query or a fragment");
+    let same_origin = url.scheme() == folder.scheme() && url.port() == folder.port();
+    let upgraded = folder.scheme() == Scheme::Http
+        && url.scheme() == Scheme::Https
+        && folder.port() == Scheme::Http.default_port()
+        && url.port() == Scheme::Https.default_port();
+    assert!(same_origin || upgraded, "{url:?} is at another origin than {folder:?}");
+}
+
 fuzz_target!(|data: &[u8]| {
     let Ok(folder) = Url::parse("https://example.org/harbour/") else { return };
     channel_file(data, &folder);
     tti(data, &folder);
     script_ref(data, &folder);
+    may_load_only_its_file(data, &folder);
+    // A plain folder, where the upgrade to https is the one other origin.
+    let Ok(plain) = Url::parse("http://example.org/harbour/") else { return };
+    may_load_only_its_file(data, &plain);
 });

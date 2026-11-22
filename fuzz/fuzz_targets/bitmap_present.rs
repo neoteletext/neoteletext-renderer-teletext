@@ -5,15 +5,16 @@
 //! a frame or an error, never a panic; an error must change nothing; and a
 //! frame must not depend on the one before it, must keep within the
 //! triplets it was given, and must report exactly the rows and cells that
-//! differ.
+//! differ. Of the frame it also holds that each sixel is drawn in its
+//! cell's colours, and that a row given back to the page is cleared alone.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use neoteletext_core::consts::{COLOUR_MAP_ENTRIES, COLUMNS};
 use neoteletext_picture::Level;
 use neoteletext_picture::bitmap::{
-    BITMAP_CELLS, BITMAP_FIRST_ROW, BITMAP_LAST_ROW, BITMAP_MAX_TRIPLETS, BITMAP_ROW_ADDRESS_TRIPLETS, BITMAP_SIXELS,
-    BitmapFrame, BitmapInput, BitmapText, present,
+    BITMAP_CELLS, BITMAP_FIRST_ROW, BITMAP_HEIGHT, BITMAP_LAST_ROW, BITMAP_MAX_TRIPLETS, BITMAP_ROW_ADDRESS_TRIPLETS,
+    BITMAP_ROWS, BITMAP_SIXELS, BITMAP_WIDTH, BitmapCell, BitmapFrame, BitmapGlyph, BitmapInput, BitmapText, present,
 };
 
 /// Bytes at the start that choose the rows, the level, the triplets left
@@ -31,6 +32,11 @@ const GAP: u8 = 8;
 const TEXT_EVERY: u32 = 8;
 /// A colour word is twelve bits.
 const COLOUR_WORD_MASK: u16 = 0xFFF;
+/// Sixels across and down a cell (EN 300 706 clause 15.6.1), from the
+/// bitmap's own sizes, since the crate keeps its constants private.
+const SIXELS_ACROSS: usize = BITMAP_WIDTH / COLUMNS;
+const SIXELS_DOWN: usize = BITMAP_HEIGHT / BITMAP_ROWS;
+const _: () = assert!(SIXELS_ACROSS == 2 && SIXELS_DOWN == 3);
 
 /// A bitmap and its text cells.
 struct Buffers {
@@ -175,4 +181,38 @@ fuzz_target!(|data: &[u8]| {
     }
     assert_eq!(presented.triplets, charged);
     assert!(level.is_enhanced() || charged == 0);
+
+    // A sixel is drawn in its cell's colours, where the cell is a mosaic;
+    // a character's cell has none.
+    for y in 0..BITMAP_HEIGHT {
+        for x in 0..BITMAP_WIDTH {
+            let cell =
+                frame.cell(BITMAP_FIRST_ROW + y / SIXELS_DOWN, x / SIXELS_ACROSS).expect("every sixel has a cell");
+            let index = (y % SIXELS_DOWN) * SIXELS_ACROSS + x % SIXELS_ACROSS;
+            assert_eq!(frame.sixel(x, y), cell.sixel(index));
+            match cell.glyph {
+                BitmapGlyph::Mosaic(_) => assert!(frame.sixel(x, y).is_some()),
+                BitmapGlyph::Character(_) => assert!(frame.sixel(x, y).is_none()),
+            }
+        }
+    }
+    assert_eq!(frame.sixel(BITMAP_WIDTH, 0), None);
+    assert_eq!(frame.sixel(0, BITMAP_HEIGHT), None);
+
+    // A row given back to the page (`reset_row`, the byte after the
+    // header's triplets) is spaces with no triplets; every other row and
+    // triplet is kept, in order.
+    let reset = usize::from(header[5]) % (BITMAP_LAST_ROW + 2);
+    let mut cleared = frame.clone();
+    cleared.reset_row(reset);
+    for row in BITMAP_FIRST_ROW..=BITMAP_LAST_ROW {
+        if row == reset {
+            assert_eq!(cleared.row(row), BitmapFrame::BLANK.row(row));
+            assert!((0..COLUMNS).all(|column| cleared.cell(row, column) == Some(BitmapCell::BLANK)));
+        } else {
+            assert_eq!(cleared.row(row), frame.row(row));
+        }
+    }
+    let kept: Vec<_> = frame.triplets().iter().filter(|triplet| usize::from(triplet.row) != reset).copied().collect();
+    assert_eq!(cleared.triplets(), kept.as_slice());
 });

@@ -42,8 +42,9 @@ neoteletext-rules = { path = "../crates/neoteletext-rules" }
 # The pipe between neottx's fetcher and decoder processes (REQ-SEC-018),
 # and the terminal replies `neottx` reads when it asks for graphics
 # (DEC-2459). Without its default features the application crate builds
-# no TLS and no web module: neither needs them.
-neoteletext-app = { path = "../crates/neoteletext-app", default-features = false }
+# no TLS; `live` is on for `neottx convert`'s script paths (TODO-7354),
+# whose SCRIPT_REF records are the web module's channel records.
+neoteletext-app = { path = "../crates/neoteletext-app", default-features = false, features = ["live"] }
 # The qrkeyboard client's readers of what the relay and the phone send
 # (REQ-SEC-003).
 neoteletext-qrkeyboard = { path = "../crates/neoteletext-qrkeyboard" }
@@ -541,6 +542,13 @@ bench = false
 [[bin]]
 name = "alt_svc"
 path = "fuzz_targets/alt_svc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "convert_scripts"
+path = "fuzz_targets/convert_scripts.rs"
 test = false
 doc = false
 bench = false
