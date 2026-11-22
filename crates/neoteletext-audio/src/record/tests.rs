@@ -359,9 +359,15 @@ fn the_channel_record_types_are_exactly_these() {
     let channel: Vec<u8> = (0..=u8::MAX).filter(|&kind| is_channel_type(kind)).collect();
     // And 21 to 27, the page rule table's and animation's (RULE-41, ANIM-2),
     // and 28 to 33, the commands (RULE-114), and 35, PAINT (DEC-7031,
-    // DEC-7074 item 3); 34 is PAGE_MUSIC, which this receiver reads.
+    // DEC-7074 item 3); 34 is PAGE_MUSIC, which this receiver reads. And 37,
+    // SCRIPT_REF (neoteletext-common's DEC-7287 item 10); 36 is left
+    // unassigned, so it is no channel record.
     assert_eq!(
         channel,
-        [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35]
+        [
+            4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
+            35, 37
+        ]
     );
+    assert_eq!(TYPE_SCRIPT_REF, 37);
 }
