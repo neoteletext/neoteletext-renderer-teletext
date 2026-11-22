@@ -9,8 +9,8 @@
 use libfuzzer_sys::fuzz_target;
 use neoteletext_input::MAX_MESSAGE;
 use neoteletext_input::event::{
-    EVENT, Event, FOCUS_IN, Item, MAX_STREAM_ITEM, Select, Stamp, StreamDecoder, is_page_parameters, read_message,
-    write,
+    EVENT, Event, FOCUS_IN, Item, MAX_STREAM_ITEM, Select, Stamp, StreamDecoder, is_page_parameters, read_items,
+    read_message, write,
 };
 use neoteletext_input::held::Held;
 
@@ -43,7 +43,10 @@ fuzz_target!(|data: &[u8]| {
         wrapped.extend_from_slice(payload);
         wrapped.extend_from_slice(&[EVENT, FOCUS_IN]);
         let mut read = Vec::new();
-        read_message(&wrapped, &mut |item| read.push(format!("{item:?}"))).expect("a whole extension and an event");
+        // The items alone, without the top level's rule: since push
+        // protocol 9 a viewer's FOCUS_IN outside a RULE_EVENT is refused
+        // there (RULE-46), and this checks the escape's place, not that rule.
+        read_items(&wrapped, &mut |item| read.push(format!("{item:?}"))).expect("a whole extension and an event");
         let skipped = format!("{:?}", Item::Event(Event::Extension { kind: UNKNOWN_EXTENSION, payload }));
         assert_eq!(read, [skipped, format!("{:?}", Item::Event(Event::FocusIn))]);
     }
