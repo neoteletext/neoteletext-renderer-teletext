@@ -30,8 +30,12 @@ neoteletext-web = { workspace = true, features = ["alloc"] }
 # The page rule table of `neottx rules-run`, and the animation operations
 # an ANIMATE record and a rule's action share (animation.md ANIM-6, ANIM-18).
 neoteletext-rules.workspace = true
-# Writing sounds as the audio profile's packets (REQ-CLI-011).
-neoteletext-audio = { workspace = true, features = ["encode", "opus"], optional = true }
+# The audio profile's records, in every build: `neottx rules-run` reads and
+# writes a rule's `CONTROL` command by them (REQ-AUD-006), whatever the
+# program's features. Named here with no feature of its own, it is the
+# record, store and receiver code alone; the `sound` feature below adds the
+# encoder and Opus that `neottx sound` writes with (REQ-CLI-011).
+neoteletext-audio.workspace = true
 # DEVELOPMENT.md section 7: an application crate pins its own
 # dependencies exactly, each with its licence.
 # MIT: the terminal of `neottx view`.
@@ -85,7 +89,7 @@ slice = ["neoteletext-app/slice"]
 # `neottx write-text`: pages from text in neoteletext's own sets.
 write-text = ["neoteletext-app/write-text"]
 # `neottx sound`: a sound as audio-profile packets (REQ-CLI-011).
-sound = ["dep:neoteletext-audio"]
+sound = ["neoteletext-audio/encode", "neoteletext-audio/opus"]
 # `neottx qr` and `neottx keyboard`: qrkeyboard, with its TLS and
 # cryptography (decision E.93).
 keyboard = ["dep:neoteletext-qrkeyboard", "dep:unicode-normalization"]
