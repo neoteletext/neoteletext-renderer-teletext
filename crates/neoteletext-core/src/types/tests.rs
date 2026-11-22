@@ -64,3 +64,87 @@ fn fixed_vec_equality_ignores_unused_slots() {
     nines.clear();
     assert!(nines.is_empty() && !zeros.is_empty());
 }
+
+// DEC-7287 item 9: a script name is 1 to 64 letters, digits, hyphens and
+// underscores, then `.js`.
+#[test]
+fn a_script_name_is_a_file_name_in_the_one_form() {
+    use crate::consts::{MAX_SCRIPT_NAME, MAX_SCRIPT_STEM, MIN_SCRIPT_NAME};
+    for good in ["a.js", "channel.js", "101.js", "tides-2.js", "Boat_9.js", "-.js", "_.js"] {
+        let name = ScriptName::parse(good.as_bytes()).unwrap();
+        assert_eq!(name.as_str(), good);
+        assert_eq!(name.as_bytes(), good.as_bytes());
+    }
+    let longest = [&[b'a'; MAX_SCRIPT_STEM][..], b".js"].concat();
+    assert_eq!(longest.len(), MAX_SCRIPT_NAME);
+    assert_eq!(ScriptName::parse(&longest).unwrap().as_bytes(), &longest[..]);
+    let too_long = [&[b'a'; MAX_SCRIPT_STEM + 1][..], b".js"].concat();
+    assert!(ScriptName::parse(&too_long).is_none());
+    assert_eq!(MIN_SCRIPT_NAME, 4);
+    assert_eq!(MAX_SCRIPT_NAME, 67);
+    for bad in [
+        "",
+        ".js",
+        "js",
+        "a",
+        "a.JS",
+        "a.Js",
+        "a.js ",
+        " a.js",
+        "a.js\n",
+        "a.mjs",
+        "a.json",
+        "a.js.js",
+        "a..js",
+        "caf\u{e9}.js",
+        "a b.js",
+        "a\0.js",
+        "a+b.js",
+        "a~b.js",
+        "a,b.js",
+        "a=b.js",
+        "a&b.js",
+        "a@b.js",
+    ] {
+        assert!(ScriptName::parse(bad.as_bytes()).is_none(), "{bad:?}");
+    }
+}
+
+// DEC-7264 item 5: a script name can never resolve outside the channel's
+// folder, since nothing that could leave it is in the grammar.
+#[test]
+fn a_script_name_holds_nothing_that_could_leave_its_folder() {
+    for bad in [
+        "../a.js",
+        "a/b.js",
+        "/a.js",
+        "a\\b.js",
+        "..js",
+        "...js",
+        "./a.js",
+        "a%2Fb.js",
+        "a%2fb.js",
+        "%2E%2E.js",
+        "a%5Cb.js",
+        "a.js?x",
+        "a.js?x.js",
+        "a.js#x",
+        "a.js#x.js",
+        "a;b.js",
+        "a.js;x.js",
+        "http://h/a.js",
+        "//h/a.js",
+        "a:b.js",
+        "h:a.js",
+    ] {
+        assert!(ScriptName::parse(bad.as_bytes()).is_none(), "{bad:?}");
+    }
+    // Every byte but the grammar's own is refused, wherever it stands.
+    for byte in 0..=u8::MAX {
+        let allowed = byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_';
+        for text in [[byte, b'a'], [b'a', byte]] {
+            let name = [&text[..], b".js"].concat();
+            assert_eq!(ScriptName::parse(&name).is_some(), allowed, "{name:?}");
+        }
+    }
+}

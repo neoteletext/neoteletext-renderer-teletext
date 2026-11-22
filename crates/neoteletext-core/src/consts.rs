@@ -19,6 +19,7 @@ mod object_pages;
 mod packet_layout;
 mod packets;
 mod pages;
+mod script;
 mod signal;
 mod spacing_attributes;
 // Named in animation.md ANIM-1 as `consts::timing`, so the path is public.
@@ -37,6 +38,7 @@ pub use object_pages::*;
 pub use packet_layout::*;
 pub use packets::*;
 pub use pages::*;
+pub use script::*;
 pub use signal::*;
 pub use spacing_attributes::*;
 pub use timing::*;
