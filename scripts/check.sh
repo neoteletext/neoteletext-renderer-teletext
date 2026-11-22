@@ -89,6 +89,35 @@ check_no_panic_lists() {
 }
 
 
+# REQ-7488 item 3 (the browser's DEC-7470 item 3): clippy.toml forbids every
+# direct way to resolve a name or open an outgoing socket, and these are the
+# files allowed one at their site, each with its number of allowances, as
+# reviewed. A new allowance, or one gone, fails the gate until this list is
+# changed with it.
+readonly NETWORK_ALLOWANCES=(
+    # The system connector: the resolver, the TCP connect, the UDP bind
+    # and connect (REQ-7488 item 2).
+    "crates/neoteletext-transport/src/reach.rs 4"
+    # The sandbox probe, which connects to prove it cannot (REQ-SEC-017).
+    "crates/neoteletext-app/src/sandbox.rs 1"
+    # Test clients and played servers on this computer.
+    "crates/neoteletext-transport/src/tests.rs 1"
+    "crates/neoteletext-transport/src/quic/tests.rs 6"
+    "crates/neoteletext-cli/tests/web.rs 2"
+)
+
+check_network_allowances() {
+    local found expected
+    found="$(git grep -c -E 'clippy::disallowed_(methods|types)' -- '*.rs' | tr ':' ' ' | sort)"
+    expected="$(printf '%s\n' "${NETWORK_ALLOWANCES[@]}" | sort)"
+    if [[ "$found" != "$expected" ]]; then
+        echo "the sites allowed to resolve or connect differ from NETWORK_ALLOWANCES (expected, then found):" >&2
+        diff <(echo "$expected") <(echo "$found") >&2 || true
+        return 1
+    fi
+    echo "ok: ${#NETWORK_ALLOWANCES[@]} files hold the reviewed network allowances"
+}
+
 # DEC-1726 item 5: the owner expects to change the entry file's name and the
 # link scheme, and documents name them literally, so they must say what the
 # constants say.
@@ -191,6 +220,9 @@ commit_steps() {
 
     step "the no-panic lint list is the same in every crate root (REQ-SEC-003, DEVELOPMENT.md section 6)"
     check_no_panic_lists
+
+    step "only the reviewed sites may resolve a name or open an outgoing socket (REQ-7488)"
+    check_network_allowances
 
     step "the documents name the entry file and the link scheme the code does (DEC-1726)"
     check_document_names
