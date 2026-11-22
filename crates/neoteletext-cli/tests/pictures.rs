@@ -1,6 +1,8 @@
 //! `neottx render`, `check` and `write-text --picture` of ReGIS and NAPLPS
 //! pictures (renderer parity PAR-7, PAR-10, REQ-6763), run as a user runs
-//! them.
+//! them. The tests that carry a picture in a channel's folder need the
+//! `live` feature, without which the program reads no channel, and are
+//! compiled only with it.
 
 mod common;
 
@@ -60,10 +62,12 @@ fn check_refuses_a_naplps_stream_past_the_processing_limit() {
 }
 
 /// A sub-page's picture as read back: its stream, its links and its cursor.
+#[cfg(feature = "live")]
 type ReadBack = (Vec<u8>, Vec<(u16, Vec<u8>)>, Option<u16>);
 
 /// Every REGIS or NAPLPS record's bytes in a file of packets, joined, and
 /// the links and cursor records, read by the engine's record reader.
+#[cfg(feature = "live")]
 fn records_of(file: &[u8]) -> ReadBack {
     use neoteletext_web::records::{ChannelRecord, Read, RecordReader};
     let mut reader = RecordReader::new();
@@ -87,6 +91,7 @@ fn records_of(file: &[u8]) -> ReadBack {
 // PAR-8: a ReGIS and a NAPLPS picture converted into a channel's sub-page
 // read back as the same bytes, links and cursor, and the sub-page renders
 // as the picture file does (PAR-7).
+#[cfg(feature = "live")]
 #[test]
 fn a_picture_carried_in_a_channel_reads_back_and_renders_as_its_file() {
     let folder = common::folder("pictures-channel");
@@ -180,12 +185,14 @@ fn write_text_writes_a_picture_in_each_language() {
 
 /// Writes a channel's entry file into `folder`, so that `neottx html` and
 /// the readers take it as a static channel.
+#[cfg(feature = "live")]
 fn entry_file(folder: &std::path::Path) {
     fs::write(folder.join("channel.ttx"), r#"{"name":"Pictures","initial_page":"200"}"#).unwrap();
 }
 
 /// Converts `page` with a picture into a channel folder `channel`, with the
 /// extra arguments given, and gives the sub-page's file.
+#[cfg(feature = "live")]
 fn convert_picture(page: &std::path::Path, channel: &std::path::Path, extra: &[&str]) -> std::path::PathBuf {
     let mut arguments = vec![
         "convert",
@@ -205,6 +212,7 @@ fn convert_picture(page: &std::path::Path, channel: &std::path::Path, extra: &[&
 }
 
 /// The objects file of PAR-8: one region, hidden, so its cover fills it.
+#[cfg(feature = "live")]
 const OBJECTS: &str = r#"{"objects": [{"number": 7, "kind": "region", "shown": false, "detectable": true,
     "layer": 1, "order": 0, "x": 0, "y": 0, "width": 200, "height": 200, "origin_x": 0, "origin_y": 0,
     "frames": [], "cover": 3, "label": "A door"}], "title": "The harbour"}"#;
@@ -212,6 +220,7 @@ const OBJECTS: &str = r#"{"objects": [{"number": 7, "kind": "region", "shown": f
 // PAR-8: `--objects` writes the NAPLPS_OBJECTS record after the stream's
 // and before the links, read back by the engine's reader; the sub-page
 // renders with the objects composed (ANIM-11), unlike the bare file.
+#[cfg(feature = "live")]
 #[test]
 fn naplps_objects_are_carried_and_composed() {
     use neoteletext_web::records::{ChannelRecord, Read, RecordReader};
@@ -279,6 +288,7 @@ fn naplps_objects_are_carried_and_composed() {
 // PAR-8: `neottx html` on a channel whose sub-page carries a picture
 // writes the picture's PNG beside the page's HTML, equal to `neottx
 // render`'s, with the picture's title as the `alt` text.
+#[cfg(feature = "live")]
 #[test]
 fn html_draws_a_picture_sub_page_as_render_does() {
     let folder = common::folder("pictures-html");
@@ -331,10 +341,12 @@ fn check_reports_a_failed_regis_commit() {
 /// Raise when what a picture draws changes on purpose, and regenerate the
 /// golden images with `NEOTELETEXT_UPDATE_GOLDEN=1` (DEVELOPMENT.md
 /// section 8).
+#[cfg(feature = "live")]
 const PICTURE_FORMAT_VERSION: u32 = 4;
 
 // PAR-7: one file of each language, and a `.t42` carrying each record
 // kind, render to the golden images.
+#[cfg(feature = "live")]
 #[test]
 fn pictures_render_to_the_golden_images() {
     let folder = common::folder("pictures-golden");
@@ -406,6 +418,7 @@ fn pictures_render_to_the_golden_images() {
 // PAR-10, PAR-8: write-text --picture --to channel writes a static
 // channel's sub-page that carries the picture, which renders as the
 // picture file of the same text does.
+#[cfg(feature = "live")]
 #[test]
 fn write_text_writes_a_picture_into_a_channel() {
     let folder = common::folder("pictures-write-channel");
@@ -439,6 +452,7 @@ fn write_text_writes_a_picture_into_a_channel() {
 // take more than MAX_SUBPAGE_FILE, and the channel reader of `neottx
 // contents` reads the sub-page's file (before, it skipped it) and it
 // renders from its `NNN/SSSS.t42` as its picture file does.
+#[cfg(feature = "live")]
 #[test]
 fn a_picture_in_a_sub_page_folder_is_read_past_the_pages_bound() {
     let folder = common::folder("pictures-sub-page-folder");
