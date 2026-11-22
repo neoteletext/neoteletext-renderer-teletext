@@ -212,3 +212,22 @@ fn the_viewer_steps_through_every_sub_page_a_channel_lists() {
         assert_eq!(asked.iter().filter(|target| **target == file).count(), 1, "{file}: {asked:?}");
     }
 }
+
+// Independent review of work package C1 (TODO-7290): DEC-7324 item 7 says
+// the TTI writer writes a sub-page's `JS` line back, and TODO-7329 says
+// "TTI to TTI keeps it". The writer does (`write::tests`), but
+// `neottx convert --to tti` of a TTI file goes through the decoder's page
+// model and writes no `JS` line at all: each sub-page's script is lost.
+#[test]
+#[ignore = "fault TODO-7343: neottx convert --to tti drops every JS line of a TTI file"]
+fn converting_tti_to_tti_keeps_each_sub_pages_script_line() {
+    let folder = folder("convert-tti-script-line");
+    let input = folder.join("in.tti");
+    fs::write(&input, "PN,10000\nSC,0000\nJS,zero.js\nOL,1,SUB ZERO\nPN,10001\nSC,0001\nOL,1,SUB ONE\nPN,20000\nSC,0000\nJS,other.js\nOL,1,OTHER\n").unwrap();
+    let output = folder.join("out.tti");
+    let run = neottx(&["convert", input.to_str().unwrap(), "--to", "tti", "-o", output.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let written = fs::read_to_string(output).unwrap();
+    let lines: Vec<&str> = written.lines().filter(|line| line.starts_with("JS,")).collect();
+    assert_eq!(lines, ["JS,zero.js", "JS,other.js"], "{written}");
+}
