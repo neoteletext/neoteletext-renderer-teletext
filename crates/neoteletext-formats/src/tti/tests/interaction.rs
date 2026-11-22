@@ -148,3 +148,113 @@ fn the_writer_writes_log_lines_the_reader_takes() {
     assert_eq!(log_lines(&out), [(LogLevel::Warning, "page 200: no feed".into(), None, 1)]);
     assert!(crate::write::write_log_line(LogLevel::Error, "two\nlines", &mut out).is_err());
 }
+
+fn script_of(page: &PageFile) -> Option<&str> {
+    page.script.as_ref().map(neoteletext_core::types::ScriptName::as_str)
+}
+
+/// DEC-7255, DEC-7287 item 10: a `JS` line between a `PN` line and the next
+/// names the script of that sub-page, and of no other.
+#[test]
+fn a_script_line_names_its_sub_pages_script() {
+    let (pages, diagnostics) =
+        read(b"PN,10001\nJS,boat.js\nOL,1,ONE\nPN,10002\nOL,1,TWO\nPN,10003\nSC,0003\nJS,tides-2.js\nOL,1,THREE\n");
+    assert_eq!(diagnostics, []);
+    assert_eq!(pages.iter().map(script_of).collect::<Vec<_>>(), [Some("boat.js"), None, Some("tides-2.js")]);
+    // A page of a script alone, with no row, is still a page.
+    let (pages, diagnostics) = read(b"PN,20000\nJS,game.js\n");
+    assert_eq!(diagnostics, []);
+    assert_eq!(pages.iter().map(script_of).collect::<Vec<_>>(), [Some("game.js")]);
+    // A carriage return before the line feed is line ending, as on every line.
+    let (pages, diagnostics) = read(b"PN,20000\r\nJS,game.js\r\nOL,1,X\r\n");
+    assert_eq!(diagnostics, []);
+    assert_eq!(script_of(&pages[0]), Some("game.js"));
+}
+
+/// A file with no `JS` line reads exactly as it did before the line existed.
+#[test]
+fn a_page_without_a_script_line_has_no_script() {
+    let (pages, diagnostics) = read(b"PN,10000\nOL,1,PLAIN\n");
+    assert_eq!(diagnostics, []);
+    assert_eq!(pages[0].script, None);
+    assert_eq!(pages[0].issues.as_slice(), []);
+}
+
+/// DEC-7287 item 10: a name that is not a script name is reported and the
+/// line ignored; the page is read as if the line were absent.
+#[test]
+fn a_script_line_with_a_bad_name_is_reported_and_ignored() {
+    let long = std::format!("JS,{}.js", "a".repeat(neoteletext_core::consts::MAX_SCRIPT_STEM + 1));
+    for line in [
+        "JS",
+        "JS,",
+        "JS,.js",
+        "JS,boat",
+        "JS,boat.JS",
+        "JS, boat.js",
+        "JS,boat.js ",
+        "JS,../boat.js",
+        "JS,sub/boat.js",
+        "JS,/boat.js",
+        "JS,https://example.org/boat.js",
+        "JS,boat.js?v=2",
+        "JS,boat.js#x",
+        "JS,boat%2Fx.js",
+        "JS,a;b.js",
+        "JS,a.js,b.js",
+        long.as_str(),
+    ] {
+        let text = std::format!("PN,10000\n{line}\nOL,1,STILL SHOWN\n");
+        let (pages, diagnostics) = read(text.as_bytes());
+        assert_eq!(pages[0].script, None, "{line}");
+        assert_eq!(
+            diagnostics.iter().map(|d| d.kind).collect::<Vec<_>>(),
+            [DiagnosticKind::Page(IssueKind::BadScriptName)],
+            "{line}"
+        );
+        assert_eq!(diagnostics[0].line, Some(2), "{line}");
+        assert!(pages[0].has_issue(IssueKind::BadScriptName), "{line}");
+        let (without, _) = read(b"PN,10000\nOL,1,STILL SHOWN\n");
+        assert_eq!(pages[0].rows, without[0].rows, "{line}");
+    }
+}
+
+/// DEC-7287 item 10: at most one `JS` line for each `PN`. Only the first
+/// counts, whether or not its name was good; a later one is reported and
+/// ignored. The next `PN` starts the count again.
+#[test]
+fn a_second_script_line_is_reported_and_ignored() {
+    let (pages, diagnostics) = read(b"PN,10001\nJS,first.js\nJS,second.js\nOL,1,X\nPN,10002\nJS,third.js\n");
+    assert_eq!(pages.iter().map(script_of).collect::<Vec<_>>(), [Some("first.js"), Some("third.js")]);
+    assert_eq!(
+        diagnostics.iter().map(|d| (d.line, d.kind)).collect::<Vec<_>>(),
+        [(Some(3), DiagnosticKind::Page(IssueKind::SecondScriptLine))]
+    );
+    assert!(pages[0].has_issue(IssueKind::SecondScriptLine));
+    assert!(!pages[1].has_issue(IssueKind::SecondScriptLine));
+    // A bad first line is not mended by a good second one.
+    let (pages, diagnostics) = read(b"PN,10001\nJS,../x.js\nJS,good.js\n");
+    assert_eq!(pages[0].script, None);
+    assert_eq!(
+        diagnostics.iter().map(|d| d.kind).collect::<Vec<_>>(),
+        [DiagnosticKind::Page(IssueKind::BadScriptName), DiagnosticKind::Page(IssueKind::SecondScriptLine)]
+    );
+}
+
+/// A reader that is used again for another file starts its count again.
+#[test]
+fn a_reader_used_again_forgets_the_last_files_script_line() {
+    let mut reader = TtiReader::new();
+    let mut scripts = Vec::new();
+    for _ in 0..2 {
+        let mut out = |item: Item<'_>| {
+            if let Item::Page(page) = item {
+                scripts.push(page.script.map(|name| std::string::String::from(name.as_str())));
+            }
+        };
+        // No `PN`: the script line belongs to the page at the default address.
+        reader.feed(b"JS,a.js\nOL,1,X\n", &mut out);
+        reader.finish(&mut out);
+    }
+    assert_eq!(scripts, [Some("a.js".into()), Some("a.js".into())]);
+}

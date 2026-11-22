@@ -8,7 +8,7 @@ use neoteletext_core::consts::{
     NATIONAL_SHIFT, SPACE, STORED_ROWS, TRIPLETS_PER_PACKET,
 };
 use neoteletext_core::packet::Triplet;
-use neoteletext_core::types::{ControlBits, FixedVec, Magazine, PageAddress, PageNumber, SubCode};
+use neoteletext_core::types::{ControlBits, FixedVec, Magazine, PageAddress, PageNumber, ScriptName, SubCode};
 
 use crate::consts::{TTI_PS_C4, TTI_PS_C5_SHIFT, TTI_PS_C5_TO_C11, TTI_PS_C12_BIT};
 use crate::text::Text;
@@ -83,6 +83,9 @@ pub struct PageFile {
     pub link_text: LinkText,
     /// The last `CU` line (REQ-INT-006).
     pub cursor: Option<CursorLine>,
+    /// `JS`: the file name of this sub-page's script (neoteletext-common's
+    /// DEC-7255; DEC-7287 item 10), in the folder the page file is in.
+    pub script: Option<ScriptName>,
     /// Problems found while reading.
     pub issues: FixedVec<PageIssue, PAGE_ISSUES>,
     /// Bit w set when warning w was marked `CK,considered`.
@@ -135,6 +138,7 @@ impl PageFile {
             text_links: FixedVec::new(TextLink { row: 0, column: 0, length: 0, destination, line: 0 }),
             link_text: LinkText::new(),
             cursor: None,
+            script: None,
             issues: FixedVec::new(PageIssue { kind: IssueKind::BadCursorLine, line: 0 }),
             considered: 0,
             line: 0,
@@ -163,6 +167,7 @@ impl PageFile {
         self.number_links.clear();
         self.text_links.clear();
         self.cursor = None;
+        self.script = None;
         self.issues.clear();
         self.considered = 0;
         self.line = 0;
@@ -284,6 +289,7 @@ impl PartialEq for PageFile {
             && self.number_links.as_slice() == other.number_links.as_slice()
             && self.text_links.as_slice() == other.text_links.as_slice()
             && self.cursor == other.cursor
+            && self.script == other.script
             && self.issues.as_slice() == other.issues.as_slice()
             && self.considered == other.considered
             && self.line == other.line

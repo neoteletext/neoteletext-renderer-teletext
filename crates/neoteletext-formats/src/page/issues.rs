@@ -25,6 +25,12 @@ pub enum IssueKind {
     TooManyLogLines,
     /// An `OL` row longer than the page; it was cut at the last column.
     RowTooLong,
+    /// A `JS` line whose script name is not one (DEC-7287 items 9 and 10);
+    /// the line names no script.
+    BadScriptName,
+    /// A `JS` line after the first of its page, which alone counts
+    /// (DEC-7287 item 10).
+    SecondScriptLine,
 }
 
 /// The warnings, which a page may mark as considered with

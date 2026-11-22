@@ -27,9 +27,11 @@ pub const LINE_BYTES: usize = LINK_TARGET_BYTES + 512;
 /// The commands that belong to a page (REQ-INP-013, Appendix E, `CK` of
 /// REQ-CLI-006, and `TF`, withdrawn by decision E.111). The lines of the
 /// withdrawn Form Extension (decision E.126) are not among them, so they
-/// are unknown commands, reported and ignored as every other is.
-const PAGE_COMMANDS: [[u8; TTI_COMMAND_BYTES]; 13] =
-    [*b"SC", *b"PS", *b"OL", *b"FL", *b"LN", *b"LK", *b"LT", *b"RE", *b"PF", *b"CK", *b"TF", *b"CU", *b"IM"];
+/// are unknown commands, reported and ignored as every other is. `JS`
+/// names the script of its sub-page (neoteletext-common's DEC-7255;
+/// DEC-7287 item 10).
+const PAGE_COMMANDS: [[u8; TTI_COMMAND_BYTES]; 14] =
+    [*b"SC", *b"PS", *b"OL", *b"FL", *b"LN", *b"LK", *b"LT", *b"RE", *b"PF", *b"CK", *b"TF", *b"CU", *b"IM", *b"JS"];
 
 /// The streaming TTI reader. It reports each sub-page as an
 /// [`Item::Page`] when the next `PN` line or the end of input completes it.
@@ -40,6 +42,9 @@ pub struct TtiReader {
     started: bool,
     /// `LG` lines since the last `PN` (REQ-INP-026).
     log_lines: usize,
+    /// A `JS` line was read since the last `PN`: only the first of a page
+    /// counts (DEC-7287 item 10).
+    script_line: bool,
     has_content: bool,
     file_description: Text<{ crate::page::DESCRIPTION_BYTES }>,
     file_source: Text<{ crate::page::DESCRIPTION_BYTES }>,
@@ -64,6 +69,7 @@ impl TtiReader {
             page: PageFile::new(),
             started: false,
             log_lines: 0,
+            script_line: false,
             has_content: false,
             file_description: Text::new(),
             file_source: Text::new(),
@@ -90,6 +96,7 @@ impl Reader for TtiReader {
         self.started = false;
         self.has_content = false;
         self.log_lines = 0;
+        self.script_line = false;
     }
 }
 

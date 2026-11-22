@@ -112,7 +112,7 @@ fn write_page(page: &PageFile, first: &PageFile, is_first: bool, out: &mut dyn W
 }
 
 /// `PN`, the `DE` and `DS` lines that differ from the file's first page, `SC`,
-/// `PS`, `RE` and `PF`.
+/// `PS`, `RE`, `PF` and `JS`.
 fn write_page_head(page: &PageFile, first: &PageFile, is_first: bool, out: &mut dyn Write) -> io::Result<()> {
     out.write_all(b"PN,")?;
     out.write_all(&page.address.ascii())?;
@@ -134,6 +134,12 @@ fn write_page_head(page: &PageFile, first: &PageFile, is_first: bool, out: &mut 
     }
     if let Some(function) = page.function {
         writeln!(out, "PF,{:X},{:X}", function.function, function.coding)?;
+    }
+    // DEC-7287 item 10: the sub-page's script, by its file name.
+    if let Some(script) = page.script {
+        out.write_all(b"JS,")?;
+        out.write_all(script.as_bytes())?;
+        writeln!(out)?;
     }
     Ok(())
 }
