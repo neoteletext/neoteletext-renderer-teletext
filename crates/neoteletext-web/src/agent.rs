@@ -8,7 +8,8 @@
 //! request, a network event from the transport, or a timer tick. The agent
 //! answers through a sink with [`Output`]s: connections to open, bytes to
 //! send, connections to close, the next timer, page bytes (TTI or T42) for
-//! the format readers, and events for the viewer. Data in an output is
+//! the format readers, and events for the viewer, a channel's scripts among
+//! them. Data in an output is
 //! borrowed from the agent's buffers and is valid only during the call.
 //!
 //! Two connections are used: [`ConnectionId::Fetch`](crate::port::ConnectionId::Fetch) carries the
@@ -47,14 +48,15 @@ mod push_messages;
 mod request;
 mod resource;
 mod response;
+mod script;
 mod secure;
 mod service;
 mod snapshot;
 
 pub use config::{Buffers, Config, SnapshotTarget, Storage};
 pub use events::{
-    Event, Failure, Input, InputMessage, Output, PageBytes, PushProblem, PushStop, PushStream, ResourceRole, Sink,
-    SnapshotEnd, Source, Subscription,
+    Event, Failure, Input, InputMessage, Output, PageBytes, PushProblem, PushStop, PushStream, ResourceRole,
+    ScriptsIgnored, Sink, SnapshotEnd, Source, Subscription,
 };
 
 /// The bytes of one T42 packet (REQ-INP-002).
@@ -137,6 +139,8 @@ enum Purpose {
     /// One resource the port asked for outside any channel (REQ-2476,
     /// REQ-123): nothing of a channel is touched by its answer.
     Resource(ResourceRole),
+    /// A script of the open channel, from its own folder (DEC-7287 item 9).
+    Script(script::ScriptWanted),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -354,6 +358,8 @@ pub struct UserAgent<'m, R: RandomSource> {
     subscribed: [Option<PageAddress>; MAX_SUBSCRIBED_PAGES],
     /// Snapshot mode's progress (REQ-6880); idle without it.
     snapshot: snapshot::Run,
+    /// The open channel's scripts (DEC-7254).
+    scripts: script::ScriptState,
 }
 
 fn event(sink: &mut Sink<'_>, event: Event<'_>) {
@@ -426,6 +432,7 @@ impl<'m, R: RandomSource> UserAgent<'m, R> {
             subscribe_all: true,
             subscribed: [None; MAX_SUBSCRIBED_PAGES],
             snapshot: snapshot::Run::new(),
+            scripts: script::ScriptState::new(),
         }
     }
 

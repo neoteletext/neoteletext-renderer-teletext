@@ -172,7 +172,10 @@ impl<R: RandomSource> UserAgent<'_, R> {
             return false;
         }
         let limit = match exchange.purpose {
-            Purpose::Descriptor { .. } => self.config.descriptor_limit,
+            // A channel's entry file has a bound of its own, for the
+            // scripts it may name (DEC-7287 item 9).
+            Purpose::Descriptor { channel: true } => self.config.channel_file_limit,
+            Purpose::Descriptor { channel: false } => self.config.descriptor_limit,
             // A front door is bounded like a page: a bundled site larger
             // than the page limit publishes page files instead.
             // A sub-page's T42 file is bounded as a page file is, since it may
@@ -185,6 +188,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             // Discovery reads a prefix of a body of any length and stops
             // (REQ-2476); its copy into the buffer is bounded instead.
             Purpose::Resource(role) => role.body_limit(),
+            Purpose::Script(_) => crate::scripts::MAX_SCRIPT_BYTES,
         };
         let limit = if matches!(exchange.purpose, Purpose::Resource(role) if role.body_kept().is_some()) {
             limit
@@ -228,6 +232,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             Purpose::Page { page, subcode, .. } => event(sink, Event::FetchFailed { page, subcode, failure }),
             Purpose::SubPages { page, part } => event(sink, Event::SubPagesFailed { page, part, failure }),
             Purpose::Resource(role) => event(sink, Event::ResourceFailed { role, failure }),
+            Purpose::Script(wanted) => Self::script_failed(wanted, failure, sink),
         }
     }
 

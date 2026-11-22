@@ -56,6 +56,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
         self.push.http3 = None;
         self.index = crate::records::index::Progress::new();
         self.forget_catalogues();
+        self.forget_scripts();
     }
 
     /// Whether the open channel is live (REQ-WEB-018): its pages and its
@@ -172,13 +173,17 @@ impl<R: RandomSource> UserAgent<'_, R> {
                     event(sink, Event::BundleFailed(Failure::Status(status)));
                 } else {
                     match channel_file_media(true, head.media, body) {
-                        Ok(media) => sink(Output::PageBytes(PageBytes {
-                            source: Source::FrontDoor,
-                            media,
-                            url: exchange.url.as_str(),
-                            secure: exchange.url.is_secure(),
-                            bytes: body,
-                        })),
+                        Ok(media) => {
+                            sink(Output::PageBytes(PageBytes {
+                                source: Source::FrontDoor,
+                                media,
+                                url: exchange.url.as_str(),
+                                secure: exchange.url.is_secure(),
+                                bytes: body,
+                            }));
+                            // The bundle brought the channel's first page.
+                            self.scripts_with_bundle(sink);
+                        }
                         Err(failure) => event(sink, Event::BundleFailed(failure)),
                     }
                 }
@@ -203,6 +208,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
     pub(super) fn open_descriptor(&mut self, now: Instant, descriptor: Descriptor, sink: &mut Sink<'_>) {
         self.cache = [None; CACHE_ENTRIES];
         self.forget_catalogues();
+        self.forget_scripts();
         if !matches!(self.push.phase, PushPhase::Idle | PushPhase::Stopped) {
             self.close_push(sink);
         }

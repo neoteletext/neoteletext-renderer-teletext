@@ -20,6 +20,10 @@ mod snapshot;
 #[cfg(feature = "push")]
 #[path = "agent_replay/push_stream.rs"]
 mod push_stream;
+// A channel's scripts (neoteletext-common's DEC-7254 and DEC-7255), on
+// this file's harness.
+#[path = "agent_replay/scripts.rs"]
+mod scripts;
 
 use std::string::{String, ToString};
 use std::vec::Vec;
@@ -99,7 +103,12 @@ fn record(output: Output<'_>) -> Rec {
 impl Harness {
     fn new(config: Config, replay: Replay) -> Self {
         let storage: &'static mut Storage = Box::leak(Box::new(Storage::new()));
-        let agent = UserAgent::new(config, storage.buffers(), Counter(0));
+        Self::with_buffers(config, replay, storage.buffers())
+    }
+
+    /// A harness whose agent works in buffers the test chose.
+    fn with_buffers(config: Config, replay: Replay, buffers: neoteletext_web::agent::Buffers<'static>) -> Self {
+        let agent = UserAgent::new(config, buffers, Counter(0));
         Self {
             agent: Box::new(agent),
             pump: Pump::new(replay),

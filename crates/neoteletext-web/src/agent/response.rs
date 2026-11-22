@@ -61,6 +61,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             }
             Purpose::SubPages { page, part } => self.complete_subpages(now, &head, page, part, sink),
             Purpose::Resource(role) => self.complete_resource(&exchange, &head, role, sink),
+            Purpose::Script(wanted) => self.complete_script(&exchange, &head, wanted, sink),
         }
     }
 
@@ -102,6 +103,10 @@ impl<R: RandomSource> UserAgent<'_, R> {
                     }
                     self.http3_named(now, head.alt_svc);
                     self.open_descriptor(now, descriptor, sink);
+                    if channel {
+                        // While the file's bytes are still in the buffer.
+                        self.keep_scripts(sink);
+                    }
                     if channel && self.push.url.is_some() {
                         // REQ-WEB-018 (DEC-1467): a live channel's
                         // connection brings its pages and contents.
@@ -145,6 +150,17 @@ impl<R: RandomSource> UserAgent<'_, R> {
         // section 15.4), so the same address is the same request again.
         if next.as_str() == exchange.url.as_str() {
             Self::finish_purpose(exchange.purpose, Err(Failure::BadRedirect), sink);
+            return;
+        }
+        // A script comes only from the file of its name in its channel's
+        // folder (DEC-7264 item 5), whatever the configuration says of
+        // other redirects; and a script that is sent elsewhere is refused
+        // here, before the report below, so that it never asks the viewer
+        // to confirm another channel.
+        if let Purpose::Script(wanted) = exchange.purpose
+            && !self.script_may_load(wanted, &next)
+        {
+            Self::script_failed(wanted, Failure::ScriptOutsideChannel, sink);
             return;
         }
         // Another channel is confirmed before anything from it is shown

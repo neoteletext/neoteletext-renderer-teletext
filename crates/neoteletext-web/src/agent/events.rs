@@ -14,6 +14,7 @@ use crate::records::links::LinksRecord;
 use crate::records::redirect::RedirectRecord;
 use crate::records::state::{StateChallenge, StateEnd};
 use crate::records::subpages::SubPagesRecord;
+use crate::scripts::ScriptLevel;
 use crate::subpages::PartNumber;
 use crate::url::{IpAddress, UrlError};
 use crate::ws::WsError;
@@ -102,6 +103,22 @@ pub enum Input<'a> {
         role: ResourceRole,
         /// Its `http` or `https` address.
         address: &'a str,
+    },
+    /// Fetch a script of the open channel by its file name, for the page a
+    /// page file's `JS` line or `SCRIPT_REF` record names it for
+    /// (neoteletext-common's DEC-7255; DEC-7287 item 10): a script name by
+    /// the one rule ([`crate::scripts::ScriptName`]), never an address,
+    /// fetched from the file of that name directly in the channel's folder
+    /// ([`crate::scripts::script_url`]). Answered by [`Event::Script`] or
+    /// [`Event::ScriptFailed`]. The scripts a channel's `channel.ttx`
+    /// names need no asking: each follows its page.
+    FetchScript {
+        /// The page whose script it is.
+        page: PageAddress,
+        /// Its sub-page, when the script is a sub-page's.
+        subcode: Option<SubCode>,
+        /// The script's file name, as the page file gave it.
+        name: &'a str,
     },
     /// Measure the push connection's round trip, by a WebSocket ping at
     /// most once in [`crate::consts::ROUND_TRIP_EVERY_US`], answered by
@@ -248,6 +265,13 @@ pub enum Failure {
     QueueFull,
     /// The request did not fit in the request buffer.
     RequestTooLarge,
+    /// A script was asked for by a name that is not a script name
+    /// ([`crate::scripts::ScriptName`]).
+    ScriptName,
+    /// A script's request was answered from, or redirected to, anywhere
+    /// but the file of its name directly in its channel's folder
+    /// ([`crate::scripts::may_load`]).
+    ScriptOutsideChannel,
 }
 
 /// What went wrong on the push connection.
@@ -628,6 +652,55 @@ pub enum Event<'a> {
         /// Why.
         failure: Failure,
     },
+    /// A script of the open channel (neoteletext-common's DEC-7254 and
+    /// DEC-7255), unread: fetched from the file of its name directly in the
+    /// channel's folder, served with a JavaScript media type, and at most
+    /// [`crate::scripts::MAX_SCRIPT_BYTES`] and the body buffer long. It
+    /// comes after the page it was fetched with. The port gives it, unread,
+    /// to the process that runs scripts.
+    Script {
+        /// The channel's own script, or a page's.
+        level: ScriptLevel,
+        /// The page whose script it is; for the channel's own, the page it
+        /// was fetched with.
+        page: PageAddress,
+        /// The sub-page, when the script is a sub-page's.
+        subcode: Option<SubCode>,
+        /// The script's file name.
+        name: &'a str,
+        /// The file's bytes.
+        bytes: &'a [u8],
+    },
+    /// A script could not be fetched, or its answer was not a script's:
+    /// its page shows as it does with no script.
+    ScriptFailed {
+        /// The channel's own script, or a page's.
+        level: ScriptLevel,
+        /// The page, as in [`Event::Script`].
+        page: PageAddress,
+        /// The sub-page, as in [`Event::Script`].
+        subcode: Option<SubCode>,
+        /// The script's file name; for a request by a name that is not a
+        /// script name ([`Failure::ScriptName`]), the text asked for.
+        name: &'a str,
+        /// Why.
+        failure: Failure,
+    },
+    /// The open channel's `channel.ttx` names scripts that are not used,
+    /// and why: for a developer's log.
+    ScriptsIgnored(ScriptsIgnored),
+}
+
+/// Why the scripts a channel's `channel.ttx` names are not used.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ScriptsIgnored {
+    /// The channel is live: a channel whose pages come on a push
+    /// connection runs no script (DEC-7282 item 10).
+    LiveChannel,
+    /// The table of its pages' scripts does not fit the port's buffer
+    /// ([`Buffers::scripts`](super::Buffers::scripts)), so none of it is
+    /// kept.
+    NoRoom,
 }
 
 /// What a resource fetched outside any channel is for ([`Input::FetchResource`]).
