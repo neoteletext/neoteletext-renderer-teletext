@@ -710,7 +710,7 @@ fn sub_code_3f7f_asks_for_the_pages_own_script() {
     harness.open_channel("http://site.example/news/");
     harness.replay().reply(SITE, tti_response(&[]));
     harness.replay().reply(SITE, javascript(b"whole"));
-    let records = fetch(&mut harness, 0x1A0, Some(0x3F7F));
+    let records = fetch(&mut harness, 0x1A0, Some(SubCode::ANY.value()));
     assert_eq!(asked(&mut harness, 2), ["/news/1A0.tti", "/news/whole.js"]);
     assert_eq!(
         scripts_given(&records),
