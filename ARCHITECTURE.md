@@ -533,11 +533,12 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `http/`: the response head parser, the head as the profile reads it, and the body's framing.
 - `url/`: the strict address parser's lexical pass, host grammar and path grammar.
 - `proxy/`: the HTTP `CONNECT` and SOCKS5 handshakes, and the blocking tunnel over `std::io` (feature `std`).
-- `descriptor/`: the descriptor's member grammar, its page address template and its links to other sites.
+- `descriptor/`: the descriptor's member grammar, its page address template, its links to other sites, and the member `scripts` of a channel's `channel.ttx` (`scripts`, neoteletext-common's DEC-7254), whose entries `page_scripts` gives from the file's bytes.
 - `subpages/`: a channel's pages laid out as files (feature `std`).
-- `records/`: a channel's records on its push connection (DOC-1951), one file a record type, each with its encoder and its bounded reader: `index`, `log`, `links`, `subpages`, `state` (viewer state's three records), `redirect` and `denied`, those of the page rule table and animation, and `paint` (how a picture's stream is painted, DEC-7031), and for the index, LINKS and SUBPAGES records the progress of a sending; `RecordReader` reassembles a push stream's fragments and reads the records they carry.
+- `records/`: a channel's records on its push connection (DOC-1951), one file a record type, each with its encoder and its bounded reader: `index`, `log`, `links`, `subpages`, `state` (viewer state's three records), `redirect` and `denied`, those of the page rule table and animation, and `paint` (how a picture's stream is painted, DEC-7031), and for the index, LINKS and SUBPAGES records the progress of a sending; `RecordReader` reassembles a push stream's fragments and reads the records they carry. `script_ref` is the record that names a sub-page's script in a T42 file (type 37, DEC-7287 item 10); type 36 is left unassigned.
 - `zxnet/`: the live feed's channel, vocabulary, messages, page walk and connection.
-- `agent/`: the user agent's parts: configuration, vocabulary, entry point, service opening, requests, responses, pages, the memory of hosts reached securely (`secure`), the fetch and push connections, and snapshot mode (`snapshot`).
+- `agent/`: the user agent's parts: configuration, vocabulary, entry point, service opening, requests, responses, pages, the memory of hosts reached securely (`secure`), the fetch and push connections, and snapshot mode (`snapshot`). `script` keeps the table of the open channel's scripts and fetches each from the channel's folder.
+- `scripts`: every rule on a channel's scripts, each in one function: where a script may come from (`script_url`, `may_load`; DEC-7264 item 5), what its file must be (`media_accepted`), that a live channel and a push connection run none, and which of two references wins; and the table of a channel's pages' scripts. A script's name itself is the core's `ScriptName`.
 
 **`neoteletext-audio`, `neoteletext-audio-mix`**
 - `idl/`: record reassembly from fragments.
