@@ -139,6 +139,14 @@ pub const TYPE_PAGE_MUSIC: u8 = 34;
 /// (DEC-7074 item 3).
 pub const TYPE_PAINT: u8 = 35;
 const _: () = assert!(TYPE_PAINT != TYPE_PAGE_MUSIC);
+// Type 36 is left unassigned (neoteletext-common's DEC-7287 item 10): two
+// unmerged trial builds used it for a record that carried a script's bytes
+// whole, and a build of theirs must not misread a file of today's records.
+// No reader takes it, and the audio receiver counts it refused.
+/// Record type: the file name of a sub-page's script (neoteletext-common's
+/// DEC-7255; DEC-7287 item 10), read by neoteletext-web's record reader;
+/// this receiver leaves it alone.
+pub const TYPE_SCRIPT_REF: u8 = 37;
 
 /// Whether a record type belongs to the input profile, which shares this
 /// profile's carriage and is left alone by the audio receiver.
@@ -150,8 +158,9 @@ pub const fn is_input_type(kind: u8) -> bool {
 /// Whether a record type is one of the channel's records beside sound
 /// (DOC-1951): the input profile's, the index, LOG, links, sub-pages,
 /// redirect, denied, ReGIS, NAPLPS, the three of viewer state, the seven
-/// of the page rule table and animation, the six commands, and PAINT
-/// (DEC-7031 item 1). The audio receiver leaves every one alone, and
+/// of the page rule table and animation, the six commands, PAINT
+/// (DEC-7031 item 1) and `SCRIPT_REF` (DEC-7287 item 10). The audio
+/// receiver leaves every one alone, and
 /// counts none as refused.
 #[must_use]
 pub const fn is_channel_type(kind: u8) -> bool {
@@ -181,6 +190,8 @@ pub const fn is_channel_type(kind: u8) -> bool {
         || (kind >= TYPE_LOCAL_MIDI && kind <= TYPE_SEQUENCE)
         // How a picture's stream is painted (DEC-7031 item 1).
         || kind == TYPE_PAINT
+        // The name of a sub-page's script (DEC-7287 item 10).
+        || kind == TYPE_SCRIPT_REF
 }
 
 /// OBJECT's fixed fields: handle, generation, id, codec, rate, block bytes,

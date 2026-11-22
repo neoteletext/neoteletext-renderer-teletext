@@ -210,7 +210,11 @@ impl<R: RandomSource> UserAgent<'_, R> {
             | ChannelRecord::Sequence(_)
             // Nor how a picture's stream is painted, which the port's
             // renderers pace by (DEC-7031 item 1).
-            | ChannelRecord::Paint(_) => {}
+            | ChannelRecord::Paint(_)
+            // Nor the name of a sub-page's script: a page that comes on a
+            // push connection runs none, which the port's decoder holds to
+            // by `scripts::page_bytes_may_name_a_script` (DEC-7282 item 10).
+            | ChannelRecord::ScriptRef(_) => {}
         }
         0
     }
