@@ -11,7 +11,8 @@
     feature = "synthd",
     feature = "synth53",
     feature = "synth8",
-    feature = "synth80"
+    feature = "synth80",
+    feature = "synth303"
 ))]
 #![allow(
     clippy::indexing_slicing,
@@ -99,6 +100,14 @@ fn stages(instrument: &mut dyn Instrument, until: impl Fn(Meter) -> bool) -> Vec
     met
 }
 
+/// The stage a held note comes to and stays in: sustain, but for
+/// synth303, whose amplifier falls for as long as the key is held and has
+/// no sustain level (module `synth303`, "Amplifier"; S303-24), so that its
+/// held note stays in decay.
+fn held(kind: Kind) -> MeterStage {
+    if kind.code == family::SYNTH303 { MeterStage::Decay } else { MeterStage::Sustain }
+}
+
 fn codes(met: &[Meter]) -> Vec<u8> {
     met.iter().map(|meter| meter.stage.code()).collect()
 }
@@ -116,11 +125,27 @@ fn a_note_passes_attack_decay_sustain_and_release_in_every_family() {
         assert_eq!((played.passed_over, played.malformed), (0, false), "{}: the setup is the family's own", kind.name);
         assert_eq!(local.meter(0), Meter::IDLE, "{}: at rest before any note", kind.name);
         assert_eq!(local.midi(&note_on(0, 60, 100).message(), &banks), Outcome::Applied);
-        let held = stages(&mut local, |meter| meter.stage == MeterStage::Sustain);
-        assert_eq!(codes(&held), [1, 2, 3], "{}: {held:?}", kind.name);
+        let held_stage = held(kind);
+        let held = stages(&mut local, |meter| meter.stage == held_stage);
+        let sustain = if held_stage == MeterStage::Sustain {
+            assert_eq!(codes(&held), [1, 2, 3], "{}: {held:?}", kind.name);
+            let (decay, sustain) = (held[1].level, held[2].level);
+            assert!(decay > sustain && sustain > 0, "{}: the decay falls from {decay} to {sustain}", kind.name);
+            sustain
+        } else {
+            // A held synth303 note: attack, then a decay that falls while
+            // the key is held and never reaches 0 in a second.
+            assert_eq!(codes(&held), [1, 2], "{}: {held:?}", kind.name);
+            let mut pcm = [0_i16; STEP];
+            for _ in 0..1_000 {
+                local.render(&mut pcm);
+            }
+            let later = local.meter(0);
+            assert_eq!(later.stage, MeterStage::Decay, "{}: still held", kind.name);
+            assert!(held[1].level > later.level && later.level > 0, "{}: {held:?} then {later:?}", kind.name);
+            later.level
+        };
         assert!(held.iter().all(|meter| meter.voices == 1), "{}: one voice sounds", kind.name);
-        let (decay, sustain) = (held[1].level, held[2].level);
-        assert!(decay > sustain && sustain > 0, "{}: the decay falls from {decay} to {sustain}", kind.name);
         local.midi(&note_off(0, 60).message(), &banks);
         let let_go = stages(&mut local, |meter| meter.stage == MeterStage::Idle);
         assert_eq!(codes(&let_go), [4, 0], "{}: {let_go:?}", kind.name);
@@ -139,13 +164,14 @@ fn a_note_passes_attack_decay_sustain_and_release_in_every_family() {
 fn the_newest_sounding_voice_is_read_and_every_voice_counted() {
     let banks = Banks::none();
     for kind in note_kinds() {
-        // synthD is one voice.
-        let most = if kind.code == family::SYNTHD { 1 } else { 2 };
+        // synthD and synth303 are one voice.
+        let most = if matches!(kind.code, family::SYNTHD | family::SYNTH303) { 1 } else { 2 };
         let mut local = Local::new(kind.code, kind.variant, 0, 0).unwrap();
         let setup: Vec<u8> = envelope(kind).iter().flat_map(Sent::event).collect();
         local.start_with(&banks, &setup);
         local.midi(&note_on(0, 60, 100).message(), &banks);
-        stages(&mut local, |meter| meter.stage == MeterStage::Sustain);
+        let held_stage = held(kind);
+        stages(&mut local, |meter| meter.stage == held_stage);
         local.midi(&note_on(0, 67, 100).message(), &banks);
         let mut pcm = [0_i16; STEP];
         local.render(&mut pcm);
@@ -309,6 +335,8 @@ fn a_local_sounds_instrument_is_made_set_up_and_played() {
         (family::SYNTH53, 3, 0),
         (family::SYNTH8, 0, 3),
         (family::SYNTH80, 1, 0),
+        (family::SYNTH303, 1, 0),
+        (21, 0, 0),
     ] {
         assert!(Local::new(code, variant, option, 0).is_none(), "{code} {variant} {option}");
     }

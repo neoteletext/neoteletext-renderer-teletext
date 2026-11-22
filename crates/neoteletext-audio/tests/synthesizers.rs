@@ -13,7 +13,8 @@
     feature = "synthd",
     feature = "synth53",
     feature = "synth8",
-    feature = "synth80"
+    feature = "synth80",
+    feature = "synth303"
 ))]
 #![allow(
     clippy::indexing_slicing,
@@ -37,7 +38,7 @@ use neoteletext_audio::{
 };
 use neoteletext_audio_instruments::midi::block::BlockFault;
 use neoteletext_audio_instruments::midi::{ChannelMessage, Message, status};
-use neoteletext_audio_instruments::{synth7, synth8, synth53, synth80, synth106, synth6581, synthd};
+use neoteletext_audio_instruments::{synth7, synth8, synth53, synth80, synth106, synth303, synth6581, synthd};
 
 /// The samples of a block, as a length.
 const BLOCK: usize = INSTRUMENT_BLOCK_SAMPLES as usize;
@@ -272,6 +273,13 @@ fn families() -> Vec<Family> {
             synth8::Patch::DEFAULT.with(synth8::Param::VcfCutoff, 40).to_bytes().to_vec(),
         ),
         analogue(Codec::Synth80, synth80::Patch::DEFAULT.to_bytes().to_vec(), synth80_patch.to_bytes().to_vec()),
+        // S303-19 and S303-21: patches of 8 bytes back to back; the dull
+        // one with the filter nearly shut.
+        analogue(
+            Codec::Synth303,
+            synth303::Patch::DEFAULT.to_bytes().to_vec(),
+            synth303::Patch { cutoff: 5, ..synth303::Patch::DEFAULT }.to_bytes().to_vec(),
+        ),
         Family {
             codec: Codec::Synth53,
             plain: synth53_plain.bytes().to_vec(),
@@ -542,7 +550,14 @@ fn a_live_sound_of_each_family_plays_and_a_lost_block_releases_its_notes() {
         assert_eq!(whole.streams[0].pcm.len(), BLOCK * (usize::from(LAST) + 1), "{:?}", family.codec);
         let tail = BLOCK * (usize::from(LAST) - 10);
         assert!(loud(&whole.streams[0].pcm[..BLOCK * 10]), "{:?}: the note sounds", family.codec);
-        assert!(loud(&whole.streams[0].pcm[tail..]), "{:?}: and is held to the end", family.codec);
+        if family.codec == Codec::Synth303 {
+            // synth303's amplifier falls for as long as the key is held
+            // (module `synth303`, "Amplifier"): three seconds on, the held
+            // note is quiet, but it still sounds.
+            assert!(energy(&whole.streams[0].pcm[tail..]) > 0, "{:?}: and is held to the end", family.codec);
+        } else {
+            assert!(loud(&whole.streams[0].pcm[tail..]), "{:?}: and is held to the end", family.codec);
+        }
         let gapped = live(&family, LAST, &[5]);
         assert_eq!(gapped.concealed, vec![5], "{:?}", family.codec);
         assert_eq!(gapped.streams[0].pcm[..BLOCK * 5], whole.streams[0].pcm[..BLOCK * 5], "the same until the gap");
@@ -1007,7 +1022,9 @@ fn the_local_tag_is_one_byte_of_one_on_a_stored_sound_of_one_block() {
         }
     };
     let bad = Err(RecordError::BadValue("local"));
-    for codec in [Codec::Synth7, Codec::Synth106, Codec::SynthD, Codec::Synth53, Codec::Synth8, Codec::Synth80] {
+    for codec in
+        [Codec::Synth7, Codec::Synth106, Codec::SynthD, Codec::Synth53, Codec::Synth8, Codec::Synth80, Codec::Synth303]
+    {
         assert_eq!(object(codec, &[4, 1, 9, TAG_LOCAL, 1, 1], 1), Ok(true), "{codec:?}");
         assert_eq!(object(codec, &[4, 1, 9], 1), Ok(false));
         assert_eq!(object(codec, &[4, 1, 9, TAG_LOCAL, 1, 0], 1), bad, "a value other than 1");

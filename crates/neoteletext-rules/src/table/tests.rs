@@ -409,3 +409,21 @@ fn shapes_and_reserved_bits_are_refused() {
     assert_eq!(with(rule_at + 4, 4), Some(Fault::Range("target kind")));
     assert_eq!(with(rule_at + 4, 0x81), Some(Fault::Shape("row parameter in a rule without rows")));
 }
+
+/// RULE-28 (DEC-7154 item 2): a synthesizer value names family codes 12
+/// to 18 and 20, synth303's; 19, the bank codec's, names no family and is
+/// refused, as are the codes either side of the range.
+#[test]
+fn a_synthesizer_value_names_family_codes_12_to_18_and_20() {
+    let checked = |family: u8| Value::synth(0, family, 0, 0, CLASS_FIELD, 0).check(0);
+    let refused = Err(Fault::Range("synthesizer value"));
+    for family in (12..=18).chain([20]) {
+        assert_eq!(checked(family), Ok(()), "family {family}");
+    }
+    for family in [0, 11, 19, 21, 255] {
+        assert_eq!(checked(family), refused, "family {family}");
+    }
+    // synth303's last field on part 16, and a key.
+    assert_eq!(Value::synth(0, 20, 0, 15, CLASS_FIELD, 7).check(0), Ok(()));
+    assert_eq!(Value::synth(0, 20, 0, 0, CLASS_NOTE, 127).check(0), Ok(()));
+}
