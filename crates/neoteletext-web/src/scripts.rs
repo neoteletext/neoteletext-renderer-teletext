@@ -30,7 +30,7 @@ use crate::agent::Source;
 use crate::bytes::Overflow;
 use crate::channel::{self, ChannelFile};
 use crate::http::MediaType;
-use crate::url::{Url, UrlError};
+use crate::url::{Scheme, Url, UrlError};
 
 /// The most pages and sub-pages a channel's `channel.ttx` names a script
 /// for (DEC-7287 item 9): the contents file's bound on pages.
@@ -58,8 +58,9 @@ pub fn script_url(folder: &Url, name: ScriptName) -> Result<Url, UrlError> {
 
 /// Whether the script `name` of the channel at `folder` may be loaded from
 /// `url` (DEC-7264 item 5; DEC-7282 item 2): only from the file of that
-/// name directly in the channel's folder, by the engine's one rule for
-/// "inside a channel" ([`channel::is_inside`], REQ-3518), with no query. A
+/// name directly in the channel's folder, over `http` or `https` and no
+/// other scheme, by the engine's one rule for "inside a channel"
+/// ([`channel::is_inside`], REQ-3518), with no query. A
 /// folder inside a channel is another channel, so a script is never taken
 /// from one. The one address that differs from [`script_url`]'s and still
 /// passes is the same file after an upgrade from `http` to `https` on the
@@ -71,7 +72,13 @@ pub fn script_url(folder: &Url, name: ScriptName) -> Result<Url, UrlError> {
 #[must_use]
 pub fn may_load(folder: &Url, name: ScriptName, url: &Url) -> bool {
     let Ok(expected) = script_url(folder, name) else { return false };
-    channel::redirect_keeps_channel(folder, url)
+    // A script is a file fetched over HTTP: no other scheme names one. An
+    // origin takes `ws` for `http` and `wss` for `https`, so the rule for
+    // "inside a channel" alone would pass a WebSocket address of the same
+    // file (TODO-7342); a caller that asks only this function must be told
+    // no here.
+    matches!(url.scheme(), Scheme::Http | Scheme::Https)
+        && channel::redirect_keeps_channel(folder, url)
         && url.path() == expected.path()
         && url.query().is_none()
         && url.fragment().is_none()

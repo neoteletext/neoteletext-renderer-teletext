@@ -301,7 +301,6 @@ fn may_load_holds_against_every_relative_location() {
 // redirect reader refuses a WebSocket `Location` before `may_load` is asked,
 // so the agent is not affected; the rule is.
 #[test]
-#[ignore = "fault TODO-7342: scripts::may_load accepts a ws or wss address of the script's own file"]
 fn may_load_refuses_a_websocket_address() {
     let boat = name("boat.js");
     for (folder, url) in [
