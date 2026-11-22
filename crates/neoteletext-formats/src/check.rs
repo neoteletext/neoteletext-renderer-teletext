@@ -60,6 +60,9 @@ pub enum Problem {
     BadScriptName,
     /// A `JS` line after the first of its page (DEC-7287 item 10).
     SecondScriptLine,
+    /// A `JS` line on a page with sub-code 3F7F, which names no sub-page
+    /// (TODO-7436).
+    ScriptWithoutSubPage,
     /// A warning.
     Warning(Warning),
 }
@@ -79,6 +82,7 @@ impl Problem {
             IssueKind::RowTooLong => Self::RowTooLong,
             IssueKind::BadScriptName => Self::BadScriptName,
             IssueKind::SecondScriptLine => Self::SecondScriptLine,
+            IssueKind::ScriptWithoutSubPage => Self::ScriptWithoutSubPage,
         }
     }
 }

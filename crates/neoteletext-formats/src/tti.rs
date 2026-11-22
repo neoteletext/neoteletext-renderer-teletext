@@ -45,6 +45,9 @@ pub struct TtiReader {
     /// A `JS` line was read since the last `PN`: only the first of a page
     /// counts (DEC-7287 item 10).
     script_line: bool,
+    /// The line of the `JS` line that named the page's script, for the
+    /// report of a script on a page that names no sub-page.
+    script_line_number: u32,
     has_content: bool,
     file_description: Text<{ crate::page::DESCRIPTION_BYTES }>,
     file_source: Text<{ crate::page::DESCRIPTION_BYTES }>,
@@ -70,6 +73,7 @@ impl TtiReader {
             started: false,
             log_lines: 0,
             script_line: false,
+            script_line_number: 0,
             has_content: false,
             file_description: Text::new(),
             file_source: Text::new(),

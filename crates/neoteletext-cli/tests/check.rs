@@ -165,3 +165,17 @@ fn a_bad_script_line_is_an_error() {
         "{twice:?}"
     );
 }
+
+/// TODO-7436: a `JS` line on a sub-page with sub-code 3F7F, which names no
+/// particular sub-page and which a `SCRIPT_REF` record cannot name, is an
+/// error on its line.
+#[test]
+fn a_script_line_on_sub_code_3f7f_is_an_error() {
+    let folder = folder_of("check-script-any", &[("any.tti", "PN,10000\nSC,3F7F\nJS,any.js\nOL,1,ANY\n")]);
+    let any = check(&folder.join("any.tti"));
+    assert_eq!(any.status.code(), Some(i32::from(CHECK_ERRORS)), "{any:?}");
+    assert!(
+        String::from_utf8_lossy(&any.stdout).contains("any.tti:3: page 100 sub-page 0: error: ScriptWithoutSubPage"),
+        "{any:?}"
+    );
+}

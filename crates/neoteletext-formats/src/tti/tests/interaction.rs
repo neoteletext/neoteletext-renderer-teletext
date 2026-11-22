@@ -303,3 +303,38 @@ fn a_script_line_belongs_to_its_own_page_only() {
         assert_eq!(diagnostics, [], "{line}");
     }
 }
+
+/// TODO-7436, DEC-7287 item 10: a script is named for a sub-page, and a
+/// `SCRIPT_REF` record names one by a sub-code of 0000 to 3F7E. Sub-code
+/// 3F7F names no particular sub-page, so a `JS` line on a page with that
+/// sub-code names no script, wherever the `SC` line stands: it is reported
+/// on the `JS` line and the page is read as if the line were absent.
+#[test]
+fn a_script_line_on_sub_code_3f7f_is_reported_and_ignored() {
+    for (text, line) in [
+        ("PN,10000\nSC,3F7F\nJS,any.js\nOL,1,ANY\n", 3),
+        ("PN,10000\nJS,any.js\nSC,3F7F\nOL,1,ANY\n", 2),
+        ("PN,10000\nJS,any.js\nOL,1,ANY\nSC,3F7F\nPN,10001\nOL,1,NEXT\n", 2),
+    ] {
+        let (pages, diagnostics) = read(text.as_bytes());
+        assert_eq!(pages[0].script, None, "{text}");
+        assert_eq!(pages[0].subcode.value(), 0x3F7F, "{text}");
+        assert!(pages[0].has_issue(IssueKind::ScriptWithoutSubPage), "{text}");
+        assert_eq!(
+            pages[0].issues.as_slice().iter().map(|issue| (issue.kind, issue.line)).collect::<Vec<_>>(),
+            [(IssueKind::ScriptWithoutSubPage, line)],
+            "{text}"
+        );
+        assert_eq!(
+            diagnostics.iter().map(|d| d.kind).collect::<Vec<_>>(),
+            [DiagnosticKind::Page(IssueKind::ScriptWithoutSubPage)],
+            "{text}"
+        );
+        let (without, _) = read(b"PN,10000\nSC,3F7F\nOL,1,ANY\n");
+        assert_eq!(pages[0].rows, without[0].rows, "{text}");
+    }
+    // The last sub-code that names a sub-page keeps its script.
+    let (pages, diagnostics) = read(b"PN,10000\nSC,3F7E\nJS,last.js\nOL,1,LAST\n");
+    assert_eq!(diagnostics, []);
+    assert_eq!(script_of(&pages[0]), Some("last.js"));
+}

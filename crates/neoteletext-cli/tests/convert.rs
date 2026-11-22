@@ -317,3 +317,24 @@ fn converting_t42_to_tti_writes_a_script_line_for_each_script_record() {
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     assert_eq!(script_records(&again), script_records(&packets));
 }
+
+// TODO-7436: a `JS` line on sub-code 3F7F names no script in any reader, so
+// both conversions succeed and neither carries it: no `JS` line in the TTI
+// written, and no record in the T42, whose packets are the page's alone.
+#[test]
+#[cfg(feature = "live")]
+fn a_script_line_on_sub_code_3f7f_is_carried_by_no_conversion() {
+    let folder = folder("convert-script-any");
+    let input = folder.join("any.tti");
+    fs::write(&input, "PN,10000\nSC,3F7F\nJS,any.js\nOL,1,ANY\n").unwrap();
+    let tti = folder.join("out.tti");
+    let run = neottx(&["convert", input.to_str().unwrap(), "--to", "tti", "-o", tti.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let written = fs::read_to_string(tti).unwrap();
+    assert!(!written.lines().any(|line| line.starts_with("JS")), "{written}");
+    let t42 = folder.join("out.t42");
+    let run = neottx(&["convert", input.to_str().unwrap(), "--to", "t42", "-o", t42.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(script_records(&t42), []);
+    assert_eq!(fs::read(&t42).unwrap().len(), 2 * 42, "the header and the one row");
+}

@@ -31,6 +31,11 @@ pub enum IssueKind {
     /// A `JS` line after the first of its page, which alone counts
     /// (DEC-7287 item 10).
     SecondScriptLine,
+    /// A `JS` line on a page whose sub-code is 3F7F, which names no
+    /// particular sub-page (EN 300 706 clause 9.6.1): a script belongs to
+    /// one sub-page, and a `SCRIPT_REF` record names one by a sub-code of
+    /// 0000 to 3F7E, so the line names no script (TODO-7436).
+    ScriptWithoutSubPage,
 }
 
 /// The warnings, which a page may mark as considered with

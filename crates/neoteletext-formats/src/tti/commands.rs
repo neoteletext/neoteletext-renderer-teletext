@@ -172,7 +172,10 @@ impl TtiReader {
             return;
         }
         match ScriptName::parse(args) {
-            Some(name) => self.page.script = Some(name),
+            Some(name) => {
+                self.page.script = Some(name);
+                self.script_line_number = self.lines.number();
+            }
             None => self.issue(IssueKind::BadScriptName, out),
         }
     }
@@ -249,6 +252,16 @@ impl TtiReader {
     }
 
     pub(super) fn emit(&mut self, out: &mut dyn FnMut(Item<'_>)) {
+        // A script belongs to one sub-page, and a `SCRIPT_REF` record names
+        // one by a sub-code of 0000 to 3F7E (DEC-7287 item 10). Sub-code
+        // 3F7F names no particular sub-page (EN 300 706 clause 9.6.1), so a
+        // `JS` line on such a page names no script: no reader keeps what no
+        // writer could carry (TODO-7436). Judged as the page ends, since
+        // its `SC` line may follow its `JS` line.
+        if self.page.script.is_some() && self.page.subcode.is_any() {
+            self.page.script = None;
+            self.issue_at(IssueKind::ScriptWithoutSubPage, self.script_line_number, out);
+        }
         if self.started || self.has_content {
             out(Item::Page(&self.page));
         }
