@@ -55,9 +55,17 @@ neoteletext-picture = { path = "../crates/neoteletext-picture" }
 neoteletext-cli = { path = "../crates/neoteletext-cli", default-features = false, features = ["sound"] }
 # The HTTP/3 layer's readers, at either end (REQ-6986).
 neoteletext-http3 = { path = "../crates/neoteletext-http3" }
+# The one local access rule, fuzzed against the independent checker (REQ-7492 item 2).
+neoteletext-local-access = { path = "../crates/neoteletext-local-access" }
+# The independent checker, test-only, never linked by a program (REQ-7492 items 1 and 3).
+neoteletext-local-access-oracle = { path = "local-access-oracle" }
 
 [workspace]
-members = ["."]
+# The independent checker of the local access rule is a member (REQ-7492
+# item 1), and a default one, so that the fuzz workspace's clippy and tests
+# cover it.
+members = [".", "local-access-oracle"]
+default-members = [".", "local-access-oracle"]
 
 [profile.release]
 debug = 1
@@ -549,6 +557,13 @@ bench = false
 [[bin]]
 name = "convert_scripts"
 path = "fuzz_targets/convert_scripts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "local_access_differential"
+path = "fuzz_targets/local_access_differential.rs"
 test = false
 doc = false
 bench = false
