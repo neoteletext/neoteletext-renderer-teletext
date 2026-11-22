@@ -328,3 +328,211 @@ fn a_channels_initial_page_is_three_decimal_digits() {
         assert_eq!(initial(page), invalid, "{page}");
     }
 }
+
+/// The entries of a channel file's `scripts.pages`, as text.
+fn page_entries(json: &str) -> Result<(ChannelScripts, std::vec::Vec<std::string::String>), DescriptorError> {
+    let mut entries = std::vec::Vec::new();
+    let scripts = page_scripts(json.as_bytes(), &mut |page, subcode, name| {
+        let sub = subcode.map_or(std::string::String::new(), |subcode| std::format!("/{:04X}", subcode.value()));
+        entries.push(std::format!("{}{sub}={}", core::str::from_utf8(&page.ascii()).unwrap(), name.as_str()));
+    })?;
+    Ok((scripts, entries))
+}
+
+/// neoteletext-common's DEC-7254, DEC-7287 item 9: a channel's file names
+/// its own script and the script of each page or sub-page that has one.
+#[test]
+fn a_channel_file_names_its_scripts() {
+    let json = r#"{
+        "name": "Harbour",
+        "initial_page": "100",
+        "scripts": {
+            "channel": "channel.js",
+            "pages": { "101": "101.js", "110": "boat.js", "1A0/0002": "tides-2.js" }
+        }
+    }"#;
+    let settings = Descriptor::parse_channel(json.as_bytes(), &settings_address("https")).unwrap();
+    assert_eq!(settings.name.as_str(), "Harbour");
+    let scripts = settings.scripts();
+    assert_eq!(scripts.channel.map(|name| std::string::String::from(name.as_str())).as_deref(), Some("channel.js"));
+    assert_eq!(scripts.pages, 3);
+    assert!(!settings.scripts_ignored());
+    let (read, entries) = page_entries(json).unwrap();
+    assert_eq!(read, scripts);
+    assert_eq!(entries, ["101=101.js", "110=boat.js", "1A0/0002=tides-2.js"]);
+    // Each member is optional, and so is the whole.
+    for (json, channel, pages) in [
+        (r#"{"scripts":{}}"#, false, 0),
+        (r#"{"scripts":{"channel":"c.js"}}"#, true, 0),
+        (r#"{"scripts":{"pages":{}}}"#, false, 0),
+        (r#"{"scripts":{"pages":{"8FF":"a.js","100/3F7E":"b.js","100/0000":"c.js"}}}"#, false, 3),
+        (r#"{"scripts":{"pages":{"100":"a.js"},"channel":"c.js"}}"#, true, 1),
+    ] {
+        let settings = Descriptor::parse_channel(json.as_bytes(), &settings_address("https")).unwrap();
+        assert_eq!((settings.scripts().channel.is_some(), settings.scripts().pages), (channel, pages), "{json}");
+        assert_eq!(page_entries(json).unwrap().0, settings.scripts(), "{json}");
+    }
+}
+
+/// A channel file with no `scripts` member reads exactly as before, and
+/// names no script.
+#[test]
+fn a_channel_file_without_scripts_has_none() {
+    for json in ["{}", r#"{"name":"Test","initial_page":"100","region":2}"#] {
+        let settings = Descriptor::parse_channel(json.as_bytes(), &settings_address("https")).unwrap();
+        assert_eq!(settings.scripts(), ChannelScripts::NONE, "{json}");
+        assert!(settings.scripts().is_empty());
+        assert!(!settings.scripts_ignored());
+        assert_eq!(page_entries(json), Ok((ChannelScripts::NONE, std::vec::Vec::new())));
+    }
+    assert_eq!(
+        Descriptor::channel_defaults(&Url::parse("https://example.org/a/").unwrap()).scripts(),
+        ChannelScripts::NONE
+    );
+}
+
+/// DEC-7287 item 9: anything in `scripts` that breaks its form refuses the
+/// whole file, as everywhere in it.
+#[test]
+fn a_scripts_member_that_breaks_its_form_refuses_the_file() {
+    let invalid = DescriptorError::Invalid;
+    let cases = [
+        (r#"{"scripts":[]}"#, invalid(Member::Scripts)),
+        (r#"{"scripts":"channel.js"}"#, invalid(Member::Scripts)),
+        (r#"{"scripts":null}"#, invalid(Member::Scripts)),
+        (r#"{"scripts":{},"scripts":{}}"#, DescriptorError::Duplicate(Member::Scripts)),
+        (r#"{"scripts":{"other":1}}"#, DescriptorError::Unknown),
+        (r#"{"scripts":{"page":{}}}"#, DescriptorError::Unknown),
+        (r#"{"scripts":{"Channel":"a.js"}}"#, DescriptorError::Unknown),
+        (r#"{"scripts":{"channel":"a.js","channel":"b.js"}}"#, DescriptorError::Duplicate(Member::ScriptsChannel)),
+        (r#"{"scripts":{"pages":{},"pages":{}}}"#, DescriptorError::Duplicate(Member::ScriptsPages)),
+        (r#"{"scripts":{"channel":1}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":["a.js"]}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":""}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":".js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"a"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"a.JS"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"a.mjs"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"../a.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"sub/a.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"/a.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"https://other.example/a.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"//other.example/a.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"a.js?v=1"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"a.js#f"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"a%2Fb.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"a;b.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":" a.js"}}"#, invalid(Member::ScriptsChannel)),
+        // A name written with an escape is refused, even one that would
+        // decode to a script name.
+        (r#"{"scripts":{"channel":"\u0061.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"a\u002ejs"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"channel":"..\/a.js"}}"#, invalid(Member::ScriptsChannel)),
+        (r#"{"scripts":{"pages":[]}}"#, invalid(Member::ScriptsPages)),
+        (r#"{"scripts":{"pages":"100"}}"#, invalid(Member::ScriptsPages)),
+        (r#"{"scripts":{"pages":{"100":1}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"100":{"script":"a.js"}}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"100":"../a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"100":"https://other.example/a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"100":"a"}}}"#, invalid(Member::ScriptsPage)),
+        // Keys are spelled as the channel's file names are.
+        (r#"{"scripts":{"pages":{"":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"10":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1000":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"000":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"900":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1a0":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1A0/2":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1A0/00002":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1A0/000a":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1A0/3F7F":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1A0/0080":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1A0/":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1A0/0002/":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1A0:0002":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{" 100":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"*":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        (r#"{"scripts":{"pages":{"1\u00300":"a.js"}}}"#, invalid(Member::ScriptsPage)),
+        // A page named twice, wherever the two stand.
+        (r#"{"scripts":{"pages":{"100":"a.js","100":"a.js"}}}"#, DescriptorError::Duplicate(Member::ScriptsPage)),
+        (
+            r#"{"scripts":{"pages":{"100":"a.js","101":"b.js","1A0/0002":"c.js","101":"d.js"}}}"#,
+            DescriptorError::Duplicate(Member::ScriptsPage),
+        ),
+        (
+            r#"{"scripts":{"pages":{"1A0/0002":"a.js","1A0":"b.js","1A0/0002":"c.js"}}}"#,
+            DescriptorError::Duplicate(Member::ScriptsPage),
+        ),
+    ];
+    for (json, error) in cases {
+        assert_eq!(Descriptor::parse_channel(json.as_bytes(), &settings_address("https")).err(), Some(error), "{json}");
+        // The reader of the entries refuses the same file for the same reason.
+        assert_eq!(page_entries(json).err(), Some(error), "{json}");
+    }
+    // A page and its sub-pages are different keys, and so are two sub-pages.
+    let json = r#"{"scripts":{"pages":{"1A0":"a.js","1A0/0000":"b.js","1A0/0001":"c.js"}}}"#;
+    assert_eq!(Descriptor::parse_channel(json.as_bytes(), &settings_address("https")).unwrap().scripts().pages, 3);
+}
+
+/// DEC-7287 item 9: at most 800 entries, the contents file's page bound.
+#[test]
+fn a_channel_file_names_at_most_eight_hundred_page_scripts() {
+    use crate::scripts::MAX_SCRIPT_PAGES;
+    assert_eq!(MAX_SCRIPT_PAGES, 800);
+    let file = |count: usize| {
+        let mut json = std::string::String::from(r#"{"scripts":{"pages":{"#);
+        for index in 0..count {
+            let (page, sub) = (0x100 + index / 4, index % 4);
+            let entry = std::format!("\"{page:03X}/{sub:04X}\":\"p{index}.js\"");
+            json.push_str(if index == 0 { "" } else { "," });
+            json.push_str(&entry);
+        }
+        json.push_str("}}}");
+        json
+    };
+    let most = file(MAX_SCRIPT_PAGES);
+    assert_eq!(Descriptor::parse_channel(most.as_bytes(), &settings_address("https")).unwrap().scripts().pages, 800);
+    let (scripts, entries) = page_entries(&most).unwrap();
+    assert_eq!((scripts.pages, entries.len()), (800, 800));
+    assert_eq!(entries.first().map(std::string::String::as_str), Some("100/0000=p0.js"));
+    assert_eq!(entries.last().map(std::string::String::as_str), Some("1C7/0003=p799.js"));
+    let over = file(MAX_SCRIPT_PAGES + 1);
+    assert_eq!(
+        Descriptor::parse_channel(over.as_bytes(), &settings_address("https")).err(),
+        Some(DescriptorError::TooMany(Member::ScriptsPages))
+    );
+}
+
+/// `scripts` is a member of a channel's file alone: in a service's
+/// descriptor it is unknown, as it was before it existed.
+#[test]
+fn a_services_descriptor_names_no_script() {
+    let json = VALID.replacen('{', r#"{"scripts":{"channel":"a.js"},"#, 1);
+    assert_eq!(Descriptor::parse(json.as_bytes(), &base()).err(), Some(DescriptorError::Unknown));
+    assert_eq!(Descriptor::parse(VALID.as_bytes(), &base()).unwrap().scripts(), ChannelScripts::NONE);
+}
+
+/// DEC-7282 item 10: a live channel runs no script. Its `scripts` member
+/// is read by the same strict rules and then ignored, wherever `push`
+/// stands in the file.
+#[test]
+fn a_live_channels_scripts_are_ignored() {
+    for json in [
+        r#"{"push":{},"scripts":{"channel":"c.js","pages":{"100":"a.js"}}}"#,
+        r#"{"scripts":{"channel":"c.js","pages":{"100":"a.js"}},"push":{}}"#,
+        r#"{"scripts":{"pages":{"100":"a.js"}},"push":{}}"#,
+    ] {
+        let settings = Descriptor::parse_channel(json.as_bytes(), &settings_address("https")).unwrap();
+        assert_eq!(settings.scripts(), ChannelScripts::NONE, "{json}");
+        assert!(settings.scripts_ignored(), "{json}");
+    }
+    let plain = Descriptor::parse_channel(br#"{"push":{}}"#, &settings_address("https")).unwrap();
+    assert!(!plain.scripts_ignored(), "a live channel that names no script ignores none");
+    let empty = Descriptor::parse_channel(br#"{"push":{},"scripts":{}}"#, &settings_address("https")).unwrap();
+    assert!(!empty.scripts_ignored());
+    // A bad `scripts` member refuses a live channel's file as any other's.
+    assert_eq!(
+        Descriptor::parse_channel(br#"{"push":{},"scripts":{"channel":"../a.js"}}"#, &settings_address("https")).err(),
+        Some(DescriptorError::Invalid(Member::ScriptsChannel))
+    );
+}

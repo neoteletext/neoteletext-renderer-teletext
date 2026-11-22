@@ -20,7 +20,7 @@ use neoteletext_core::level1::{Glyph, Grid};
 use neoteletext_core::types::PageAddress;
 use neoteletext_image::raster::picture_size;
 use neoteletext_web::channel::{SETTINGS_FILE, parse_address};
-use neoteletext_web::consts::DEFAULT_DESCRIPTOR_LIMIT;
+use neoteletext_web::consts::DEFAULT_CHANNEL_FILE_LIMIT;
 use neoteletext_web::descriptor::Descriptor;
 use neoteletext_web::map::Place;
 use neoteletext_web::small_page::{PublicPage, channel_page, private_page, public_page};
@@ -47,7 +47,7 @@ fn public_pages(public: &[String]) -> Result<BTreeSet<PageAddress>, Failure> {
 
 /// The channel's entry file, read to its reader's limit before the sandbox.
 fn read_entry_file(folder: &Path) -> Result<Vec<u8>, Failure> {
-    read_bounded(&folder.join(SETTINGS_FILE), DEFAULT_DESCRIPTOR_LIMIT)
+    read_bounded(&folder.join(SETTINGS_FILE), DEFAULT_CHANNEL_FILE_LIMIT)
 }
 
 /// The channel's name, parsed from its entry file under the sandbox

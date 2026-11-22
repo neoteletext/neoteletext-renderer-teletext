@@ -14,7 +14,7 @@
 
 use neoteletext_core::consts::PACKET_BYTES;
 use neoteletext_core::ecc::hamming84;
-use neoteletext_core::types::{PageAddress, SubCode};
+use neoteletext_core::types::{PageAddress, ScriptName, SubCode};
 
 use crate::bytes::{Overflow, Writer};
 use crate::map::SUBPAGE_MARK;
@@ -41,9 +41,13 @@ pub const SUBPAGES_EXTENSION: &str = ".sub";
 /// a page and a sub-page in an address, so that a file's path is its address
 /// (DEC-2116).
 const PAGE_FOLDER_MARK: u8 = SUBPAGE_MARK;
-/// The longest file name of a channel: `NNN/SSSS.t42` and `contents.txt` are
-/// twelve characters.
-pub const MAX_FILE_NAME: usize = PAGE_DIGITS + 1 + crate::subpages::SUBCODE_DIGITS + T42_EXTENSION.len();
+/// The longest of the fixed file names of a channel: `NNN/SSSS.t42` and
+/// `contents.txt` are twelve characters.
+const MAX_FIXED_FILE_NAME: usize = PAGE_DIGITS + 1 + crate::subpages::SUBCODE_DIGITS + T42_EXTENSION.len();
+/// The longest file name of a channel: a script's, which is longer than
+/// every fixed name.
+pub const MAX_FILE_NAME: usize = neoteletext_core::consts::MAX_SCRIPT_NAME;
+const _: () = assert!(MAX_FIXED_FILE_NAME <= MAX_FILE_NAME, "every file name of a channel fits the longest");
 /// The most segments a folder path may have (REQ-WEB-023).
 pub const MAX_SEGMENTS: usize = 8;
 /// The longest segment of a folder path.
@@ -115,13 +119,18 @@ pub enum ChannelFile {
     Settings,
     /// `contents.txt`.
     Contents,
+    /// `NAME.js`: a script, by its file name (neoteletext-common's
+    /// DEC-7287 item 9). It is a file of the channel's own folder only:
+    /// a page's folder holds none, a sub-page's script too being in the
+    /// channel's folder, so that there is one place a script can be.
+    Script(ScriptName),
 }
 
 impl ChannelFile {
     /// Reads a file name, relative to the channel's folder: a page file, one
-    /// of the other fixed names, or a file in a page's folder, a sub-page's or
-    /// a part of its list, written with capital `A` to `F`. `None` for any
-    /// other name.
+    /// of the other fixed names, a script's name, or a file in a page's
+    /// folder, a sub-page's or a part of its list, written with capital `A`
+    /// to `F`. `None` for any other name.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
@@ -132,6 +141,11 @@ impl ChannelFile {
         }
         if let Some((folder, file)) = before(name.as_bytes(), PAGE_FOLDER_MARK) {
             return Self::in_page_folder(page_of(folder)?, file);
+        }
+        // No fixed name ends as a script's does, and a script's name holds
+        // no folder mark, so the two cannot be confused.
+        if let Some(script) = ScriptName::parse(name.as_bytes()) {
+            return Some(Self::Script(script));
         }
         let (digits, t42) = page_format(name.as_bytes())?;
         Some(Self::Page { page: page_of(digits)?, t42 })
@@ -210,6 +224,7 @@ pub fn write_file_name(writer: &mut Writer<'_>, file: ChannelFile) -> Result<(),
         ChannelFile::Bundle => writer.put(BUNDLE_FILE.as_bytes()),
         ChannelFile::Settings => writer.put(SETTINGS_FILE.as_bytes()),
         ChannelFile::Contents => writer.put(CONTENTS_FILE.as_bytes()),
+        ChannelFile::Script(name) => writer.put(name.as_bytes()),
     }
 }
 

@@ -86,9 +86,18 @@ impl Descriptor {
         }
         let mut descriptor = Self::defaults(base, channel)?;
         descriptor.base = *base;
-        let mut seen = [false; 8];
-        let [seen_name, seen_page, seen_template, seen_push, seen_region, seen_services, seen_aliases, seen_refresh] =
-            &mut seen;
+        let mut seen = [false; 9];
+        let [
+            seen_name,
+            seen_page,
+            seen_template,
+            seen_push,
+            seen_region,
+            seen_services,
+            seen_aliases,
+            seen_refresh,
+            seen_scripts,
+        ] = &mut seen;
         while let Some(token) = reader.next_token()? {
             let key = match token {
                 Token::Key(key) => key,
@@ -129,6 +138,11 @@ impl Descriptor {
                 first(seen_refresh, Member::Refresh)?;
                 descriptor.refresh_seconds =
                     Some(bounded_integer(&mut reader, Member::Refresh, MIN_REFRESH_SECONDS, MAX_REFRESH_SECONDS)?);
+            } else if channel && key.equals(b"scripts") {
+                // Only a channel's own file names scripts (DEC-7254): in a
+                // service's descriptor the member is unknown, as before.
+                first(seen_scripts, Member::Scripts)?;
+                descriptor.scripts = super::scripts::read_scripts(&mut reader, &mut |_, _, _| {})?;
             } else {
                 return Err(DescriptorError::Unknown);
             }

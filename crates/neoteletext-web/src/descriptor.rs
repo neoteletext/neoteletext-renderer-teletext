@@ -29,12 +29,16 @@
 //! optional, `page_template` and `push.address` are refused because a
 //! channel's names are fixed, and a linked service may be a channel, given
 //! by its folder's address in a member `channel`. Its push address is always
-//! its folder's `push` (neoteletext-common's REQ-1693 item 2).
+//! its folder's `push` (neoteletext-common's REQ-1693 item 2). A channel's
+//! file alone may have the member `scripts`, which names its scripts
+//! (neoteletext-common's DEC-7254; the `scripts` module here).
 
 mod links;
 mod parse;
+mod scripts;
 mod template;
 
+pub use scripts::{ChannelScripts, PageScript, page_scripts};
 pub use template::expand_template;
 
 use neoteletext_core::types::PageAddress;
@@ -98,6 +102,14 @@ pub enum Member {
     Aliases,
     /// `refresh`
     Refresh,
+    /// `scripts`
+    Scripts,
+    /// `scripts.channel`
+    ScriptsChannel,
+    /// `scripts.pages`
+    ScriptsPages,
+    /// An entry of `scripts.pages`: its key or its value.
+    ScriptsPage,
 }
 
 /// Why a descriptor was rejected, with the member concerned.
@@ -168,6 +180,8 @@ pub struct Descriptor {
     pub refresh_seconds: Option<u32>,
     /// This is a channel's `channel.ttx`, or a channel's defaults.
     channel: bool,
+    /// What a channel's file says of its scripts, as written.
+    scripts: ChannelScripts,
 }
 
 /// A page number that leads to another site on every page of this one
@@ -219,7 +233,11 @@ impl Descriptor {
     /// The errors of [`Descriptor::parse`], except that no member is
     /// required, with one more:
     /// [`DescriptorError::NotForChannels`] for a `page_template`, which a
-    /// channel's files do not use. A push object's `address` is
+    /// channel's files do not use. Its member `scripts` is read by the
+    /// rules of the `scripts` module: [`DescriptorError::Invalid`] for a
+    /// key or a script name that is not one, [`DescriptorError::Duplicate`]
+    /// for a page named twice, and [`DescriptorError::TooMany`] for more
+    /// than [`crate::scripts::MAX_SCRIPT_PAGES`] entries. A push object's `address` is
     /// [`DescriptorError::Unknown`] here, since a channel's live connection
     /// is always at its folder's [`crate::channel::PUSH_NAME`];
     /// [`DescriptorError::Address`] also arises when that address, or the
@@ -262,7 +280,34 @@ impl Descriptor {
             alias_targets: TextBuf::new(),
             refresh_seconds: None,
             channel,
+            scripts: ChannelScripts::NONE,
         }
+    }
+
+    /// The channel's scripts (neoteletext-common's DEC-7254): its own
+    /// script and how many pages its file names one for. None for a live
+    /// channel, which runs no script
+    /// ([`crate::scripts::channel_may_run_scripts`]), and none for a
+    /// service's descriptor, which cannot name any.
+    #[must_use]
+    pub const fn scripts(&self) -> ChannelScripts {
+        if crate::scripts::channel_may_run_scripts(self.is_live_channel()) {
+            self.scripts
+        } else {
+            ChannelScripts::NONE
+        }
+    }
+
+    /// Whether the file names scripts that are ignored because the channel
+    /// is live, for a developer's log.
+    #[must_use]
+    pub const fn scripts_ignored(&self) -> bool {
+        !self.scripts.is_empty() && !crate::scripts::channel_may_run_scripts(self.is_live_channel())
+    }
+
+    /// A channel whose file has the member `push` (REQ-WEB-018).
+    const fn is_live_channel(&self) -> bool {
+        self.channel && self.push.is_some()
     }
 
     /// The alias for a page number, if the descriptor declares one.

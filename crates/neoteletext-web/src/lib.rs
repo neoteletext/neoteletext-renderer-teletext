@@ -98,6 +98,7 @@ pub mod discovery;
 pub mod font_library;
 pub mod map;
 pub mod records;
+pub mod scripts;
 #[cfg(feature = "alloc")]
 pub mod small_page;
 pub mod subpages;

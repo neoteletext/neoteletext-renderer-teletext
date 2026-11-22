@@ -128,6 +128,9 @@ pub enum MediaType {
     FontBdf,
     /// `text/html`, which no channel's file is (REQ-WEB-027).
     Html,
+    /// A JavaScript media type, one of [`media::JAVASCRIPT`]: what a
+    /// script's file must have (neoteletext-common's DEC-7287 item 9).
+    JavaScript,
     /// Anything else, or none.
     Other,
 }
@@ -148,6 +151,9 @@ impl MediaType {
             (media::FONT_BDF, Self::FontBdf),
             (media::HTML, Self::Html),
         ];
+        if media::JAVASCRIPT.iter().any(|name| essence.eq_ignore_ascii_case(name)) {
+            return Self::JavaScript;
+        }
         known.into_iter().find(|(name, _)| essence.eq_ignore_ascii_case(name)).map_or(Self::Other, |(_, kind)| kind)
     }
 
