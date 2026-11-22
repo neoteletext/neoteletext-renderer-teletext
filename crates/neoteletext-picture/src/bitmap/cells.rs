@@ -11,7 +11,6 @@
 //! core's row decoders apply them. The tests draw frames with the core
 //! itself and compare.
 
-use neoteletext_core::charset::mosaic_pattern;
 use neoteletext_core::consts::{
     ALPHA_BLACK, ALPHA_WHITE, ATTRIBUTE_LAST, BLACK_BACKGROUND, CLUT_ENTRIES, COLOUR_ATTRIBUTE_MASK, COLOUR_BLACK,
     COLOUR_MAP_DEFAULTS, COLOUR_MAP_ENTRIES, COLOUR_PRIMARY_BITS, COLOUR_WHITE, COLUMNS, HOLD_MOSAICS,
@@ -21,7 +20,7 @@ use neoteletext_core::consts::{
 
 use super::nonspacing::ColumnTriplet;
 use super::{BITMAP_WIDTH, BitmapCell, BitmapGlyph, BitmapInput, BitmapText};
-use crate::page::{SIXELS_ACROSS, SIXELS_DOWN, SIXELS_PER_CELL};
+use crate::page::{SIXELS_ACROSS, SIXELS_DOWN, SIXELS_PER_CELL, sextant_pattern};
 
 /// Every sixel of a cell in the foreground.
 pub const FULL: u8 = (1 << SIXELS_PER_CELL) - 1;
@@ -262,7 +261,7 @@ pub fn shown(codes: &[u8; COLUMNS], triplets: &[ColumnTriplet]) -> [BitmapCell; 
         let mut glyph = if code <= ATTRIBUTE_LAST {
             BitmapGlyph::Mosaic(if hold && mosaic { held } else { 0 })
         } else if mosaic && code & MOSAIC_BIT5 != 0 {
-            held = mosaic_pattern(code);
+            held = sextant_pattern(code);
             BitmapGlyph::Mosaic(held)
         } else {
             BitmapGlyph::Character(code)
@@ -271,7 +270,7 @@ pub fn shown(codes: &[u8; COLUMNS], triplets: &[ColumnTriplet]) -> [BitmapCell; 
             match triplet.mode {
                 MODE_FOREGROUND_COLOUR => foreground = triplet.data,
                 MODE_BACKGROUND_COLOUR => background = triplet.data,
-                MODE_G1 => glyph = BitmapGlyph::Mosaic(mosaic_pattern(triplet.data)),
+                MODE_G1 => glyph = BitmapGlyph::Mosaic(sextant_pattern(triplet.data)),
                 MODE_G0_NO_DIACRITIC => glyph = BitmapGlyph::Character(triplet.data),
                 _ => {}
             }

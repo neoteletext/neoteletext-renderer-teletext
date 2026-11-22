@@ -128,6 +128,14 @@ pub fn sextant_code(pattern: usize) -> u8 {
     SIXEL_BITS.iter().enumerate().filter(|&(k, _)| pattern >> k & 1 == 1).fold(MOSAIC_BIT5, |code, (_, bit)| code | bit)
 }
 
+/// The pattern of a mosaic code, bit k set for sixel k: what
+/// [`sextant_code`] is given back. The picture converter shares only the
+/// core's constants (ARCHITECTURE.md, "Pictures"), so it reads a mosaic by
+/// the table it writes one with, [`SIXEL_BITS`] (EN 300 706 clause 15.6.1).
+pub fn sextant_pattern(code: u8) -> u8 {
+    SIXEL_BITS.iter().enumerate().filter(|&(_, bit)| code & bit != 0).fold(0, |pattern, (k, _)| pattern | 1 << k)
+}
+
 /// A colour as eight bits a primary.
 pub fn to_rgb8(colour: Rgb) -> crate::Rgb8 {
     colour.map(|primary| u8::try_from(primary.clamp(0, i64::from(u8::MAX))).unwrap_or(u8::MAX))
