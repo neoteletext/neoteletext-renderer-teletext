@@ -20,6 +20,10 @@
 //!    the colour error against what each change costs at the level.
 //! 4. `tti`: the page file's lines.
 //!
+//! [`bitmap`] is the other way in: a raster of colour entries, sixel for
+//! sixel, turned into the cells of rows 1 to 23 and compared with the frame
+//! shown before, for a program that draws a page as a bitmap (DEC-7245).
+//!
 //! All input is untrusted: decoding is bounded by [`MAX_INPUT_BYTES`],
 //! [`MAX_SIDE`] and [`MAX_DECODE_BYTES`], and every failure is an [`Error`],
 //! never a panic.
@@ -37,6 +41,7 @@
     clippy::unimplemented
 )]
 
+pub mod bitmap;
 mod decode;
 mod enhanced;
 mod error;
