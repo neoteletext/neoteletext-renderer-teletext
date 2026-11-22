@@ -100,6 +100,8 @@ const LIBRARY_CRATES: &[&str] = &[
     "neoteletext-picture",
     // HTTP/3 without input or output (REQ-6986).
     "neoteletext-http3",
+    // The one local access rule (REQ-7487).
+    "neoteletext-local-access",
 ];
 
 fn report(violations: &[String]) -> Result<(), String> {

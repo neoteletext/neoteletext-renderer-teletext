@@ -16,6 +16,7 @@ members = [
     "crates/neoteletext-input",
     "crates/neoteletext-rules",
     "crates/neoteletext-transport",
+    "crates/neoteletext-local-access",
     "crates/neoteletext-qrkeyboard",
     "crates/neoteletext-app",
     "crates/neoteletext-cli",
@@ -49,6 +50,7 @@ neoteletext-opus = { path = "crates/neoteletext-opus" }
 neoteletext-input = { path = "crates/neoteletext-input" }
 neoteletext-rules = { path = "crates/neoteletext-rules" }
 neoteletext-transport = { path = "crates/neoteletext-transport" }
+neoteletext-local-access = { path = "crates/neoteletext-local-access" }
 neoteletext-http3 = { path = "crates/neoteletext-http3" }
 neoteletext-qrkeyboard = { path = "crates/neoteletext-qrkeyboard" }
 neoteletext-app = { path = "crates/neoteletext-app", default-features = false }

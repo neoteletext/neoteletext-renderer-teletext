@@ -698,6 +698,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "neoteletext-local-access"
+version = "0.1.0"
+
+[[package]]
 name = "neoteletext-opus"
 version = "0.1.0"
 

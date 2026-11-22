@@ -57,7 +57,7 @@ readonly NO_PANIC_ROOTS=(crates/neoteletext-core/src/lib.rs crates/neoteletext-f
     crates/neoteletext-audio/src/lib.rs crates/neoteletext-audio-mix/src/lib.rs crates/neoteletext-opus/src/lib.rs
     crates/neoteletext-audio-instruments/src/lib.rs
     crates/neoteletext-input/src/lib.rs crates/neoteletext-rules/src/lib.rs
-    crates/neoteletext-http3/src/lib.rs
+    crates/neoteletext-http3/src/lib.rs crates/neoteletext-local-access/src/lib.rs
     crates/neoteletext-transport/src/lib.rs crates/neoteletext-qrkeyboard/src/lib.rs
     crates/neoteletext-app/src/lib.rs crates/neoteletext-cli/src/lib.rs
     crates/neoteletext-cli/src/main.rs crates/neoteletext-picture/src/lib.rs
