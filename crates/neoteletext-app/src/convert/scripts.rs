@@ -6,6 +6,11 @@
 //! The page encoder and the decoder's page model carry no script, so the
 //! command reads the names beside them: from the page files a TTI input
 //! gives, and from the records among a T42 input's packets.
+//!
+//! The module is public so that this reader of outside input can be driven
+//! without a file and without a decoder session, whose stores are leaked
+//! for the life of the process and so cannot be made once for each input
+//! of a fuzzer (TODO-7436). The command itself is its only other caller.
 
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
@@ -23,7 +28,7 @@ use crate::{Failure, exit};
 /// (`neoteletext_web::scripts::MAX_SCRIPT_PAGES`, which a build without the
 /// web module cannot name), sixteen times over, so that no input a person
 /// writes meets it while a hostile one cannot fill memory with names.
-const MAX_SCRIPTS_KEPT: usize = 16 * 800;
+pub const MAX_SCRIPTS_KEPT: usize = 16 * 800;
 
 /// The audio service the record is written on, as a static channel's
 /// records are (DOC-1951: packets 4/31 of service 0).
@@ -31,7 +36,7 @@ const MAX_SCRIPTS_KEPT: usize = 16 * 800;
 const RECORD_SERVICE: u8 = 0;
 
 /// The scripts an input names, by page and sub-code.
-pub(super) struct Scripts {
+pub struct Scripts {
     found: BTreeMap<(u16, u16), ScriptName>,
     /// More were named than are kept.
     over: bool,
@@ -39,8 +44,16 @@ pub(super) struct Scripts {
     records: Box<neoteletext_web::records::RecordReader>,
 }
 
+impl Default for Scripts {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Scripts {
-    pub(super) fn new() -> Self {
+    /// No script yet.
+    #[must_use]
+    pub fn new() -> Self {
         Self {
             found: BTreeMap::new(),
             over: false,
@@ -77,12 +90,25 @@ impl Scripts {
         }
     }
 
+    /// The scripts named so far: each page as its number, 0x100 to 0x8FF,
+    /// its sub-code and the name last given for the two, in their order.
+    pub fn named(&self) -> impl Iterator<Item = (u16, u16, ScriptName)> + '_ {
+        self.found.iter().map(|(&(page, subcode), &name)| (page, subcode, name))
+    }
+
+    /// Whether the input named a script for more sub-pages than
+    /// [`MAX_SCRIPTS_KEPT`], which [`Scripts::apply`] then refuses.
+    #[must_use]
+    pub const fn is_over(&self) -> bool {
+        self.over
+    }
+
     /// Puts on each page the script the input named for it.
     ///
     /// # Errors
     /// When the input named more scripts than a conversion keeps: none is
     /// dropped silently.
-    pub(super) fn apply(&self, pages: &mut [PageFile]) -> Result<(), Failure> {
+    pub fn apply(&self, pages: &mut [PageFile]) -> Result<(), Failure> {
         if self.over {
             return Err((exit::INPUT, format!("the input names a script for more than {MAX_SCRIPTS_KEPT} sub-pages")));
         }
@@ -98,7 +124,7 @@ impl Scripts {
 /// The input as the session reads it, with every byte also given to a
 /// reader of its own that looks only for scripts. The input is read once,
 /// so standard input works, and nothing of it is held.
-pub(super) struct Tap<'a> {
+pub struct Tap<'a> {
     input: &'a mut dyn Read,
     reader: Box<AutoReader>,
     scripts: &'a mut Scripts,
@@ -106,8 +132,11 @@ pub(super) struct Tap<'a> {
 }
 
 impl<'a> Tap<'a> {
-    /// `reader` gives page files as pages, not as packets.
-    pub(super) fn new(input: &'a mut dyn Read, reader: Box<AutoReader>, scripts: &'a mut Scripts) -> Self {
+    /// A tap on `input` that notes in `scripts` each script `reader` finds.
+    /// `reader` gives page files as pages, not as packets (`encode_pages`
+    /// false). Read the tap to its end: the reader is told of the end by
+    /// the read that returns 0.
+    pub fn new(input: &'a mut dyn Read, reader: Box<AutoReader>, scripts: &'a mut Scripts) -> Self {
         Self { input, reader, scripts, ended: false }
     }
 }
@@ -136,7 +165,7 @@ impl Read for Tap<'_> {
 /// # Errors
 /// A record the reader would refuse, or the writer's error.
 #[cfg(feature = "live")]
-pub(super) fn write_records(pages: &[PageFile], out: &mut dyn Write) -> Result<(), Failure> {
+pub fn write_records(pages: &[PageFile], out: &mut dyn Write) -> Result<(), Failure> {
     use neoteletext_web::records::script_ref::{ScriptRefRecord, encode};
     let mut record_id = 0_u8;
     for page in pages {
@@ -165,7 +194,7 @@ pub(super) fn write_records(pages: &[PageFile], out: &mut dyn Write) -> Result<(
 /// # Errors
 /// When a page has a script.
 #[cfg(not(feature = "live"))]
-pub(super) fn write_records(pages: &[PageFile], _out: &mut dyn Write) -> Result<(), Failure> {
+pub fn write_records(pages: &[PageFile], _out: &mut dyn Write) -> Result<(), Failure> {
     if pages.iter().any(|page| page.script.is_some()) {
         return Err(crate::not_in_build("a page's script as a SCRIPT_REF record", "live"));
     }

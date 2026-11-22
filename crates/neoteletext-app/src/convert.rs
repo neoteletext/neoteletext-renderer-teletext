@@ -15,7 +15,7 @@ use std::path::Path;
 #[cfg(feature = "live")]
 mod channel;
 mod pages;
-mod scripts;
+pub mod scripts;
 
 pub use pages::{enhancement_page_file, magazine_page_file, page_file, session_page_files};
 
