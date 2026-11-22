@@ -504,6 +504,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "channel_file_scripts"
+path = "fuzz_targets/channel_file_scripts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "http3_reader"
 path = "fuzz_targets/http3_reader.rs"
 test = false
