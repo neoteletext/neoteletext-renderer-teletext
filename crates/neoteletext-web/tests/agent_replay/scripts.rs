@@ -17,6 +17,7 @@ use super::{
     Harness, PUBLIC, PUBLIC_2, Rec, TTI, events, has_event, json_response, not_found, ok, paths, site_harness,
     tti_response,
 };
+use neoteletext_web::port::ConnectionId;
 
 const SITE: &str = "site.example:80";
 const SCRIPT: &[u8] = b"/*! nt {\"api\":1} */\nnt.log('hello');\n";
@@ -623,4 +624,227 @@ fn another_channel_has_none_of_the_last_ones_scripts() {
     harness.replay().reply(SITE, tti_response(&[]));
     fetch(&mut harness, 0x100, None);
     assert_eq!(asked(&mut harness, 4), ["/sport/100.tti"]);
+}
+
+// ---------------------------------------------------------------------
+// Independent review of work package C1 (TODO-7290)
+// ---------------------------------------------------------------------
+
+/// The `ScriptFailed` events among `records`, each by its name and failure.
+fn failures(records: &[Rec]) -> Vec<String> {
+    events(records)
+        .into_iter()
+        .filter(|event| event.starts_with("ScriptFailed"))
+        .map(|event| {
+            let name = event.split("name: ").nth(1).unwrap().split(',').next().unwrap();
+            let failure = event.split("failure: ").nth(1).unwrap().trim_end_matches(" }");
+            format!("{name} {failure}")
+        })
+        .collect()
+}
+
+// DEC-7324 item 9a: a page's script is fetched every time its page is
+// asked for, the second time too, and given again whole.
+#[test]
+fn a_pages_script_comes_with_every_request_for_its_page() {
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, tti_response(&[]));
+    harness.replay().reply(SITE, javascript(b"boat"));
+    harness.replay().reply(SITE, javascript(b"channel"));
+    fetch(&mut harness, 0x110, None);
+    harness.replay().reply(SITE, tti_response(&[]));
+    harness.replay().reply(SITE, javascript(b"boat"));
+    let records = fetch(&mut harness, 0x110, None);
+    assert_eq!(
+        asked(&mut harness, 2),
+        ["/news/110.tti", "/news/channel.js", "/news/boat.js", "/news/110.tti", "/news/boat.js"]
+    );
+    assert_eq!(
+        scripts_given(&records),
+        [
+            "Script { level: Page, page: PageAddress { magazine: Magazine(1), page: PageNumber(16) }, subcode: None, name: \"boat.js\""
+        ]
+    );
+}
+
+// DEC-7324 item 9e: one script on the wire and four waiting; a fifth
+// waiting fails with `QueueFull`, and the same script asked for twice
+// while it waits is asked for once.
+#[test]
+fn a_fifth_waiting_script_fails_and_a_repeat_waits_once() {
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, Reply::Silent);
+    for name in ["q1.js", "q2.js", "q3.js", "q4.js", "q5.js", "q6.js", "q3.js", "q5.js"] {
+        harness.input(Input::FetchScript { page: page(0x100), subcode: None, name });
+    }
+    let records = harness.take();
+    assert_eq!(failures(&records), ["\"q6.js\" QueueFull"]);
+    assert_eq!(asked(&mut harness, 2), ["/news/q1.js"]);
+}
+
+// REQ-6880, DEC-7324 item 11: an agent in snapshot mode fetches no script
+// of a channel whose file names them, with its page or by name.
+#[test]
+fn a_snapshot_fetches_no_script() {
+    let target = neoteletext_web::agent::SnapshotTarget { page: page(0x100), sub: SubCode::ANY };
+    let mut harness = site_harness(Config { snapshot: Some(target), ..Config::default() });
+    harness.replay().reply(SITE, json_response(SETTINGS));
+    harness.replay().reply(SITE, tti_response(&[]));
+    let mut records = harness.open_channel("http://site.example/news/");
+    harness.advance(DEFAULT_FETCH_INTERVAL_US);
+    records.extend(harness.take());
+    assert!(has_event(&records, "SnapshotEnded(Answered)"), "{records:?}");
+    assert_eq!(asked(&mut harness, 0), ["/news/channel.ttx", "/news/100.tti"]);
+    assert_eq!(harness.agent.page_script(page(0x100), None), None, "no table is kept");
+    assert!(!records.iter().any(|record| matches!(record, Rec::Event(event) if event.starts_with("Script"))));
+}
+
+// DEC-7324 item 9b: sub-code 3F7F names no particular sub-page, so the
+// page asked for with it has the script of the page with no sub-code, and
+// the event says no sub-code.
+#[test]
+fn sub_code_3f7f_asks_for_the_pages_own_script() {
+    let mut harness = site_harness(Config::default());
+    harness.replay().reply(SITE, json_response(br#"{"scripts":{"pages":{"1A0":"whole.js","1A0/3F7E":"last.js"}}}"#));
+    harness.replay().reply(SITE, not_found());
+    harness.open_channel("http://site.example/news/");
+    harness.replay().reply(SITE, tti_response(&[]));
+    harness.replay().reply(SITE, javascript(b"whole"));
+    let records = fetch(&mut harness, 0x1A0, Some(0x3F7F));
+    assert_eq!(asked(&mut harness, 2), ["/news/1A0.tti", "/news/whole.js"]);
+    assert_eq!(
+        scripts_given(&records),
+        [
+            "Script { level: Page, page: PageAddress { magazine: Magazine(1), page: PageNumber(160) }, subcode: None, name: \"whole.js\""
+        ]
+    );
+}
+
+// DEC-7324 item 10, finding S-02: each redirect of a script's request is
+// refused for its exact reason, whatever the configuration says of
+// redirects; nothing after the refusal is asked for, no other host is
+// asked, and the viewer is never asked to confirm another channel. The
+// same-file forms after dot segments are followed.
+#[test]
+fn each_redirect_of_a_script_is_refused_for_its_reason() {
+    let outside = "ScriptOutsideChannel";
+    let cases: [(&str, &str); 22] = [
+        ("//other.example/news/boat.js", outside),
+        ("http://other.example/news/boat.js", outside),
+        ("http://site.example/boat.js", outside),
+        ("../boat.js", outside),
+        ("../sport/boat.js", outside),
+        ("other.js", outside),
+        ("sub/boat.js", outside),
+        ("http://site.example/news/boat.js?x=1", outside),
+        ("boat.js?", outside),
+        // The fragment is not part of the address asked for, so this is the
+        // same address again.
+        ("http://site.example/news/boat.js#x", "BadRedirect"),
+        ("http://site.example/news/%2E%2E/boat.js", outside),
+        ("http://site.example/news/%252E%252E%252Fboat.js", outside),
+        ("http://site.example/news/..%2Fnews/boat.js", outside),
+        ("http://site.example/news/..;/news/boat.js", outside),
+        ("http://site.example/news/boat.js%00", outside),
+        ("http://site.example/news/boat.js.", outside),
+        ("https://site.example/news/other.js", outside),
+        ("https://site.example:8443/news/boat.js", outside),
+        ("http://site.example:8080/news/boat.js", outside),
+        ("ws://site.example/news/boat.js", "Address(Scheme)"),
+        ("http://site.example/news\\boat.js", "Address(Backslash)"),
+        ("http://site.example/news/boat.js", "BadRedirect"),
+    ];
+    for redirects_within_channel in [true, false] {
+        for (location, reason) in cases {
+            let mut harness = harbour(Config { redirects_within_channel, tls_available: true, ..Config::default() });
+            let header = format!("Location: {location}");
+            harness.replay().reply(SITE, Reply::Bytes(response("302 Found", &[header.as_str()], b"")));
+            harness.input(Input::FetchScript { page: page(0x100), subcode: None, name: "boat.js" });
+            let records = harness.take();
+            assert_eq!(failures(&records), [format!("\"boat.js\" {reason}")], "{location}: {records:?}");
+            assert!(!has_event(&records, "RedirectToOtherChannel"), "{location}");
+            assert_eq!(asked(&mut harness, 2), ["/news/boat.js"], "{location}");
+            assert!(harness.replay().requests_to("other.example:80").is_empty(), "{location}");
+            assert!(harness.replay().requests_to("site.example:443").is_empty(), "{location}");
+            assert!(harness.replay().requests_to("site.example:8443").is_empty(), "{location}");
+            assert!(harness.replay().requests_to("site.example:8080").is_empty(), "{location}");
+        }
+    }
+    // Dot segments that come back to the same file are the same file.
+    for location in ["./boat.js", "sub/../boat.js", "/news/x/../boat.js"] {
+        let mut harness = harbour(Config::default());
+        let header = format!("Location: {location}");
+        harness.replay().reply(SITE, Reply::Bytes(response("302 Found", &[header.as_str()], b"")));
+        harness.input(Input::FetchScript { page: page(0x100), subcode: None, name: "boat.js" });
+        let records = harness.take();
+        assert_eq!(failures(&records), ["\"boat.js\" BadRedirect"], "{location}: the same address again");
+    }
+}
+
+// REQ-WEB-021 with DEC-7324 item 10: after the upgrade to https of the same
+// file, a second redirect is held to the same rule: out of the folder is
+// refused, and back to plain http is a downgrade.
+#[test]
+fn a_redirect_after_the_upgrade_is_held_to_the_same_rule() {
+    for (second, reason) in [
+        ("https://site.example/news/other.js", "ScriptOutsideChannel"),
+        ("https://other.example/news/boat.js", "ScriptOutsideChannel"),
+        ("https://site.example/sport/boat.js", "ScriptOutsideChannel"),
+        ("http://site.example/news/boat.js", "Downgrade"),
+    ] {
+        let mut harness = harbour(Config { tls_available: true, ..Config::default() });
+        harness
+            .replay()
+            .reply(SITE, Reply::Bytes(response("301 Moved", &["Location: https://site.example/news/boat.js"], b"")));
+        let header = format!("Location: {second}");
+        harness.replay().reply("site.example:443", Reply::Bytes(response("302 Found", &[header.as_str()], b"")));
+        harness.input(Input::FetchScript { page: page(0x100), subcode: None, name: "boat.js" });
+        let records = harness.take();
+        assert_eq!(failures(&records), [format!("\"boat.js\" {reason}")], "{second}: {records:?}");
+        assert_eq!(paths(&mut harness, "site.example:443"), ["/news/boat.js"], "{second}");
+        assert!(harness.replay().requests_to("other.example:443").is_empty(), "{second}");
+    }
+}
+
+// DEC-7282 item 10 by its third route: a live channel's push connection
+// that carries a SCRIPT_REF record makes the agent ask for no script, and
+// the record's packets are passed on as push bytes, to a decoder that
+// must ignore them (`page_bytes_may_name_a_script`).
+#[test]
+#[cfg(feature = "push")]
+fn a_script_reference_on_a_push_connection_fetches_nothing() {
+    use neoteletext_core::types::ScriptName;
+    use neoteletext_web::records::script_ref::{ScriptRefRecord, encode};
+    let record =
+        ScriptRefRecord { page: page(0x100), subcode: SubCode::new(0), name: ScriptName::parse(b"pushed.js").unwrap() };
+    let mut message = Vec::new();
+    encode(record, 3, 1, &mut |packet| message.extend_from_slice(&packet.bytes)).unwrap();
+    let mut harness = site_harness(Config::default());
+    harness.replay().reply(SITE, json_response(br#"{"push":{}}"#));
+    harness.replay().reply(SITE, Reply::WebSocket(super::common::server_frame(0x2, &message)));
+    let mut records = harness.open_channel("http://site.example/live/");
+    harness.advance(10 * super::SECOND);
+    records.extend(harness.take());
+    assert_eq!(asked(&mut harness, 0), ["/live/channel.ttx", "/live/push"]);
+    assert!(!records.iter().any(|record| matches!(record, Rec::Event(event) if event.starts_with("Script"))));
+    let pushed: Vec<&Rec> = records
+        .iter()
+        .filter(|record| matches!(record, Rec::Page { source: neoteletext_web::agent::Source::Push, .. }))
+        .collect();
+    assert!(!pushed.is_empty(), "the record's packets reach the port as push bytes: {records:?}");
+}
+
+// A script whose answer arrives after another channel was asked for is not
+// given as the new channel's: the answer's address is held to the open
+// channel's folder again (`complete_script`).
+#[test]
+fn a_script_answered_after_the_channel_changes_is_not_given() {
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, Reply::Silent);
+    harness.input(Input::FetchScript { page: page(0x100), subcode: None, name: "old.js" });
+    harness.input(Input::OpenChannel("http://site.example/sport/"));
+    harness.replay().inject(ConnectionId::Fetch, &response("200 OK", &["Content-Type: text/javascript"], b"old"));
+    harness.settle();
+    let records = harness.take();
+    assert!(!has_event(&records, "Script {"), "{records:?}");
 }
