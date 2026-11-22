@@ -36,7 +36,12 @@ impl ScriptName {
             return None;
         }
         let mut bytes = [0_u8; MAX_SCRIPT_NAME];
-        bytes.get_mut(..text.len())?.copy_from_slice(text);
+        // Byte by byte: `copy_from_slice` keeps a panic path for lengths
+        // that differ, which a microcontroller image must not hold
+        // (REQ-GEN-016; `cargo xtask size` found it).
+        for (kept, &byte) in bytes.iter_mut().zip(text) {
+            *kept = byte;
+        }
         Some(Self { bytes, length: u8::try_from(text.len()).ok()? })
     }
 
