@@ -271,6 +271,8 @@ The picture-to-page converter sits beside the page layers, as audio and input do
 
 For renderer parity (REQ-6763, PAR-9 and PAR-11) `convert_raster` takes pixels already decoded, the path the server's mosaic fallback uses; the decoders are behind the default feature `decode`, so the server links the converter without them. `languages` (feature `picture-languages`, default) writes a picture as ReGIS or NAPLPS: fitted to the language's canvas with `fit`, reduced by `quant`, each row's runs merged into rectangles, ReGIS shortened by the ReGIS repository's minifier, and both checked by drawing with the project's own renderers.
 
+The teletext sixel bitmap of the script API (neoteletext-common's `docs/script-api.md` section 5.7, DEC-7245, DEC-7355) is the module `bitmap`: `bitmap::present` takes an 80 by 69 raster of Colour Map entries over rows 1 to 23, the cells reserved for characters, the level, the Colour Map and the X/26 triplets the page has left, and makes a `BitmapFrame` (each row's Level 1 codes, each cell as drawn, the column triplets) what the raster shows, reporting only the rows and cells that differ from the frame before. `cells` holds the cell rule and a small receiver that says what a row shows, `spacing` the Level 1 rule (the least-error row, by a dynamic programme over the row's attribute states) and `nonspacing` the rule of Levels 2.5 and 3.5. It allocates nothing and keeps nothing between calls; the browser's script host keeps the two buffers.
+
 ### Pictures in other languages — `regis`, `naplps` and the picture text encoder (REQ-6761 to REQ-6763)
 
 ReGIS and NAPLPS pictures are drawn by the project's own renderers, the `regis` and `naplps` crates of their repositories, pinned by commit (DEC-6579, DEC-6760). The engine does not draw them in its core: `neoteletext-formats::picture_text` (feature `picture-text`) writes a program's Unicode text into a picture in the 55 provided sets, choosing the sets by calling into `write_text`'s run encoder (`visual_characters`, `visual_stretches`), and `neoteletext-core::glyphs::joining` gives the renderers the joining data of the plain Arabic-script sets from the compiled glyph table. `neoteletext-input::caps` names the two capabilities, `REGIS_CAP` and `NAPLPS_CAP`. `SNAPSHOT_CAP` (bit 25) is the capability of a snapshot connection, which asks for one page as a stranger sees it and nothing else (REQ-6879; `neoteletext-input::snapshot` writes its request). `neottx` (`neoteletext-cli`'s `picture` module and `commands/picture.rs`) draws picture files and the pictures a `.t42` file's records carry, checks them, writes them into a static channel's sub-page, and writes text as pictures.
@@ -527,6 +529,7 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `png/`: the PNG writer's deflate encoder.
 
 **`neoteletext-picture`**
+- `bitmap/`: the sixel bitmap's cell rule and receiver model (`cells`), its Level 1 rule (`spacing`) and its rule of Levels 2.5 and 3.5 (`nonspacing`).
 - `raster/`: the resampler's tests against stored output.
 
 **`neoteletext-web`**

@@ -392,6 +392,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "bitmap_present"
+path = "fuzz_targets/bitmap_present.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "discovery_header"
 path = "fuzz_targets/discovery_header.rs"
 test = false
