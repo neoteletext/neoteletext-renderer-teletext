@@ -181,3 +181,43 @@ fn a_block_is_non_public_only_when_every_address_in_it_is() {
         assert_eq!(block_non_public(ip(network), prefix), expected, "{network}/{prefix}");
     }
 }
+
+/// Finding F-46, decision E.115, kept from the engine's own rule: the
+/// ranges the security review found open, and private IPv4 addresses
+/// written inside IPv4-compatible, NAT64 and 6to4 addresses; a NAT64
+/// local-use address with a "u" octet is read as /96 alone (RFC 6052
+/// section 2.2).
+#[test]
+fn the_ranges_of_the_security_review_stay_local() {
+    for address in [
+        "192.0.0.1",
+        "192.0.0.170",
+        "198.18.0.1",
+        "198.19.255.255",
+        "::10.0.0.1",
+        "::8.8.8.8",
+        "fec0::1",
+        "feff::1",
+        "64:ff9b::7f00:1",
+        "64:ff9b::c0a8:101",
+        "64:ff9b:1::a00:1",
+        "64:ff9b:1:a00:1::",
+        "2002:c0a8:101::1",
+        "2002:7f00:1::1",
+    ] {
+        assert!(space_of(ip(address)).is_local(), "{address}");
+    }
+    for address in [
+        "192.0.1.1",
+        "198.17.255.255",
+        "198.20.0.1",
+        "64:ff9b::808:808",
+        "64:ff9b:1::808:808",
+        "2002:808:808::1",
+        "fe00::1",
+        "2001:db9::1",
+        "64:ff9b:1:a00:101::808:808",
+    ] {
+        assert_eq!(space_of(ip(address)), Public, "{address}");
+    }
+}

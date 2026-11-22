@@ -24,26 +24,20 @@ impl<R: RandomSource> UserAgent<'_, R> {
         if self.is_downgrade(url) {
             return Some(Failure::Downgrade);
         }
-        if url.ip().is_some_and(|ip| self.blocked(ip)) {
-            return Some(Failure::Blocked);
-        }
-        // Through a proxy, names are resolved there: a local name is
-        // refused before the proxy is asked (REQ-WEB-032, REQ-SEC-006).
-        let allowed = url.ip().is_some_and(|ip| self.config.allowed_local.contains(&Some(ip)));
-        if self.config.proxied && !allowed && crate::proxy::hidden_local(url.host_text()) {
+        // An address the rule refuses, or a name refused before any
+        // lookup, directly and through a proxy alike (REQ-SEC-006,
+        // DEC-7467 item 3, DEC-637 version 4).
+        if crate::local::refused_before_connecting(url.host_text(), self.config.local_access.as_ref()) {
             return Some(Failure::Blocked);
         }
         None
     }
 
-    fn blocked(&self, address: IpAddress) -> bool {
-        address.is_blocked() && !self.config.allowed_local.contains(&Some(address))
-    }
-
-    /// Whether the peer a connection reached is refused: never through a
-    /// proxy, whose address it is (REQ-WEB-032).
+    /// Whether the address a connection reached is refused: through a
+    /// proxy too, where the port reports the destination's checked address
+    /// it asked the proxy for (REQ-3695 item 2).
     pub(super) fn peer_blocked(&self, peer: IpAddress) -> bool {
-        !self.config.proxied && self.blocked(peer)
+        crate::local::reached_refused(peer, self.config.local_access.as_ref())
     }
 
     pub(super) fn report_refusal(connection: ConnectionId, url: &Url, failure: Failure, sink: &mut Sink<'_>) {

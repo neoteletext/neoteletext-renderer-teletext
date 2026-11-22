@@ -10,6 +10,11 @@ use std::io::{Read, Write};
 use std::sync::mpsc;
 use std::time::Duration;
 
+/// The list `--allow-local 127.0.0.1` gives, for a test server here.
+fn this_computer() -> AllowList {
+    AllowList::parse(["127.0.0.1"]).unwrap()
+}
+
 /// A proxy played on this computer: it reads the client's handshake,
 /// answers with `answer`, then sends `HOST`, as the host would.
 fn played_proxy(kind: neoteletext_web::proxy::ProxyKind, answer: Vec<u8>) -> (u16, std::thread::JoinHandle<Vec<u8>>) {
@@ -41,7 +46,7 @@ fn played_proxy(kind: neoteletext_web::proxy::ProxyKind, answer: Vec<u8>) -> (u1
 
 fn through(kind: neoteletext_web::proxy::ProxyKind, port: u16) -> StdTransport {
     let (wake, _woken) = mpsc::channel();
-    StdTransport::new(&[], wake, Some(Proxy { kind, host: "127.0.0.1".into(), port }))
+    StdTransport::new(None, wake, Some(Proxy { kind, host: "127.0.0.1".into(), port }))
 }
 
 /// REQ-WEB-032: an HTTP proxy by CONNECT and a SOCKS5 proxy with the
@@ -110,7 +115,7 @@ fn a_refusing_proxy_fails_the_connection() {
 fn tls_resumes_and_sends_no_early_data() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let (wake, _) = mpsc::channel();
-    let transport = StdTransport::new(&[], wake, None);
+    let transport = StdTransport::new(None, wake, None);
     assert!(!transport.opener.tls.enable_early_data, "no 0-RTT: an input message could be replayed");
     let shared = Arc::clone(&transport.opener.tls);
     assert!(Arc::ptr_eq(&shared, &transport.opener.tls), "one configuration, so one store of sessions");
@@ -144,7 +149,7 @@ fn connecting_returns_at_once_while_the_server_is_silent() {
         drop(stream);
     });
     let (wake, _woken) = mpsc::channel();
-    let mut transport = StdTransport::new(&[IpAddr::from([127, 0, 0, 1])], wake, None);
+    let mut transport = StdTransport::new(Some(&this_computer()), wake, None);
     let started = std::time::Instant::now();
     transport.connect(ConnectionId::Fetch, "127.0.0.1", port, Security::Tls).unwrap();
     let took = started.elapsed();
@@ -167,7 +172,7 @@ fn a_connection_opened_on_its_thread_is_taken_up() {
         drop(stream);
     });
     let (wake, woken) = mpsc::channel();
-    let mut transport = StdTransport::new(&[IpAddr::from([127, 0, 0, 1])], wake, None);
+    let mut transport = StdTransport::new(Some(&this_computer()), wake, None);
     transport.connect(ConnectionId::Push, "127.0.0.1", port, Security::Plain).unwrap();
     assert!(matches!(woken.recv_timeout(Duration::from_secs(10)), Ok(Wake::Network)), "the opening woke nobody");
     assert_eq!(transport.state(ConnectionId::Push), LinkState::Open(web_address(IpAddr::from([127, 0, 0, 1]))));
@@ -198,7 +203,7 @@ fn a_send_returns_at_once_while_the_peer_does_not_read() {
         drop(stream);
     });
     let (wake, woken) = mpsc::channel();
-    let mut transport = StdTransport::new(&[IpAddr::from([127, 0, 0, 1])], wake, None);
+    let mut transport = StdTransport::new(Some(&this_computer()), wake, None);
     transport.connect(ConnectionId::Push, "127.0.0.1", port, Security::Plain).unwrap();
     assert!(matches!(woken.recv_timeout(Duration::from_secs(10)), Ok(Wake::Network)), "the opening woke nobody");
     assert!(matches!(transport.state(ConnectionId::Push), LinkState::Open(_)));

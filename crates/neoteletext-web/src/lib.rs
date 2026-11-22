@@ -81,6 +81,7 @@ pub mod json;
 pub mod sha1;
 pub mod sha256;
 
+pub mod local;
 pub mod proxy;
 pub mod url;
 pub mod user_agent;

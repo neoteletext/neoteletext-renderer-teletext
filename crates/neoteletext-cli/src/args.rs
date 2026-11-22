@@ -72,8 +72,9 @@ pub struct Common {
     pub verbose: u8,
     /// `--no-sandbox`.
     pub no_sandbox: bool,
-    /// `--allow-local`, each given.
-    pub allow_local: Vec<std::net::IpAddr>,
+    /// `--allow-local`, every use read as one list (REQ-7487); none when
+    /// it was not given.
+    pub allow_local: Option<neoteletext_local_access::AllowList>,
     /// `--proxy`.
     pub proxy: Option<String>,
 }
@@ -101,7 +102,7 @@ impl Common {
             dump_repeated_rows: matches.flag("dump_repeated_rows"),
             verbose: matches.count("verbose"),
             no_sandbox: matches.flag("no_sandbox"),
-            allow_local: matches.all("allow_local"),
+            allow_local: matches.local_access("allow_local"),
             proxy: matches.text("proxy"),
         }
     }
@@ -407,7 +408,7 @@ pub(crate) enum Command {
     Fetch {
         address: String,
         no_sandbox: bool,
-        allow_local: Vec<std::net::IpAddr>,
+        allow_local: Option<neoteletext_local_access::AllowList>,
         proxy: Option<String>,
         walk: bool,
         font: bool,
@@ -554,7 +555,7 @@ impl Command {
             ["fetch"] => Self::Fetch {
                 address: text("address"),
                 no_sandbox: no_sandbox(),
-                allow_local: m.all("allow_local"),
+                allow_local: m.local_access("allow_local"),
                 proxy: m.text("proxy"),
                 walk: m.flag("walk"),
                 font: m.flag("font"),
@@ -747,12 +748,12 @@ const INPUT_OPTIONS: &[Arg] = &[
     Arg::option(
         "allow_local",
         "allow-local",
-        "IP",
-        "Allow a web service on this local-network address, for example a test server on 127.0.0.1 \
-        (REQ-SEC-006 is otherwise strict)",
+        "ITEMS",
+        "Allow a web service on this computer or the local network: all, localhost, an address such as \
+        127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)",
     )
     .many()
-    .value(Value::Ip),
+    .value(Value::LocalAccess),
     PROXY,
 ];
 
@@ -1079,7 +1080,7 @@ const FETCH: Spec = Spec::new(
         Arg::flag("no_sandbox", "no-sandbox", "Run without the sandbox"),
         Arg::option("allow_local", "allow-local", "ALLOW_LOCAL", "Local-network addresses allowed")
             .many()
-            .value(Value::Ip),
+            .value(Value::LocalAccess),
         Arg::option("proxy", "proxy", "PROXY", "The proxy"),
         Arg::flag("walk", "walk", "Walk a live feed's whole service (REQ-186)"),
         Arg::flag(

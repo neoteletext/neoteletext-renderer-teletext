@@ -11,7 +11,8 @@ use neoteletext_core::types::Instant;
 use neoteletext_formats::page::{AddressSpan, PageFile};
 use neoteletext_input::event::{Event as InputEvent, Item, write};
 use neoteletext_input::state::NoneReason;
-use neoteletext_transport::{SOCKET_READ, web_address};
+use neoteletext_local_access::AllowList;
+use neoteletext_transport::SOCKET_READ;
 use neoteletext_web::agent::{
     Config, Event, Failure, Input, InputMessage, Output, PageBytes, PushStop, Source as Came, Storage, UserAgent,
 };
@@ -25,7 +26,6 @@ use neoteletext_web::records::links::LinksRecord;
 use neoteletext_web::records::redirect::RedirectRecord;
 use neoteletext_web::subpages::{self, PartNumber};
 use std::cell::{Cell, RefCell};
-use std::net::IpAddr;
 use std::sync::mpsc::Sender;
 use std::time::Instant as StdInstant;
 
@@ -45,7 +45,7 @@ pub(super) fn run_web(
     address: &str,
     wakes: &mut Wakes,
     wake: Sender<Wake>,
-    allow_local: &[IpAddr],
+    allow_local: Option<&AllowList>,
     proxy: Option<Proxy>,
 ) {
     // REQ-WEB-023: an address that is a channel's in form and breaks a rule
@@ -185,19 +185,16 @@ impl InvalidReport {
 
 /// The agent's configuration: this program's name, the proxy, the local
 /// addresses it may reach and, for a channel, redirects kept inside it.
-fn agent_config(channel: bool, allow_local: &[IpAddr], proxied: bool) -> Config {
-    let mut config = Config {
+fn agent_config(channel: bool, allow_local: Option<&AllowList>, proxied: bool) -> Config {
+    Config {
         // An address naming a channel's folder keeps redirects inside it
         // (REQ-WEB-021).
         redirects_within_channel: channel,
         product: neottx(),
         proxied,
+        local_access: allow_local.copied(),
         ..Config::default()
-    };
-    for (slot, &address) in config.allowed_local.iter_mut().zip(allow_local) {
-        *slot = Some(web_address(address));
     }
-    config
 }
 
 /// Why a push connection ended for good, in words.

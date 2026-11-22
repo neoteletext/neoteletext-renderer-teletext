@@ -7,12 +7,12 @@ use super::wakes::{Wake, Wakes};
 use super::{clock, neottx};
 use crate::pipe::{Frame, Notice};
 use neoteletext_core::types::Instant;
-use neoteletext_transport::{SOCKET_READ, web_address};
+use neoteletext_local_access::AllowList;
+use neoteletext_transport::SOCKET_READ;
 use neoteletext_web::port::{ConnectionId, Pump, Transport};
 use neoteletext_web::proxy::Proxy;
 use neoteletext_web::zxnet::{Channel, LiveEvent, LiveInput, LiveOutput, LiveStorage, ZxnetFeed};
 use std::cell::Cell;
-use std::net::IpAddr;
 use std::sync::mpsc::Sender;
 use std::time::Instant as StdInstant;
 
@@ -20,22 +20,19 @@ pub(super) fn run_zxnet(
     channel: &Channel,
     wakes: &mut Wakes,
     wake: Sender<Wake>,
-    allow_local: &[IpAddr],
+    allow_local: Option<&AllowList>,
     proxy: Option<Proxy>,
     walk: bool,
 ) {
-    let proxied = proxy.is_some();
     let transport = StdTransport::new(allow_local, wake, proxy);
-    let options = LoopOptions { allow_local, proxied, walk };
+    let options = LoopOptions { allow_local, walk };
     live_loop(channel, wakes, transport, &options, &mut |frame| send(frame));
 }
 
 /// How the live feed's loop runs.
 pub(super) struct LoopOptions<'a> {
-    /// The local addresses the feed may reach.
-    pub(super) allow_local: &'a [IpAddr],
-    /// Every connection goes through a proxy.
-    pub(super) proxied: bool,
+    /// The list `--allow-local` gave: what local the feed may reach.
+    pub(super) allow_local: Option<&'a AllowList>,
     /// Walk the whole service's `pageExists` list (REQ-186), at the feed's
     /// own pace, holding each page until its rows arrive or its time ends.
     pub(super) walk: bool,
@@ -51,7 +48,7 @@ pub(super) fn live_loop<T: Transport>(
     emit: &mut dyn FnMut(&Frame) -> std::io::Result<()>,
 ) {
     let mut storage = Box::new(LiveStorage::default());
-    let mut feed = new_feed(channel, &mut storage, options.allow_local, options.proxied);
+    let mut feed = new_feed(channel, &mut storage, options.allow_local);
     let mut pump = Pump::new(transport);
     let start = StdInstant::now();
     let mut buffer = vec![0u8; SOCKET_READ];
@@ -106,21 +103,17 @@ pub(super) fn live_loop<T: Transport>(
     }
 }
 
-/// The live feed for `channel`, named, told whether it goes through a
-/// proxy, and given the local address it may reach.
+/// The live feed for `channel`, named, and given the list of what local
+/// it may reach. Through a proxy the rule is the same (DEC-637 version 4).
 fn new_feed<'a>(
     channel: &Channel,
     storage: &'a mut LiveStorage,
-    allow_local: &[IpAddr],
-    proxied: bool,
+    allow_local: Option<&AllowList>,
 ) -> ZxnetFeed<'a, SystemRandom> {
     let mut feed = ZxnetFeed::new(*channel, storage.buffers(), SystemRandom);
     feed.name_product(neottx().as_ref());
-    if proxied {
-        feed.through_proxy();
-    }
-    if let Some(&address) = allow_local.first() {
-        feed.allow_local(web_address(address));
+    if let Some(list) = allow_local {
+        feed.allow_local(*list);
     }
     feed
 }

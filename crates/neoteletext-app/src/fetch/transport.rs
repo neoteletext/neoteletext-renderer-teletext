@@ -6,6 +6,7 @@
 use super::decoder_link::send;
 use super::wakes::Wake;
 use crate::pipe::{Frame, Notice};
+use neoteletext_local_access::{AllowList, decide};
 use neoteletext_transport::{
     Connection, SOCKET_READ, TlsFailure, client_config, connect_within_limit, mozilla_roots, open_tunnel, start_tls,
     web_address,
@@ -93,7 +94,8 @@ type Opened = Result<(Open, IpAddr), String>;
 #[derive(Clone)]
 struct Opener {
     tls: Arc<rustls::ClientConfig>,
-    allowed_local: Vec<IpAddr>,
+    /// The list `--allow-local` gave (REQ-7487).
+    allow_local: Option<AllowList>,
     wake: Sender<Wake>,
     /// Every connection goes through this proxy (REQ-WEB-032).
     proxy: Option<Proxy>,
@@ -111,13 +113,13 @@ impl StdTransport {
     /// A transport trusting the Mozilla root certificates, waking the loop
     /// through `wake`.
     #[must_use]
-    pub fn new(allowed_local: &[IpAddr], wake: Sender<Wake>, proxy: Option<Proxy>) -> Self {
+    pub fn new(allow_local: Option<&AllowList>, wake: Sender<Wake>, proxy: Option<Proxy>) -> Self {
         let tls = client_config(mozilla_roots());
         Self {
             streams: [None, None, None],
             states: [LinkState::Closed; 3],
             openings: [None, None, None],
-            opener: Opener { tls: Arc::new(tls), allowed_local: allowed_local.to_vec(), wake, proxy },
+            opener: Opener { tls: Arc::new(tls), allow_local: allow_local.copied(), wake, proxy },
         }
     }
 
@@ -159,11 +161,16 @@ impl Opener {
         } else {
             let candidates: Vec<SocketAddr> =
                 (host, port).to_socket_addrs().map_err(|error| format!("{host}: {error}"))?.collect();
-            let allowed = candidates
-                .iter()
-                .find(|address| !web_address(address.ip()).is_blocked() || self.allowed_local.contains(&address.ip()))
-                .ok_or_else(|| format!("{host}: every address is on a blocked local network (REQ-SEC-006)"))?;
-            (connect_within_limit(allowed, host).map_err(|error| error.to_string())?, Vec::new())
+            // An answer holding any refused address is refused whole
+            // (REQ-7480): a public address beside a local one is no reason
+            // to try the local network next.
+            if let Some(refused) =
+                candidates.iter().find(|address| !decide(self.allow_local.as_ref(), None, address.ip()).is_reached())
+            {
+                return Err(format!("{host}: {} is on this computer or the local network (REQ-SEC-006)", refused.ip()));
+            }
+            let first = candidates.first().ok_or_else(|| format!("{host}: no address"))?;
+            (connect_within_limit(first, host).map_err(|error| error.to_string())?, Vec::new())
         };
         socket.set_nodelay(true).map_err(|error| error.to_string())?;
         let peer = socket.peer_addr().map_err(|error| error.to_string())?.ip();

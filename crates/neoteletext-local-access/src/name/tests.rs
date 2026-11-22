@@ -23,6 +23,12 @@ fn local_and_numeric_names_are_refused_before_any_lookup() {
         ("w.intranet", Local),
         ("s.private", Local),
         ("h.localdomain", Local),
+        ("ROUTER.", Local),
+        ("X.Home.Arpa.", Local),
+        ("files.corp", Local),
+        ("wiki.intranet", Local),
+        ("box.private", Local),
+        ("app.localhost", Local),
         ("Printer.LOCAL.", Local),
         ("127.1", Numeric),
         ("0x7f.0.0.1", Numeric),
@@ -47,7 +53,22 @@ fn local_and_numeric_names_are_refused_before_any_lookup() {
     assert_eq!(judge_host(&longest, None), HostCheck::Resolve);
     assert_eq!(judge_host(&(longest.clone() + "."), None), HostCheck::Resolve, "the final dot is not counted");
     assert_eq!(judge_host(&("c".to_owned() + &longest), None), HostCheck::Refused(NotAName));
-    for host in ["example.com", "local.example.com", "localhost.example", "a-b.example.", "x1.example"] {
+    // Kept from the engine's proxy tests (decision E.113, finding F-17):
+    // the suffixes as words inside a public name are not local.
+    for host in [
+        "example.com",
+        "local.example.com",
+        "localhost.example",
+        "a-b.example.",
+        "x1.example",
+        "news.example",
+        "local.example",
+        "internal.example",
+        "lan.example",
+        "home.arpa.example",
+        "corp.example.com",
+        "arpa.example",
+    ] {
         assert_eq!(judge_host(host, None), HostCheck::Resolve, "{host}");
     }
     for (host, address) in [

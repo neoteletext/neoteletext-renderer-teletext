@@ -234,8 +234,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -302,7 +302,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -h, --help                 Print help (see more with '--help')
 --- stderr
@@ -400,8 +400,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -448,7 +448,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
       --scale <SCALE>        Whole-number scale factor; 0 fits the terminal [default: 0]
       --aspect               Stretch height by 1.2 for 4:3 proportions (REQ-RND-004)
@@ -559,8 +559,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -648,7 +648,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
       --scale <SCALE>        Whole-number scale factor; 0 fits the terminal [default: 0]
       --aspect               Stretch height by 1.2 for 4:3 proportions (REQ-RND-004)
@@ -758,8 +758,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -852,7 +852,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
       --select <SELECTIONS>  A place to select after the channel's own, such as 302 or 302/0002?a=1; give it more than once for several
   -h, --help                 Print help (see more with '--help')
@@ -951,8 +951,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -1002,7 +1002,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -o, --output <OUTPUT>      Output file, or directory for `all`
       --scale <SCALE>        Whole-number scale factor; 0 fits the terminal [default: 0]
@@ -1115,8 +1115,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -1279,7 +1279,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
       --reveal               Show concealed text
       --legacy-mosaics       Write separated mosaics with contiguous characters, for older fonts
@@ -1382,8 +1382,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -1436,7 +1436,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -o, --output <OUTPUT>      Output file; for `--to channel`, the channel's folder
       --to <TO>              Output format [possible values: t42, tti, edittf, channel]
@@ -1542,8 +1542,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -1621,7 +1621,7 @@ Options:
       --dump-repeated-rows       In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...               Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox               Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>         Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>      Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>              Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -o, --output <OUTPUT>          Output T42 file
       --preset <PRESET>          Capture geometry preset [default: bt8x8]
@@ -1727,8 +1727,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -1803,7 +1803,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -h, --help                 Print help (see more with '--help')
 --- stderr
@@ -1901,8 +1901,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -1948,7 +1948,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -h, --help                 Print help (see more with '--help')
 --- stderr
@@ -2046,8 +2046,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -2093,7 +2093,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -h, --help                 Print help (see more with '--help')
 --- stderr
@@ -2191,8 +2191,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -2238,7 +2238,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
       --address <ADDRESS>    The channel's address on the web, ending in `/`: what the "Open in NeoTeletext" links name
       --public <PUBLIC>      A page to show the web: its title, its picture, and its text hidden and declared for search engines, all readable by anyone. Give it once for each page
@@ -2338,8 +2338,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -3007,7 +3007,7 @@ For more information, try '--help'.
 status 2
 --- stdout
 --- stderr
-error: invalid value 'foo' for '--allow-local <IP>': invalid IP address syntax
+error: invalid value 'foo' for '--allow-local <ITEMS>': `foo` is not an item; each item is `all`, `localhost`, one IP address such as 192.168.1.10 or fd00::5, or a range such as 192.168.1.0/24 or fd00::/64
 
 For more information, try '--help'.
 === list	x	--lvel	2
@@ -3181,8 +3181,8 @@ Options:
       --no-sandbox
           Run without the operating-system sandbox (REQ-SEC-017)
 
-      --allow-local <IP>
-          Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>
+          Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
 
       --proxy <URL>
           Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
@@ -3237,7 +3237,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -h, --help                 Print help (see more with '--help')
 --- stderr
@@ -3334,7 +3334,7 @@ Options:
       --dump-repeated-rows   In a screen dump, leave out a row that repeats the double-height row above it, as the BBC Microcomputer's dumps hold it (REQ-INP-017)
   -v, --verbose...           Print diagnostics; with -vv the state machine trace (REQ-FSM-010), and with -vvv each cell's step of the row attribute machine as well
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
-      --allow-local <IP>     Allow a web service on this local-network address, for example a test server on 127.0.0.1 (REQ-SEC-006 is otherwise strict)
+      --allow-local <ITEMS>  Allow a web service on this computer or the local network: all, localhost, an address such as 127.0.0.1 or a range such as 192.168.1.0/24, comma-separated (REQ-SEC-006 is otherwise strict)
       --proxy <URL>          Make every connection through this proxy: http://host:port or socks5://host:port (REQ-WEB-032)
   -h, --help                 Print help (see more with '--help')
 --- stderr

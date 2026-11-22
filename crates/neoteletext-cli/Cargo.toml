@@ -24,6 +24,8 @@ naplps.workspace = true
 naplps-fonts.workspace = true
 neoteletext-image = { workspace = true, features = ["std", "alloc"] }
 neoteletext-app.workspace = true
+# The --allow-local list read from the command line (REQ-7487).
+neoteletext-local-access = { workspace = true, features = ["messages"] }
 # The channel rules and the contents format of `neottx contents` (REQ-CLI-008).
 # with `neottx html`'s pages.
 neoteletext-web = { workspace = true, features = ["alloc"] }

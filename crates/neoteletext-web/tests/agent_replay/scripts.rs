@@ -37,6 +37,10 @@ fn javascript(body: &[u8]) -> Reply {
 
 /// A harness with the channel of these tests open: its entry file, and no
 /// bundle.
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "the configuration is moved into the agent the harness builds, as the agent takes it"
+)]
 fn harbour(config: Config) -> Harness {
     let mut harness = site_harness(config);
     harness.replay().reply(SITE, json_response(SETTINGS));

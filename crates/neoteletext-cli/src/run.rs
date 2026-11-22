@@ -104,7 +104,7 @@ pub fn run() -> ExitCode {
         }
         Command::SandboxTest => sandbox::self_test(),
         Command::Fetch { address, no_sandbox, allow_local, proxy, walk, font } => {
-            commands::fetch(&address, no_sandbox, &allow_local, proxy.as_deref(), walk, font)
+            commands::fetch(&address, no_sandbox, allow_local.as_ref(), proxy.as_deref(), walk, font)
         }
     };
     match result {

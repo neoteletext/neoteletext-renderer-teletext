@@ -4,9 +4,9 @@
 //! standard output (decision 26 of IMPLEMENTATION-LOG.md).
 
 use neoteletext_core::types::Instant;
+use neoteletext_local_access::AllowList;
 use neoteletext_web::proxy::Proxy;
 use neoteletext_web::zxnet::{Channel, ChannelError, KNOWN_CHANNELS};
-use std::net::IpAddr;
 use std::sync::mpsc;
 use std::time::Instant as StdInstant;
 
@@ -35,7 +35,7 @@ const RESOLVER_PATHS: [&str; 6] = ["/etc", "/run/systemd/resolve", "/usr/lib", "
 pub fn run(
     address: &str,
     no_sandbox: bool,
-    allow_local: &[IpAddr],
+    allow_local: Option<&AllowList>,
     proxy: Option<&str>,
     walk: bool,
 ) -> Result<(), (u8, String)> {
@@ -63,7 +63,7 @@ enum Role {
 pub fn run_font(
     address: &str,
     no_sandbox: bool,
-    allow_local: &[IpAddr],
+    allow_local: Option<&AllowList>,
     proxy: Option<&str>,
 ) -> Result<(), (u8, String)> {
     run_as(address, no_sandbox, allow_local, proxy, Role::Font)
@@ -72,7 +72,7 @@ pub fn run_font(
 fn run_as(
     address: &str,
     no_sandbox: bool,
-    allow_local: &[IpAddr],
+    allow_local: Option<&AllowList>,
     proxy: Option<&str>,
     role: Role,
 ) -> Result<(), (u8, String)> {

@@ -19,7 +19,7 @@ use std::sync::mpsc;
 pub fn open(
     address: &str,
     no_sandbox: bool,
-    allow_local: &[std::net::IpAddr],
+    allow_local: Option<&neoteletext_local_access::AllowList>,
     proxy: Option<&str>,
     region_named: bool,
     walk: bool,
@@ -31,8 +31,8 @@ pub fn open(
     if no_sandbox {
         command.arg("--no-sandbox");
     }
-    for address in allow_local {
-        command.arg("--allow-local").arg(address.to_string());
+    for item in allow_local.map_or(&[][..], neoteletext_local_access::AllowList::items) {
+        command.arg("--allow-local").arg(item.to_string());
     }
     if let Some(proxy) = proxy {
         command.arg("--proxy").arg(proxy);
@@ -61,7 +61,7 @@ pub fn open(
 pub fn fetch_font(
     address: &str,
     no_sandbox: bool,
-    allow_local: &[std::net::IpAddr],
+    allow_local: Option<&neoteletext_local_access::AllowList>,
     proxy: Option<&str>,
 ) -> Result<(Vec<u8>, bool), Failure> {
     let program = std::env::current_exe().map_err(|error| (exit::INPUT, error.to_string()))?;
@@ -76,8 +76,8 @@ pub fn fetch_font(
     if no_sandbox {
         command.arg("--no-sandbox");
     }
-    for address in allow_local {
-        command.arg("--allow-local").arg(address.to_string());
+    for item in allow_local.map_or(&[][..], neoteletext_local_access::AllowList::items) {
+        command.arg("--allow-local").arg(item.to_string());
     }
     if let Some(proxy) = proxy {
         command.arg("--proxy").arg(proxy);

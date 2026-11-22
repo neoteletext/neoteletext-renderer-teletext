@@ -38,7 +38,7 @@ const WORKSPACE_PREFIX: &str = "neoteletext-";
 const APPLICATION_CRATES: &[(&str, &[&str])] = &[
     // The clients' sockets, threads and TLS, which neoteletext-web as a
     // library may not hold (DEC-1905).
-    ("neoteletext-transport", &["neoteletext-web", "neoteletext-http3"]),
+    ("neoteletext-transport", &["neoteletext-web", "neoteletext-http3", "neoteletext-local-access"]),
     // A phone as a keyboard through qrkeyboard's relay (decision E.93):
     // sockets, TLS and cryptography, for desktop programs only.
     ("neoteletext-qrkeyboard", &["neoteletext-web", "neoteletext-transport"]),
@@ -56,6 +56,8 @@ const APPLICATION_CRATES: &[(&str, &[&str])] = &[
             // DEC-2445: a one-shot command selects its page on a live
             // channel.
             "neoteletext-input",
+            // The --allow-local list (REQ-7487).
+            "neoteletext-local-access",
         ],
     ),
     (
@@ -77,6 +79,8 @@ const APPLICATION_CRATES: &[(&str, &[&str])] = &[
             // The JSON `rules` message names a synthesizer's field by the
             // family's PARAMETERS table (page-rules.md RULE-29, RULE-35).
             "neoteletext-audio-instruments",
+            // The --allow-local list read from the command line (REQ-7487).
+            "neoteletext-local-access",
         ],
     ),
 ];

@@ -68,7 +68,7 @@ impl Common {
             dump_repeated_rows: self.dump_repeated_rows,
             verbose: self.verbose,
             no_sandbox: self.no_sandbox,
-            allow_local: self.allow_local.clone(),
+            allow_local: self.allow_local,
             proxy: self.proxy.clone(),
         }
     }

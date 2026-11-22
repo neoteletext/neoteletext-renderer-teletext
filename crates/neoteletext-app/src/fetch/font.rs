@@ -9,12 +9,12 @@ use super::wakes::{Wake, Wakes};
 use super::{clock, neottx};
 use crate::pipe::{Frame, Notice};
 use neoteletext_core::types::Instant;
-use neoteletext_transport::{SOCKET_READ, web_address};
+use neoteletext_local_access::AllowList;
+use neoteletext_transport::SOCKET_READ;
 use neoteletext_web::agent::{Config, Event, Input, Output, ResourceRole, Storage, UserAgent};
 use neoteletext_web::port::{ConnectionId, Pump};
 use neoteletext_web::proxy::Proxy;
 use std::cell::Cell;
-use std::net::IpAddr;
 use std::sync::mpsc::Sender;
 use std::time::Instant as StdInstant;
 
@@ -24,14 +24,12 @@ pub(super) fn run_font(
     address: &str,
     wakes: &mut Wakes,
     wake: Sender<Wake>,
-    allow_local: &[IpAddr],
+    allow_local: Option<&AllowList>,
     proxy: Option<Proxy>,
 ) {
     let mut storage = Box::new(Storage::default());
-    let mut config = Config { product: neottx(), proxied: proxy.is_some(), ..Config::default() };
-    for (slot, &local) in config.allowed_local.iter_mut().zip(allow_local) {
-        *slot = Some(web_address(local));
-    }
+    let config =
+        Config { product: neottx(), proxied: proxy.is_some(), local_access: allow_local.copied(), ..Config::default() };
     let mut agent: Box<UserAgent<'_, SystemRandom>> = Box::new(UserAgent::new(config, storage.buffers(), SystemRandom));
     let mut pump = Pump::new(StdTransport::new(allow_local, wake, proxy));
     let start = StdInstant::now();

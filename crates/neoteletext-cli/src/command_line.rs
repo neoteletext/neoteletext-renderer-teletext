@@ -116,8 +116,10 @@ pub(crate) enum Value {
     Size,
     /// One character.
     Char,
-    /// An IPv4 or IPv6 address.
-    Ip,
+    /// Items of the local access list (REQ-7487): `all`, `localhost`,
+    /// addresses and ranges, comma-separated, each refused as the list's
+    /// reader refuses it.
+    LocalAccess,
     /// One of these names.
     Choices(&'static [Choice]),
     /// Text this function accepts; its message says why not.

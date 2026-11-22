@@ -640,7 +640,5 @@ pub const PAGE_QUEUE: usize = 16;
 pub const CACHE_ENTRIES: usize = 32;
 /// Hosts remembered as reached over HTTPS this session (REQ-SEC-007).
 pub const SECURE_HOSTS: usize = 32;
-/// Local-network addresses the configuration may allow (REQ-SEC-006).
-pub const ALLOWED_LOCAL: usize = 4;
 /// Pages a push subscription may name (REQ-WEB-005).
 pub const MAX_SUBSCRIBED_PAGES: usize = 32;

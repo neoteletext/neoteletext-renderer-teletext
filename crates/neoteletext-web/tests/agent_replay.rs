@@ -32,6 +32,7 @@ use common::{Counter, Replay, Reply, assert_profile_headers, header_value, respo
 #[cfg(feature = "push")]
 use common::{client_frames, server_frame};
 use neoteletext_core::types::{Instant, PageAddress, SubCode};
+use neoteletext_local_access::AllowList;
 #[cfg(feature = "push")]
 use neoteletext_web::agent::InputMessage;
 use neoteletext_web::agent::{Config, Input, Output, ResourceRole, Source, Storage, Subscription, UserAgent};
@@ -101,12 +102,20 @@ fn record(output: Output<'_>) -> Rec {
 }
 
 impl Harness {
+    #[allow(
+        clippy::large_types_passed_by_value,
+        reason = "the configuration is moved into the agent the harness builds, as the agent takes it"
+    )]
     fn new(config: Config, replay: Replay) -> Self {
         let storage: &'static mut Storage = Box::leak(Box::new(Storage::new()));
         Self::with_buffers(config, replay, storage.buffers())
     }
 
     /// A harness whose agent works in buffers the test chose.
+    #[allow(
+        clippy::large_types_passed_by_value,
+        reason = "the configuration is moved into the agent the harness builds, as the agent takes it"
+    )]
     fn with_buffers(config: Config, replay: Replay, buffers: neoteletext_web::agent::Buffers<'static>) -> Self {
         let agent = UserAgent::new(config, buffers, Counter(0));
         Self {
@@ -581,18 +590,32 @@ fn redirects_to_blocked_addresses_are_refused() {
     assert!(!harness.replay().connects.iter().any(|(_, host, _, _)| host == "127.0.0.1" || host == "10.1.2.3"));
 }
 
+/// REQ-7487 and DEC-7466: with the list `--allow-local-ips` gives, an
+/// address it names, a range holding the address reached, or `all`
+/// reaches a local service, and an address outside the range is refused
+/// when reached; without the list the local name is refused before any
+/// connection (DEC-7467 item 3).
 #[test]
 fn allowed_local_service() {
-    let mut replay = Replay::new(&[("tt.local", PRIVATE)]);
-    replay.reply("tt.local:80", json_response(&descriptor("")));
-    let mut config = Config::default();
-    config.allowed_local[0] = Some(PRIVATE);
-    let mut harness = Harness::new(config, replay);
-    assert!(has_event(&harness.open("http://tt.local/service.json"), "ServiceReady"));
-    let mut replay = Replay::new(&[("tt.local", PRIVATE)]);
-    replay.reply("tt.local:80", json_response(&descriptor("")));
-    let mut harness = Harness::new(Config::default(), replay);
-    assert!(has_event(&harness.open("http://tt.local/service.json"), "DescriptorFailed(Blocked)"));
+    let open = |list: Option<&str>, reached: IpAddress| {
+        let mut replay = Replay::new(&[("tt.local", reached)]);
+        replay.reply("tt.local:80", json_response(&descriptor("")));
+        let config = Config { local_access: list.map(|text| AllowList::parse([text]).unwrap()), ..Config::default() };
+        let mut harness = Harness::new(config, replay);
+        let records = harness.open("http://tt.local/service.json");
+        (records, harness.replay().connects.len())
+    };
+    for list in ["192.168.1.10", "192.168.1.0/24", "192.168.0.0/16,10.0.0.0/8", "all"] {
+        let (records, _) = open(Some(list), PRIVATE);
+        assert!(has_event(&records, "ServiceReady"), "{list}: {records:?}");
+    }
+    let (records, _) = open(Some("192.168.1.0/24"), IpAddress::V4([192, 168, 2, 10]));
+    assert!(has_event(&records, "DescriptorFailed(Blocked)"), "outside the range: {records:?}");
+    let (records, _) = open(Some("localhost"), PRIVATE);
+    assert!(has_event(&records, "DescriptorFailed(Blocked)"), "not listed: {records:?}");
+    let (records, connects) = open(None, PRIVATE);
+    assert!(has_event(&records, "DescriptorFailed(Blocked)"), "{records:?}");
+    assert_eq!(connects, 0, "a local name is refused before any connection");
 }
 
 fn secure_service() -> Harness {
@@ -1006,8 +1029,14 @@ fn the_user_agent_goes_on_requests_and_the_upgrade() {
     }
 }
 
-/// REQ-WEB-032 with REQ-SEC-006: through a proxy, the peer is the proxy
-/// and may be local, and a local name is refused before anything is sent.
+/// REQ-WEB-032 with REQ-SEC-006 and REQ-3695 (DEC-637 version 4): through
+/// a proxy the rule is the one without: a local name is refused before
+/// anything is sent; the address reached that the port reports is the
+/// destination's checked address, which is judged, so a destination that
+/// resolves to the local network is refused; and the proxy's own address,
+/// local and allowed as the proxy by the port, is refused as a
+/// destination. The proxy being local costs nothing: a public destination
+/// is reached with no list.
 #[test]
 fn through_a_proxy_local_names_are_refused_and_the_proxy_may_be_local() {
     let proxied = Config { proxied: true, ..Config::default() };
@@ -1024,18 +1053,26 @@ fn through_a_proxy_local_names_are_refused_and_the_proxy_may_be_local() {
         assert!(has_event(&records, "Blocked"), "{local}: {records:?}");
         assert!(harness.replay().connects.is_empty(), "{local}: nothing was sent to the proxy");
     }
-    // The proxy on this network: the peer the transport reports.
-    let mut replay = Replay::new(&[("tt.example", PRIVATE)]);
+    // A public destination through a proxy on this computer: the port
+    // reports the destination's address, so no list is needed.
+    let mut replay = Replay::new(&[("tt.example", PUBLIC)]);
     replay.reply("tt.example:80", json_response(&descriptor("")));
     let mut harness = Harness::new(proxied, replay);
     assert!(has_event(&harness.open("http://tt.example/service.json"), "ServiceReady"));
-    let mut replay = Replay::new(&[("tt.example", PRIVATE)]);
-    replay.reply("tt.example:80", json_response(&descriptor("")));
-    let mut harness = Harness::new(Config::default(), replay);
-    assert!(
-        has_event(&harness.open("http://tt.example/service.json"), "Blocked"),
-        "without a proxy the peer is the host"
-    );
+    // A public name resolving to 10.0.0.1 (as `10.0.0.1.nip.io` does) is
+    // refused through a proxy as without one.
+    for config in [proxied, Config::default()] {
+        let mut replay = Replay::new(&[("tt.example", IpAddress::V4([10, 0, 0, 1]))]);
+        replay.reply("tt.example:80", json_response(&descriptor("")));
+        let mut harness = Harness::new(config, replay);
+        let records = harness.open("http://tt.example/service.json");
+        assert!(has_event(&records, "Blocked"), "proxied {}: {records:?}", config.proxied);
+    }
+    // The proxy's own address asked for as a destination.
+    let mut harness = Harness::new(proxied, Replay::new(&[]));
+    let records = harness.open("http://127.0.0.1:3128/service.json");
+    assert!(has_event(&records, "Blocked"), "{records:?}");
+    assert!(harness.replay().connects.is_empty(), "nothing was sent to the proxy");
 }
 
 /// REQ-WEB-033: each answered request is reported, with its method,
@@ -1100,6 +1137,10 @@ fn push_not_compiled_in_is_reported_and_never_connects() {
 // Channels (decision E.70, REQ-WEB-018 to REQ-WEB-027)
 // ---------------------------------------------------------------------
 
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "the configuration is moved into the agent the harness builds, as the agent takes it"
+)]
 fn site_harness(config: Config) -> Harness {
     let replay = Replay::new(&[("site.example", PUBLIC), ("other.example", PUBLIC_2)]);
     Harness::new(config, replay)
@@ -2367,7 +2408,7 @@ fn a_channel_address_that_breaks_a_rule_names_it() {
 #[test]
 fn the_default_configuration_is_the_safer_choice() {
     let config = Config::default();
-    assert!(config.allowed_local.iter().all(Option::is_none), "no local address is allowed");
+    assert!(config.local_access.is_none(), "no local address is allowed");
     assert!(config.redirects_within_channel, "redirects stay inside the channel");
     assert!(!config.proxied, "no proxy");
     assert!(config.tls_available, "TLS is offered");

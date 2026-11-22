@@ -15,7 +15,6 @@ use neoteletext_formats::item::Reader;
 use neoteletext_formats::transport::TsConfig;
 use std::fs::File;
 use std::io::Read;
-use std::net::IpAddr;
 
 mod feed;
 #[cfg(feature = "live")]
@@ -69,8 +68,10 @@ pub struct Options {
     pub verbose: u8,
     /// Run without the operating-system sandbox (REQ-SEC-017).
     pub no_sandbox: bool,
-    /// Local-network addresses a web service may use (REQ-SEC-006).
-    pub allow_local: Vec<IpAddr>,
+    /// The list `--allow-local` gave (REQ-SEC-006, REQ-7487): what on this
+    /// computer and the local network a web service may use; none without
+    /// it.
+    pub allow_local: Option<neoteletext_local_access::AllowList>,
     /// The proxy every connection goes through, `http://host:port` or
     /// `socks5://host:port` (REQ-WEB-032).
     pub proxy: Option<String>,
@@ -339,7 +340,7 @@ mod tests {
             dump_repeated_rows: false,
             verbose: 0,
             no_sandbox: false,
-            allow_local: Vec::new(),
+            allow_local: None,
             proxy: None,
         }
     }

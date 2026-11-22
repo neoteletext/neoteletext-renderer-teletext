@@ -607,6 +607,7 @@ dependencies = [
  "neoteletext-formats",
  "neoteletext-image",
  "neoteletext-input",
+ "neoteletext-local-access",
  "neoteletext-slicer",
  "neoteletext-transport",
  "neoteletext-web",
@@ -648,6 +649,7 @@ dependencies = [
  "neoteletext-formats",
  "neoteletext-image",
  "neoteletext-input",
+ "neoteletext-local-access",
  "neoteletext-opus",
  "neoteletext-qrkeyboard",
  "neoteletext-rules",
@@ -770,6 +772,7 @@ dependencies = [
  "neoteletext-core",
  "neoteletext-formats",
  "neoteletext-input",
+ "neoteletext-local-access",
  "neoteletext-rules",
  "proptest",
 ]

@@ -32,7 +32,6 @@ use walk::page_index;
 use crate::consts::{DEFAULT_HEADER_LIMIT, DEFAULT_PUSH_LIMIT, ZXNET_MAX_PAGES};
 use crate::http::HeadCollector;
 use crate::port::RandomSource;
-use crate::url::IpAddress;
 use crate::ws::{FrameReader, HandshakeKey};
 
 /// The longest channel identifier accepted.
@@ -136,11 +135,9 @@ pub struct ZxnetFeed<'m, R: RandomSource> {
     channel: Channel,
     buffers: LiveBuffers<'m>,
     random: R,
-    allowed_local: Option<IpAddress>,
+    local_access: Option<neoteletext_local_access::AllowList>,
     /// The `User-Agent` of the upgrade (REQ-WEB-031).
     user_agent: crate::user_agent::UserAgentString,
-    /// The transport goes through a proxy (REQ-WEB-032).
-    proxied: bool,
     phase: Phase,
     key: HandshakeKey,
     head: HeadCollector,
@@ -160,9 +157,8 @@ impl<'m, R: RandomSource> ZxnetFeed<'m, R> {
             channel,
             buffers,
             random,
-            allowed_local: None,
+            local_access: None,
             user_agent: crate::user_agent::UserAgentString::default(),
-            proxied: false,
             phase: Phase::Stopped,
             key: [0; crate::consts::WEBSOCKET_KEY_TEXT],
             head: HeadCollector::default(),
@@ -176,17 +172,10 @@ impl<'m, R: RandomSource> ZxnetFeed<'m, R> {
         }
     }
 
-    /// Allows one local-network address explicitly (REQ-SEC-006), for a
-    /// test server.
-    pub fn allow_local(&mut self, address: IpAddress) {
-        self.allowed_local = Some(address);
-    }
-
-    /// The transport goes through a proxy (REQ-WEB-032): the peer it
-    /// reports is the proxy's, and a local name is refused before the proxy
-    /// is asked.
-    pub fn through_proxy(&mut self) {
-        self.proxied = true;
+    /// The list `--allow-local-ips` gave (REQ-SEC-006, REQ-7487); without
+    /// it nothing on this computer or the local network is reached.
+    pub fn allow_local(&mut self, list: neoteletext_local_access::AllowList) {
+        self.local_access = Some(list);
     }
 
     /// The program the feed names itself as in its upgrade's `User-Agent`

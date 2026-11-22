@@ -141,13 +141,28 @@ pub enum IpAddress {
 }
 
 impl IpAddress {
-    /// True when the address is in a blocked range (REQ-SEC-006), decided
-    /// by the security policy.
+    /// True when the address is on this computer or the local network
+    /// (REQ-SEC-006), by the one local access rule (REQ-7487).
     #[must_use]
-    pub const fn is_blocked(self) -> bool {
-        match self {
-            Self::V4(octets) => policy::ipv4_blocked(octets),
-            Self::V6(groups) => policy::ipv6_blocked(groups),
+    pub fn is_blocked(self) -> bool {
+        neoteletext_local_access::space_of(self.into()).is_local()
+    }
+}
+
+impl From<IpAddress> for core::net::IpAddr {
+    fn from(address: IpAddress) -> Self {
+        match address {
+            IpAddress::V4(octets) => Self::V4(core::net::Ipv4Addr::from(octets)),
+            IpAddress::V6(groups) => Self::V6(core::net::Ipv6Addr::from(groups)),
+        }
+    }
+}
+
+impl From<core::net::IpAddr> for IpAddress {
+    fn from(address: core::net::IpAddr) -> Self {
+        match address {
+            core::net::IpAddr::V4(v4) => Self::V4(v4.octets()),
+            core::net::IpAddr::V6(v6) => Self::V6(v6.segments()),
         }
     }
 }

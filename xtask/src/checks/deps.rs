@@ -35,6 +35,8 @@ const PERMITTED: &[(&str, &[&str])] = &[
             // The RULES and ANIMATE records are read with the rule table's
             // own decoder (page-rules.md RULE-41, animation.md ANIM-6).
             "neoteletext-rules",
+            // The one local access rule (REQ-7487).
+            "neoteletext-local-access",
         ],
     ),
     ("neoteletext-image", &["neoteletext-core"]),

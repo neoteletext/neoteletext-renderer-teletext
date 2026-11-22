@@ -123,7 +123,7 @@ fn live_source(options: &Options) -> Result<Box<dyn Source>, Failure> {
     crate::live::open(
         &options.input,
         options.no_sandbox,
-        &options.allow_local,
+        options.allow_local.as_ref(),
         options.proxy.as_deref(),
         options.region.is_some(),
         options.walk,

@@ -148,7 +148,7 @@ fn start(script: Script) -> (Arc<Mutex<Server>>, Arc<std::sync::atomic::AtomicUs
     let channel = neoteletext_web::zxnet::Channel::from_address("wss://feed.example/live", "test").unwrap();
     let walk = script == Script::Walk;
     std::thread::spawn(move || {
-        let options = LoopOptions { allow_local: &[], proxied: false, walk };
+        let options = LoopOptions { allow_local: None, walk };
         live_loop(&channel, &mut wakes, fake, &options, &mut |_| Ok(()));
     });
     (server, waits, wake)

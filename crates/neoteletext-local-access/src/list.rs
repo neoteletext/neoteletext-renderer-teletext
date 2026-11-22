@@ -50,7 +50,7 @@ impl Item {
     /// address when it is IPv4-mapped.
     fn allows(self, address: IpAddr) -> bool {
         match self {
-            Self::All => true,
+            Self::All => space_of(address).is_local(),
             Self::Localhost => space_of(address) == AddressSpace::Loopback,
             Self::Address(item) => item == address,
             Self::Range(network, prefix) => in_range(network, prefix, address),
@@ -193,8 +193,9 @@ impl AllowList {
     /// IPv4 address. An address embedded through a translator (NAT64,
     /// 6to4, Teredo) is matched as the IPv6 address it is, so only `all`,
     /// that address or a range holding it allows it, never `localhost`
-    /// (REQ-7472). A public address is not the list's to allow or refuse,
-    /// and [`crate::decide`] does not ask.
+    /// (REQ-7472). No item allows a public address, which is not the
+    /// list's to allow or refuse: [`crate::decide`] reaches it without
+    /// asking.
     #[must_use]
     pub fn allows(&self, address: IpAddr) -> bool {
         let address = address.to_canonical();
@@ -270,6 +271,9 @@ fn item(text: &str) -> Result<Item, Refusal> {
     Ok(Item::Range(network, prefix))
 }
 
+#[cfg(feature = "messages")]
+pub use messages::Why;
+
 /// REQ-GEN-016: the messages need `core::fmt`, behind `messages`.
 #[cfg(feature = "messages")]
 mod messages {
@@ -278,23 +282,35 @@ mod messages {
     };
     use core::fmt::{self, Display, Formatter};
 
-    impl Display for ListError<'_> {
-        /// The message REQ-7473 asks for: the flag, the item quoted, why,
-        /// and the forms allowed.
+    /// The message without the flag's name before it, for a program
+    /// whose own option carries the list ([`ListError::why`]).
+    pub struct Why<'e, 'a>(&'e ListError<'a>);
+
+    impl<'a> ListError<'a> {
+        /// The item quoted, why it was refused and the forms allowed,
+        /// without the flag's name: the message is the flag's name, a colon
+        /// and this.
+        #[must_use]
+        pub const fn why(&self) -> Why<'_, 'a> {
+            Why(self)
+        }
+    }
+
+    impl Display for Why<'_, '_> {
         fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-            let text = self.item;
+            let text = self.0.item;
             let quoted =
-                |formatter: &mut Formatter<'_>, why: &dyn Display| write!(formatter, "{FLAG}: `{text}` {why}; {FORMS}");
-            match self.refusal {
-                Refusal::Empty => write!(formatter, "{FLAG}: an empty item; {FORMS}"),
+                |formatter: &mut Formatter<'_>, why: &dyn Display| write!(formatter, "`{text}` {why}; {FORMS}");
+            match self.0.refusal {
+                Refusal::Empty => write!(formatter, "an empty item; {FORMS}"),
                 Refusal::TooLong => {
-                    write!(formatter, "{FLAG}: `")?;
+                    write!(formatter, "`")?;
                     for character in text.chars().take(MAX_ITEM_TEXT) {
                         write!(formatter, "{character}")?;
                     }
                     write!(formatter, "…` is too long to be an item; {FORMS}")
                 }
-                Refusal::TooMany => write!(formatter, "{FLAG}: more than {MAX_ITEMS} items"),
+                Refusal::TooMany => write!(formatter, "more than {MAX_ITEMS} items"),
                 Refusal::NotAnItem => quoted(formatter, &"is not an item"),
                 Refusal::MappedAddress => quoted(formatter, &"is an IPv4 address written as IPv6: write it as IPv4"),
                 Refusal::PublicAddress => {
@@ -315,6 +331,14 @@ mod messages {
                     quoted(formatter, &"includes public addresses: the flag allows only loopback and local addresses")
                 }
             }
+        }
+    }
+
+    impl Display for ListError<'_> {
+        /// The message REQ-7473 asks for: the flag, the item quoted, why,
+        /// and the forms allowed.
+        fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+            write!(formatter, "{FLAG}: {}", self.why())
         }
     }
 

@@ -119,9 +119,16 @@ impl Matches {
         self.text(id).and_then(|text| text.parse().ok())
     }
 
-    /// Every value of `id` read as `T`.
-    pub fn all<T: FromStr>(&self, id: &str) -> Vec<T> {
-        self.texts(id).iter().filter_map(|text| text.parse().ok()).collect()
+    /// Every use of `id` read as one local access list (REQ-7487), none
+    /// when it was not given. Each item was checked as it was read; more
+    /// items than the list holds, which no one use shows, leave none, so
+    /// that nothing local is reached rather than part of what was asked.
+    pub fn local_access(&self, id: &str) -> Option<neoteletext_local_access::AllowList> {
+        let texts = self.texts(id);
+        if texts.is_empty() {
+            return None;
+        }
+        neoteletext_local_access::AllowList::parse(texts.iter().map(String::as_str)).ok()
     }
 
     /// The choice given for `id`, or its default: the item of `values` at
@@ -640,7 +647,9 @@ fn check(arg: &Arg, value: &OsStr) -> Result<(), UsageError> {
         Value::Natural => text.parse::<u64>().map(|_| ()).map_err(|error| invalid(error.to_string())),
         Value::Size => text.parse::<usize>().map(|_| ()).map_err(|error| invalid(error.to_string())),
         Value::Char => text.parse::<char>().map(|_| ()).map_err(|error| invalid(error.to_string())),
-        Value::Ip => text.parse::<std::net::IpAddr>().map(|_| ()).map_err(|error| invalid(error.to_string())),
+        Value::LocalAccess => neoteletext_local_access::AllowList::parse([text])
+            .map(|_| ())
+            .map_err(|error| invalid(error.why().to_string())),
         Value::Choices(choices) => {
             if text.is_empty() {
                 return Err(value_required(arg));

@@ -2,12 +2,11 @@
 //! caller (REQ-GEN-003, REQ-SEC-020).
 
 use crate::consts::{
-    ALLOWED_LOCAL, DEFAULT_CHANNEL_FILE_LIMIT, DEFAULT_CONNECT_TIMEOUT_US, DEFAULT_DESCRIPTOR_LIMIT,
-    DEFAULT_FETCH_INTERVAL_US, DEFAULT_HEADER_LIMIT, DEFAULT_PAGE_LIMIT, DEFAULT_PUSH_LIMIT,
-    DEFAULT_RESPONSE_TIMEOUT_US,
+    DEFAULT_CHANNEL_FILE_LIMIT, DEFAULT_CONNECT_TIMEOUT_US, DEFAULT_DESCRIPTOR_LIMIT, DEFAULT_FETCH_INTERVAL_US,
+    DEFAULT_HEADER_LIMIT, DEFAULT_PAGE_LIMIT, DEFAULT_PUSH_LIMIT, DEFAULT_RESPONSE_TIMEOUT_US,
 };
-use crate::url::IpAddress;
 use neoteletext_core::types::{PageAddress, SubCode};
+use neoteletext_local_access::AllowList;
 
 /// The one page a snapshot asks for (REQ-6880, DEC-6875 item 3): a display
 /// page, and a sub-code, [`SubCode::ANY`] (3F7F) for the page as a whole.
@@ -48,9 +47,11 @@ pub struct Config {
     /// The port can offer TLS. Without it, HTTPS addresses are reported
     /// unreachable (REQ-WEB-008).
     pub tls_available: bool,
-    /// Local-network addresses explicitly allowed (REQ-SEC-006). None by
-    /// default.
-    pub allowed_local: [Option<IpAddress>; ALLOWED_LOCAL],
+    /// The list `--allow-local-ips` gave (REQ-SEC-006, REQ-7487): `all`,
+    /// `localhost`, addresses and ranges. `None`, the default, is no flag:
+    /// nothing on this computer or the local network is reached, and a
+    /// local name is refused before any lookup (DEC-7466, DEC-7467).
+    pub local_access: Option<AllowList>,
     /// Refuse redirects of descriptor, page, bundle and contents requests
     /// that leave the channel, reporting [`Event::RedirectToOtherChannel`](super::Event::RedirectToOtherChannel)
     /// instead, so that the viewer can confirm another channel before
@@ -64,10 +65,11 @@ pub struct Config {
     /// The program the agent names itself as, in its `User-Agent`
     /// (REQ-WEB-031); `None` names the engine.
     pub product: Option<crate::user_agent::Product>,
-    /// The port's transport goes through a proxy (REQ-WEB-032), so the
-    /// peer it reports is the proxy, which the user chose: the local
-    /// network is then refused by what the agent can see of a host before
-    /// it connects ([`crate::proxy::hidden_local`]), not by the peer.
+    /// The port's transport goes through a proxy (REQ-WEB-032). The rule
+    /// is the same as without one (DEC-637 version 4, REQ-3695): the
+    /// port's connector resolves the destination here, checks it, asks the
+    /// proxy for the checked address and reports that address as the one
+    /// reached, which the agent checks as it checks a direct connection's.
     pub proxied: bool,
     /// Snapshot mode (REQ-6880): the agent fetches this one page as a
     /// stranger sees it and nothing else, then ends with
@@ -95,7 +97,7 @@ impl Default for Config {
             connect_timeout_us: DEFAULT_CONNECT_TIMEOUT_US,
             response_timeout_us: DEFAULT_RESPONSE_TIMEOUT_US,
             tls_available: true,
-            allowed_local: [None; ALLOWED_LOCAL],
+            local_access: None,
             redirects_within_channel: true,
             product: None,
             proxied: false,

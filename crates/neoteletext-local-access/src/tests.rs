@@ -49,6 +49,7 @@ fn each_form_allows_exactly_what_it_names() {
     assert!(!v6.allows(ip("fcff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")) && !v6.allows(ip("fd00:0:0:1::")));
     let all = list(&["all"]);
     assert!(all.allows(ip("10.1.2.3")) && all.allows(ip("::1")) && all.allows(ip("64:ff9b::a00:1")));
+    assert!(!all.allows(ip("8.8.8.8")), "public addresses are not the list's");
 }
 
 /// REQ-7472: uses add up, a repeated item counts once, `all` with others
