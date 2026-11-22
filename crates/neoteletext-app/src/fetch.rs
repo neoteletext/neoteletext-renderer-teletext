@@ -5,8 +5,10 @@
 
 use neoteletext_core::types::Instant;
 use neoteletext_local_access::AllowList;
+use neoteletext_transport::{Connector, SystemConnector};
 use neoteletext_web::proxy::Proxy;
 use neoteletext_web::zxnet::{Channel, ChannelError, KNOWN_CHANNELS};
+use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::Instant as StdInstant;
 
@@ -91,17 +93,24 @@ fn run_as(
         no_sandbox,
     )
     .map_err(|error| (crate::exit::INPUT, error.to_string()))?;
+    // Every connection is made by the one connector, which holds to the
+    // list and resolves the proxy's name now, once (REQ-7488 item 2,
+    // DEC-637 version 4 item 3).
+    let proxied = proxy.is_some();
+    let connector: Arc<dyn Connector> = Arc::new(
+        SystemConnector::new(allow_local, proxy.as_ref()).map_err(|error| (crate::exit::INPUT, error.to_string()))?,
+    );
     if role == Role::Font {
-        font::run_font(address, &mut wakes, wake, allow_local, proxy);
+        font::run_font(address, &mut wakes, wake, allow_local, connector, proxied);
     } else if let Some(channel) = feed(address) {
         let channel = channel.map_err(|error| (crate::exit::USAGE, format!("unknown live feed: {error:?}")))?;
-        zxnet::run_zxnet(&channel, &mut wakes, wake, allow_local, proxy, walk);
+        zxnet::run_zxnet(&channel, &mut wakes, wake, allow_local, connector, walk);
     } else {
         if walk {
             let note = "--walk walks a zxnet feed's service; a web service or channel is read as asked";
             let _ = decoder_link::send(&crate::pipe::Frame::Notice(crate::pipe::Notice::Message(note.into())));
         }
-        web::run_web(address, &mut wakes, wake, allow_local, proxy);
+        web::run_web(address, &mut wakes, wake, allow_local, connector, proxied);
     }
     Ok(())
 }

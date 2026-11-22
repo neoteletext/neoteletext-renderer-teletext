@@ -61,6 +61,8 @@ serde_json = "=1.0.154"
 neoteletext-input.workspace = true
 # A phone as the keyboard through qrkeyboard (`neottx qr`, `neottx keyboard`).
 neoteletext-qrkeyboard = { workspace = true, optional = true }
+# The connector `neottx keyboard` makes its connections through (REQ-7488).
+neoteletext-transport = { workspace = true, optional = true }
 # MIT or Apache-2.0: typed text sent in Unicode Normalization Form C
 # (DOC-1937, REQ-INT-116; decision E.101). The input
 # crate is for microcontrollers too and allocates nothing, so the
@@ -94,7 +96,7 @@ write-text = ["neoteletext-app/write-text"]
 sound = ["neoteletext-audio/encode", "neoteletext-audio/opus"]
 # `neottx qr` and `neottx keyboard`: qrkeyboard, with its TLS and
 # cryptography (decision E.93).
-keyboard = ["dep:neoteletext-qrkeyboard", "dep:unicode-normalization"]
+keyboard = ["dep:neoteletext-qrkeyboard", "dep:neoteletext-transport", "dep:unicode-normalization"]
 # The capabilities of Levels 2.5 and 3.5 that are not default (decision
 # E.105): objects and the Additional Flash Functions of Table 29. Not default; a build names them.
 objects = ["neoteletext-core/objects"]

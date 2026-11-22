@@ -8,11 +8,12 @@ use super::{clock, neottx};
 use crate::pipe::{Frame, Notice};
 use neoteletext_core::types::Instant;
 use neoteletext_local_access::AllowList;
+use neoteletext_transport::Connector;
 use neoteletext_transport::SOCKET_READ;
 use neoteletext_web::port::{ConnectionId, Pump, Transport};
-use neoteletext_web::proxy::Proxy;
 use neoteletext_web::zxnet::{Channel, LiveEvent, LiveInput, LiveOutput, LiveStorage, ZxnetFeed};
 use std::cell::Cell;
+use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Instant as StdInstant;
 
@@ -21,10 +22,10 @@ pub(super) fn run_zxnet(
     wakes: &mut Wakes,
     wake: Sender<Wake>,
     allow_local: Option<&AllowList>,
-    proxy: Option<Proxy>,
+    connector: Arc<dyn Connector>,
     walk: bool,
 ) {
-    let transport = StdTransport::new(allow_local, wake, proxy);
+    let transport = StdTransport::new(connector, wake);
     let options = LoopOptions { allow_local, walk };
     live_loop(channel, wakes, transport, &options, &mut |frame| send(frame));
 }

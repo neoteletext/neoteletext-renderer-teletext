@@ -590,8 +590,8 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 **`neoteletext-transport`**
 - `connection`: an open connection: its reader thread, what it read taken plain or through TLS, and the blocking writes.
 - `tls`: the client configuration, Mozilla's roots and the handshake over any blocking stream.
-- `reach`: a socket within the connect limit, direct or through the proxy.
-- `quic`: `Http3Connection`, one QUIC connection carrying HTTP/3 that its owners share (neoteletext-common's DEC-6979): a thread waits on its UDP socket and another drives `quinn-proto` and its timers; `open_websocket` sends an extended CONNECT (RFC 9220) and gives a `WebSocketStream`, whose content is the WebSocket's bytes in DATA frames. Its bounds are the module's constants. Never through a proxy.
+- `reach`: the `Connector` trait, the one way to the network, which every caller passes and the browser implements with its gateway and broker (REQ-7488); `SystemConnector`, the engine's own, which refuses local names before lookup, resolves through the system resolver, refuses an answer holding any refused address, checks the address reached, and through a proxy asks for the checked address (DEC-637 version 4); `through_proxy` for a connector that opens the proxy's socket itself. Clippy forbids every other direct resolve or outgoing socket in both workspaces.
+- `quic`: `Http3Connection`, one QUIC connection carrying HTTP/3 that its owners share (neoteletext-common's DEC-6979), over a UDP socket a connector connected (`connect`) or one handed over (`connect_on`): a thread waits on its UDP socket and another drives `quinn-proto` and its timers; `open_websocket` sends an extended CONNECT (RFC 9220) and gives a `WebSocketStream`, whose content is the WebSocket's bytes in DATA frames. Its bounds are the module's constants. Never through a proxy.
 
 **`neoteletext-qrkeyboard`**
 - `crypto/`: SPAKE2 pairing and sealed frames.

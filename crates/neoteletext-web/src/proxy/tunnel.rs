@@ -33,8 +33,8 @@ impl Proxy {
             .ok_or_else(|| ProxyParseError::NotAProxy(text.to_owned()))
     }
 
-    /// Asks the proxy at the other end of `stream` for a tunnel to `host`
-    /// and `port` ([`tunnel`]). The port opens the stream: this crate
+    /// Asks the proxy at the other end of `stream` for a tunnel to the
+    /// checked `destination` ([`tunnel`]). The port opens the stream: this crate
     /// reaches no network (REQ-SEC-016). The bytes it returns are the first
     /// of the tunnel's, read with the proxy's answer: they come before
     /// anything read from `stream` next.
@@ -45,10 +45,9 @@ impl Proxy {
     pub fn open_tunnel<S: std::io::Read + std::io::Write>(
         &self,
         stream: &mut S,
-        host: &str,
-        port: u16,
+        destination: core::net::SocketAddr,
     ) -> Result<std::vec::Vec<u8>, TunnelError> {
-        tunnel(stream, self.kind, host, port)
+        tunnel(stream, self.kind, destination)
     }
 }
 
@@ -107,8 +106,12 @@ const MAX_CONNECT_REPLY: usize = crate::consts::DEFAULT_HEADER_LIMIT;
 /// awaited: a whole answer of a common proxy in one read.
 const CONNECT_READ: usize = 1024;
 
-/// Asks the proxy at the other end of `stream` for a tunnel to `host` and
-/// `port`, blocking within the stream's own timeouts. On success the
+/// Asks the proxy at the other end of `stream` for a tunnel to the checked
+/// `destination`, written as its address (`CONNECT 203.0.113.7:443`, SOCKS5
+/// address types 1 and 4) and never as a name, so that the proxy resolves
+/// nothing (DEC-637 version 4 item 2, REQ-521): the caller's connector
+/// resolved the name and judged the address. Blocks within the stream's
+/// own timeouts. On success the
 /// stream reaches the host, and the bytes returned are the first of the
 /// host's, read in the same reads as the proxy's answer (REQ-WEB-032):
 /// the caller hands them on before anything it reads from `stream`. A
@@ -119,9 +122,11 @@ const CONNECT_READ: usize = 1024;
 pub fn tunnel<S: std::io::Read + std::io::Write>(
     stream: &mut S,
     kind: ProxyKind,
-    host: &str,
-    port: u16,
+    destination: core::net::SocketAddr,
 ) -> Result<std::vec::Vec<u8>, TunnelError> {
+    use std::string::ToString;
+    let host = destination.ip().to_string();
+    let (host, port) = (host.as_str(), destination.port());
     let mut request = [0_u8; 4 + 1 + SOCKS_MAX_NAME + 2 + 32];
     match kind {
         ProxyKind::Http => {
@@ -177,6 +182,12 @@ mod tests {
     use super::*;
     use std::vec::Vec;
 
+    /// A public destination, as a connector checked it.
+    const PUBLIC_443: core::net::SocketAddr =
+        core::net::SocketAddr::new(core::net::IpAddr::V4(core::net::Ipv4Addr::new(93, 184, 216, 34)), 443);
+    const PUBLIC_80: core::net::SocketAddr =
+        core::net::SocketAddr::new(core::net::IpAddr::V4(core::net::Ipv4Addr::new(93, 184, 216, 34)), 80);
+
     /// A stream whose reads give the answer in the pieces it was cut into,
     /// one piece a read, as a socket gives what has arrived.
     struct Arrivals {
@@ -220,35 +231,40 @@ mod tests {
     #[test]
     fn the_tunnels_first_bytes_read_with_the_answer_are_handed_back() {
         let mut http = Arrivals::new(&[b"HTTP/1.1 200 Connection established\r\nVia: p\r\n\r\n\x16\x03\x01HOST"]);
-        let early = tunnel(&mut http, ProxyKind::Http, "news.example", 443).unwrap();
-        assert!(http.sent.starts_with(b"CONNECT news.example:443 "));
+        let early = tunnel(&mut http, ProxyKind::Http, PUBLIC_443).unwrap();
+        assert!(http.sent.starts_with(b"CONNECT 93.184.216.34:443 "), "the checked address, never a name");
         assert_eq!(early, b"\x16\x03\x01HOST", "the host's bytes are the caller's");
         assert_eq!(http.reads, 1, "the answer is read whole, not a byte at a time");
 
         let mut split = Arrivals::new(&[b"HTTP/1.1 200 OK\r", b"\n\r\n", b"LATER"]);
-        assert_eq!(tunnel(&mut split, ProxyKind::Http, "news.example", 443).unwrap(), b"");
+        assert_eq!(tunnel(&mut split, ProxyKind::Http, PUBLIC_443).unwrap(), b"");
         assert_eq!(split.pieces.front().map(Vec::as_slice), Some(&b"LATER"[..]), "nothing past the answer was read");
 
         let mut socks = Arrivals::new(&[&[5, 0], &[5, 0, 0, 1, 10, 0, 0, 1, 0, 80, b'H']]);
-        assert_eq!(tunnel(&mut socks, ProxyKind::Socks5, "news.example", 80).unwrap(), b"");
+        assert_eq!(tunnel(&mut socks, ProxyKind::Socks5, PUBLIC_80).unwrap(), b"");
         assert_eq!(&socks.sent[..3], &SOCKS_GREETING);
+        assert_eq!(&socks.sent[3..13], &[5, 1, 0, 1, 93, 184, 216, 34, 0, 80], "address type 1, never a name");
+        let mut socks6 = Arrivals::new(&[&[5, 0], &[5, 0, 0, 1, 10, 0, 0, 1, 0, 80]]);
+        let v6: core::net::SocketAddr = "[2606:4700::1111]:443".parse().unwrap();
+        assert_eq!(tunnel(&mut socks6, ProxyKind::Socks5, v6).unwrap(), b"");
+        assert_eq!(&socks6.sent[3..7], &[5, 1, 0, 4], "address type 4");
+        let mut http6 = Arrivals::new(&[b"HTTP/1.1 200 OK\r\n\r\n"]);
+        tunnel(&mut http6, ProxyKind::Http, v6).unwrap();
+        assert!(http6.sent.starts_with(b"CONNECT [2606:4700::1111]:443 "));
 
         let mut refused = Arrivals::new(&[b"HTTP/1.1 502 Bad Gateway\r\n\r\n"]);
         assert!(matches!(
-            tunnel(&mut refused, ProxyKind::Http, "x.example", 80),
+            tunnel(&mut refused, ProxyKind::Http, PUBLIC_80),
             Err(TunnelError::Proxy(ProxyError::Refused(502)))
         ));
         let mut closed = Arrivals::new(&[b"HTTP/1.1 200 OK\r\n"]);
-        assert!(matches!(tunnel(&mut closed, ProxyKind::Http, "x.example", 80), Err(TunnelError::Io(_))));
+        assert!(matches!(tunnel(&mut closed, ProxyKind::Http, PUBLIC_80), Err(TunnelError::Io(_))));
         let mut silent = Arrivals::new(&[]);
-        assert!(matches!(tunnel(&mut silent, ProxyKind::Socks5, "x.example", 80), Err(TunnelError::Io(_))));
+        assert!(matches!(tunnel(&mut silent, ProxyKind::Socks5, PUBLIC_80), Err(TunnelError::Io(_))));
         let endless: Vec<u8> = [b"HTTP/1.1 200 OK\r\nX: ".as_slice(), &[b'a'; MAX_CONNECT_REPLY]].concat();
         let mut long = Arrivals::new(&[&endless]);
         assert!(
-            matches!(
-                tunnel(&mut long, ProxyKind::Http, "x.example", 80),
-                Err(TunnelError::Proxy(ProxyError::Malformed))
-            ),
+            matches!(tunnel(&mut long, ProxyKind::Http, PUBLIC_80), Err(TunnelError::Proxy(ProxyError::Malformed))),
             "an answer longer than the head limit"
         );
     }

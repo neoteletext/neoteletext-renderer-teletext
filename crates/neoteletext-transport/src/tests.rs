@@ -1,6 +1,6 @@
 //! A connection against peers played on this computer: the reader thread's
 //! bound, the waits, the end of a socket, TLS both ways and through its
-//! failures, and the tunnel.
+//! failures, and the connector, through a proxy and without.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -12,10 +12,11 @@
 
 use super::connection::READS_AHEAD;
 use super::*;
+use neoteletext_local_access::{Access, AllowList, NameRefusal};
 use neoteletext_web::port::Received;
 use neoteletext_web::proxy::{Proxy, ProxyError, ProxyKind, TunnelError};
 use std::io::{ErrorKind, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -30,6 +31,7 @@ const SHORT_WAIT: Duration = Duration::from_millis(50);
 /// Two ends of a connection on this computer: this side's, and the peer's.
 fn socket_pair() -> (TcpStream, TcpStream) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    #[allow(clippy::disallowed_methods, reason = "a test client of a peer played on this computer")]
     let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
     let (peer, _) = listener.accept().unwrap();
     (client, peer)
@@ -365,39 +367,121 @@ fn played_proxy(answer: &'static [u8]) -> (Proxy, std::thread::JoinHandle<Vec<u8
     (Proxy { kind: ProxyKind::Http, host: "127.0.0.1".into(), port }, handle)
 }
 
+/// A public address written out, which needs no resolver.
+const PUBLIC: &str = "93.184.216.34";
+
+fn list(text: &str) -> AllowList {
+    AllowList::parse([text]).unwrap()
+}
+
+/// DEC-637 version 4 items 2 and 3, REQ-521, REQ-3695: through a proxy on
+/// this computer, with no list, the proxy is asked for the checked
+/// address, the host's first bytes come with the socket, and the address
+/// reached is the destination's, not the proxy's.
 #[test]
-fn a_tunnel_gives_the_hosts_first_bytes_with_its_socket() {
+fn a_tunnel_asks_for_the_checked_address_and_gives_the_hosts_first_bytes() {
     let (proxy, played) = played_proxy(b"HTTP/1.1 200 Connection established\r\n\r\nHOST");
-    let (socket, first) = open_tunnel(&proxy, "news.example", 443).unwrap();
-    assert_eq!(first, b"HOST");
-    assert_eq!(socket.read_timeout().unwrap(), Some(CONNECT_TIMEOUT));
-    assert_eq!(socket.write_timeout().unwrap(), Some(CONNECT_TIMEOUT));
-    assert!(played.join().unwrap().starts_with(b"CONNECT news.example:443 HTTP/1.1\r\n"));
+    let connector = SystemConnector::new(None, Some(&proxy)).unwrap();
+    assert_eq!(connector.proxy_address(), Some(SocketAddr::from(([127, 0, 0, 1], proxy.port))));
+    let reached = connector.connect_tcp(PUBLIC, 443, Purpose::PageLoad).unwrap();
+    assert_eq!(reached.early, b"HOST");
+    assert_eq!(reached.peer, SocketAddr::from(([93, 184, 216, 34], 443)), "the destination, not the proxy");
+    assert_eq!(reached.socket.read_timeout().unwrap(), Some(CONNECT_TIMEOUT));
+    assert_eq!(reached.socket.write_timeout().unwrap(), Some(CONNECT_TIMEOUT));
+    assert!(played.join().unwrap().starts_with(b"CONNECT 93.184.216.34:443 HTTP/1.1\r\n"));
+}
+
+/// DEC-637 version 4 item 3: the proxy's own address asked for as a
+/// destination is judged as any other, and a local destination or a local
+/// name is refused before the proxy hears anything.
+#[test]
+fn through_a_proxy_local_destinations_are_refused_before_the_proxy_is_asked() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    listener.set_nonblocking(true).unwrap();
+    let proxy = Proxy { kind: ProxyKind::Http, host: "127.0.0.1".into(), port };
+    let connector = SystemConnector::new(None, Some(&proxy)).unwrap();
+    for (host, refusal) in [
+        ("127.0.0.1", LocalRefusal::Address(IpAddr::from([127, 0, 0, 1]), Access::NoFlag)),
+        ("10.0.0.1", LocalRefusal::Address(IpAddr::from([10, 0, 0, 1]), Access::NoFlag)),
+        ("printer.local", LocalRefusal::Name(NameRefusal::Local)),
+    ] {
+        let error = connector.connect_tcp(host, port, Purpose::PageLoad).unwrap_err();
+        assert!(matches!(&error, ReachError::Refused { refusal: found, .. } if *found == refusal), "{host}: {error:?}");
+    }
+    assert!(listener.accept().is_err(), "nothing reached the proxy");
+    let error = connector.connect_udp(PUBLIC, 443, Purpose::Push).unwrap_err();
+    assert!(matches!(error, ReachError::NoUdpThroughProxy { .. }), "{error:?}");
 }
 
 #[test]
 fn a_refusing_proxy_is_said_for_the_user() {
     let (proxy, played) = played_proxy(b"HTTP/1.1 403 Forbidden\r\n\r\n");
-    let refused = open_tunnel(&proxy, "news.example", 443).unwrap_err();
+    let connector = SystemConnector::new(None, Some(&proxy)).unwrap();
+    let refused = connector.connect_tcp(PUBLIC, 443, Purpose::PageLoad).unwrap_err();
     // REQ-155: the error is an enumeration, and its message is the user's.
     assert!(
-        matches!(&refused, ReachError::Tunnel { host, error: TunnelError::Proxy(ProxyError::Refused(403)) } if host == "news.example"),
+        matches!(&refused, ReachError::Tunnel { host, error: TunnelError::Proxy(ProxyError::Refused(403)) } if host == PUBLIC),
         "{refused:?}"
     );
     let message = refused.to_string();
-    assert!(message.starts_with("the proxy refused the connection to news.example: "), "{message}");
+    assert!(message.starts_with("the proxy refused the connection to 93.184.216.34: "), "{message}");
     played.join().unwrap();
+}
+
+/// DEC-7466, DEC-7467 item 3, REQ-7488 item 2: without the list nothing
+/// local is reached and a local name never reaches the resolver; with it
+/// what it names is, and the log hears of every local attempt.
+#[test]
+fn the_system_connector_holds_to_the_rule_and_logs_local_attempts() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = {
+        let heard = Arc::clone(&heard);
+        Arc::new(move |attempt: &LocalAttempt<'_>| heard.lock().unwrap().push((attempt.address, attempt.outcome)))
+    };
+    let without = SystemConnector::new(None, None).unwrap().with_log(log.clone());
+    for host in ["127.0.0.1", "localhost", "router", "127.1"] {
+        assert!(
+            matches!(without.connect_tcp(host, port, Purpose::PageLoad), Err(ReachError::Refused { .. })),
+            "{host}"
+        );
+    }
+    assert!(matches!(without.connect_udp("127.0.0.1", port, Purpose::Push), Err(ReachError::Refused { .. })));
+    let with = SystemConnector::new(Some(&list("127.0.0.0/8")), None).unwrap().with_log(log);
+    let reached = with.connect_tcp("127.0.0.1", port, Purpose::PageLoad).unwrap();
+    assert_eq!(reached.peer, SocketAddr::from(([127, 0, 0, 1], port)));
+    assert_eq!(reached.early, b"", "no proxy, so none of the host's bytes came early");
+    let (socket, peer) = with.connect_udp("127.0.0.1", port, Purpose::Push).unwrap();
+    assert_eq!((socket.peer_addr().unwrap(), peer), (peer, SocketAddr::from(([127, 0, 0, 1], port))));
+    assert!(matches!(with.connect_tcp("10.0.0.1", port, Purpose::PageLoad), Err(ReachError::Refused { .. })));
+    let loopback = Some(IpAddr::from([127, 0, 0, 1]));
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            (loopback, Ok(Access::NoFlag)),
+            (None, Err(NameRefusal::Local)),
+            (None, Err(NameRefusal::Local)),
+            (None, Err(NameRefusal::Numeric)),
+            (loopback, Ok(Access::NoFlag)),
+            (loopback, Ok(Access::Allowed)),
+            (loopback, Ok(Access::Allowed)),
+            (Some(IpAddr::from([10, 0, 0, 1])), Ok(Access::NotListed)),
+        ]
+    );
 }
 
 #[test]
 fn a_connect_failure_names_what_the_user_knows() {
     // A port just given up, which nothing listens on.
     let target = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    let failure = connect_within_limit(&target, "my.proxy").unwrap_err();
+    let connector = SystemConnector::new(Some(&list("localhost")), None).unwrap();
+    let failure = connector.connect_tcp("127.0.0.1", target.port(), Purpose::PageLoad).unwrap_err();
     // REQ-155: the error is an enumeration, and its message is the user's.
-    assert!(matches!(&failure, ReachError::Connect { name, .. } if name == "my.proxy"), "{failure:?}");
+    assert!(matches!(&failure, ReachError::Connect { name, .. } if name == "127.0.0.1"), "{failure:?}");
     let message = failure.to_string();
-    assert!(message.starts_with("my.proxy: "), "{message}");
+    assert!(message.starts_with("127.0.0.1: "), "{message}");
 }
 
 #[test]

@@ -92,6 +92,7 @@ fn a_page_of_undeclared_format_is_detected() {
 /// with `If-None-Match: etag` when given.
 fn get_head(port: u16, path: &str, etag: Option<&str>) -> (String, Option<String>) {
     use std::io::{Read, Write};
+    #[allow(clippy::disallowed_methods, reason = "a test client of the test server on this computer")]
     let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).expect("the test server");
     let condition = etag.map(|etag| format!("If-None-Match: {etag}\r\n")).unwrap_or_default();
     write!(stream, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n{condition}Connection: close\r\n\r\n").unwrap();
@@ -183,6 +184,7 @@ fn a_slow_server_is_waited_for() {
 /// answer.
 fn get_accepting(port: u16, path: &str, accept: &str) -> Vec<u8> {
     use std::io::{Read, Write};
+    #[allow(clippy::disallowed_methods, reason = "a test client of the test server on this computer")]
     let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).expect("the test server");
     write!(stream, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: {accept}\r\nConnection: close\r\n\r\n").unwrap();
     let mut answer = Vec::new();

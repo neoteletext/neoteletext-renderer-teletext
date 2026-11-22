@@ -11,6 +11,8 @@ publish.workspace = true
 # the library crates never do (REQ-SEC-016).
 [dependencies]
 neoteletext-web = { workspace = true, features = ["std"] }
+# The one local access rule (REQ-7487), held by the system connector.
+neoteletext-local-access.workspace = true
 # No `logging`: the browser's fetcher builds rustls without it, and a
 # dependency here must not add to what that process links.
 rustls = { version = "0.23.32", default-features = false, features = ["ring", "std", "tls12"] }

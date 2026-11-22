@@ -12,6 +12,7 @@ use neoteletext_formats::page::{AddressSpan, PageFile};
 use neoteletext_input::event::{Event as InputEvent, Item, write};
 use neoteletext_input::state::NoneReason;
 use neoteletext_local_access::AllowList;
+use neoteletext_transport::Connector;
 use neoteletext_transport::SOCKET_READ;
 use neoteletext_web::agent::{
     Config, Event, Failure, Input, InputMessage, Output, PageBytes, PushStop, Source as Came, Storage, UserAgent,
@@ -21,11 +22,11 @@ use neoteletext_web::consts::{INVALID_PACKET_REPORT_SECONDS, PUSH_SUBPROTOCOL, P
 use neoteletext_web::descriptor::Descriptor;
 use neoteletext_web::http::MediaType;
 use neoteletext_web::port::{ConnectionId, Pump};
-use neoteletext_web::proxy::Proxy;
 use neoteletext_web::records::links::LinksRecord;
 use neoteletext_web::records::redirect::RedirectRecord;
 use neoteletext_web::subpages::{self, PartNumber};
 use std::cell::{Cell, RefCell};
+use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Instant as StdInstant;
 
@@ -46,7 +47,8 @@ pub(super) fn run_web(
     wakes: &mut Wakes,
     wake: Sender<Wake>,
     allow_local: Option<&AllowList>,
-    proxy: Option<Proxy>,
+    connector: Arc<dyn Connector>,
+    proxied: bool,
 ) {
     // REQ-WEB-023: an address that is a channel's in form and breaks a rule
     // is refused, naming the rule, and never fetched as a descriptor.
@@ -56,9 +58,9 @@ pub(super) fn run_web(
     }
     let mut storage = Box::new(Storage::default());
     let channel = is_channel_address(address);
-    let config = agent_config(channel, allow_local, proxy.is_some());
+    let config = agent_config(channel, allow_local, proxied);
     let mut agent: Box<Agent<'_>> = Box::new(UserAgent::new(config, storage.buffers(), SystemRandom));
-    let mut pump = Pump::new(StdTransport::new(allow_local, wake, proxy));
+    let mut pump = Pump::new(StdTransport::new(connector, wake));
     let start = StdInstant::now();
     let mut buffer = vec![0u8; SOCKET_READ];
     let broken = Cell::new(false);

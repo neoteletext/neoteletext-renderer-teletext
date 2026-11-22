@@ -67,6 +67,8 @@ const APPLICATION_CRATES: &[(&str, &[&str])] = &[
             "neoteletext-audio",
             "neoteletext-input",
             "neoteletext-qrkeyboard",
+            // The connector `neottx keyboard` connects through (REQ-7488).
+            "neoteletext-transport",
             "neoteletext-core",
             "neoteletext-formats",
             "neoteletext-slicer",

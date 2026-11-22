@@ -294,7 +294,13 @@ pub fn keyboard(options: &KeyboardOptions) -> Result<(), Failure> {
         pin: options.pin,
         rejoin_seconds: Some(REJOIN_SECONDS),
     };
-    let mut screen = Screen::create(&options.relay, config, proxy.clone())
+    // Without --allow-local in this command, nothing local is reached: the
+    // relay and the channel are on the internet (REQ-SEC-006, REQ-7488).
+    let connector = std::sync::Arc::new(
+        neoteletext_transport::SystemConnector::new(None, proxy.as_ref())
+            .map_err(|error| (exit::INPUT, error.to_string()))?,
+    );
+    let mut screen = Screen::create(&options.relay, config, connector.clone())
         .map_err(|error| (exit::INPUT, format!("{}: {error}", options.relay)))?;
     let join = screen.join().clone();
     let matrix = Matrix::new(&join.url, Correction::Medium).map_err(|error| (exit::INPUT, error.to_string()))?;
@@ -312,7 +318,7 @@ pub fn keyboard(options: &KeyboardOptions) -> Result<(), Failure> {
     // The bridge offers no capability, so it needs nothing a newer version
     // adds, and asks for the oldest, which every channel speaks (DEC-6953
     // item 1).
-    let socket = WebSocket::connect(&url, Some(PUSH_SUBPROTOCOL_OLDEST), proxy.as_ref(), Some(screen.waker()))
+    let socket = WebSocket::connect(&url, Some(PUSH_SUBPROTOCOL_OLDEST), &*connector, Some(screen.waker()))
         .map_err(|error| (exit::INPUT, format!("{}: {error}", options.channel)))?;
     let mut channel = Channel::open(socket)?;
     loop {

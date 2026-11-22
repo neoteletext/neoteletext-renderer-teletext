@@ -3,8 +3,8 @@
 
 use super::{MAX_HEAD, READ_CHUNK, RESPONSE_TIMEOUT, Stream};
 use crate::Error;
+use neoteletext_transport::Connector;
 use neoteletext_web::http::{BodyDecoder, HeadCollector, parse_head};
-use neoteletext_web::proxy::Proxy;
 use neoteletext_web::url::Url;
 use std::fmt::Write as _;
 
@@ -22,9 +22,9 @@ pub fn request(
     method: &str,
     authorization: Option<&str>,
     json: Option<&str>,
-    proxy: Option<&Proxy>,
+    connector: &dyn Connector,
 ) -> Result<(u16, Vec<u8>), Error> {
-    let mut stream = Stream::connect(url, proxy)?;
+    let mut stream = Stream::connect(url, connector)?;
     let mut head = format!(
         "{method} {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nAccept: application/json\r\n",
         url.target(),

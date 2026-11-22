@@ -653,6 +653,7 @@ dependencies = [
  "neoteletext-opus",
  "neoteletext-qrkeyboard",
  "neoteletext-rules",
+ "neoteletext-transport",
  "neoteletext-web",
  "regis",
  "regis-fonts",
@@ -731,6 +732,7 @@ dependencies = [
 name = "neoteletext-qrkeyboard"
 version = "0.1.0"
 dependencies = [
+ "neoteletext-local-access",
  "neoteletext-transport",
  "neoteletext-web",
  "p256",
@@ -757,6 +759,7 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "neoteletext-http3",
+ "neoteletext-local-access",
  "neoteletext-web",
  "quinn-proto",
  "rustls",

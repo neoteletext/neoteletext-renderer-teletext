@@ -6,6 +6,9 @@
 )]
 
 use super::*;
+use neoteletext_local_access::AllowList;
+use neoteletext_transport::SystemConnector;
+use neoteletext_web::proxy::Proxy;
 use std::io::{Read, Write};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -27,7 +30,8 @@ fn played_proxy(kind: neoteletext_web::proxy::ProxyKind, answer: Vec<u8>) -> (u1
         let wanted = |heard: &[u8]| match kind {
             neoteletext_web::proxy::ProxyKind::Http => heard.ends_with(b"\r\n\r\n"),
             // The greeting, then the request for a 12-byte name.
-            neoteletext_web::proxy::ProxyKind::Socks5 => heard.len() == 3 + 5 + 12 + 2,
+            // The greeting, then a CONNECT to an IPv4 address and a port.
+            neoteletext_web::proxy::ProxyKind::Socks5 => heard.len() == 3 + 4 + 4 + 2,
         };
         while !wanted(&heard) {
             if kind == neoteletext_web::proxy::ProxyKind::Socks5 && heard.len() == 3 {
@@ -46,12 +50,17 @@ fn played_proxy(kind: neoteletext_web::proxy::ProxyKind, answer: Vec<u8>) -> (u1
 
 fn through(kind: neoteletext_web::proxy::ProxyKind, port: u16) -> StdTransport {
     let (wake, _woken) = mpsc::channel();
-    StdTransport::new(None, wake, Some(Proxy { kind, host: "127.0.0.1".into(), port }))
+    let proxy = Proxy { kind, host: "127.0.0.1".into(), port };
+    StdTransport::new(Arc::new(SystemConnector::new(None, Some(&proxy)).unwrap()), wake)
 }
 
-/// REQ-WEB-032: an HTTP proxy by CONNECT and a SOCKS5 proxy with the
-/// host's name, on this computer, which the user chose; the tunnel's
-/// first bytes are the host's.
+/// A public address written out, which needs no resolver.
+const PUBLIC: &str = "93.184.216.34";
+
+/// REQ-WEB-032 with DEC-637 version 4 (REQ-521): an HTTP proxy by CONNECT
+/// and a SOCKS5 proxy, on this computer, which the user chose, each asked
+/// for the destination's checked address, never a name; the address
+/// reached is the destination's; the tunnel's first bytes are the host's.
 #[test]
 fn connections_go_through_the_proxy() {
     use neoteletext_web::proxy::ProxyKind;
@@ -64,15 +73,15 @@ fn connections_go_through_the_proxy() {
         host.extend(rest);
         host
     };
-    let (socket, peer, early) = through(ProxyKind::Http, port).opener.reach("news.example", 443).unwrap();
-    assert_eq!(peer, IpAddr::from([127, 0, 0, 1]), "the peer is the proxy");
+    let (socket, peer, early) = through(ProxyKind::Http, port).opener.reach(PUBLIC, 443, Purpose::PageLoad).unwrap();
+    assert_eq!(peer, IpAddr::from([93, 184, 216, 34]), "the peer is the destination, not the proxy");
     assert_eq!(first_four(socket, early), b"HOST");
-    assert!(proxy.join().unwrap().starts_with(b"CONNECT news.example:443 HTTP/1.1\r\n"));
+    assert!(proxy.join().unwrap().starts_with(b"CONNECT 93.184.216.34:443 HTTP/1.1\r\n"));
     let (port, proxy) = played_proxy(ProxyKind::Socks5, vec![5, 0, 0, 1, 10, 0, 0, 1, 0, 80]);
-    let (socket, _, early) = through(ProxyKind::Socks5, port).opener.reach("news.example", 80).unwrap();
+    let (socket, _, early) = through(ProxyKind::Socks5, port).opener.reach(PUBLIC, 80, Purpose::PageLoad).unwrap();
     assert!(early.is_empty(), "a SOCKS5 answer is read to its length");
     assert_eq!(first_four(socket, early), b"HOST");
-    assert_eq!(&proxy.join().unwrap()[3..8], &[5, 1, 0, 3, 12], "the name for the proxy to resolve");
+    assert_eq!(&proxy.join().unwrap()[3..11], &[5, 1, 0, 1, 93, 184, 216, 34], "the checked IPv4 address");
 }
 
 /// REQ-WEB-032: the host's first bytes that came with the proxy's
@@ -82,7 +91,7 @@ fn the_tunnels_first_bytes_reach_the_connection() {
     use neoteletext_web::proxy::ProxyKind;
     let (port, proxy) = played_proxy(ProxyKind::Http, b"HTTP/1.1 200 Connection established\r\n\r\n".to_vec());
     let transport = through(ProxyKind::Http, port).opener;
-    let (mut connection, _) = transport.open("news.example", 80, Security::Plain).unwrap();
+    let (mut connection, _) = transport.open(PUBLIC, 80, Purpose::PageLoad, Security::Plain).unwrap();
     proxy.join().unwrap();
     let mut seen = Vec::new();
     let mut buffer = [0_u8; 16];
@@ -103,8 +112,8 @@ fn the_tunnels_first_bytes_reach_the_connection() {
 fn a_refusing_proxy_fails_the_connection() {
     use neoteletext_web::proxy::ProxyKind;
     let (port, proxy) = played_proxy(ProxyKind::Http, b"HTTP/1.1 403 Forbidden\r\n\r\n".to_vec());
-    let error = through(ProxyKind::Http, port).opener.reach("news.example", 443).unwrap_err();
-    assert!(error.contains("the proxy refused the connection to news.example"), "{error}");
+    let error = through(ProxyKind::Http, port).opener.reach(PUBLIC, 443, Purpose::PageLoad).unwrap_err();
+    assert!(error.contains("the proxy refused the connection to 93.184.216.34"), "{error}");
     proxy.join().unwrap();
     assert!(Proxy::parse("ftp://p.example:21").is_err());
 }
@@ -115,7 +124,7 @@ fn a_refusing_proxy_fails_the_connection() {
 fn tls_resumes_and_sends_no_early_data() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let (wake, _) = mpsc::channel();
-    let transport = StdTransport::new(None, wake, None);
+    let transport = StdTransport::new(Arc::new(SystemConnector::new(None, None).unwrap()), wake);
     assert!(!transport.opener.tls.enable_early_data, "no 0-RTT: an input message could be replayed");
     let shared = Arc::clone(&transport.opener.tls);
     assert!(Arc::ptr_eq(&shared, &transport.opener.tls), "one configuration, so one store of sessions");
@@ -149,7 +158,7 @@ fn connecting_returns_at_once_while_the_server_is_silent() {
         drop(stream);
     });
     let (wake, _woken) = mpsc::channel();
-    let mut transport = StdTransport::new(Some(&this_computer()), wake, None);
+    let mut transport = StdTransport::new(Arc::new(SystemConnector::new(Some(&this_computer()), None).unwrap()), wake);
     let started = std::time::Instant::now();
     transport.connect(ConnectionId::Fetch, "127.0.0.1", port, Security::Tls).unwrap();
     let took = started.elapsed();
@@ -172,7 +181,7 @@ fn a_connection_opened_on_its_thread_is_taken_up() {
         drop(stream);
     });
     let (wake, woken) = mpsc::channel();
-    let mut transport = StdTransport::new(Some(&this_computer()), wake, None);
+    let mut transport = StdTransport::new(Arc::new(SystemConnector::new(Some(&this_computer()), None).unwrap()), wake);
     transport.connect(ConnectionId::Push, "127.0.0.1", port, Security::Plain).unwrap();
     assert!(matches!(woken.recv_timeout(Duration::from_secs(10)), Ok(Wake::Network)), "the opening woke nobody");
     assert_eq!(transport.state(ConnectionId::Push), LinkState::Open(web_address(IpAddr::from([127, 0, 0, 1]))));
@@ -203,7 +212,7 @@ fn a_send_returns_at_once_while_the_peer_does_not_read() {
         drop(stream);
     });
     let (wake, woken) = mpsc::channel();
-    let mut transport = StdTransport::new(Some(&this_computer()), wake, None);
+    let mut transport = StdTransport::new(Arc::new(SystemConnector::new(Some(&this_computer()), None).unwrap()), wake);
     transport.connect(ConnectionId::Push, "127.0.0.1", port, Security::Plain).unwrap();
     assert!(matches!(woken.recv_timeout(Duration::from_secs(10)), Ok(Wake::Network)), "the opening woke nobody");
     assert!(matches!(transport.state(ConnectionId::Push), LinkState::Open(_)));

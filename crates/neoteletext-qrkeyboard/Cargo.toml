@@ -35,5 +35,9 @@ subtle = { version = "=2.6.1", default-features = false }
 # Project Nayuki's QR Code generator (MIT): the join address as a QR.
 qrcodegen = "=1.8.0"
 
+[dev-dependencies]
+# The list a test gives its connector for a relay on this computer (REQ-7487).
+neoteletext-local-access.workspace = true
+
 [lints]
 workspace = true

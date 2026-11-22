@@ -42,6 +42,13 @@ const ASLEEP: Duration = Duration::from_millis(150);
 /// The join code the played relay hands out: 16 base-32 symbols.
 const CODE: &str = "ABCDEFGHIJKLMN27";
 
+/// A connector that reaches a relay on this computer, as `--allow-local
+/// localhost` gives (REQ-7488).
+fn connector() -> std::sync::Arc<neoteletext_transport::SystemConnector> {
+    let list = neoteletext_local_access::AllowList::parse(["localhost"]).unwrap();
+    std::sync::Arc::new(neoteletext_transport::SystemConnector::new(Some(&list), None).unwrap())
+}
+
 /// Reads one request head; its lines, lower-cased names.
 fn read_head(reader: &mut BufReader<TcpStream>) -> Vec<String> {
     let mut lines = Vec::new();
@@ -135,7 +142,7 @@ fn screen() -> (Screen, mpsc::Sender<String>) {
     let (texts, said) = mpsc::channel();
     thread::spawn(move || relay(&listener, &said));
     let config = ScreenConfig { name: "wake test".into(), layout: Layout::Terminal, pin: false, rejoin_seconds: None };
-    (Screen::create(&format!("http://127.0.0.1:{port}"), config, None).unwrap(), texts)
+    (Screen::create(&format!("http://127.0.0.1:{port}"), config, connector()).unwrap(), texts)
 }
 
 /// Wakes a sleeping screen with its waker; what the wait reported, and how
@@ -224,7 +231,7 @@ fn a_waker_ends_the_wait_while_the_screen_reconnects() {
     thread::spawn(move || dropping_relay(&listener, &holding, &released));
     let config =
         ScreenConfig { name: "reconnect test".into(), layout: Layout::Terminal, pin: false, rejoin_seconds: None };
-    let mut screen = Screen::create(&format!("http://127.0.0.1:{port}"), config, None).unwrap();
+    let mut screen = Screen::create(&format!("http://127.0.0.1:{port}"), config, connector()).unwrap();
     let waker = screen.waker();
     let (woke_at, woke) = mpsc::channel();
     thread::spawn(move || {
