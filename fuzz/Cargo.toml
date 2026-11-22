@@ -504,6 +504,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "agent_scripts"
+path = "fuzz_targets/agent_scripts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "channel_file_scripts"
 path = "fuzz_targets/channel_file_scripts.rs"
 test = false
