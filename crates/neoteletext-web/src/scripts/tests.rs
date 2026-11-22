@@ -196,3 +196,186 @@ fn a_damaged_table_gives_nothing() {
     long[4] = 200;
     assert_eq!(table_find(&long[..used], page(0x101), None), None, "a length past the end");
 }
+
+// Independent review of work package C1 (TODO-7290), finding S-02 of the
+// request/response security analysis: every way a redirect's address may
+// try to name a script outside the channel's own folder. The address is
+// parsed by the agent's own parser first, as a redirect's is; what the
+// parser refuses never reaches `may_load`. Each row is the address and
+// whether it may be loaded as the script `boat.js` of the plain `http`
+// channel at `http://h.example/news/`.
+#[test]
+fn may_load_holds_against_every_spelling_of_another_file() {
+    let folder = at("http://h.example/news/");
+    let boat = name("boat.js");
+    let cases: [(&str, bool); 34] = [
+        // The parser removes dot segments and lowers the scheme and host,
+        // so these name the same file, and the request goes to that file.
+        ("http://h.example/news/./boat.js", true),
+        ("http://h.example/news/x/../boat.js", true),
+        ("http://H.EXAMPLE/news/boat.js", true),
+        ("HTTP://h.example/news/boat.js", true),
+        ("http://h.example:80/news/boat.js", true),
+        ("https://h.example:443/news/boat.js", true),
+        // Encoded dots, slashes and backslashes, at one level and at two.
+        ("http://h.example/news/%2e/boat.js", false),
+        ("http://h.example/news/%2E%2E/boat.js", false),
+        ("http://h.example/news/%2e%2e%2fboat.js", false),
+        ("http://h.example/news/%252E%252E/boat.js", false),
+        ("http://h.example/news/%252Fboat.js", false),
+        ("http://h.example/news/%5c..%5cboat.js", false),
+        ("http://h.example/news/boat%2ejs", false),
+        ("http://h.example/news/%62oat.js", false),
+        // NUL, path parameters, trailing dots and spaces.
+        ("http://h.example/news/boat.js%00", false),
+        ("http://h.example/news/boat.js%00.js", false),
+        ("http://h.example/news;x/boat.js", false),
+        ("http://h.example/news/..;/news/boat.js", false),
+        ("http://h.example/news/boat.js;", false),
+        ("http://h.example/news/boat.js.", false),
+        ("http://h.example/news/boat.js%20", false),
+        // Case of the path, doubled slashes, another address of the host.
+        ("http://h.example/NEWS/boat.js", false),
+        ("http://h.example/news/BOAT.js", false),
+        ("http://h.example/news//boat.js", false),
+        ("http://h.example//news/boat.js", false),
+        ("http://93.184.216.34/news/boat.js", false),
+        // Query and fragment.
+        ("http://h.example/news/boat.js?", false),
+        ("http://h.example/news/boat.js?x=boat.js", false),
+        ("http://h.example/news/boat.js#x", false),
+        // The upgrade to https used to change the file, folder or host.
+        ("https://h.example/news/other.js", false),
+        ("https://h.example/news/boat.js?x", false),
+        ("https://h.example/news/sub/boat.js", false),
+        ("https://h.example/boat.js", false),
+        ("https://other.example/news/boat.js", false),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(may_load(&folder, boat, &at(text)), expected, "{text}");
+    }
+    // What the parser refuses outright: a host with a trailing dot, user
+    // information, a backslash anywhere.
+    for text in [
+        "http://h.example./news/boat.js",
+        "http://user@h.example/news/boat.js",
+        "http://h.example/news\\boat.js",
+        "http://h.example\\news\\boat.js",
+    ] {
+        assert!(Url::parse(text).is_err(), "{text}");
+    }
+}
+
+// The same, for the forms a `Location` header may take relative to the
+// script's own address, which the agent resolves with `Url::join`.
+#[test]
+fn may_load_holds_against_every_relative_location() {
+    let folder = at("http://h.example/news/");
+    let boat = name("boat.js");
+    let from = at("http://h.example/news/boat.js");
+    let cases: [(&str, Option<bool>); 13] = [
+        ("//other.example/boat.js", Some(false)),
+        ("//other.example/news/boat.js", Some(false)),
+        ("other.js", Some(false)),
+        ("../boat.js", Some(false)),
+        ("../sport/boat.js", Some(false)),
+        ("sub/boat.js", Some(false)),
+        ("%2e%2e/boat.js", Some(false)),
+        ("boat.js?x", Some(false)),
+        ("./boat.js", Some(true)),
+        ("sub/../boat.js", Some(true)),
+        ("\\\\other.example\\boat.js", None),
+        ("/\\other.example/boat.js", None),
+        ("https:other.js", None),
+    ];
+    for (location, expected) in cases {
+        let joined = from.join(location);
+        assert_eq!(joined.as_ref().ok().map(|url| may_load(&folder, boat, url)), expected, "{location}");
+    }
+}
+
+// A script is a file fetched by HTTP: a WebSocket address is never one,
+// though `is_inside` counts `ws` as `http` for a channel's push connection.
+// `may_load` is the one rule the browser's fetcher is to call too
+// (TODO-7331 item 6), so it must refuse the scheme itself. The agent's own
+// redirect reader refuses a WebSocket `Location` before `may_load` is asked,
+// so the agent is not affected; the rule is.
+#[test]
+#[ignore = "fault TODO-7342: scripts::may_load accepts a ws or wss address of the script's own file"]
+fn may_load_refuses_a_websocket_address() {
+    let boat = name("boat.js");
+    for (folder, url) in [
+        ("http://h.example/news/", "ws://h.example/news/boat.js"),
+        ("http://h.example/news/", "wss://h.example/news/boat.js"),
+        ("https://h.example/news/", "wss://h.example/news/boat.js"),
+    ] {
+        assert!(!may_load(&at(folder), boat, &at(url)), "{folder} {url}");
+    }
+}
+
+// The media type check against the WHATWG MIME Sniffing standard
+// (Living Standard, last updated 19 October 2026; SHA-256
+// 39dade0e50e7c8c72f0a35feb721eca88aec3ec9c1633618727ee577f1c0ff5c of
+// the copy fetched on 22 November 2026), section 4.6 "MIME type groups":
+// a JavaScript MIME type is one whose essence is one of exactly sixteen
+// strings, and a "JavaScript MIME type essence match" is an ASCII
+// case-insensitive match. Section 4.4 "parsing a MIME type" removes
+// leading and trailing HTTP whitespace and ends the essence at `;`.
+#[test]
+fn the_javascript_media_types_are_the_standards_sixteen() {
+    let standard: [&[u8]; 16] = [
+        b"application/ecmascript",
+        b"application/javascript",
+        b"application/x-ecmascript",
+        b"application/x-javascript",
+        b"text/ecmascript",
+        b"text/javascript",
+        b"text/javascript1.0",
+        b"text/javascript1.1",
+        b"text/javascript1.2",
+        b"text/javascript1.3",
+        b"text/javascript1.4",
+        b"text/javascript1.5",
+        b"text/jscript",
+        b"text/livescript",
+        b"text/x-ecmascript",
+        b"text/x-javascript",
+    ];
+    assert_eq!(crate::consts::media::JAVASCRIPT, standard);
+    for value in [
+        &b" text/javascript"[..],
+        b"text/javascript ",
+        b"\ttext/javascript\t",
+        b"text/javascript ; charset=utf-8",
+        b"text/javascript;",
+        b"text/javascript;charset=\"a;b\"",
+        b"TEXT/JAVASCRIPT1.5",
+        b"Application/ECMAScript",
+    ] {
+        assert_eq!(MediaType::classify(value), MediaType::JavaScript, "{:?}", core::str::from_utf8(value));
+    }
+    for value in [
+        &b""[..],
+        b";",
+        b"text/javascript, text/html",
+        b"text/javascript text/html",
+        b"text /javascript",
+        b"text/ javascript",
+        b"text/javascript\0",
+        b"\"text/javascript\"",
+        b"text/javascript1",
+        b"text/javascript1.6",
+        b"text/javascript2.0",
+        b"application/javascript+xml",
+        b"application/x-javascript-config",
+        b"application/json",
+        b"text/*",
+        b"*/*",
+        b"application/wasm",
+        b"text/jsx",
+        b"text/typescript",
+        b"module",
+    ] {
+        assert_ne!(MediaType::classify(value), MediaType::JavaScript, "{:?}", core::str::from_utf8(value));
+    }
+}

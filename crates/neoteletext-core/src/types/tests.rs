@@ -148,3 +148,65 @@ fn a_script_name_holds_nothing_that_could_leave_its_folder() {
         }
     }
 }
+
+// Independent review of work package C1 (TODO-7290): names that look like
+// a script name, or that a server's file system might read as one, are
+// refused byte for byte. Unicode look-alikes of the slash, the dot and the
+// letters; a NUL wherever it stands; trailing dots and spaces, which some
+// file systems drop; and the encoded forms at two levels.
+#[test]
+fn a_script_name_refuses_look_alikes_and_what_file_systems_drop() {
+    for bad in [
+        "a\u{2215}b.js", // division slash
+        "a\u{2044}b.js", // fraction slash
+        "a\u{ff0f}b.js", // fullwidth solidus
+        "a\u{ff3c}b.js", // fullwidth reverse solidus
+        "a\u{2024}js",   // one dot leader in place of the dot
+        "a\u{ff0e}js",   // fullwidth full stop in place of the dot
+        "a.j\u{455}",    // Cyrillic dze for s
+        "\u{430}.js",    // Cyrillic a
+        "a.\u{ff4a}s",   // fullwidth j
+        "a\u{200b}.js",  // zero-width space
+        "\u{feff}a.js",  // byte order mark
+        "a\u{0}.js",
+        "a.js\u{0}",
+        "\u{0}a.js",
+        "a.js\u{0}.js",
+        "a.js.",
+        "a.js..",
+        "a.js ",
+        "a.js. ",
+        "a .js",
+        "a.js\t",
+        "a.js\r",
+        "a%252Fb.js",
+        "%252e%252e.js",
+        "a.js%00",
+        "a%00.js",
+        "a.js::$DATA",
+        "a.js:x",
+        "A.JS",
+    ] {
+        assert!(ScriptName::parse(bad.as_bytes()).is_none(), "{bad:?}");
+    }
+    // Case is kept exactly, and two names that differ only in case are two
+    // names: neither is the other.
+    let (upper, lower) = (ScriptName::parse(b"Boat.js").unwrap(), ScriptName::parse(b"boat.js").unwrap());
+    assert_ne!(upper, lower);
+    assert_eq!(upper.as_str(), "Boat.js");
+}
+
+// A name of every length from the shortest to the longest is read, and its
+// bytes are exactly the bytes given; one longer and one shorter are not.
+#[test]
+fn a_script_name_is_read_at_every_length_and_no_other() {
+    use crate::consts::{MAX_SCRIPT_STEM, MIN_SCRIPT_STEM};
+    for stem in MIN_SCRIPT_STEM..=MAX_SCRIPT_STEM {
+        let text = [&std::vec![b'z'; stem][..], b".js"].concat();
+        assert_eq!(ScriptName::parse(&text).map(|name| name.as_bytes().to_vec()), Some(text.clone()), "{stem}");
+    }
+    for stem in [0, MAX_SCRIPT_STEM + 1, MAX_SCRIPT_STEM + 2, 255, 256, 1024] {
+        let text = [&std::vec![b'z'; stem][..], b".js"].concat();
+        assert!(ScriptName::parse(&text).is_none(), "{stem}");
+    }
+}
