@@ -219,7 +219,6 @@ fn the_viewer_steps_through_every_sub_page_a_channel_lists() {
 // `neottx convert --to tti` of a TTI file goes through the decoder's page
 // model and writes no `JS` line at all: each sub-page's script is lost.
 #[test]
-#[ignore = "fault TODO-7343: neottx convert --to tti drops every JS line of a TTI file"]
 fn converting_tti_to_tti_keeps_each_sub_pages_script_line() {
     let folder = folder("convert-tti-script-line");
     let input = folder.join("in.tti");
@@ -230,4 +229,91 @@ fn converting_tti_to_tti_keeps_each_sub_pages_script_line() {
     let written = fs::read_to_string(output).unwrap();
     let lines: Vec<&str> = written.lines().filter(|line| line.starts_with("JS,")).collect();
     assert_eq!(lines, ["JS,zero.js", "JS,other.js"], "{written}");
+}
+
+/// The TTI file of the two cross-format tests: three sub-pages, two with a
+/// script.
+// SCRIPT_REF is a channel record, which a build without `live` has none of.
+#[cfg(feature = "live")]
+const SCRIPTED_TTI: &str = "PN,10000\nSC,0000\nJS,zero.js\nOL,1,SUB ZERO\nPN,10001\nSC,0001\nOL,1,SUB ONE\nPN,20000\nSC,0000\nJS,other.js\nOL,1,OTHER\n";
+
+/// The `SCRIPT_REF` records among a T42 file's packets: page, sub-code and
+/// name, in the file's order.
+#[cfg(feature = "live")]
+fn script_records(file: &Path) -> Vec<(u16, u16, String)> {
+    use neoteletext_web::records::{ChannelRecord, Read, RecordReader};
+    let bytes = fs::read(file).unwrap();
+    let mut reader = RecordReader::new();
+    let mut found = Vec::new();
+    for &bytes in bytes.as_chunks::<42>().0 {
+        if let Read::Record(ChannelRecord::ScriptRef(record)) = reader.push(&neoteletext_core::packet::Packet { bytes })
+        {
+            found.push((record.page.mpp(), record.subcode.value(), record.name.as_str().to_owned()));
+        }
+    }
+    found
+}
+
+// TODO-7329, DEC-7287 item 10: a TTI file's `JS` line becomes a `SCRIPT_REF`
+// record in the T42 file, one for each sub-page that has a script and none
+// for one that has not; the page's own packets are those of the same file
+// without the lines.
+#[cfg(feature = "live")]
+#[test]
+fn converting_tti_to_t42_writes_a_script_record_for_each_script_line() {
+    let folder = folder("convert-tti-t42-script");
+    let input = folder.join("in.tti");
+    fs::write(&input, SCRIPTED_TTI).unwrap();
+    let output = folder.join("out.t42");
+    let run = neottx(&["convert", input.to_str().unwrap(), "--to", "t42", "-o", output.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(script_records(&output), [(0x100, 0, "zero.js".to_owned()), (0x200, 0, "other.js".to_owned())]);
+    // Without the lines, the same packets and no record.
+    let plain = folder.join("plain.tti");
+    let kept: Vec<&str> = SCRIPTED_TTI.lines().filter(|line| !line.starts_with("JS,")).collect();
+    let without = kept.join("\n") + "\n";
+    fs::write(&plain, without).unwrap();
+    let plain_output = folder.join("plain.t42");
+    let run = neottx(&["convert", plain.to_str().unwrap(), "--to", "t42", "-o", plain_output.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(script_records(&plain_output), []);
+    let (with, bare) = (fs::read(&output).unwrap(), fs::read(&plain_output).unwrap());
+    assert_eq!(with.len(), bare.len() + 2 * 42, "one packet for each of the two records");
+    assert_eq!(with[..bare.len()], bare[..], "the pages' packets are unchanged, and the records follow them");
+}
+
+// TODO-7329: a T42 file's `SCRIPT_REF` record becomes the `JS` line of the
+// sub-page it names, and of no other.
+#[cfg(feature = "live")]
+#[test]
+fn converting_t42_to_tti_writes_a_script_line_for_each_script_record() {
+    let folder = folder("convert-t42-tti-script");
+    let input = folder.join("in.tti");
+    fs::write(&input, SCRIPTED_TTI).unwrap();
+    let packets = folder.join("mid.t42");
+    let run = neottx(&["convert", input.to_str().unwrap(), "--to", "t42", "-o", packets.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let output = folder.join("out.tti");
+    let run = neottx(&["convert", packets.to_str().unwrap(), "--to", "tti", "-o", output.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let written = fs::read_to_string(output).unwrap();
+    // Each `PN` line, with the `JS` line that follows it before the next.
+    let mut pages: Vec<(String, Option<String>)> = Vec::new();
+    for line in written.lines() {
+        if let Some(number) = line.strip_prefix("PN,") {
+            pages.push((number.to_owned(), None));
+        } else if let Some(name) = line.strip_prefix("JS,") {
+            let last = pages.last_mut().expect("a JS line follows a PN line");
+            assert_eq!(last.1, None, "one JS line for a sub-page: {written}");
+            last.1 = Some(name.to_owned());
+        }
+    }
+    let scripts: Vec<Option<&str>> = pages.iter().map(|(_, script)| script.as_deref()).collect();
+    assert_eq!(scripts.iter().flatten().copied().collect::<Vec<_>>(), ["zero.js", "other.js"], "{written}");
+    assert_eq!(scripts.iter().filter(|script| script.is_none()).count(), pages.len() - 2, "{written}");
+    // The record's packets are still in a T42 written from the T42.
+    let again = folder.join("again.t42");
+    let run = neottx(&["convert", packets.to_str().unwrap(), "--to", "t42", "-o", again.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert_eq!(script_records(&again), script_records(&packets));
 }

@@ -15,6 +15,7 @@ use std::path::Path;
 #[cfg(feature = "live")]
 mod channel;
 mod pages;
+mod scripts;
 
 pub use pages::{enhancement_page_file, magazine_page_file, page_file, session_page_files};
 
@@ -101,11 +102,29 @@ pub fn convert(
             }
             let references: Vec<&PageFile> = pages.iter().collect();
             writer.write_pages(&references).map_err(|error| (exit::INPUT, error.to_string()))?;
-            writer.into_inner().flush().map_err(|error| (exit::INPUT, error.to_string()))
+            // A page file's `JS` line becomes a SCRIPT_REF record after the
+            // pages (DEC-7287 item 10); a record among a T42 input's packets
+            // is one of the packets already written.
+            let mut out = writer.into_inner();
+            scripts::write_records(&pages, &mut out)?;
+            out.flush().map_err(|error| (exit::INPUT, error.to_string()))
         }
         Target::Tti => {
-            let session = input::load_sandboxed(options, None, || input::sandbox(options, None))?;
-            let pages = session_page_files(&session, filter);
+            let mut named = scripts::Scripts::new();
+            let session = if input::is_live(&options.input) {
+                // A live channel runs no script (DEC-7282 item 10).
+                input::load_sandboxed(options, None, || input::sandbox(options, None))?
+            } else {
+                let mut input = input::open(options)?;
+                // REQ-SEC-017: the input and the output are open; nothing else is.
+                input::sandbox(options, None)?;
+                // The decoder's page model carries no script, so each is
+                // read beside it as the input passes (TODO-7343, TODO-7329).
+                let mut tap = scripts::Tap::new(input.as_mut(), input::reader(options, false), &mut named);
+                input::load_from(options, &mut tap)?
+            };
+            let mut pages = session_page_files(&session, filter);
+            named.apply(&mut pages)?;
             let references: Vec<&PageFile> = pages.iter().collect();
             let mut out = std::io::BufWriter::new(file);
             neoteletext_formats::write::write_tti(&references, &mut out)
