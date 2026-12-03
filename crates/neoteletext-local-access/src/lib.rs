@@ -15,7 +15,7 @@
 //! - [`list`]: the list `--allow-local-ips` gives (`all`, `localhost`,
 //!   single addresses and CIDR ranges), read with every refusal of
 //!   DEC-7466 item 2, and whether it allows an address.
-//! - [`decide`]: the decision in DEC-7466's order: a public address is
+//! - [`mod@decide`]: the decision in DEC-7466's order: a public address is
 //!   reached; otherwise without the flag nothing is; otherwise what the
 //!   list does not name is refused; otherwise DEC-7315's page rules judge
 //!   it. It returns the outcome, which the callers log (DEC-7466 item 4).

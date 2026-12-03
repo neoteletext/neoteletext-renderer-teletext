@@ -1,7 +1,7 @@
 //! The list `--allow-local-ips` gives (the browser's DEC-7466 item 2,
 //! REQ-7472 and REQ-7473): which loopback and local addresses may be
 //! reached at all. It is a gate, not a pass: an address it allows is still
-//! judged by DEC-7315's page rules ([`crate::decide`]).
+//! judged by DEC-7315's page rules ([`crate::decide()`]).
 //!
 //! Each item is exactly one of `all`, `localhost`, one IPv4 address in
 //! dotted decimal or one IPv6 address written out, or one CIDR range of
@@ -194,7 +194,7 @@ impl AllowList {
     /// 6to4, Teredo) is matched as the IPv6 address it is, so only `all`,
     /// that address or a range holding it allows it, never `localhost`
     /// (REQ-7472). No item allows a public address, which is not the
-    /// list's to allow or refuse: [`crate::decide`] reaches it without
+    /// list's to allow or refuse: [`crate::decide()`] reaches it without
     /// asking.
     #[must_use]
     pub fn allows(&self, address: IpAddr) -> bool {
