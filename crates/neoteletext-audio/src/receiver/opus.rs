@@ -189,7 +189,7 @@ impl Lanes {
         let mut pcm = [0_i16; FRAME_SAMPLES];
         // At most a ring's worth a call: the cursor never laps the ring.
         for _ in 0..entry.blocks {
-            if crate::serial_newer(next, newest) {
+            if crate::serial_newer(next, newest) || entry.past_last(next) {
                 break;
             }
             match store.live_block(entry.sound, next) {
@@ -199,7 +199,9 @@ impl Lanes {
                         lane.decoder.conceal(&mut pcm);
                     }
                 }
-                None if newest.wrapping_sub(next) >= crate::LIVE_LOOKAHEAD_BLOCKS => {
+                // Once the last block has come, nothing more is coming to
+                // wait for (DEC-7649 item 2).
+                None if newest.wrapping_sub(next) >= crate::LIVE_LOOKAHEAD_BLOCKS || entry.last_arrived() => {
                     lane.decoder.conceal(&mut pcm);
                     statistics.concealed = statistics.concealed.saturating_add(1);
                     sink.concealed(entry.sound, next, crate::OPUS_FRAME_SAMPLES);

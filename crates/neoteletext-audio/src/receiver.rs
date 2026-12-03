@@ -15,6 +15,7 @@ use reserve::Carriage;
 
 #[cfg(feature = "idl")]
 mod carriage;
+mod end;
 #[cfg(any(feature = "pcm16", feature = "ima", feature = "opus"))]
 mod fade;
 mod file;
@@ -858,7 +859,13 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
 #[cfg(any(feature = "opus", feature = "pcm16", feature = "ima"))]
 fn stream_channels(entry: &Entry) -> impl Iterator<Item = u8> + use<> {
     let streams = entry.streams;
-    (0..CHANNELS).filter(move |&channel| streams.checked_shr(u32::from(channel)).is_some_and(|bits| bits & 1 == 1))
+    (0..CHANNELS).filter(move |&channel| stream_bits(streams, channel))
+}
+
+/// Whether `streams`, an entry's bit for each audio channel, holds
+/// `channel`'s (INT-37).
+fn stream_bits(streams: u8, channel: u8) -> bool {
+    streams.checked_shr(u32::from(channel)).is_some_and(|bits| bits & 1 == 1)
 }
 
 /// Gives a live sound's next samples to each of its streams (INT-37): every

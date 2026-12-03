@@ -82,11 +82,31 @@ pub struct Entry {
     /// Where a live sound's samples stand at the sink, for the fades either
     /// side of a block given as silence (REQ-AUD-013).
     pub edge: LiveEdge,
+    /// A live sound's last block, once its port has said where it ends
+    /// (`Receiver::end_live`; neoteletext-common's DEC-7649 item 2):
+    /// nothing after it is played, and a block before it still missing
+    /// once it has come is concealed at once, since nothing more is
+    /// coming.
+    pub last: Option<u16>,
     offset: usize,
     stamp: u32,
 }
 
 impl Entry {
+    /// Whether live block `index` is past the sound's last
+    /// (`Receiver::end_live`): it is never played.
+    #[must_use]
+    pub fn past_last(&self, index: u16) -> bool {
+        self.last.is_some_and(|last| crate::serial_newer(index, last))
+    }
+
+    /// Whether a live sound's last block has come, so that nothing more
+    /// will: a block before it still missing is concealed at once.
+    #[must_use]
+    pub fn last_arrived(&self) -> bool {
+        self.last.zip(self.newest).is_some_and(|(last, newest)| !crate::serial_newer(last, newest))
+    }
+
     /// Every block has arrived.
     #[must_use]
     pub fn complete(&self) -> bool {
@@ -322,6 +342,13 @@ impl<'a, const OBJECTS: usize> Store<'a, OBJECTS> {
     pub fn add_stream(&mut self, sound: SoundId, channel: u8) {
         if let Some(entry) = self.entries.iter_mut().flatten().find(|entry| entry.sound == sound) {
             entry.streams |= 1_u8.checked_shl(u32::from(channel)).unwrap_or(0);
+        }
+    }
+
+    /// Records a live sound's last block (`Receiver::end_live`).
+    pub fn set_live_last(&mut self, sound: SoundId, last: u16) {
+        if let Some(entry) = self.entries.iter_mut().flatten().find(|entry| entry.sound == sound && entry.live) {
+            entry.last = Some(last);
         }
     }
 

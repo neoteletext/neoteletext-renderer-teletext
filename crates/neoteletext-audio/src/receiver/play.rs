@@ -37,8 +37,11 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
             .filter(|entry| self.bank_ready(entry))
             .filter(|entry| {
                 if entry.live {
-                    // A live sound plays while its blocks keep coming.
+                    // A live sound plays while its blocks keep coming, and
+                    // not once it has ended: its port starts a new
+                    // generation to play it again (DEC-7649 item 2).
                     return entry.newest.is_some()
+                        && entry.last.is_none()
                         && self.now_ms.saturating_sub(entry.arrived_ms) < crate::LIVE_STALL_MS;
                 }
                 entry.complete()

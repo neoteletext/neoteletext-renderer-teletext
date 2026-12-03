@@ -1,6 +1,7 @@
 //! The receiver's part in sound for JavaScript pages (neoteletext-common's
-//! DEC-7649 item 5): handles reserved for the port's own sounds, refused
-//! on every other carriage.
+//! DEC-7649 items 2 and 5): handles reserved for the port's own sounds,
+//! refused on every other carriage; and a live sound ended exactly at its
+//! last block.
 #![cfg(all(feature = "encode", feature = "opus"))]
 #![allow(
     clippy::indexing_slicing,
@@ -8,12 +9,12 @@
     reason = "a test reports a failure by panicking, so it uses indexing into data it built to a known size and `unwrap` on results it expects to be good"
 )]
 
-use neoteletext_audio::Codec;
 use neoteletext_audio::encode::{Command, Sound, packets};
 use neoteletext_audio::port::{SoundFormat, SoundId, Start, VoiceSink};
 use neoteletext_audio::receiver::Receiver;
 use neoteletext_audio::record::{Control, Record, parse};
 use neoteletext_audio::store::Entry;
+use neoteletext_audio::{Codec, LIVE_STALL_MS, OPUS_RATE};
 
 /// The handles a browser reserves for a script's sounds and its stream
 /// (the design of DEC-7649, section 3.4: 192 to 254 for loads, 255 for the
@@ -21,6 +22,8 @@ use neoteletext_audio::store::Entry;
 const RESERVED: core::ops::RangeInclusive<u8> = 192..=255;
 /// A loaded sound's handle.
 const LOADED: u8 = 200;
+/// The stream's handle.
+const STREAM: u8 = 255;
 /// A sender's handle.
 const SENDERS: u8 = 10;
 /// A constant-rate Opus packet: 16 kbit/s at 20 ms.
@@ -31,6 +34,8 @@ const PACKET: u16 = 40;
 const CELT_FULL_BAND_20_MS: u8 = 31 << 3;
 /// The store's bytes.
 const ARENA: usize = 64 * 1024;
+/// The audio channel a script's stream plays on.
+const STREAM_CHANNEL: u8 = 3;
 
 /// What the sink was asked to do, in order.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -294,4 +299,103 @@ fn a_senders_sound_never_evicts_the_ports_own() {
     assert!(receiver.store().entry(LOADED).is_some(), "the port's sound stays");
     assert!(receiver.store().entry(SENDERS).is_none());
     assert_eq!(receiver.statistics().resource_limits, 1);
+}
+
+/// A port's stream: a live Opus sound on the stream's handle, played on
+/// the stream's channel, made of seeded packets.
+struct Streamed {
+    sound: Sound,
+    packets: Vec<u8>,
+}
+
+impl Streamed {
+    fn start(receiver: &mut Receiver<'_, 8, 2>, sink: &mut Recorder) -> Self {
+        let sound = Sound::live(STREAM, 1, Codec::Opus, OPUS_RATE, PACKET).unwrap();
+        receiver.reserve(Some(RESERVED), sink);
+        receiver.push_reserved_record(&sound.object_record().unwrap(), sink);
+        receiver.rule_command(&command(STREAM_CHANNEL, &sound), sink);
+        Self { sound, packets: opus_packets(16, 9) }
+    }
+
+    fn push(&self, receiver: &mut Receiver<'_, 8, 2>, blocks: core::ops::Range<u16>, sink: &mut Recorder) {
+        let bytes = usize::from(PACKET);
+        for block in blocks {
+            let packet = &self.packets[usize::from(block) * bytes..usize::from(block + 1) * bytes];
+            for record in self.sound.packet_records(block, packet).unwrap() {
+                receiver.push_reserved_record(&record, sink);
+            }
+        }
+    }
+}
+
+/// How many blocks of `sound` a call list gives the stream's channel.
+fn streamed(calls: &[Call], sound: SoundId) -> usize {
+    calls.iter().filter(|call| matches!(call, Call::StreamSamples(STREAM_CHANNEL, held, _) if *held == sound)).count()
+}
+
+// DEC-7649 item 2: a live sound told its last block plays every block to
+// it and none after, then ends its stream at the sink, once; the channel
+// is free, nothing stops it two seconds later as a stalled sound, and the
+// receiver needs no tick for it.
+#[test]
+fn a_live_sound_ends_at_its_last_block() {
+    let mut arena = vec![0; ARENA];
+    let mut receiver = Receiver::<8, 2>::new(&mut arena);
+    let mut sink = Recorder::default();
+    receiver.tick(1_000, &mut sink);
+    let stream = Streamed::start(&mut receiver, &mut sink);
+    let sound = id(&stream.sound);
+    stream.push(&mut receiver, 0..6, &mut sink);
+    let calls = sink.take();
+    assert_eq!(calls[..2], [Call::Stream(STREAM_CHANNEL, sound), Call::StreamSamples(STREAM_CHANNEL, sound, 960)]);
+    assert!(calls.contains(&Call::Start(STREAM_CHANNEL, sound)));
+    // Told the end before the last blocks have come: nothing ends yet.
+    assert!(receiver.end_live(sound, 9, &mut sink));
+    assert_eq!(sink.take(), []);
+    stream.push(&mut receiver, 6..10, &mut sink);
+    let calls = sink.take();
+    assert_eq!(streamed(&calls, sound), 4);
+    assert_eq!(calls.last(), Some(&Call::EndStream(STREAM_CHANNEL, sound)), "{calls:?}");
+    assert_eq!(calls.iter().filter(|call| matches!(call, Call::EndStream(..))).count(), 1);
+    // A block after the last is never played.
+    stream.push(&mut receiver, 10..12, &mut sink);
+    assert_eq!(sink.take(), []);
+    // Nothing stalls: no stop and no fade two seconds on.
+    assert_eq!(receiver.next_tick_ms(), None);
+    receiver.tick(1_000 + 2 * LIVE_STALL_MS, &mut sink);
+    assert_eq!(sink.take(), []);
+    // It plays no more: a port plays it again as a new generation.
+    receiver.rule_command(&command(STREAM_CHANNEL, &stream.sound), &mut sink);
+    assert_eq!(sink.take(), []);
+}
+
+// DEC-7649 item 2: a block before the last still missing when the last
+// has come is concealed at once, since nothing more is coming, and the
+// stream ends after it.
+#[test]
+fn a_block_missing_before_the_end_is_concealed_at_once() {
+    let mut arena = vec![0; ARENA];
+    let mut receiver = Receiver::<8, 2>::new(&mut arena);
+    let mut sink = Recorder::default();
+    let stream = Streamed::start(&mut receiver, &mut sink);
+    let sound = id(&stream.sound);
+    stream.push(&mut receiver, 0..8, &mut sink);
+    // Block 8 is lost; 9, the last, waits for it, as it is fewer than three
+    // behind.
+    stream.push(&mut receiver, 9..10, &mut sink);
+    assert_eq!(streamed(&sink.take(), sound), 8);
+    assert!(receiver.end_live(sound, 9, &mut sink));
+    let calls = sink.take();
+    assert_eq!(
+        calls,
+        [
+            Call::Concealed(sound, 8),
+            Call::StreamSamples(STREAM_CHANNEL, sound, 960),
+            Call::StreamSamples(STREAM_CHANNEL, sound, 960),
+            Call::EndStream(STREAM_CHANNEL, sound),
+        ]
+    );
+    assert_eq!(receiver.statistics().concealed, 1);
+    // A sound the receiver does not hold as live is not ended.
+    assert!(!receiver.end_live(SoundId { handle: STREAM, generation: 2 }, 0, &mut sink));
 }

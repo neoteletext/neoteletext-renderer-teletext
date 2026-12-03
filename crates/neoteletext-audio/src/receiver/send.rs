@@ -62,11 +62,8 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
     /// Sends a live sound's blocks in index order from its cursor. A block
     /// still missing [`crate::LIVE_LOOKAHEAD_BLOCKS`] behind the newest is
     /// sent as silence, or concealed by an Opus decoder, so a lost block
-    /// never stops the sound.
-    #[cfg_attr(
-        not(any(feature = "pcm16", feature = "ima", feature = "opus")),
-        expect(unused_variables, reason = "a build with no decoder holds no sound to send")
-    )]
+    /// never stops the sound. Once a live sound's last block is sent, its
+    /// streams end (`Receiver::end_live`).
     pub(super) fn send_live(&mut self, sound: SoundId, sink: &mut dyn VoiceSink) {
         let Some(entry) = self.store.entries().find(|entry| entry.sound == sound).copied() else { return };
         match entry.codec {
@@ -87,6 +84,8 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
             // (`receiver::instruments`, INT-37).
             _ => {}
         }
+        // Its streams end once the last block is sent (DEC-7649 item 2).
+        self.finish_live(sound, sink);
     }
 }
 
@@ -184,7 +183,7 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
         let silence = [0_i16; MAX_BLOCK_SAMPLES];
         // At most a ring's worth a call: the cursor never laps the ring.
         for _ in 0..entry.blocks {
-            if crate::serial_newer(next, newest) {
+            if crate::serial_newer(next, newest) || entry.past_last(next) {
                 break;
             }
             #[cfg(feature = "ima")]
@@ -219,7 +218,7 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
                 }
                 super::stream_out(sink, entry, pcm.get(..count.saturating_sub(held)).unwrap_or(&[]));
                 edge = LiveEdge::Held { faded_in };
-            } else if newest.wrapping_sub(next) >= crate::LIVE_LOOKAHEAD_BLOCKS {
+            } else if newest.wrapping_sub(next) >= crate::LIVE_LOOKAHEAD_BLOCKS || entry.last_arrived() {
                 if let LiveEdge::Held { faded_in } = edge {
                     self.send_live_tail(entry, next.wrapping_sub(1), faded_in, true, sink);
                 }
