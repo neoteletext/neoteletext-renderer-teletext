@@ -307,6 +307,8 @@ const _: () = {
     assert!(crate::record::SYNTH8_KEYS_WHOLE == KEY_MODE_WHOLE);
     assert!(crate::record::SYNTH8_KEYS_DUAL == KEY_MODE_DUAL);
     assert!(crate::record::SYNTH8_KEYS_SPLIT == KEY_MODE_SPLIT);
+    // S8-18's split point without the tag is the instrument's own default.
+    assert!(crate::record::SYNTH8_SPLIT_DEFAULT == neoteletext_audio_instruments::synth8::SPLIT_DEFAULT);
 };
 // An instrument's block fits the buffer every block is decoded into.
 const _: () = assert!(INSTRUMENT_BLOCK_SAMPLES as usize <= MAX_BLOCK_SAMPLES);

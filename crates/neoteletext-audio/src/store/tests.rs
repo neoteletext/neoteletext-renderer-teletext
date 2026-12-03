@@ -435,3 +435,19 @@ fn a_bank_is_one_image_once_whole() {
     assert_eq!(store.image(2), Some(image));
     assert_eq!(store.entry(2).unwrap().setting, Codec::Synth7.code());
 }
+
+// S8-18: a synth8 sound announced without tag 7 has the whole keyboard and
+// the split point key 60, so that the same sound announced again with the
+// tag's default written out is a repeat, not a conflict.
+#[test]
+fn a_synth8_sound_without_its_keyboard_tag_splits_at_key_60() {
+    let mut arena = [0_u8; 1000];
+    let mut store = Store::<4>::new(&mut arena);
+    let mut synth8 = object(1, 1, 120);
+    synth8.codec = Some(Codec::Synth8);
+    assert!(matches!(store.define(&synth8, IDLE), Defined::New { .. }));
+    assert_eq!(store.entry(1).unwrap().keys, [crate::record::SYNTH8_KEYS_WHOLE, crate::record::SYNTH8_SPLIT_DEFAULT]);
+    assert_eq!(crate::record::SYNTH8_SPLIT_DEFAULT, 60);
+    synth8.keys = Some([crate::record::SYNTH8_KEYS_WHOLE, 60]);
+    assert!(matches!(store.define(&synth8, IDLE), Defined::Repeat));
+}
