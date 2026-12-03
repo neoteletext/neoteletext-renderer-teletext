@@ -203,7 +203,7 @@ fn refused(label: &str, why: &str) -> Failure {
 fn found_line(found: &Found<'_>) -> String {
     let label = String::from_utf8_lossy(found.label);
     let length = match found.codec {
-        Codec::Opus => format!(", {}", seconds(found.samples)),
+        Codec::Opus => format!(", {}", seconds(u64::from(found.samples))),
         Codec::Bank => String::new(),
         _ if found.local => ", local".to_owned(),
         _ => format!(", {} blocks", found.blocks),
@@ -213,7 +213,9 @@ fn found_line(found: &Found<'_>) -> String {
 
 /// One line of a stream file's OBJECT.
 fn stream_line(stream: &Stream<'_>) -> String {
-    let samples = stream.blocks.saturating_mul(OPUS_FRAME_SAMPLES);
+    // A stream may hold more blocks than a sound (DEC-7652 item 7): in 64
+    // bits no count of blocks of 32 bits overflows.
+    let samples = u64::from(stream.blocks).saturating_mul(u64::from(OPUS_FRAME_SAMPLES));
     format!(
         "{}: opus stream, {}, {} blocks of {} bytes in {} records of {}",
         String::from_utf8_lossy(stream.label).escape_debug(),
@@ -225,11 +227,13 @@ fn stream_line(stream: &Stream<'_>) -> String {
     )
 }
 
-/// `samples` of Opus at 48 kHz as seconds to the hundredth.
-fn seconds(samples: u32) -> String {
+/// `samples` of Opus at 48 kHz as seconds to the hundredth, worked in 64
+/// bits: in 32, a hundred times the samples of a stream longer than
+/// 894.78 seconds saturated, and every longer stream was shown as that.
+fn seconds(samples: u64) -> String {
     /// Hundredths in a second.
-    const HUNDREDTHS: u32 = 100;
-    let hundredths = samples.saturating_mul(HUNDREDTHS) / OPUS_RATE;
+    const HUNDREDTHS: u64 = 100;
+    let hundredths = samples.saturating_mul(HUNDREDTHS).checked_div(u64::from(OPUS_RATE)).unwrap_or(0);
     format!("{}.{:02} s", hundredths / HUNDREDTHS, hundredths % HUNDREDTHS)
 }
 
@@ -274,5 +278,26 @@ fn refusal_words(refusal: Refusal) -> String {
         Refusal::Unplayable => "a receiver would not hold the file's sounds".to_owned(),
         Refusal::Short => "the records hold fewer blocks than the stream's length".to_owned(),
         Refusal::Extra(index) => format!("record {index} is past the stream's last block"),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, reason = "a test works out its expected lengths from small figures")]
+mod tests {
+    use super::seconds;
+    use neoteletext_audio::OPUS_RATE;
+
+    // DEC-7652 item 8 (`sound check` lists each sound's length): a stream
+    // of half an hour is shown as half an hour, not as the 894.78 seconds
+    // a 32-bit product saturated at; and the most samples a stream file
+    // can name are shown without overflow.
+    #[test]
+    fn a_long_streams_length_is_shown_whole() {
+        let half_an_hour = u64::from(OPUS_RATE) * 1_800;
+        assert_eq!(seconds(half_an_hour), "1800.00 s");
+        assert_eq!(seconds(u64::from(OPUS_RATE) * 1_843 + u64::from(OPUS_RATE) / 2), "1843.50 s");
+        // 4,294,967,295 blocks of 20 milliseconds.
+        let most = u64::from(u32::MAX) * u64::from(neoteletext_audio::OPUS_FRAME_SAMPLES);
+        assert_eq!(seconds(most), "85899345.90 s");
     }
 }
