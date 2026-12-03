@@ -84,6 +84,7 @@ mod profile;
 pub mod receiver;
 pub mod record;
 mod serial;
+pub mod sound_file;
 pub mod store;
 pub mod ttau;
 

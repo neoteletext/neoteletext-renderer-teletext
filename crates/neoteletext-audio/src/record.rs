@@ -261,6 +261,14 @@ pub const TAG_TOTAL_BYTES: u8 = 8;
 /// family, which has no note messages, and on every other codec the tag
 /// means nothing and is skipped, as any unknown tag is.
 pub const TAG_LOCAL: u8 = 9;
+/// Extension tag of a stream file's length (neoteletext-common's DEC-7649
+/// item 2): 4 bytes, big-endian, 1 or more, the blocks the file holds after
+/// its OBJECT, on a live Opus sound's OBJECT. A live sound has no length on
+/// the air, but a stream file does, and its reader seeks by it
+/// ([`crate::sound_file::Stream`]). A receiver plays the sound as any live
+/// one; on every other OBJECT the tag means nothing and is skipped, as any
+/// unknown tag is.
+pub const TAG_STREAM_BLOCKS: u8 = 10;
 /// [`TAG_LOCAL`]'s one value (RULE-60: "with one value byte, 1").
 pub const LOCAL_SOUND: u8 = 1;
 /// The blocks of a local sound: one, its setup, an event list with every
@@ -345,6 +353,9 @@ pub struct Object<'a> {
     /// A local sound ([`TAG_LOCAL`], RULE-60): its one block is its setup,
     /// and it is played by rules, not rendered from blocks.
     pub local: bool,
+    /// A stream file's blocks after its OBJECT ([`TAG_STREAM_BLOCKS`]), on
+    /// a live Opus sound's OBJECT only.
+    pub stream_blocks: Option<u32>,
 }
 
 impl Object<'_> {
@@ -571,6 +582,7 @@ fn object<'a>(fields: &mut Fields<'a>) -> Result<Object<'a>, RecordError> {
         keys: None,
         total: None,
         local: false,
+        stream_blocks: None,
     };
     if let Some(codec) = codec {
         if !codec.allows_block(block_bytes) {
@@ -596,56 +608,72 @@ fn object<'a>(fields: &mut Fields<'a>) -> Result<Object<'a>, RecordError> {
         let tag = fields.u8()?;
         let length = usize::from(fields.u8()?);
         let value = fields.take(length)?;
-        match tag {
-            TAG_LABEL if length <= MAX_LABEL => object.label = Some(value),
-            TAG_LANGUAGE if length <= MAX_LANGUAGE => object.language = Some(value),
-            TAG_LABEL | TAG_LANGUAGE => return Err(RecordError::BadValue("extension too long")),
-            // The synthesizers' tags mean something only on their own
-            // codecs (MIDI-48); on another they are skipped, as any unknown
-            // tag is.
-            TAG_SYNTH6581_CHIP if codec == Some(Codec::Synth6581) => match value {
-                [chip] if chip & !SYNTH6581_CHIP_BITS == 0 => object.chip = Some(*chip),
-                _ => return Err(RecordError::BadValue("chip")),
-            },
-            TAG_BANKS if codec.is_some_and(Codec::has_banks) => {
-                if value.is_empty() || value.len() > MOST_BANKS {
-                    return Err(RecordError::BadValue("banks"));
-                }
-                for (place, &handle) in object.banks.iter_mut().zip(value) {
-                    *place = handle;
-                }
-                object.bank_count = u8::try_from(value.len()).map_err(|_| RecordError::BadValue("banks"))?;
-            }
-            TAG_VARIANT if codec.is_some_and(|codec| codec.variants() > 1) => match value {
-                [variant] if codec.is_some_and(|codec| *variant < codec.variants()) => object.variant = Some(*variant),
-                _ => return Err(RecordError::BadValue("variant")),
-            },
-            TAG_BANK_FAMILY if codec == Some(Codec::Bank) => match value {
-                [family] if Codec::is_family_code(*family) => object.family = Some(*family),
-                _ => return Err(RecordError::BadValue("family")),
-            },
-            TAG_SYNTH8_KEYS if codec == Some(Codec::Synth8) => match value {
-                [mode, split] if *mode <= SYNTH8_KEYS_SPLIT && *split <= MIDI_DATA_MAX => {
-                    object.keys = Some([*mode, *split]);
-                }
-                _ => return Err(RecordError::BadValue("keys")),
-            },
-            TAG_TOTAL_BYTES if codec.is_some_and(Codec::is_event) => match value {
-                [a, b, c, d] => object.total = Some(u32::from_be_bytes([*a, *b, *c, *d])),
-                _ => return Err(RecordError::BadValue("total bytes")),
-            },
-            // RULE-60: only a family that plays notes has a local sound.
-            TAG_LOCAL if codec.is_some_and(Codec::has_banks) => match value {
-                [LOCAL_SOUND] => object.local = true,
-                _ => return Err(RecordError::BadValue("local")),
-            },
-            _ => {}
-        }
+        extension(&mut object, tag, value)?;
     }
     if let Some(codec) = codec {
         check_synthesizer(&mut object, codec)?;
     }
     Ok(object)
+}
+
+/// Reads one of an OBJECT's extensions, its tag and value, into `object`.
+/// Unknown tags are skipped.
+fn extension<'a>(object: &mut Object<'a>, tag: u8, value: &'a [u8]) -> Result<(), RecordError> {
+    let codec = object.codec;
+    let samples = object.samples;
+    match tag {
+        TAG_LABEL if value.len() <= MAX_LABEL => object.label = Some(value),
+        TAG_LANGUAGE if value.len() <= MAX_LANGUAGE => object.language = Some(value),
+        TAG_LABEL | TAG_LANGUAGE => return Err(RecordError::BadValue("extension too long")),
+        // The synthesizers' tags mean something only on their own
+        // codecs (MIDI-48); on another they are skipped, as any unknown
+        // tag is.
+        TAG_SYNTH6581_CHIP if codec == Some(Codec::Synth6581) => match value {
+            [chip] if chip & !SYNTH6581_CHIP_BITS == 0 => object.chip = Some(*chip),
+            _ => return Err(RecordError::BadValue("chip")),
+        },
+        TAG_BANKS if codec.is_some_and(Codec::has_banks) => {
+            if value.is_empty() || value.len() > MOST_BANKS {
+                return Err(RecordError::BadValue("banks"));
+            }
+            for (place, &handle) in object.banks.iter_mut().zip(value) {
+                *place = handle;
+            }
+            object.bank_count = u8::try_from(value.len()).map_err(|_| RecordError::BadValue("banks"))?;
+        }
+        TAG_VARIANT if codec.is_some_and(|codec| codec.variants() > 1) => match value {
+            [variant] if codec.is_some_and(|codec| *variant < codec.variants()) => object.variant = Some(*variant),
+            _ => return Err(RecordError::BadValue("variant")),
+        },
+        TAG_BANK_FAMILY if codec == Some(Codec::Bank) => match value {
+            [family] if Codec::is_family_code(*family) => object.family = Some(*family),
+            _ => return Err(RecordError::BadValue("family")),
+        },
+        TAG_SYNTH8_KEYS if codec == Some(Codec::Synth8) => match value {
+            [mode, split] if *mode <= SYNTH8_KEYS_SPLIT && *split <= MIDI_DATA_MAX => {
+                object.keys = Some([*mode, *split]);
+            }
+            _ => return Err(RecordError::BadValue("keys")),
+        },
+        TAG_TOTAL_BYTES if codec.is_some_and(Codec::is_event) => match value {
+            [a, b, c, d] => object.total = Some(u32::from_be_bytes([*a, *b, *c, *d])),
+            _ => return Err(RecordError::BadValue("total bytes")),
+        },
+        // RULE-60: only a family that plays notes has a local sound.
+        TAG_LOCAL if codec.is_some_and(Codec::has_banks) => match value {
+            [LOCAL_SOUND] => object.local = true,
+            _ => return Err(RecordError::BadValue("local")),
+        },
+        // DEC-7649 item 2: a stream file's live Opus sound alone.
+        TAG_STREAM_BLOCKS if codec == Some(Codec::Opus) && samples == 0 => match value {
+            [a, b, c, d] if u32::from_be_bytes([*a, *b, *c, *d]) != 0 => {
+                object.stream_blocks = Some(u32::from_be_bytes([*a, *b, *c, *d]));
+            }
+            _ => return Err(RecordError::BadValue("stream blocks")),
+        },
+        _ => {}
+    }
+    Ok(())
 }
 
 /// The rules of an OBJECT of an event codec or a bank (MIDI-40, MIDI-41,

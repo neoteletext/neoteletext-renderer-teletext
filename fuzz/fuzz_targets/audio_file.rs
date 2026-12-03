@@ -2,7 +2,10 @@
 //! (REQ-AUD-008, REQ-AUD-021, REQ-TST-040): records framed by their own
 //! lengths, then read by the receiver. Each record's frame is repaired half
 //! the time, so most inputs reach the store and the commands; the file is
-//! read whole, then again in two pieces, with a tick between.
+//! read whole, then again in two pieces, with a tick between. The same
+//! file is checked as a sound file and as a stream file
+//! (neoteletext-common's DEC-7649 items 1 and 2): neither check panics, and
+//! a stream file found good has records where its arithmetic says.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -94,5 +97,15 @@ fuzz_target!(|data: &[u8]| {
     receiver.push_file(second, &mut sink);
     if let Some(next) = receiver.next_tick_ms() {
         receiver.tick(next, &mut sink);
+    }
+    let mut found = 0_usize;
+    let checked = neoteletext_audio::sound_file::check_sounds(&file, &mut arena, &mut |_| found += 1);
+    assert!(checked.is_err() || checked == Ok(found));
+    if let Ok(stream) = neoteletext_audio::sound_file::check_stream(&file) {
+        let mut at = stream.header_bytes;
+        for (index, record) in records(&file).skip(1).enumerate() {
+            assert_eq!(stream.record_offset(u32::try_from(index).unwrap()), at);
+            at += record.len();
+        }
     }
 });
