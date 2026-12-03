@@ -289,6 +289,12 @@ impl<'a, const OBJECTS: usize> Store<'a, OBJECTS> {
         self.entries = [None; OBJECTS];
     }
 
+    /// Forgets the sound with this handle, if one is stored, and gives what
+    /// it was: its bytes are free for the next sound defined.
+    pub fn remove(&mut self, handle: u8) -> Option<Entry> {
+        self.entries.iter_mut().find(|entry| entry.is_some_and(|entry| entry.sound.handle == handle))?.take()
+    }
+
     /// The stored sound with this handle.
     #[must_use]
     pub fn entry(&self, handle: u8) -> Option<&Entry> {

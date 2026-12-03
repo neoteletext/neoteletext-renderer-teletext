@@ -10,6 +10,8 @@ use crate::idl::Reassembler;
 use crate::port::{SoundId, VoiceSink};
 use crate::record::{Control, Operation, Record, parse};
 use crate::store::{Defined, Entry, Store, Stored};
+use core::ops::RangeInclusive;
+use reserve::Carriage;
 
 #[cfg(feature = "idl")]
 mod carriage;
@@ -31,6 +33,7 @@ mod music;
 #[cfg(feature = "opus")]
 mod opus;
 mod play;
+mod reserve;
 mod send;
 
 #[cfg(feature = "idl")]
@@ -80,6 +83,15 @@ pub struct Statistics {
     /// Patches, in a bank or sent inline, that broke their family's rules
     /// and were replaced by the family's default (MIDI-63).
     pub patches_refused: u32,
+    /// Records refused for the handles reserved for the port's own sounds
+    /// ([`Receiver::reserve`]; neoteletext-common's DEC-7649 item 5): on
+    /// every carriage but the port's own, an OBJECT or DATA record of a
+    /// reserved handle, an OBJECT naming a reserved bank, or a play naming
+    /// a reserved handle; and among the port's own records
+    /// ([`Receiver::push_reserved_record`]), any that is not an OBJECT or
+    /// DATA record of a reserved handle, or that names a bank outside the
+    /// reserve. These also count in `records`, as they were read.
+    pub reserved_refused: u32,
     /// Plays of a local sound refused (page-rules.md, RULE-60): a play
     /// with no page, looped or waiting for the current sound, or a third
     /// while [`crate::MOST_LOCAL_SOUNDS`] play.
@@ -135,6 +147,9 @@ pub struct Receiver<'a, const OBJECTS: usize, const SLOTS: usize> {
     /// The local sound each channel plays at the sink, if it plays one
     /// (RULE-60): at most [`crate::MOST_LOCAL_SOUNDS`] at once.
     local: [Option<SoundId>; CHANNELS as usize],
+    /// The handles reserved for the port's own sounds ([`Receiver::reserve`]),
+    /// `None` while none are.
+    reserved: Option<RangeInclusive<u8>>,
 }
 
 impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> {
@@ -169,6 +184,7 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             heard: [play::Heard::Idle; CHANNELS as usize],
             progress: [None; CHANNELS as usize],
             local: [None; CHANNELS as usize],
+            reserved: None,
         }
     }
 
@@ -485,11 +501,31 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
         self.local = [None; CHANNELS as usize];
     }
 
-    /// Reads one whole record, from any carriage.
+    /// Reads one whole record, from any carriage but the port's own: a
+    /// record that names a handle reserved for the port's own sounds is
+    /// refused and counted ([`Receiver::reserve`]).
     pub fn push_record(&mut self, bytes: &[u8], sink: &mut dyn VoiceSink) {
+        self.carry(bytes, Carriage::Sender, sink);
+    }
+
+    /// Reads one record of the port's own carriage, among the handles it
+    /// reserved ([`Receiver::reserve`]; neoteletext-common's DEC-7649 item
+    /// 5): only an OBJECT or DATA record of a reserved handle, every bank
+    /// it names reserved too, is read; anything else is refused and
+    /// counted. A port plays its own sounds with [`Receiver::rule_command`],
+    /// which belongs to no sender's sequence.
+    pub fn push_reserved_record(&mut self, bytes: &[u8], sink: &mut dyn VoiceSink) {
+        self.carry(bytes, Carriage::Port, sink);
+    }
+
+    /// Reads one whole record of `carriage`.
+    fn carry(&mut self, bytes: &[u8], carriage: Carriage, sink: &mut dyn VoiceSink) {
         // The channel's records share the carriage and are another
-        // reader's (DOC-1951).
+        // reader's (DOC-1951); the port's own carriage carries none.
         if crate::record::split(bytes).is_ok_and(|(kind, _)| crate::record::is_channel_type(kind)) {
+            if carriage == Carriage::Port {
+                bump(&mut self.statistics.reserved_refused);
+            }
             return;
         }
         let Ok(record) = parse(bytes) else {
@@ -497,6 +533,10 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             return;
         };
         bump(&mut self.statistics.records);
+        if !self.admits(&record, carriage) {
+            bump(&mut self.statistics.reserved_refused);
+            return;
+        }
         match record {
             // A sink with no sound output stage for it ignores a local
             // sound, as a receiver ignores a codec it does not have
@@ -504,73 +544,7 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             Record::Object(object) if object.local && object.codec.is_some() && !sink.plays_local() => {
                 bump(&mut self.statistics.unsupported);
             }
-            Record::Object(object) => {
-                let channels = self.channels;
-                #[cfg(any(
-                    feature = "synth6581",
-                    feature = "synth7",
-                    feature = "synth106",
-                    feature = "synthd",
-                    feature = "synth53",
-                    feature = "synth8",
-                    feature = "synth80"
-                ))]
-                let following = self.instruments.following();
-                #[cfg(not(any(
-                    feature = "synth6581",
-                    feature = "synth7",
-                    feature = "synth106",
-                    feature = "synthd",
-                    feature = "synth53",
-                    feature = "synth8",
-                    feature = "synth80"
-                )))]
-                let following: [Option<SoundId>; 0] = [];
-                // A sound a channel needs is kept, and so is every bank a
-                // sound a channel needs or a synthesizer plays names
-                // (MIDI-65), by its handle.
-                let needed = |held: SoundId| channels.iter().any(|channel| needs(channel, held));
-                let mut banks_kept = [false; HANDLES];
-                for entry in self.store.entries() {
-                    if needed(entry.sound) || following.contains(&Some(entry.sound)) {
-                        for &handle in entry.banks() {
-                            if let Some(kept) = banks_kept.get_mut(usize::from(handle)) {
-                                *kept = true;
-                            }
-                        }
-                    }
-                }
-                let busy = |sound: SoundId| {
-                    needed(sound) || banks_kept.get(usize::from(sound.handle)).copied().unwrap_or(false)
-                };
-                match self.store.define(&object, &busy) {
-                    Defined::New { replaced, evicted } => {
-                        let replaced = replaced.filter(|old| old.at_sink).map(|old| old.sound);
-                        for sound in evicted.into_iter().chain([replaced]).flatten() {
-                            sink.forget(sound);
-                            self.unlabel(sound);
-                            #[cfg(feature = "opus")]
-                            self.opus.release(sound);
-                            #[cfg(any(
-                                feature = "synth6581",
-                                feature = "synth7",
-                                feature = "synth106",
-                                feature = "synthd",
-                                feature = "synth53",
-                                feature = "synth8",
-                                feature = "synth80"
-                            ))]
-                            self.instruments.release(sound);
-                        }
-                    }
-                    Defined::Repeat => {}
-                    Defined::Ignored => bump(&mut self.statistics.unsupported),
-                    Defined::Conflict => bump(&mut self.statistics.conflicts),
-                    Defined::ResourceLimit => bump(&mut self.statistics.resource_limits),
-                }
-                // An announced sound may be what a waiting play needs.
-                self.start_waiting(sink);
-            }
+            Record::Object(object) => self.define(&object, carriage, sink),
             Record::Data(data) => match self.store.put(&data) {
                 Stored::Blocks { first, count } => {
                     if let Some(entry) = self.store.entry(data.handle).copied() {
@@ -598,6 +572,81 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
         self.follow_music(sink);
         self.render(sink);
         self.judge(sink);
+    }
+
+    /// Defines the sound an OBJECT record of `carriage` announces.
+    fn define(&mut self, object: &crate::record::Object<'_>, carriage: Carriage, sink: &mut dyn VoiceSink) {
+        let channels = self.channels;
+        let range = self.reserved.clone();
+        let reserved = |handle: u8| range.as_ref().is_some_and(|range| range.contains(&handle));
+        #[cfg(any(
+            feature = "synth6581",
+            feature = "synth7",
+            feature = "synth106",
+            feature = "synthd",
+            feature = "synth53",
+            feature = "synth8",
+            feature = "synth80"
+        ))]
+        let following = self.instruments.following();
+        #[cfg(not(any(
+            feature = "synth6581",
+            feature = "synth7",
+            feature = "synth106",
+            feature = "synthd",
+            feature = "synth53",
+            feature = "synth8",
+            feature = "synth80"
+        )))]
+        let following: [Option<SoundId>; 0] = [];
+        // A sound a channel needs is kept, and so is every bank a
+        // sound a channel needs or a synthesizer plays names
+        // (MIDI-65), by its handle.
+        let needed = |held: SoundId| channels.iter().any(|channel| needs(channel, held));
+        let mut banks_kept = [false; HANDLES];
+        for entry in self.store.entries() {
+            if needed(entry.sound) || following.contains(&Some(entry.sound)) {
+                for &handle in entry.banks() {
+                    if let Some(kept) = banks_kept.get_mut(usize::from(handle)) {
+                        *kept = true;
+                    }
+                }
+            }
+        }
+        // A sender's sound never evicts one of the port's own, which
+        // the port alone loads and releases (DEC-7649 item 5).
+        let busy = |sound: SoundId| {
+            needed(sound)
+                || banks_kept.get(usize::from(sound.handle)).copied().unwrap_or(false)
+                || (carriage == Carriage::Sender && reserved(sound.handle))
+        };
+        match self.store.define(object, &busy) {
+            Defined::New { replaced, evicted } => {
+                let replaced = replaced.filter(|old| old.at_sink).map(|old| old.sound);
+                for sound in evicted.into_iter().chain([replaced]).flatten() {
+                    sink.forget(sound);
+                    self.unlabel(sound);
+                    #[cfg(feature = "opus")]
+                    self.opus.release(sound);
+                    #[cfg(any(
+                        feature = "synth6581",
+                        feature = "synth7",
+                        feature = "synth106",
+                        feature = "synthd",
+                        feature = "synth53",
+                        feature = "synth8",
+                        feature = "synth80"
+                    ))]
+                    self.instruments.release(sound);
+                }
+            }
+            Defined::Repeat => {}
+            Defined::Ignored => bump(&mut self.statistics.unsupported),
+            Defined::Conflict => bump(&mut self.statistics.conflicts),
+            Defined::ResourceLimit => bump(&mut self.statistics.resource_limits),
+        }
+        // An announced sound may be what a waiting play needs.
+        self.start_waiting(sink);
     }
 
     /// The user opened `page`, or none, for a port that knows no sub-code:
