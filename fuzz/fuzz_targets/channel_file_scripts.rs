@@ -18,12 +18,17 @@
 //!   was read is written to the same bytes and reads back as it was;
 //! - `may_load` passes, of any address, only the script's own file in the
 //!   folder over `http` or `https`, at the folder's origin or its upgrade.
+//!
+//! A sound file's name (neoteletext-common's DEC-7649 item 1) is the same
+//! grammar with `.ttau`, held to the same rules: the bytes read as a sound
+//! file's name give a name whose address is its file in the folder, and
+//! `sounds::may_load` passes only that file.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use neoteletext_core::consts::PACKET_BYTES;
 use neoteletext_core::packet::Packet;
-use neoteletext_core::types::{PageAddress, ScriptName, SubCode};
+use neoteletext_core::types::{PageAddress, ScriptName, SoundName, SubCode};
 use neoteletext_formats::item::{Item, Reader};
 use neoteletext_formats::tti::TtiReader;
 use neoteletext_web::channel::is_inside;
@@ -31,6 +36,7 @@ use neoteletext_web::descriptor::{ChannelScripts, Descriptor, page_scripts};
 use neoteletext_web::records::script_ref::{FIXED, MAX_BYTES, MIN_BYTES, encode, read};
 use neoteletext_web::records::{ChannelRecord, Read, RecordReader, TYPE_SCRIPT_REF, write_packets};
 use neoteletext_web::scripts::{MAX_SCRIPT_PAGES, MAX_TABLE_BYTES, may_load, script_url, table_add, table_find};
+use neoteletext_web::sounds;
 use neoteletext_web::url::{Scheme, Url};
 
 /// A name a reader gave: a script name, whose address is its file in the
@@ -44,6 +50,43 @@ fn stays_in_the_folder(folder: &Url, name: ScriptName) {
     assert_eq!(url.path().strip_prefix(folder.path()), Some(text), "the file of that name, directly in the folder");
     assert!(url.query().is_none() && url.fragment().is_none());
     assert!(may_load(folder, name, &url));
+}
+
+/// A sound file's name, read from the bytes whole and from the bytes before
+/// a line feed: if the grammar takes it, its address is its file in the
+/// folder and nowhere else, and it is never also a script's name.
+fn sound_names(data: &[u8], folder: &Url) {
+    let line = data.split(|&byte| byte == b'\n').next().unwrap_or(&[]);
+    for text in [data, line] {
+        let Some(name) = SoundName::parse(text) else { continue };
+        assert_eq!(name.as_bytes(), text, "a name is kept as written");
+        assert!(ScriptName::parse(text).is_none(), "a sound file's name is not a script's");
+        assert!(!text.iter().any(|byte| matches!(byte, b'/' | b'\\' | b'%' | b'?' | b'#' | b';' | b':')));
+        let url = sounds::sound_url(folder, name).expect("a sound file's name joins a folder");
+        assert!(is_inside(folder, &url), "{url:?} is outside {folder:?}");
+        assert_eq!(url.path().strip_prefix(folder.path()), Some(name.as_str()), "the file, directly in the folder");
+        assert!(url.query().is_none() && url.fragment().is_none());
+        assert!(sounds::may_load(folder, name, &url));
+    }
+}
+
+/// `sounds::may_load` of an arbitrary address, as `may_load_only_its_file`
+/// holds a script's: the bytes before the first line feed are a sound
+/// file's name and the rest an address.
+fn sound_may_load_only_its_file(data: &[u8], folder: &Url) {
+    let Some(split) = data.iter().position(|&byte| byte == b'\n') else { return };
+    let (name, rest) = data.split_at(split);
+    let Some(name) = SoundName::parse(name) else { return };
+    let Some(text) = rest.get(1..).and_then(|text| core::str::from_utf8(text).ok()) else { return };
+    let Ok(url) = folder.join(text) else { return };
+    if !sounds::may_load(folder, name, &url) {
+        return;
+    }
+    let file = sounds::sound_url(folder, name).expect("a sound file's name joins a folder");
+    assert!(matches!(url.scheme(), Scheme::Http | Scheme::Https), "{url:?} is not fetched over HTTP");
+    assert_eq!(url.host_text(), folder.host_text(), "{url:?} is on another host");
+    assert_eq!(url.path(), file.path(), "{url:?} is not the file of {name:?}");
+    assert!(url.query().is_none() && url.fragment().is_none(), "{url:?} has a query or a fragment");
 }
 
 fn channel_file(data: &[u8], folder: &Url) {
@@ -158,7 +201,10 @@ fuzz_target!(|data: &[u8]| {
     tti(data, &folder);
     script_ref(data, &folder);
     may_load_only_its_file(data, &folder);
+    sound_names(data, &folder);
+    sound_may_load_only_its_file(data, &folder);
     // A plain folder, where the upgrade to https is the one other origin.
     let Ok(plain) = Url::parse("http://example.org/harbour/") else { return };
     may_load_only_its_file(data, &plain);
+    sound_may_load_only_its_file(data, &plain);
 });

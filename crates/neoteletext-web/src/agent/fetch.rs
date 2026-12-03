@@ -189,6 +189,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             // (REQ-2476); its copy into the buffer is bounded instead.
             Purpose::Resource(role) => role.body_limit(),
             Purpose::Script(_) => crate::scripts::MAX_SCRIPT_BYTES,
+            Purpose::Sound(_) => crate::sounds::MAX_SOUND_FILE_BYTES,
         };
         let limit = if matches!(exchange.purpose, Purpose::Resource(role) if role.body_kept().is_some()) {
             limit
@@ -233,6 +234,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             Purpose::SubPages { page, part } => event(sink, Event::SubPagesFailed { page, part, failure }),
             Purpose::Resource(role) => event(sink, Event::ResourceFailed { role, failure }),
             Purpose::Script(wanted) => Self::script_failed(wanted, failure, sink),
+            Purpose::Sound(wanted) => Self::sound_failed(wanted, failure, sink),
         }
     }
 

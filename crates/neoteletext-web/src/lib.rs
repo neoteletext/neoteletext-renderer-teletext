@@ -102,6 +102,7 @@ pub mod records;
 pub mod scripts;
 #[cfg(feature = "alloc")]
 pub mod small_page;
+pub mod sounds;
 pub mod subpages;
 
 pub mod agent;

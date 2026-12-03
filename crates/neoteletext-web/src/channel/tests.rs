@@ -251,7 +251,7 @@ fn a_script_is_a_file_of_the_channels_own_folder() {
     assert_eq!(ChannelFile::from_name("tides-2.js"), script("tides-2.js"));
     let longest = std::format!("{}.js", "a".repeat(64));
     assert_eq!(ChannelFile::from_name(&longest), script(&longest));
-    assert_eq!(longest.len(), MAX_FILE_NAME);
+    assert_eq!(longest.len(), neoteletext_core::consts::MAX_SCRIPT_NAME);
     for name in [
         ".js",
         "a.JS",
@@ -290,4 +290,27 @@ fn a_script_is_a_file_of_the_channels_own_folder() {
     let address = parse_address("https://h.example/ceefax/boat.js").unwrap();
     assert_eq!(address.folder.as_str(), "https://h.example/ceefax/");
     assert_eq!(address.file, script("boat.js"));
+}
+
+/// neoteletext-common's DEC-7649 item 1: a sound file's name is a file of
+/// the channel's own folder, as a script's is, and the longest of a
+/// channel's file names.
+#[test]
+fn a_sound_file_is_a_file_of_the_channels_own_folder() {
+    let sound = |text: &str| Some(ChannelFile::Sound(SoundName::parse(text.as_bytes()).unwrap()));
+    assert_eq!(ChannelFile::from_name("sounds.ttau"), sound("sounds.ttau"));
+    assert_eq!(ChannelFile::from_name("0265-05.ttau"), sound("0265-05.ttau"));
+    let longest = std::format!("{}.ttau", "a".repeat(64));
+    assert_eq!(ChannelFile::from_name(&longest), sound(&longest));
+    assert_eq!(longest.len(), MAX_FILE_NAME);
+    for name in ["a.TTAU", ".ttau", "100/a.ttau", "sub/a.ttau", "../a.ttau", "a.ttau?x", "a.ttau.js"] {
+        assert_eq!(ChannelFile::from_name(name), None, "{name}");
+    }
+    let folder = Url::parse("https://h.example/ceefax/").unwrap();
+    let file = ChannelFile::from_name(&longest).unwrap();
+    assert_eq!(file_url(&folder, file).unwrap().path().len(), "/ceefax/".len() + MAX_FILE_NAME);
+    let mut buffer = [0_u8; MAX_FILE_NAME];
+    let mut writer = Writer::new(&mut buffer);
+    write_file_name(&mut writer, sound("a-1.ttau").unwrap()).unwrap();
+    assert_eq!(writer.written(), b"a-1.ttau");
 }

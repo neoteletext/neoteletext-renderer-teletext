@@ -21,6 +21,7 @@ mod packets;
 mod pages;
 mod script;
 mod signal;
+mod sound_file;
 mod spacing_attributes;
 // Named in animation.md ANIM-1 as `consts::timing`, so the path is public.
 pub mod timing;
@@ -40,6 +41,7 @@ pub use packets::*;
 pub use pages::*;
 pub use script::*;
 pub use signal::*;
+pub use sound_file::*;
 pub use spacing_attributes::*;
 pub use timing::*;
 pub use triplets::*;

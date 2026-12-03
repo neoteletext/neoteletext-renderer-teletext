@@ -196,6 +196,10 @@ pub const ACCEPT_FONT: &[u8] = b"application/x-font-bdf, application/octet-strea
 /// The `Accept` header of a request for a script (neoteletext-common's
 /// DEC-7287 item 9): the JavaScript media type of RFC 9239 section 6.
 pub const ACCEPT_SCRIPT: &[u8] = b"text/javascript";
+/// What a sound file is asked for as (neoteletext-common's DEC-7649
+/// choice (a)): its own type, or the plain octet stream a static host
+/// gives an extension it does not know.
+pub const ACCEPT_SOUND: &[u8] = b"application/x-teletext-audio, application/octet-stream";
 /// The only transfer coding accepted (RFC 9112 section 7.1).
 pub const CHUNKED: &[u8] = b"chunked";
 /// The `Connection` option that ends a persistent connection (RFC 9112
@@ -221,6 +225,9 @@ pub mod media {
     pub const FONT_BDF: &[u8] = b"application/x-font-bdf";
     /// The service descriptor (RFC 8259 section 11).
     pub const JSON: &[u8] = b"application/json";
+    /// A sound file, the audio profile's `.ttau` carriage (REQ-AUD-008),
+    /// defined by this project (neoteletext-common's DEC-7649 choice (a)).
+    pub const TELETEXT_AUDIO: &[u8] = b"application/x-teletext-audio";
     /// What a host answers a missing file with, often with status 200
     /// (REQ-WEB-027).
     pub const HTML: &[u8] = b"text/html";

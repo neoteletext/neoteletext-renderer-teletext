@@ -52,6 +52,7 @@ mod script;
 mod secure;
 mod service;
 mod snapshot;
+mod sound;
 
 pub use config::{Buffers, Config, SnapshotTarget, Storage};
 pub use events::{
@@ -141,6 +142,9 @@ enum Purpose {
     Resource(ResourceRole),
     /// A script of the open channel, from its own folder (DEC-7287 item 9).
     Script(script::ScriptWanted),
+    /// A sound file of the open channel, from its own folder (DEC-7649
+    /// item 1).
+    Sound(sound::SoundWanted),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -360,6 +364,8 @@ pub struct UserAgent<'m, R: RandomSource> {
     snapshot: snapshot::Run,
     /// The open channel's scripts (DEC-7254).
     scripts: script::ScriptState,
+    /// The open channel's sound files waiting to be fetched (DEC-7649).
+    sounds: sound::SoundState,
 }
 
 fn event(sink: &mut Sink<'_>, event: Event<'_>) {
@@ -433,6 +439,7 @@ impl<'m, R: RandomSource> UserAgent<'m, R> {
             subscribed: [None; MAX_SUBSCRIBED_PAGES],
             snapshot: snapshot::Run::new(),
             scripts: script::ScriptState::new(),
+            sounds: sound::SoundState::new(),
         }
     }
 

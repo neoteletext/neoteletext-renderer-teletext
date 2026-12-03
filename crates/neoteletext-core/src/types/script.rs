@@ -29,10 +29,7 @@ impl ScriptName {
     #[must_use]
     pub fn parse(text: &[u8]) -> Option<Self> {
         let stem = text.strip_suffix(SCRIPT_EXTENSION.as_bytes())?;
-        if !(MIN_SCRIPT_STEM..=MAX_SCRIPT_STEM).contains(&stem.len()) {
-            return None;
-        }
-        if !stem.iter().all(|&byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')) {
+        if !stem_allowed(stem, MIN_SCRIPT_STEM, MAX_SCRIPT_STEM) {
             return None;
         }
         let mut bytes = [0_u8; MAX_SCRIPT_NAME];
@@ -57,4 +54,14 @@ impl ScriptName {
         // The grammar is ASCII, so this never fails.
         core::str::from_utf8(self.as_bytes()).unwrap_or("")
     }
+}
+
+/// Whether `stem`, a file's name before its extension, is `least` to `most`
+/// characters of `A` to `Z`, `a` to `z`, `0` to `9`, `-` and `_`: the one
+/// grammar of a channel's named files, a script's ([`ScriptName`]) and a
+/// sound file's ([`super::SoundName`]), so that neither can name anything
+/// outside the channel's folder.
+pub(super) fn stem_allowed(stem: &[u8], least: usize, most: usize) -> bool {
+    (least..=most).contains(&stem.len())
+        && stem.iter().all(|&byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }

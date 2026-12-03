@@ -62,6 +62,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             Purpose::SubPages { page, part } => self.complete_subpages(now, &head, page, part, sink),
             Purpose::Resource(role) => self.complete_resource(&exchange, &head, role, sink),
             Purpose::Script(wanted) => self.complete_script(&exchange, &head, wanted, sink),
+            Purpose::Sound(wanted) => self.complete_sound(&exchange, &head, wanted, sink),
         }
     }
 
@@ -161,6 +162,13 @@ impl<R: RandomSource> UserAgent<'_, R> {
             && !self.script_may_load(wanted, &next)
         {
             Self::script_failed(wanted, Failure::ScriptOutsideChannel, sink);
+            return;
+        }
+        // A sound file is held to the same rule (DEC-7649 item 5).
+        if let Purpose::Sound(wanted) = exchange.purpose
+            && !self.sound_may_load(wanted, &next)
+        {
+            Self::sound_failed(wanted, Failure::SoundOutsideChannel, sink);
             return;
         }
         // Another channel is confirmed before anything from it is shown

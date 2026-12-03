@@ -57,6 +57,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
         self.index = crate::records::index::Progress::new();
         self.forget_catalogues();
         self.forget_scripts();
+        self.forget_sounds();
     }
 
     /// Whether the open channel is live (REQ-WEB-018): its pages and its
@@ -209,6 +210,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
         self.cache = [None; CACHE_ENTRIES];
         self.forget_catalogues();
         self.forget_scripts();
+        self.forget_sounds();
         if !matches!(self.push.phase, PushPhase::Idle | PushPhase::Stopped) {
             self.close_push(sink);
         }
