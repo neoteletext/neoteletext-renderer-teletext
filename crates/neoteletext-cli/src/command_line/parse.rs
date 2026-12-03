@@ -210,10 +210,21 @@ fn looks_like_option(value: &OsStr) -> bool {
 /// Reads `arguments`, the command line after the program's name, against
 /// `program`.
 pub(crate) fn parse(program: &'static Command, arguments: impl IntoIterator<Item = OsString>) -> Outcome {
-    let mut tokens = arguments.into_iter();
+    let mut tokens = arguments.into_iter().peekable();
     let mut path: Vec<&'static Command> = vec![program];
     let mut current = program;
     while !current.subcommands.is_empty() {
+        if !current.is_group() {
+            // A command with arguments of its own: a subcommand's name
+            // chooses that command, and anything else is the command's own.
+            let Some(next) = tokens.peek().and_then(|token| current.subcommand(&token.to_string_lossy())) else {
+                break;
+            };
+            tokens.next();
+            path.push(next);
+            current = next;
+            continue;
+        }
         let Some(token) = tokens.next() else {
             return Outcome::error(help(&path, false));
         };

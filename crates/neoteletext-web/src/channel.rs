@@ -14,7 +14,7 @@
 
 use neoteletext_core::consts::PACKET_BYTES;
 use neoteletext_core::ecc::hamming84;
-use neoteletext_core::types::{PageAddress, ScriptName, SubCode};
+use neoteletext_core::types::{PageAddress, ScriptName, SoundName, SubCode};
 
 use crate::bytes::{Overflow, Writer};
 use crate::map::SUBPAGE_MARK;
@@ -44,9 +44,15 @@ const PAGE_FOLDER_MARK: u8 = SUBPAGE_MARK;
 /// The longest of the fixed file names of a channel: `NNN/SSSS.t42` and
 /// `contents.txt` are twelve characters.
 const MAX_FIXED_FILE_NAME: usize = PAGE_DIGITS + 1 + crate::subpages::SUBCODE_DIGITS + T42_EXTENSION.len();
-/// The longest file name of a channel: a script's, which is longer than
-/// every fixed name.
-pub const MAX_FILE_NAME: usize = neoteletext_core::consts::MAX_SCRIPT_NAME;
+/// The longest file name of a channel: a script's or a sound file's, each
+/// longer than every fixed name.
+pub const MAX_FILE_NAME: usize =
+    max_of(neoteletext_core::consts::MAX_SCRIPT_NAME, neoteletext_core::consts::MAX_SOUND_NAME);
+
+/// The larger of two lengths, for a constant.
+const fn max_of(first: usize, second: usize) -> usize {
+    if first > second { first } else { second }
+}
 const _: () = assert!(MAX_FIXED_FILE_NAME <= MAX_FILE_NAME, "every file name of a channel fits the longest");
 /// The most segments a folder path may have (REQ-WEB-023).
 pub const MAX_SEGMENTS: usize = 8;
@@ -124,6 +130,10 @@ pub enum ChannelFile {
     /// a page's folder holds none, a sub-page's script too being in the
     /// channel's folder, so that there is one place a script can be.
     Script(ScriptName),
+    /// `NAME.ttau`: a sound file, by its file name (neoteletext-common's
+    /// DEC-7649 item 1), which a script loads or streams. Like a script,
+    /// it is a file of the channel's own folder only.
+    Sound(SoundName),
 }
 
 impl ChannelFile {
@@ -146,6 +156,11 @@ impl ChannelFile {
         // no folder mark, so the two cannot be confused.
         if let Some(script) = ScriptName::parse(name.as_bytes()) {
             return Some(Self::Script(script));
+        }
+        // Nor does one end as a sound file's, whose extension differs from
+        // a script's and a page file's.
+        if let Some(sound) = SoundName::parse(name.as_bytes()) {
+            return Some(Self::Sound(sound));
         }
         let (digits, t42) = page_format(name.as_bytes())?;
         Some(Self::Page { page: page_of(digits)?, t42 })
@@ -225,6 +240,7 @@ pub fn write_file_name(writer: &mut Writer<'_>, file: ChannelFile) -> Result<(),
         ChannelFile::Settings => writer.put(SETTINGS_FILE.as_bytes()),
         ChannelFile::Contents => writer.put(CONTENTS_FILE.as_bytes()),
         ChannelFile::Script(name) => writer.put(name.as_bytes()),
+        ChannelFile::Sound(name) => writer.put(name.as_bytes()),
     }
 }
 

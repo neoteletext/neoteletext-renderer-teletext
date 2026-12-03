@@ -24,6 +24,10 @@ mod push_stream;
 // this file's harness.
 #[path = "agent_replay/scripts.rs"]
 mod scripts;
+// A channel's sound files (neoteletext-common's DEC-7649), on this file's
+// harness.
+#[path = "agent_replay/sounds.rs"]
+mod sounds;
 
 use std::string::{String, ToString};
 use std::vec::Vec;

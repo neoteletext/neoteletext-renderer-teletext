@@ -2487,6 +2487,11 @@ Write a sound as the audio profile's broadcast packets, with the command that pl
 
 Usage: neottx sound [OPTIONS] --page <PAGE> <INPUT> <OUTPUT>
 
+Commands:
+  pack    Write a sound file, the `.ttau` file of labelled sounds a JavaScript page loads by its name (neoteletext-common's DEC-7649 item 1): banks first, then local sounds, then Opus sounds, each checked as a browser reads it
+  stream  Write a stream file, the `.ttau` file of one long sound a JavaScript page streams by its name (neoteletext-common's DEC-7649 item 2): a live Opus sound with its length, then records of one length a browser seeks by
+  check   Check a sound file or a stream file as a browser reads it (neoteletext-common's DEC-7649), and list each sound's label, codec, length and bytes
+
 Arguments:
   <INPUT>   A WAVE file of 16-bit PCM at one of the profile's rates, or with `--codec opus` an Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
   <OUTPUT>  The T42 file to write
@@ -2510,6 +2515,11 @@ status 0
 Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
 
 Usage: neottx sound [OPTIONS] --page <PAGE> <INPUT> <OUTPUT>
+
+Commands:
+  pack    Write a sound file, the `.ttau` file of labelled sounds a JavaScript page loads by its name (neoteletext-common's DEC-7649 item 1): banks first, then local sounds, then Opus sounds, each checked as a browser reads it
+  stream  Write a stream file, the `.ttau` file of one long sound a JavaScript page streams by its name (neoteletext-common's DEC-7649 item 2): a live Opus sound with its length, then records of one length a browser seeks by
+  check   Check a sound file or a stream file as a browser reads it (neoteletext-common's DEC-7649), and list each sound's label, codec, length and bytes
 
 Arguments:
   <INPUT>   A WAVE file of 16-bit PCM at one of the profile's rates, or with `--codec opus` an Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
@@ -3777,5 +3787,79 @@ status 2
 --- stdout
 --- stderr
 error: invalid value 'GGG' for '--colours <COLOURS>': "GGG" is not three hexadecimal digits of red, green and blue
+
+For more information, try '--help'.
+=== sound	pack	-h
+status 0
+--- stdout
+Write a sound file, the `.ttau` file of labelled sounds a JavaScript page loads by its name (neoteletext-common's DEC-7649 item 1): banks first, then local sounds, then Opus sounds, each checked as a browser reads it
+
+Usage: neottx sound pack [OPTIONS] <OUTPUT>
+
+Arguments:
+  <OUTPUT>  The sound file to write, NAME.ttau
+
+Options:
+      --opus <LABEL=FILE>                         An Opus sound named LABEL from an encoder's Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
+      --bank <LABEL=FAMILY,FILE>                  A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8 or synth80), its image in the family's form from FILE (MIDI-55, MIDI-56)
+      --local <LABEL=FAMILY,BANK[+BANK...],FILE>  A local sound named LABEL of FAMILY (RULE-60), naming the banks labelled BANK, its setup an event list from FILE with every event at tick 0
+      --no-sandbox                                Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                                      Print help
+--- stderr
+=== sound	stream	-h
+status 0
+--- stdout
+Write a stream file, the `.ttau` file of one long sound a JavaScript page streams by its name (neoteletext-common's DEC-7649 item 2): a live Opus sound with its length, then records of one length a browser seeks by
+
+Usage: neottx sound stream [OPTIONS] --label <TEXT> <OUTPUT> <INPUT>
+
+Arguments:
+  <OUTPUT>  The stream file to write, NAME.ttau
+  <INPUT>   An encoder's Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
+
+Options:
+      --label <TEXT>  The stream's label, which a script names it by
+      --no-sandbox    Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help          Print help
+--- stderr
+=== sound	check	-h
+status 0
+--- stdout
+Check a sound file or a stream file as a browser reads it (neoteletext-common's DEC-7649), and list each sound's label, codec, length and bytes
+
+Usage: neottx sound check [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>  The `.ttau` file to check
+
+Options:
+      --no-sandbox  Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help        Print help
+--- stderr
+=== help	sound	pack
+status 0
+--- stdout
+Write a sound file, the `.ttau` file of labelled sounds a JavaScript page loads by its name (neoteletext-common's DEC-7649 item 1): banks first, then local sounds, then Opus sounds, each checked as a browser reads it
+
+Usage: neottx sound pack [OPTIONS] <OUTPUT>
+
+Arguments:
+  <OUTPUT>  The sound file to write, NAME.ttau
+
+Options:
+      --opus <LABEL=FILE>                         An Opus sound named LABEL from an encoder's Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
+      --bank <LABEL=FAMILY,FILE>                  A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8 or synth80), its image in the family's form from FILE (MIDI-55, MIDI-56)
+      --local <LABEL=FAMILY,BANK[+BANK...],FILE>  A local sound named LABEL of FAMILY (RULE-60), naming the banks labelled BANK, its setup an event list from FILE with every event at tick 0
+      --no-sandbox                                Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help                                      Print help
+--- stderr
+=== sound	pack
+status 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <OUTPUT>
+
+Usage: neottx sound pack <OUTPUT>
 
 For more information, try '--help'.

@@ -67,6 +67,10 @@ pub struct Sound {
     /// A local sound ([`crate::record::TAG_LOCAL`], RULE-60);
     /// [`Sound::local`] sets it.
     pub local: bool,
+    /// A stream file's length in blocks
+    /// ([`crate::record::TAG_STREAM_BLOCKS`]), written on a live Opus
+    /// sound's OBJECT only; [`stream_file`] sets it.
+    pub stream_blocks: Option<u32>,
 }
 
 /// Why a sound could not be written.
@@ -103,6 +107,9 @@ pub enum EncodeError {
     /// A local sound's setup with an event after tick 0 (RULE-60: "every
     /// event at tick 0").
     Setup,
+    /// A stream file's length on a sound that is not a live Opus one, or a
+    /// stream of no packets (DEC-7649 item 2).
+    Stream,
 }
 
 impl Sound {
@@ -156,6 +163,7 @@ impl Sound {
             family: None,
             keys: None,
             local: false,
+            stream_blocks: None,
         })
     }
 
@@ -191,6 +199,7 @@ impl Sound {
             family: None,
             keys: None,
             local: false,
+            stream_blocks: None,
         })
     }
 
@@ -241,6 +250,7 @@ impl Sound {
             family: None,
             keys: None,
             local: false,
+            stream_blocks: None,
         })
     }
 
@@ -296,6 +306,7 @@ impl Sound {
             family: None,
             keys: None,
             local: false,
+            stream_blocks: None,
         })
     }
 
@@ -377,6 +388,7 @@ impl Sound {
             family: Some(family),
             keys: None,
             local: false,
+            stream_blocks: None,
         })
     }
 
@@ -519,6 +531,15 @@ impl Sound {
         if self.local {
             body.extend_from_slice(&[crate::record::TAG_LOCAL, 1, crate::record::LOCAL_SOUND]);
         }
+        if let Some(blocks) = self.stream_blocks {
+            // DEC-7649 item 2: a stream file's length, on its live Opus
+            // sound alone, never 0.
+            if self.codec != Codec::Opus || self.samples != 0 || blocks == 0 {
+                return Err(EncodeError::Stream);
+            }
+            body.extend_from_slice(&[crate::record::TAG_STREAM_BLOCKS, 4]);
+            body.extend_from_slice(&blocks.to_be_bytes());
+        }
         Ok(frame(TYPE_OBJECT, &body))
     }
 
@@ -550,6 +571,55 @@ impl Sound {
         }
         records
     }
+}
+
+/// A sound file of `sounds` (neoteletext-common's DEC-7649 item 1): each
+/// sound's OBJECT, then its DATA records, in the order given, so that a
+/// bank comes before the sounds that name it when it is given first. What
+/// a sound file must be is [`crate::sound_file::check_sounds`]'s to say.
+///
+/// # Errors
+/// A sound whose OBJECT cannot be written.
+pub fn sound_file(sounds: &[Sound]) -> Result<Vec<u8>, EncodeError> {
+    let mut file = Vec::new();
+    for sound in sounds {
+        file.extend(sound.object_record()?);
+        for record in sound.data_records() {
+            file.extend(record);
+        }
+    }
+    Ok(file)
+}
+
+/// A stream file (neoteletext-common's DEC-7649 item 2) of an encoder's
+/// constant-rate Opus packets, `packet_bytes` each, back to back in
+/// `packets`: a live Opus sound's OBJECT with `label` and
+/// [`crate::record::TAG_STREAM_BLOCKS`], then its DATA records numbered from
+/// block 0, as many packets to a record as fit, the last perhaps fewer
+/// ([`crate::sound_file::Stream`]).
+///
+/// # Errors
+/// A packet length the profile does not carry, packets not all that
+/// length, none, more than 2³² − 1, or a label the OBJECT cannot carry.
+pub fn stream_file(
+    handle: u8,
+    generation: u16,
+    label: &[u8],
+    packet_bytes: u16,
+    packets: &[u8],
+) -> Result<Vec<u8>, EncodeError> {
+    let mut sound = Sound::live(handle, generation, Codec::Opus, crate::OPUS_RATE, packet_bytes)?;
+    let count = packets.len().checked_div(usize::from(packet_bytes)).unwrap_or(0);
+    sound.stream_blocks = Some(u32::try_from(count).map_err(|_| EncodeError::Length)?).filter(|&blocks| blocks > 0);
+    if sound.stream_blocks.is_none() {
+        return Err(EncodeError::Stream);
+    }
+    sound.label = Some(label.to_vec());
+    let mut file = sound.object_record()?;
+    for record in sound.packet_records(0, packets)? {
+        file.extend(record);
+    }
+    Ok(file)
 }
 
 /// The encoder of a live sound's blocks (REQ-AUD-014), which carries what

@@ -1,7 +1,7 @@
 //! Running one command: the arguments parsed, the command's function
 //! called, and its failure turned into the exit status (REQ-CLI-005).
 
-use crate::args::{Cli, Command, FontCommand};
+use crate::args::{Cli, Command, FontCommand, SoundFileCommand};
 use crate::commands;
 use neoteletext_app::{exit, sandbox};
 use std::io::Write as _;
@@ -91,6 +91,7 @@ pub fn run() -> ExitCode {
             let options = commands::SoundOptions { page, channel, gain, codec, handle, looped, repeat, live, pace };
             commands::sound(&options, &input, &output, no_sandbox)
         }
+        Command::SoundFile { action } => sound_file(action),
         #[cfg(feature = "keyboard")]
         Command::Qr { text, page, row, column, output } => commands::qr(&text, &page, row, column, &output),
         #[cfg(feature = "keyboard")]
@@ -113,5 +114,19 @@ pub fn run() -> ExitCode {
             eprintln!("neottx: {message}");
             ExitCode::from(code)
         }
+    }
+}
+
+/// `neottx sound pack`, `stream` and `check` (neoteletext-common's
+/// DEC-7649).
+fn sound_file(action: SoundFileCommand) -> Result<(), neoteletext_app::Failure> {
+    match action {
+        SoundFileCommand::Pack { output, opus, bank, local, no_sandbox } => {
+            commands::sound_pack(&commands::PackOptions { opus, bank, local }, &output, no_sandbox)
+        }
+        SoundFileCommand::Stream { output, label, input, no_sandbox } => {
+            commands::sound_stream(&label, &input, &output, no_sandbox)
+        }
+        SoundFileCommand::Check { file, no_sandbox } => commands::sound_check(&file, no_sandbox),
     }
 }

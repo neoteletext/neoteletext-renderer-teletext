@@ -1,6 +1,9 @@
 //! The audio profile's record parser and receiver, from arbitrary records
 //! (REQ-AUD-021, REQ-TST-040): each input is split into records by a
-//! two-byte length, read in order, with page changes between them.
+//! two-byte length, read in order, with page changes between them. Some
+//! records reserve handles for the port's own sounds, some are read as the
+//! port's own, and some end a live sound (neoteletext-common's DEC-7649
+//! items 2 and 5).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -96,7 +99,26 @@ fuzz_target!(|data: &[u8]| {
             let crc = neoteletext_audio::crc::crc32(&repaired[..4 + body]);
             repaired[4 + body..].copy_from_slice(&crc.to_be_bytes());
         }
-        receiver.push_record(&repaired, &mut sink);
+        // A quarter of the records are the port's own; a record whose first
+        // byte is 0xFE also reserves the range its next two bytes give, an
+        // empty one included.
+        if length & 6 == 6 {
+            receiver.push_reserved_record(&repaired, &mut sink);
+        } else {
+            receiver.push_record(&repaired, &mut sink);
+        }
+        if let [kind, first, last, ..] = *record
+            && kind == 0xFE
+        {
+            receiver.reserve(Some(first..=last), &mut sink);
+            assert_eq!(receiver.reserved(), (first <= last).then_some(first..=last));
+        }
+        if let [kind, handle, generation, high_block, low_block, ..] = *record
+            && kind == 0xFD
+        {
+            let sound = SoundId { handle, generation: u16::from(generation) };
+            receiver.end_live(sound, u16::from_be_bytes([high_block, low_block]), &mut sink);
+        }
         if let Some(&page) = record.first() {
             // Pages of two magazines and a few sub-codes, the capability of
             // magazine music agreed and not, and the user's setting.

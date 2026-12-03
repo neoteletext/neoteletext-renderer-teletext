@@ -92,8 +92,21 @@ live = ["neoteletext-app/live"]
 slice = ["neoteletext-app/slice"]
 # `neottx write-text`: pages from text in neoteletext's own sets.
 write-text = ["neoteletext-app/write-text"]
-# `neottx sound`: a sound as audio-profile packets (REQ-CLI-011).
-sound = ["neoteletext-audio/encode", "neoteletext-audio/opus"]
+# `neottx sound`: a sound as audio-profile packets (REQ-CLI-011); and
+# `neottx sound pack`, `stream` and `check`, a JavaScript page's sound files
+# (neoteletext-common's DEC-7649), checked by a receiver that holds every
+# family's sounds and banks, as a browser's does.
+sound = [
+    "neoteletext-audio/encode",
+    "neoteletext-audio/opus",
+    "neoteletext-audio/synth6581",
+    "neoteletext-audio/synth7",
+    "neoteletext-audio/synth106",
+    "neoteletext-audio/synthd",
+    "neoteletext-audio/synth53",
+    "neoteletext-audio/synth8",
+    "neoteletext-audio/synth80",
+]
 # `neottx qr` and `neottx keyboard`: qrkeyboard, with its TLS and
 # cryptography (decision E.93).
 keyboard = ["dep:neoteletext-qrkeyboard", "dep:neoteletext-transport", "dep:unicode-normalization"]

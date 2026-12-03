@@ -8,7 +8,7 @@ use super::page::cached_as;
 use super::{Cached, Event, Exchange, Failure, Link, Output, PageFile, Purpose, Sink, Target, UserAgent, Want, event};
 use crate::bytes::{Overflow, Writer};
 use crate::channel::{self, ChannelFile};
-use crate::consts::{ACCEPT_PAGES, ACCEPT_SCRIPT, CRLF, IDENTITY, header};
+use crate::consts::{ACCEPT_PAGES, ACCEPT_SCRIPT, ACCEPT_SOUND, CRLF, IDENTITY, header};
 use crate::http::{self, Method};
 use crate::port::{ConnectionId, RandomSource, Security};
 use crate::subpages::PartNumber;
@@ -65,6 +65,11 @@ impl<R: RandomSource> UserAgent<'_, R> {
             } else if let Some(request) = self.script_request(sink) {
                 // A script follows the page it goes with, without waiting
                 // for the rate limit: it is part of showing that page.
+                request
+            } else if let Some(request) = self.sound_request(sink) {
+                // A sound file a script loads, after any script waiting and
+                // without the pages' rate limit: the decoder, the core and
+                // the fetcher count loads (DEC-7649 item 5).
                 request
             } else if !self.live && self.queue.iter().any(Option::is_some) && now >= self.next_fetch_at {
                 let Some(queued) = self.take_queued() else { return };
@@ -248,6 +253,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
         let accept = match exchange.purpose {
             Purpose::Resource(role) => role.accept(),
             Purpose::Script(_) => ACCEPT_SCRIPT,
+            Purpose::Sound(_) => ACCEPT_SOUND,
             _ => ACCEPT_PAGES,
         };
         http::write_header(&mut writer, header::ACCEPT, accept)?;

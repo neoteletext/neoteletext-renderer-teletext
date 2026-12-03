@@ -120,6 +120,19 @@ pub enum Input<'a> {
         /// The script's file name, as the page file gave it.
         name: &'a str,
     },
+    /// Fetch a sound file of the open channel by its file name, for a
+    /// script's load (neoteletext-common's DEC-7649 item 1): a sound file's
+    /// name by the one rule ([`crate::sounds::SoundName`]), never an
+    /// address, fetched from the file of that name directly in the
+    /// channel's folder ([`crate::sounds::sound_url`]). Answered by
+    /// [`Event::Sound`] or [`Event::SoundFailed`]. A live channel and a
+    /// snapshot load none.
+    FetchSound {
+        /// The load the script made, which the answer names again.
+        load: u16,
+        /// The sound file's name, as the script gave it.
+        name: &'a str,
+    },
     /// Measure the push connection's round trip, by a WebSocket ping at
     /// most once in [`crate::consts::ROUND_TRIP_EVERY_US`], answered by
     /// [`Event::RoundTrip`] (REQ-RCH-016): on while keys go to the channel,
@@ -272,6 +285,13 @@ pub enum Failure {
     /// but the file of its name directly in its channel's folder
     /// ([`crate::scripts::may_load`]).
     ScriptOutsideChannel,
+    /// A sound file was asked for by a name that is not a sound file's
+    /// name ([`crate::sounds::SoundName`]).
+    SoundName,
+    /// A sound file's request was answered from, or redirected to,
+    /// anywhere but the file of its name directly in its channel's folder
+    /// ([`crate::sounds::may_load`]).
+    SoundOutsideChannel,
 }
 
 /// What went wrong on the push connection.
@@ -689,6 +709,32 @@ pub enum Event<'a> {
     /// The open channel's `channel.ttx` names scripts that are not used,
     /// and why: for a developer's log.
     ScriptsIgnored(ScriptsIgnored),
+    /// A sound file of the open channel (neoteletext-common's DEC-7649
+    /// item 1), unread: fetched from the file of its name directly in the
+    /// channel's folder, served as `application/x-teletext-audio` or
+    /// `application/octet-stream`, and at most
+    /// [`crate::sounds::MAX_SOUND_FILE_BYTES`] and the body buffer long. The
+    /// port gives it, unread, to the decoder, which checks every byte with
+    /// the audio profile's readers.
+    Sound {
+        /// The load it answers ([`Input::FetchSound`]).
+        load: u16,
+        /// The sound file's name.
+        name: &'a str,
+        /// The file's bytes.
+        bytes: &'a [u8],
+    },
+    /// A sound file could not be fetched, or its answer was not a sound
+    /// file's.
+    SoundFailed {
+        /// The load it answers.
+        load: u16,
+        /// The sound file's name; for a request by a name that is not a
+        /// sound file's ([`Failure::SoundName`]), the text asked for.
+        name: &'a str,
+        /// Why.
+        failure: Failure,
+    },
 }
 
 /// Why the scripts a channel's `channel.ttx` names are not used.

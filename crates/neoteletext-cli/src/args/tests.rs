@@ -86,7 +86,7 @@ fn the_colours_option_replaces_table_30_from_entry_0() {
 fn every_command_reads_only_arguments_it_has() {
     use crate::command_line::{self, Action, Command as Spec, Outcome, Value};
     fn leaves(spec: &'static Spec, path: &[&'static str], out: &mut Vec<(Vec<&'static str>, &'static Spec)>) {
-        if spec.subcommands.is_empty() {
+        if !spec.is_group() {
             out.push((path.to_vec(), spec));
         }
         for sub in spec.subcommands {

@@ -210,3 +210,62 @@ fn a_script_name_is_read_at_every_length_and_no_other() {
         assert!(ScriptName::parse(&text).is_none(), "{stem}");
     }
 }
+
+// DEC-7649 item 1: a sound file's name is a script name's grammar with
+// `.ttau` in place of `.js`: 1 to 64 letters, digits, hyphens and
+// underscores, then `.ttau`, and nothing that could leave the folder.
+#[test]
+fn a_sound_name_is_a_script_names_grammar_with_ttau() {
+    use crate::consts::{MAX_SOUND_NAME, MAX_SOUND_STEM, MIN_SOUND_NAME};
+    for good in ["a.ttau", "sounds.ttau", "0265-05.ttau", "Boat_9.ttau", "-.ttau", "_.ttau"] {
+        let name = SoundName::parse(good.as_bytes()).unwrap();
+        assert_eq!(name.as_str(), good);
+        assert_eq!(name.as_bytes(), good.as_bytes());
+    }
+    let longest = [&[b'a'; MAX_SOUND_STEM][..], b".ttau"].concat();
+    assert_eq!(longest.len(), MAX_SOUND_NAME);
+    assert_eq!(SoundName::parse(&longest).unwrap().as_bytes(), &longest[..]);
+    let too_long = [&[b'a'; MAX_SOUND_STEM + 1][..], b".ttau"].concat();
+    assert!(SoundName::parse(&too_long).is_none());
+    assert_eq!((MIN_SOUND_NAME, MAX_SOUND_NAME), (6, 69));
+    for bad in [
+        "",
+        ".ttau",
+        "ttau",
+        "a",
+        "a.js",
+        "a.TTAU",
+        "a.Ttau",
+        "a.ttau ",
+        " a.ttau",
+        "a.ttau\n",
+        "a.tta",
+        "a.ttaux",
+        "a.ttau.ttau",
+        "a..ttau",
+        "../a.ttau",
+        "a/b.ttau",
+        "/a.ttau",
+        "a\\b.ttau",
+        "a%2Fb.ttau",
+        "a.ttau?x",
+        "a.ttau#x",
+        "a;b.ttau",
+        "a:b.ttau",
+        "http://h/a.ttau",
+        "caf\u{e9}.ttau",
+        "a\u{2215}b.ttau",
+        "a\u{0}.ttau",
+    ] {
+        assert!(SoundName::parse(bad.as_bytes()).is_none(), "{bad:?}");
+    }
+    for byte in 0..=u8::MAX {
+        let allowed = byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_';
+        for text in [[byte, b'a'], [b'a', byte]] {
+            let name = [&text[..], b".ttau"].concat();
+            assert_eq!(SoundName::parse(&name).is_some(), allowed, "{name:?}");
+        }
+    }
+    // A script's name is never a sound file's, nor the other way round.
+    assert!(SoundName::parse(b"a.js").is_none() && ScriptName::parse(b"a.ttau").is_none());
+}

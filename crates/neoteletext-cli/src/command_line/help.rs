@@ -24,7 +24,7 @@ const SHORT_WIDTH: usize = 4;
 pub(crate) fn usage(path: &[&'static Command]) -> String {
     let mut line = program_path(path);
     let Some(command) = path.last() else { return line };
-    if !command.subcommands.is_empty() {
+    if command.is_group() {
         line.push_str(" <COMMAND>");
         return line;
     }
@@ -139,7 +139,10 @@ pub(crate) fn help(path: &[&'static Command], full: bool) -> String {
             .filter(|sub| !sub.hidden)
             .map(|sub| (sub.name.to_owned(), sub.about.to_owned()))
             .collect();
-        rows.push((HELP_COMMAND.to_owned(), super::parse::HELP.about.to_owned()));
+        // A command with arguments of its own reads `help` as one of them.
+        if command.is_group() {
+            rows.push((HELP_COMMAND.to_owned(), super::parse::HELP.about.to_owned()));
+        }
         section(&mut text, "Commands", &rows, false);
     }
     let positionals: Vec<(String, String)> =

@@ -61,7 +61,7 @@ pub use service_info::service_info;
 pub use services::services;
 pub use show::show;
 pub use slice::{SliceGeometry, first_lines, slice, used_lines};
-pub use sound::{PLAYER_PACKETS_PER_SECOND, SoundOptions, sound};
+pub use sound::{PLAYER_PACKETS_PER_SECOND, PackOptions, SoundOptions, sound, sound_check, sound_pack, sound_stream};
 pub use text::text;
 pub use view::view;
 pub use write_text::{TextChoice, write_text};

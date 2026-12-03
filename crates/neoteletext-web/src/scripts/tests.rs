@@ -96,6 +96,7 @@ fn only_a_javascript_media_type_is_accepted() {
         MediaType::Json,
         MediaType::FontBdf,
         MediaType::Html,
+        MediaType::TeletextAudio,
         MediaType::Other,
     ] {
         assert!(!media_accepted(media), "{media:?}");

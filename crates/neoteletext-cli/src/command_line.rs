@@ -38,7 +38,9 @@ pub(crate) struct Command {
     pub about: &'static str,
     /// Its arguments, in groups that several commands share, in order.
     pub args: &'static [&'static [Arg]],
-    /// Its commands, for a command that is only a choice among them.
+    /// Its commands: for a command that is only a choice among them, or
+    /// for one with arguments of its own as well, which a subcommand's name
+    /// given first chooses instead ([`Command::with_subcommands`]).
     pub subcommands: &'static [Command],
     /// Left out of the list of commands, though it still runs.
     pub hidden: bool,
@@ -55,6 +57,20 @@ impl Command {
     /// A command that only chooses among `subcommands`.
     pub const fn group(name: &'static str, about: &'static str, subcommands: &'static [Command]) -> Self {
         Self { name, about, args: &[], subcommands, hidden: false, version: None }
+    }
+
+    /// The same command, with `subcommands` beside its own arguments: a
+    /// subcommand's name as the first argument runs that command, and
+    /// anything else is read as this command's own, so that a command that
+    /// gains subcommands keeps its usage.
+    pub const fn with_subcommands(self, subcommands: &'static [Command]) -> Self {
+        Self { subcommands, ..self }
+    }
+
+    /// Whether it is only a choice among its subcommands, with no arguments
+    /// of its own.
+    pub const fn is_group(&self) -> bool {
+        !self.subcommands.is_empty() && self.args.is_empty()
     }
 
     /// The same command, left out of the list of commands.

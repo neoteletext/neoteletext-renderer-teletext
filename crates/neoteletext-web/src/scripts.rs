@@ -71,7 +71,15 @@ pub fn script_url(folder: &Url, name: ScriptName) -> Result<Url, UrlError> {
 /// to, whatever its configuration says of redirects.
 #[must_use]
 pub fn may_load(folder: &Url, name: ScriptName, url: &Url) -> bool {
-    let Ok(expected) = script_url(folder, name) else { return false };
+    may_load_file(folder, ChannelFile::Script(name), url)
+}
+
+/// Whether the named file `file` of the channel at `folder`, a script or a
+/// sound file, may be loaded from `url`: [`may_load`]'s rule, which
+/// [`crate::sounds::may_load`] shares, so that the two kinds of named file
+/// are held to one rule.
+pub(crate) fn may_load_file(folder: &Url, file: ChannelFile, url: &Url) -> bool {
+    let Ok(expected) = channel::file_url(folder, file) else { return false };
     // A script is a file fetched over HTTP: no other scheme names one. An
     // origin takes `ws` for `http` and `wss` for `https`, so the rule for
     // "inside a channel" alone would pass a WebSocket address of the same
