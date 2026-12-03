@@ -147,7 +147,7 @@ impl Source {
 
 /// Why an Ogg Opus file was refused, in words, with the byte offset or the
 /// packet's number (TODO-1228).
-fn ogg_refusal(error: OggError) -> String {
+pub(super) fn ogg_refusal(error: OggError) -> String {
     match error {
         OggError::NotAPage(offset) => format!("byte {offset}: not an Ogg page"),
         OggError::Version(offset) => format!("byte {offset}: an Ogg page of another version"),

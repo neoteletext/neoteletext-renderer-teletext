@@ -7,7 +7,9 @@
 //! 54d796b9, before its parser was replaced by the program's own, for the
 //! same arguments. Each case is `=== ` and the arguments separated by tabs,
 //! then `status N`, then `--- stdout` and `--- stderr`, each followed by
-//! what was written.
+//! what was written. Since then `sound`'s help also lists its commands
+//! `pack`, `stream` and `check` (neoteletext-common's DEC-7649), whose
+//! own cases follow the others.
 
 mod common;
 

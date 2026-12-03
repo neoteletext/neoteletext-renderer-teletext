@@ -143,7 +143,7 @@ pub enum OggError {
     /// Audio packet number this is not the length of the first: the
     /// profile carries constant-rate packets (decision E.124).
     PacketLength(usize),
-    /// More packets than a sound may have.
+    /// More packets than a sound, or a stream file, may have.
     TooManyPackets,
 }
 
@@ -168,6 +168,8 @@ struct Reading {
     audio_packets: usize,
     out: Vec<u8>,
     packet_bytes: Option<u16>,
+    /// The most audio packets the file may hold.
+    most_packets: usize,
 }
 
 /// The most bytes of a packet that are kept: a profile packet, or an
@@ -177,14 +179,33 @@ const KEPT_BYTES: usize =
 
 /// The most packets a sound may have: its blocks are numbered in 16 bits.
 const MAX_PACKETS: usize = u16::MAX as usize;
+/// The most packets a stream file may have: its length is a 32-bit count
+/// ([`crate::record::TAG_STREAM_BLOCKS`]; DEC-7649 item 2), its blocks
+/// numbered modulo 2¹⁶ as a live sound's are.
+const MAX_STREAM_PACKETS: usize = u32::MAX as usize;
 
 /// Reads `file`, an Ogg Opus file of one logical stream, into the profile's
-/// packets.
+/// packets, at most as many as a stored sound may have.
 ///
 /// # Errors
 /// What [`OggError`] lists: a malformed or damaged page, a header outside
 /// the profile, or a packet outside the profile, each with where it is.
 pub fn read_ogg_opus(file: &[u8]) -> Result<OggOpus, OggError> {
+    read_packets(file, MAX_PACKETS)
+}
+
+/// Reads `file` as [`read_ogg_opus`] does, for a stream file
+/// (neoteletext-common's DEC-7649 item 2), which may hold more packets
+/// than a stored sound: as many as its 32-bit length counts.
+///
+/// # Errors
+/// What [`OggError`] lists.
+pub fn read_ogg_opus_stream(file: &[u8]) -> Result<OggOpus, OggError> {
+    read_packets(file, MAX_STREAM_PACKETS)
+}
+
+/// Reads `file`'s packets, at most `most_packets`.
+fn read_packets(file: &[u8], most_packets: usize) -> Result<OggOpus, OggError> {
     let mut reading = Reading {
         expecting: Expecting::Head,
         packet: Vec::new(),
@@ -193,6 +214,7 @@ pub fn read_ogg_opus(file: &[u8]) -> Result<OggOpus, OggError> {
         audio_packets: 0,
         out: Vec::new(),
         packet_bytes: None,
+        most_packets,
     };
     let mut offset = 0_usize;
     let mut serial = None;
@@ -277,7 +299,7 @@ impl Reading {
     fn audio(&mut self, packet: &[u8], length: usize) -> Result<(), OggError> {
         self.audio_packets = self.audio_packets.saturating_add(1);
         let number = self.audio_packets;
-        if number > MAX_PACKETS {
+        if number > self.most_packets {
             return Err(OggError::TooManyPackets);
         }
         if length > usize::from(OPUS_MAX_PACKET) {

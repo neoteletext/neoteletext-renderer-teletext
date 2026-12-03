@@ -136,3 +136,32 @@ fn decimal_reads_digits_only() {
     assert_eq!(decimal("0"), 0);
     assert_eq!(decimal("12a"), 0);
 }
+
+static MIXED: Command = Command::group(
+    "test",
+    "A test program",
+    &[Command::new("sound", "Its own", &[TEST_ARGS]).with_subcommands(&[Command::new("pack", "Pack", &[TEST_ARGS])])],
+);
+
+/// A command with arguments of its own and subcommands (DEC-7649's
+/// `neottx sound pack`): a subcommand's name first chooses it, and
+/// anything else, the same name later included, is the command's own.
+#[test]
+fn a_command_with_arguments_and_subcommands_reads_both() {
+    let parsed = |arguments: &[&str]| match parse(&MIXED, arguments.iter().map(OsString::from)) {
+        Outcome::Run(matches) => matches,
+        Outcome::Print { text, .. } => panic!("not run:\n{text}"),
+    };
+    let pack = parsed(&["sound", "pack", "in"]);
+    assert_eq!((pack.path.as_slice(), pack.path("input")), (&["sound", "pack"][..], Some("in".into())));
+    let own = parsed(&["sound", "in", "pack"]);
+    assert_eq!(own.path, ["sound"]);
+    assert_eq!((own.path("input"), own.texts("rest")), (Some("in".into()), vec!["pack".to_owned()]));
+    let own = parsed(&["sound", "-v", "pack"]);
+    assert_eq!((own.path.as_slice(), own.path("input")), (&["sound"][..], Some("pack".into())));
+    let Outcome::Print { text, error: false } = parse(&MIXED, ["sound", "-h"].map(OsString::from)) else {
+        panic!("help")
+    };
+    assert!(text.contains("Commands:\n  pack  Pack\n\n"), "{text}");
+    assert!(text.contains("Usage: test sound [OPTIONS] <INPUT>"), "{text}");
+}

@@ -5,6 +5,11 @@
 //! as they are (decision E.124, TODO-1228). With `--live`, the
 //! sound is sent as a live one (REQ-AUD-014), each block at the moment a
 //! player of the file reaches it.
+//!
+//! `neottx sound pack`, `stream` and `check` write and check the `.ttau`
+//! files a JavaScript page loads and streams by name (neoteletext-common's
+//! DEC-7649 items 1 and 2): a sound file of labelled sounds, and a stream
+//! file of one long Opus sound.
 
 #[cfg(not(feature = "sound"))]
 use neoteletext_app::Failure;
@@ -12,10 +17,14 @@ use neoteletext_app::Failure;
 use std::path::Path;
 
 #[cfg(feature = "sound")]
+mod files;
+#[cfg(feature = "sound")]
 mod run;
 #[cfg(feature = "sound")]
 mod wave;
 
+#[cfg(feature = "sound")]
+pub use files::{sound_check, sound_pack, sound_stream};
 #[cfg(feature = "sound")]
 pub use run::sound;
 
@@ -58,4 +67,40 @@ pub struct SoundOptions {
 #[cfg(not(feature = "sound"))]
 pub fn sound(_: &SoundOptions, _: &Path, _: &Path, _: bool) -> Result<(), Failure> {
     Err(neoteletext_app::not_in_build("writing sounds", "sound"))
+}
+
+/// What `neottx sound pack` packs, each as the command line gives it.
+#[derive(Clone, Debug)]
+#[cfg_attr(
+    not(feature = "sound"),
+    allow(
+        dead_code,
+        reason = "a build without `sound` refuses the command before reading these options, so their fields are never read"
+    )
+)]
+pub struct PackOptions {
+    /// `LABEL=FILE`, each an Ogg Opus file.
+    pub opus: Vec<String>,
+    /// `LABEL=FAMILY,FILE`, each a bank image.
+    pub bank: Vec<String>,
+    /// `LABEL=FAMILY,BANK[+BANK...],FILE`, each a local sound's setup.
+    pub local: Vec<String>,
+}
+
+/// `neottx sound pack` in a build without it.
+#[cfg(not(feature = "sound"))]
+pub fn sound_pack(_: &PackOptions, _: &Path, _: bool) -> Result<(), Failure> {
+    Err(neoteletext_app::not_in_build("writing sounds", "sound"))
+}
+
+/// `neottx sound stream` in a build without it.
+#[cfg(not(feature = "sound"))]
+pub fn sound_stream(_: &str, _: &Path, _: &Path, _: bool) -> Result<(), Failure> {
+    Err(neoteletext_app::not_in_build("writing sounds", "sound"))
+}
+
+/// `neottx sound check` in a build without it.
+#[cfg(not(feature = "sound"))]
+pub fn sound_check(_: &Path, _: bool) -> Result<(), Failure> {
+    Err(neoteletext_app::not_in_build("checking sounds", "sound"))
 }

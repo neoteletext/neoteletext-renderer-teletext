@@ -1,0 +1,278 @@
+//! `neottx sound pack`, `stream` and `check` (neoteletext-common's DEC-7649
+//! items 1 and 2): the `.ttau` files a JavaScript page loads and streams
+//! by name, written with the publishing encoder and checked with the same
+//! rules a browser reads them by (`neoteletext_audio::sound_file`).
+
+use super::PackOptions;
+use super::run::ogg_refusal;
+use crate::commands::{io_failure, sandbox_closed};
+use neoteletext_app::bounded_file::read_bounded;
+use neoteletext_app::{Failure, exit};
+use neoteletext_audio::encode::{Sound, sound_file, stream_file};
+use neoteletext_audio::ogg::{read_ogg_opus, read_ogg_opus_stream};
+use neoteletext_audio::sound_file::{Found, MAX_SOUND_FILE_BYTES, Refusal, Stream, check_sounds, check_stream};
+use neoteletext_audio::{Codec, OPUS_FRAME_SAMPLES, OPUS_RATE};
+use std::io::Write as _;
+use std::path::Path;
+
+/// The largest file read: an Ogg Opus file, a bank image, a setup or a
+/// `.ttau` file. 32 MiB holds a stream of about four and a half hours at
+/// 16 kilobits a second, and is far more than a sound file's bound.
+const INPUT_MAX_FILE_BYTES: usize = 32 * 1024 * 1024;
+/// The store a sound file is checked in: four times a sound file's bound,
+/// room for every sound's tables beside its bytes, as a browser's decoder
+/// gives one.
+const CHECK_ARENA_BYTES: usize = 4 * MAX_SOUND_FILE_BYTES;
+/// The handle and generation a packed or streamed sound is written with,
+/// counting up from here in a sound file: a browser gives every loaded
+/// sound a handle and generation of its own (DEC-7649 item 5), so these
+/// only tell a file's sounds apart.
+const FIRST_HANDLE: u8 = 1;
+/// See [`FIRST_HANDLE`].
+const GENERATION: u16 = 1;
+
+/// The families a bank and a local sound may be of: those with banks
+/// (MIDI-55, RULE-60), by the names their documents give them.
+const FAMILIES: [(&str, Codec); 6] = [
+    ("synth7", Codec::Synth7),
+    ("synth106", Codec::Synth106),
+    ("synthd", Codec::SynthD),
+    ("synth53", Codec::Synth53),
+    ("synth8", Codec::Synth8),
+    ("synth80", Codec::Synth80),
+];
+
+/// `neottx sound pack`.
+pub fn sound_pack(options: &PackOptions, output: &Path, no_sandbox: bool) -> Result<(), Failure> {
+    if options.opus.is_empty() && options.bank.is_empty() && options.local.is_empty() {
+        return Err((exit::USAGE, "nothing to pack: give at least one --opus, --bank or --local".to_owned()));
+    }
+    let banks: Vec<(String, Codec, Vec<u8>)> = options
+        .bank
+        .iter()
+        .map(|given| {
+            let (label, rest) = labelled(given)?;
+            let (family, file) = rest.split_once(',').ok_or_else(|| usage(given, "LABEL=FAMILY,FILE"))?;
+            Ok((label, family_of(family)?, read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?))
+        })
+        .collect::<Result<_, Failure>>()?;
+    let locals: Vec<(String, Codec, Vec<String>, Vec<u8>)> = options
+        .local
+        .iter()
+        .map(|given| {
+            let (label, rest) = labelled(given)?;
+            let form = "LABEL=FAMILY,BANK[+BANK...],FILE";
+            let (family, rest) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
+            let (named, file) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
+            let named = named.split('+').map(str::to_owned).collect();
+            Ok((label, family_of(family)?, named, read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?))
+        })
+        .collect::<Result<_, Failure>>()?;
+    let opus: Vec<(String, String, Vec<u8>)> = options
+        .opus
+        .iter()
+        .map(|given| {
+            let (label, file) = labelled(given)?;
+            let bytes = read_bounded(Path::new(&file), INPUT_MAX_FILE_BYTES)?;
+            Ok((label, file, bytes))
+        })
+        .collect::<Result<_, Failure>>()?;
+    let mut out = std::fs::File::create(output).map_err(|error| io_failure(output, error))?;
+    // Every file is open (REQ-SEC-017).
+    sandbox_closed(no_sandbox)?;
+
+    let mut sounds: Vec<Sound> = Vec::new();
+    let mut handle = FIRST_HANDLE;
+    let mut next_handle = || -> Result<u8, Failure> {
+        let given = handle;
+        handle = handle.checked_add(1).ok_or((exit::USAGE, "more sounds than a file has handles".to_owned()))?;
+        Ok(given)
+    };
+    for (label, family, image) in banks {
+        let mut sound = Sound::bank(next_handle()?, GENERATION, family, &image)
+            .map_err(|error| refused(&label, &format!("the bank is refused: {error:?}")))?;
+        sound.label = Some(label.into_bytes());
+        sounds.push(sound);
+    }
+    for (label, family, named, setup) in locals {
+        let mut sound = Sound::local(next_handle()?, GENERATION, family, &setup)
+            .map_err(|error| refused(&label, &format!("the setup is refused: {error:?}")))?;
+        for bank in &named {
+            let held = sounds
+                .iter()
+                .find(|sound| sound.codec == Codec::Bank && sound.label.as_deref() == Some(bank.as_bytes()))
+                .ok_or_else(|| refused(&label, &format!("no bank is labelled {bank:?}")))?;
+            if held.family != Some(family) {
+                return Err(refused(&label, &format!("the bank {bank:?} is of another family")));
+            }
+            sound.banks.push(held.handle);
+        }
+        sound.label = Some(label.into_bytes());
+        sounds.push(sound);
+    }
+    for (label, file, bytes) in opus {
+        let read = read_ogg_opus(&bytes).map_err(|error| (exit::INPUT, format!("{file}: {}", ogg_refusal(error))))?;
+        let mut sound = Sound::opus(next_handle()?, GENERATION, read.packet_bytes, &read.packets, read.samples())
+            .map_err(|error| refused(&label, &format!("{error:?}")))?;
+        sound.label = Some(label.into_bytes());
+        sounds.push(sound);
+    }
+    let file = sound_file(&sounds).map_err(|error| (exit::INPUT, format!("{error:?}")))?;
+    // Checked before it is written, as a browser will read it.
+    let mut arena = vec![0; CHECK_ARENA_BYTES];
+    let mut lines = Vec::new();
+    check_sounds(&file, &mut arena, &mut |found| lines.push(found_line(&found)))
+        .map_err(|refusal| (exit::INPUT, format!("{}: {}", output.display(), refusal_words(refusal))))?;
+    out.write_all(&file).and_then(|()| out.flush()).map_err(|error| io_failure(output, error))?;
+    for line in &lines {
+        eprintln!("{}: {line}", output.display());
+    }
+    eprintln!("{}: {} sounds, {} bytes", output.display(), lines.len(), file.len());
+    Ok(())
+}
+
+/// `neottx sound stream`.
+pub fn sound_stream(label: &str, input: &Path, output: &Path, no_sandbox: bool) -> Result<(), Failure> {
+    let bytes = read_bounded(input, INPUT_MAX_FILE_BYTES)?;
+    let mut out = std::fs::File::create(output).map_err(|error| io_failure(output, error))?;
+    // Every file is open (REQ-SEC-017).
+    sandbox_closed(no_sandbox)?;
+    let read = read_ogg_opus_stream(&bytes)
+        .map_err(|error| (exit::INPUT, format!("{}: {}", input.display(), ogg_refusal(error))))?;
+    let file = stream_file(FIRST_HANDLE, GENERATION, label.as_bytes(), read.packet_bytes, &read.packets)
+        .map_err(|error| refused(label, &format!("{error:?}")))?;
+    let stream = check_stream(&file)
+        .map_err(|refusal| (exit::INPUT, format!("{}: {}", output.display(), refusal_words(refusal))))?;
+    out.write_all(&file).and_then(|()| out.flush()).map_err(|error| io_failure(output, error))?;
+    eprintln!("{}: {}, {} bytes", output.display(), stream_line(&stream), file.len());
+    Ok(())
+}
+
+/// `neottx sound check`: each sound of a sound file, or a stream file's
+/// one, on standard output.
+pub fn sound_check(path: &Path, no_sandbox: bool) -> Result<(), Failure> {
+    let file = read_bounded(path, INPUT_MAX_FILE_BYTES)?;
+    sandbox_closed(no_sandbox)?;
+    let refused = |refusal| (exit::INPUT, format!("{}: {}", path.display(), refusal_words(refusal)));
+    let mut lines = Vec::new();
+    // A stream file is known by its first record: a live Opus sound with
+    // its length.
+    if let Err(Refusal::WrongKind(0)) = Stream::read(&file) {
+        let mut arena = vec![0; CHECK_ARENA_BYTES];
+        check_sounds(&file, &mut arena, &mut |found| lines.push(found_line(&found))).map_err(refused)?;
+        lines.push(format!("a sound file of {} sounds, {} bytes", lines.len(), file.len()));
+    } else {
+        let stream = check_stream(&file).map_err(refused)?;
+        lines.push(format!("a stream file: {}, {} bytes", stream_line(&stream), file.len()));
+    }
+    let mut out = std::io::stdout().lock();
+    for line in &lines {
+        writeln!(out, "{line}").map_err(|error| (exit::INPUT, format!("standard output: {error}")))?;
+    }
+    Ok(())
+}
+
+/// `LABEL=REST` split, the label checked to be one a sound may carry.
+fn labelled(given: &str) -> Result<(String, String), Failure> {
+    let (label, rest) = given.split_once('=').ok_or_else(|| usage(given, "LABEL=..."))?;
+    if label.is_empty() || label.len() > neoteletext_audio::record::MAX_LABEL {
+        return Err((exit::USAGE, format!("{given}: a label is 1 to {} bytes", neoteletext_audio::record::MAX_LABEL)));
+    }
+    Ok((label.to_owned(), rest.to_owned()))
+}
+
+/// The family named `name`.
+fn family_of(name: &str) -> Result<Codec, Failure> {
+    FAMILIES.iter().find(|(known, _)| *known == name).map(|&(_, codec)| codec).ok_or_else(|| {
+        let names: Vec<&str> = FAMILIES.iter().map(|(known, _)| *known).collect();
+        (exit::USAGE, format!("{name}: the family is one of {}", names.join(", ")))
+    })
+}
+
+/// A value not in the form its option takes.
+fn usage(given: &str, form: &str) -> Failure {
+    (exit::USAGE, format!("{given}: give it as {form}"))
+}
+
+/// The sound labelled `label` refused, and why.
+fn refused(label: &str, why: &str) -> Failure {
+    (exit::INPUT, format!("{label}: {why}"))
+}
+
+/// One line of what a check found of one sound.
+fn found_line(found: &Found<'_>) -> String {
+    let label = String::from_utf8_lossy(found.label);
+    let length = match found.codec {
+        Codec::Opus => format!(", {}", seconds(found.samples)),
+        Codec::Bank => String::new(),
+        _ if found.local => ", local".to_owned(),
+        _ => format!(", {} blocks", found.blocks),
+    };
+    format!("{}: {}{length}, {} bytes", label.escape_debug(), codec_name(found.codec), found.bytes)
+}
+
+/// One line of a stream file's OBJECT.
+fn stream_line(stream: &Stream<'_>) -> String {
+    let samples = stream.blocks.saturating_mul(OPUS_FRAME_SAMPLES);
+    format!(
+        "{}: opus stream, {}, {} blocks of {} bytes in {} records of {}",
+        String::from_utf8_lossy(stream.label).escape_debug(),
+        seconds(samples),
+        stream.blocks,
+        stream.packet_bytes,
+        stream.records(),
+        stream.per_record()
+    )
+}
+
+/// `samples` of Opus at 48 kHz as seconds to the hundredth.
+fn seconds(samples: u32) -> String {
+    /// Hundredths in a second.
+    const HUNDREDTHS: u32 = 100;
+    let hundredths = samples.saturating_mul(HUNDREDTHS) / OPUS_RATE;
+    format!("{}.{:02} s", hundredths / HUNDREDTHS, hundredths % HUNDREDTHS)
+}
+
+/// A codec's name.
+fn codec_name(codec: Codec) -> &'static str {
+    match codec {
+        Codec::Pcm16 => "pcm",
+        Codec::ImaAdpcm => "ima",
+        Codec::Opus => "opus",
+        Codec::Synth6581 => "synth6581",
+        Codec::Synth7 => "synth7",
+        Codec::Synth106 => "synth106",
+        Codec::SynthD => "synthd",
+        Codec::Synth53 => "synth53",
+        Codec::Synth8 => "synth8",
+        Codec::Synth80 => "synth80",
+        Codec::Bank => "bank",
+    }
+}
+
+/// Why a file was refused, in words.
+fn refusal_words(refusal: Refusal) -> String {
+    match refusal {
+        Refusal::TooLarge => format!("larger than a sound file's {MAX_SOUND_FILE_BYTES} bytes"),
+        Refusal::Truncated => "the file ends inside a record".to_owned(),
+        Refusal::BadLength => "a record's length breaks the bound".to_owned(),
+        Refusal::Empty => "no sound".to_owned(),
+        Refusal::Damaged(index) => format!("record {index} is damaged"),
+        Refusal::NotSound(index) => format!("record {index} is neither an OBJECT nor a DATA record"),
+        Refusal::WrongKind(index) => {
+            format!("record {index} announces a live sound in a sound file, or a stored one in a stream file")
+        }
+        Refusal::NoLabel(index) => format!("record {index} announces a sound without a label"),
+        Refusal::LabelTwice(index) => format!("record {index} repeats an earlier sound's label"),
+        Refusal::HandleTwice(index) => format!("record {index} repeats an earlier sound's handle"),
+        Refusal::TooManySounds => {
+            format!("more than {} sounds", neoteletext_audio::sound_file::MAX_SOUNDS_PER_FILE)
+        }
+        Refusal::BankMissing(index) => format!("record {index} names a bank not earlier in the file"),
+        Refusal::OutOfPlace(index) => format!("record {index} is not the next of its sound's records"),
+        Refusal::Incomplete(handle) => format!("sound {handle} is not whole"),
+        Refusal::Unplayable => "a receiver would not hold the file's sounds".to_owned(),
+        Refusal::Short => "the records hold fewer blocks than the stream's length".to_owned(),
+        Refusal::Extra(index) => format!("record {index} is past the stream's last block"),
+    }
+}

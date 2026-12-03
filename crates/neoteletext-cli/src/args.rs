@@ -472,6 +472,18 @@ pub(crate) enum Command {
     Font {
         action: FontCommand,
     },
+    SoundFile {
+        action: SoundFileCommand,
+    },
+}
+
+/// The commands of a JavaScript page's sound files (neoteletext-common's
+/// DEC-7649 items 1 and 2).
+#[derive(Debug)]
+pub(crate) enum SoundFileCommand {
+    Pack { output: PathBuf, opus: Vec<String>, bank: Vec<String>, local: Vec<String>, no_sandbox: bool },
+    Stream { output: PathBuf, label: String, input: PathBuf, no_sandbox: bool },
+    Check { file: PathBuf, no_sandbox: bool },
 }
 
 /// The font commands (REQ-FNT-010).
@@ -590,6 +602,26 @@ impl Command {
                 output: path("output"),
                 no_sandbox: no_sandbox(),
             },
+            ["sound", "pack"] => Self::SoundFile {
+                action: SoundFileCommand::Pack {
+                    output: path("output"),
+                    opus: m.texts("opus"),
+                    bank: m.texts("bank"),
+                    local: m.texts("local"),
+                    no_sandbox: no_sandbox(),
+                },
+            },
+            ["sound", "stream"] => Self::SoundFile {
+                action: SoundFileCommand::Stream {
+                    output: path("output"),
+                    label: text("label"),
+                    input: path("input"),
+                    no_sandbox: no_sandbox(),
+                },
+            },
+            ["sound", "check"] => {
+                Self::SoundFile { action: SoundFileCommand::Check { file: path("file"), no_sandbox: no_sandbox() } }
+            }
             ["qr"] => Self::Qr {
                 text: text("text"),
                 page: text("page"),
@@ -1256,6 +1288,67 @@ const SOUND: Spec = Spec::new(
         Arg::positional("output", "OUTPUT", "The T42 file to write").value(Value::Path),
         NO_SANDBOX,
     ]],
+)
+.with_subcommands(&[SOUND_PACK, SOUND_STREAM, SOUND_CHECK]);
+
+const SOUND_PACK: Spec = Spec::new(
+    "pack",
+    "Write a sound file, the `.ttau` file of labelled sounds a JavaScript page loads by its name \
+    (neoteletext-common's DEC-7649 item 1): banks first, then local sounds, then Opus sounds, each \
+    checked as a browser reads it",
+    &[&[
+        Arg::positional("output", "OUTPUT", "The sound file to write, NAME.ttau").value(Value::Path),
+        Arg::option(
+            "opus",
+            "opus",
+            "LABEL=FILE",
+            "An Opus sound named LABEL from an encoder's Ogg Opus file of the profile: mono, 20 ms \
+            constant-rate packets of 1 to 160 bytes",
+        )
+        .many(),
+        Arg::option(
+            "bank",
+            "bank",
+            "LABEL=FAMILY,FILE",
+            "A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8 or synth80), its \
+            image in the family's form from FILE (MIDI-55, MIDI-56)",
+        )
+        .many(),
+        Arg::option(
+            "local",
+            "local",
+            "LABEL=FAMILY,BANK[+BANK...],FILE",
+            "A local sound named LABEL of FAMILY (RULE-60), naming the banks labelled BANK, its setup an \
+            event list from FILE with every event at tick 0",
+        )
+        .many(),
+        NO_SANDBOX,
+    ]],
+);
+
+const SOUND_STREAM: Spec = Spec::new(
+    "stream",
+    "Write a stream file, the `.ttau` file of one long sound a JavaScript page streams by its name \
+    (neoteletext-common's DEC-7649 item 2): a live Opus sound with its length, then records of one \
+    length a browser seeks by",
+    &[&[
+        Arg::positional("output", "OUTPUT", "The stream file to write, NAME.ttau").value(Value::Path),
+        Arg::option("label", "label", "TEXT", "The stream's label, which a script names it by").required(),
+        Arg::positional(
+            "input",
+            "INPUT",
+            "An encoder's Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes",
+        )
+        .value(Value::Path),
+        NO_SANDBOX,
+    ]],
+);
+
+const SOUND_CHECK: Spec = Spec::new(
+    "check",
+    "Check a sound file or a stream file as a browser reads it (neoteletext-common's DEC-7649), and \
+    list each sound's label, codec, length and bytes",
+    &[&[Arg::positional("file", "FILE", "The `.ttau` file to check").value(Value::Path), NO_SANDBOX]],
 );
 
 const QR: Spec = Spec::new(
