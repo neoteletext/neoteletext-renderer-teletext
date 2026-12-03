@@ -12,6 +12,8 @@
 //!   after a lookup, whether the answer for `localhost` or a name under it
 //!   holds loopback addresses alone (finding P09-2 of the security review
 //!   of 3 December 2026).
+//! - [`literal`]: an address written out, read strictly and exactly as
+//!   the standard library reads it, but with no panic path (REQ-GEN-019).
 //! - [`list`]: the list `--allow-local-ips` gives (`all`, `localhost`,
 //!   single addresses and CIDR ranges), read with every refusal of
 //!   DEC-7466 item 2, and whether it allows an address.
@@ -52,6 +54,7 @@ extern crate std;
 
 pub mod decide;
 pub mod list;
+pub mod literal;
 pub mod name;
 pub mod space;
 

@@ -11,6 +11,7 @@
 
 use core::net::IpAddr;
 
+use crate::literal::{parse_decimal_u8, parse_ip};
 use crate::space::{AddressSpace, V4_BITS, V6_BITS, block_non_public, mask, space_of, span};
 
 /// The flag that turns local access on, written `--allow-local-ips=LIST`
@@ -232,7 +233,7 @@ fn item(text: &str) -> Result<Item, Refusal> {
         _ => {}
     }
     let Some((address, prefix)) = text.split_once('/') else {
-        let address = text.parse::<IpAddr>().map_err(|_| Refusal::NotAnItem)?;
+        let address = parse_ip(text.as_bytes()).ok_or(Refusal::NotAnItem)?;
         if address.to_canonical() != address {
             return Err(Refusal::MappedAddress);
         }
@@ -241,12 +242,11 @@ fn item(text: &str) -> Result<Item, Refusal> {
         }
         return Ok(Item::Address(address));
     };
-    let network = address.parse::<IpAddr>().map_err(|_| Refusal::RangeAddress)?;
+    let network = parse_ip(address.as_bytes()).ok_or(Refusal::RangeAddress)?;
     let width = if network.is_ipv4() { V4_BITS } else { V6_BITS };
     // Digits alone: `+8` and ` 8` are no prefix length.
-    let digits = !prefix.is_empty() && prefix.bytes().all(|byte| byte.is_ascii_digit());
     let prefix =
-        prefix.parse::<u8>().ok().filter(|&prefix| digits && prefix <= width).ok_or(Refusal::PrefixLength { width })?;
+        parse_decimal_u8(prefix.as_bytes()).filter(|&prefix| prefix <= width).ok_or(Refusal::PrefixLength { width })?;
     if network.to_canonical() != network {
         return Err(Refusal::MappedRange);
     }

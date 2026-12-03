@@ -33,14 +33,11 @@ pub const PORT_HTTP: u16 = 80;
 pub const PORT_HTTPS: u16 = 443;
 /// The most decimal digits a port may have (65535).
 pub const MAX_PORT_DIGITS: usize = 5;
-/// Octets of an IPv4 address.
-pub const IPV4_OCTETS: usize = 4;
-/// The most decimal digits of one IPv4 octet.
-pub const MAX_IPV4_OCTET_DIGITS: usize = 3;
-/// 16-bit groups of an IPv6 address (RFC 4291 section 2.2).
-pub const IPV6_GROUPS: usize = 8;
-/// The most hexadecimal digits of one IPv6 group (RFC 4291 section 2.2).
-pub const MAX_IPV6_GROUP_DIGITS: usize = 4;
+/// Octets of an IPv4 address: the local access rule's, whose reader the
+/// URL parser uses.
+pub const IPV4_OCTETS: usize = neoteletext_local_access::literal::IPV4_OCTETS;
+/// 16-bit groups of an IPv6 address (RFC 4291 section 2.2), as for IPv4.
+pub const IPV6_GROUPS: usize = neoteletext_local_access::literal::IPV6_GROUPS;
 
 // ---------------------------------------------------------------------------
 // HTTP/1.1 (RFC 9110, RFC 9112) and the profile of REQ-WEB-014

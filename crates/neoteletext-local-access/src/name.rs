@@ -5,9 +5,10 @@
 //! `NetBIOS` traffic on the local network. The same for a direct connection
 //! and for one through a proxy (DEC-637 version 4 item 1).
 
-use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use core::net::IpAddr;
 
 use crate::list::AllowList;
+use crate::literal::{parse_ip, parse_ipv6};
 
 /// The name of this computer (RFC 6761 section 6.3).
 pub const LOCALHOST_NAME: &str = "localhost";
@@ -87,8 +88,10 @@ pub fn judge_host(host: &str, flag: Option<&AllowList>) -> HostCheck {
     if !is_dns_name(host) {
         return HostCheck::Refused(NameRefusal::NotAName);
     }
-    let last = host.rsplit('.').next().unwrap_or(host);
-    if last.bytes().next().is_some_and(|byte| byte.is_ascii_digit()) {
+    // The last label's first byte, found without `str::rsplit`, whose
+    // reverse search carries a panic path (REQ-GEN-019).
+    let last_label = host.bytes().rposition(|byte| byte == b'.').map_or(0, |dot| dot.saturating_add(1));
+    if host.as_bytes().get(last_label).is_some_and(u8::is_ascii_digit) {
         return HostCheck::Refused(NameRefusal::Numeric);
     }
     if flag.is_none() && is_local_name(host) {
@@ -143,16 +146,13 @@ fn ends_with_ignoring_case(name: &str, suffix: &str) -> bool {
 }
 
 /// The address `host` writes out, if it is one: dotted-decimal IPv4 (the
-/// standard library's strict reading, which takes no other form), or IPv6
-/// with or without brackets and with no zone.
+/// strict reading, which takes no other form), or IPv6 with or without
+/// brackets and with no zone.
 fn literal(host: &str) -> Option<IpAddr> {
     if let Some(inner) = host.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
-        return inner.parse::<Ipv6Addr>().ok().map(IpAddr::V6);
+        return parse_ipv6(inner.as_bytes()).map(IpAddr::V6);
     }
-    if let Ok(address) = host.parse::<Ipv4Addr>() {
-        return Some(IpAddr::V4(address));
-    }
-    host.parse::<Ipv6Addr>().ok().map(IpAddr::V6)
+    parse_ip(host.as_bytes())
 }
 
 /// Whether `name` is a DNS name: labels of 1 to [`MAX_LABEL_BYTES`] ASCII
