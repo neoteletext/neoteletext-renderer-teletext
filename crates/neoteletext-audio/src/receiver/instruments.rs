@@ -147,7 +147,11 @@ impl Synthesizer {
             #[cfg(feature = "synth106")]
             Codec::Synth106 => {
                 // `record::TAG_VARIANT`: 0 synth106, 1 synth60.
-                let model = if entry.setting == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
+                let model = if entry.setting == crate::record::VARIANT_SYNTH60 {
+                    synth106::Model::Synth60
+                } else {
+                    synth106::Model::Synth106
+                };
                 Self::Synth106(synth106::midi::Midi::new(synth106::Synth106::new(model)))
             }
             #[cfg(feature = "synthd")]

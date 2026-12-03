@@ -8,6 +8,7 @@ mod common;
 
 use common::{folder, neottx};
 
+use neoteletext_audio::Codec;
 use neoteletext_audio::ogg::write_ogg_opus;
 use neoteletext_audio::port::{SoundFormat, SoundId, Start, VoiceSink};
 use neoteletext_audio::receiver::Receiver;
@@ -136,6 +137,61 @@ fn a_packed_sound_file_reads_back_whole() {
     assert!(listing.contains("chime: opus, 1.20 s, 2400 bytes"), "{listing}");
     assert!(listing.contains("keys: synth7, local"), "{listing}");
     assert!(listing.contains("a sound file of 4 sounds"), "{listing}");
+}
+
+// DEC-7649 item 1, DEC-7682 item 1: a local sound of a family's second or third
+// variant, synth60 of synth106's and synth52 of synth53's, is packed with
+// tag 5 naming it, on its family's bank, and `sound check` names it.
+#[test]
+fn a_local_sound_plays_the_variant_it_is_named_for() {
+    let (folder, [_, _, bank, setup]) = inputs("sound-pack-variants");
+    let output = folder.join("sounds.ttau");
+    let arguments = [
+        format!("strings=synth106,{}", text(&bank)),
+        format!("brass=synth53,{}", text(&bank)),
+        format!("pad=synth60,strings,{}", text(&setup)),
+        format!("horn=synth52,brass,{}", text(&setup)),
+        format!("lead=synth53,brass,{}", text(&setup)),
+    ];
+    let packed = run(&[
+        "sound",
+        "pack",
+        text(&output),
+        "--bank",
+        &arguments[0],
+        "--bank",
+        &arguments[1],
+        "--local",
+        &arguments[2],
+        "--local",
+        &arguments[3],
+        "--local",
+        &arguments[4],
+    ]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut found = Vec::new();
+    check_sounds(&file, &mut arena, &mut |sound| {
+        found.push((String::from_utf8_lossy(sound.label).into_owned(), sound.codec, sound.variant));
+    })
+    .unwrap();
+    let expected = [
+        ("strings", Codec::Bank, 0),
+        ("brass", Codec::Bank, 0),
+        ("pad", Codec::Synth106, neoteletext_audio::record::VARIANT_SYNTH60),
+        ("horn", Codec::Synth53, neoteletext_audio::record::VARIANT_SYNTH52),
+        ("lead", Codec::Synth53, 0),
+    ];
+    let expected: Vec<(String, Codec, u8)> =
+        expected.iter().map(|&(label, codec, variant)| (label.to_owned(), codec, variant)).collect();
+    assert_eq!(found, expected);
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    for line in ["pad: synth60, local", "horn: synth52, local", "lead: synth53, local"] {
+        assert!(listing.contains(line), "{line}: {listing}");
+    }
 }
 
 // DEC-7649 item 2: `sound stream` writes a stream file whose OBJECT carries

@@ -299,6 +299,15 @@ const _: () = {
     assert!(Codec::Synth8.code() == family::SYNTH8);
     assert!(Codec::Synth80.code() == family::SYNTH80);
 };
+// The variants tag 5 names are the instruments' own (S53-1).
+#[cfg(feature = "synth53")]
+const _: () = {
+    use neoteletext_audio_instruments::synth53::interface::Variant;
+    assert!(crate::record::VARIANT_SYNTH52 == Variant::Synth52.tag());
+    assert!(crate::record::VARIANT_SYNTH51 == Variant::Synth51.tag());
+    assert!(crate::record::VARIANT_SYNTH51 < Codec::Synth53.variants());
+};
+const _: () = assert!(crate::record::VARIANT_SYNTH60 < Codec::Synth106.variants());
 // A local sound's option byte is synth8's key mode as tag 7 carries it
 // (RULE-60), which the instruments crate reads.
 #[cfg(feature = "synth8")]

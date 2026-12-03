@@ -235,6 +235,12 @@ pub const TAG_BANKS: u8 = 4;
 /// synth60; for codec 16, 0 synth53, 1 synth52 and 2 synth51. Without the
 /// tag: 0.
 pub const TAG_VARIANT: u8 = 5;
+/// [`TAG_VARIANT`] on codec 14: synth60.
+pub const VARIANT_SYNTH60: u8 = 1;
+/// [`TAG_VARIANT`] on codec 16: synth52.
+pub const VARIANT_SYNTH52: u8 = 1;
+/// [`TAG_VARIANT`] on codec 16: synth51.
+pub const VARIANT_SYNTH51: u8 = 2;
 /// Extension tag of the family a bank is for, one byte, on codec 19
 /// (MIDI-48): the code of that family's codec, 13 to 18
 /// ([`Codec::is_family_code`]). Required on that codec.

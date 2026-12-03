@@ -32,14 +32,21 @@ const FIRST_HANDLE: u8 = 1;
 const GENERATION: u16 = 1;
 
 /// The families a bank and a local sound may be of: those with banks
-/// (MIDI-55, RULE-60), by the names their documents give them.
-const FAMILIES: [(&str, Codec); 6] = [
-    ("synth7", Codec::Synth7),
-    ("synth106", Codec::Synth106),
-    ("synthd", Codec::SynthD),
-    ("synth53", Codec::Synth53),
-    ("synth8", Codec::Synth8),
-    ("synth80", Codec::Synth80),
+/// (MIDI-55, RULE-60), by the names their documents give them, each with
+/// the variant of the family a sound of that name plays (MIDI-48, tag 5):
+/// synth60 is synth106's second variant, and synth52 and synth51 synth53's.
+/// A bank is for its family whatever the variant (MIDI-55: a bank names a
+/// family's codec), so a variant's name gives its family's bank.
+const FAMILIES: [(&str, Codec, Option<u8>); 9] = [
+    ("synth7", Codec::Synth7, None),
+    ("synth106", Codec::Synth106, None),
+    ("synth60", Codec::Synth106, Some(neoteletext_audio::record::VARIANT_SYNTH60)),
+    ("synthd", Codec::SynthD, None),
+    ("synth53", Codec::Synth53, None),
+    ("synth52", Codec::Synth53, Some(neoteletext_audio::record::VARIANT_SYNTH52)),
+    ("synth51", Codec::Synth53, Some(neoteletext_audio::record::VARIANT_SYNTH51)),
+    ("synth8", Codec::Synth8, None),
+    ("synth80", Codec::Synth80, None),
 ];
 
 /// `neottx sound pack`.
@@ -53,21 +60,11 @@ pub fn sound_pack(options: &PackOptions, output: &Path, no_sandbox: bool) -> Res
         .map(|given| {
             let (label, rest) = labelled(given)?;
             let (family, file) = rest.split_once(',').ok_or_else(|| usage(given, "LABEL=FAMILY,FILE"))?;
-            Ok((label, family_of(family)?, read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?))
+            Ok((label, family_of(family)?.codec, read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?))
         })
         .collect::<Result<_, Failure>>()?;
-    let locals: Vec<(String, Codec, Vec<String>, Vec<u8>)> = options
-        .local
-        .iter()
-        .map(|given| {
-            let (label, rest) = labelled(given)?;
-            let form = "LABEL=FAMILY,BANK[+BANK...],FILE";
-            let (family, rest) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
-            let (named, file) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
-            let named = named.split('+').map(str::to_owned).collect();
-            Ok((label, family_of(family)?, named, read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?))
-        })
-        .collect::<Result<_, Failure>>()?;
+    let locals: Vec<Instrumental> =
+        options.local.iter().map(|given| instrumental(given)).collect::<Result<_, Failure>>()?;
     let opus: Vec<(String, String, Vec<u8>)> = options
         .opus
         .iter()
@@ -94,20 +91,10 @@ pub fn sound_pack(options: &PackOptions, output: &Path, no_sandbox: bool) -> Res
         sound.label = Some(label.into_bytes());
         sounds.push(sound);
     }
-    for (label, family, named, setup) in locals {
-        let mut sound = Sound::local(next_handle()?, GENERATION, family, &setup)
-            .map_err(|error| refused(&label, &format!("the setup is refused: {error:?}")))?;
-        for bank in &named {
-            let held = sounds
-                .iter()
-                .find(|sound| sound.codec == Codec::Bank && sound.label.as_deref() == Some(bank.as_bytes()))
-                .ok_or_else(|| refused(&label, &format!("no bank is labelled {bank:?}")))?;
-            if held.family != Some(family) {
-                return Err(refused(&label, &format!("the bank {bank:?} is of another family")));
-            }
-            sound.banks.push(held.handle);
-        }
-        sound.label = Some(label.into_bytes());
+    for local in locals {
+        let mut sound = Sound::local(next_handle()?, GENERATION, local.kind.codec, &local.bytes)
+            .map_err(|error| refused(&local.label, &format!("the setup is refused: {error:?}")))?;
+        name_banks(&mut sound, &sounds, &local)?;
         sounds.push(sound);
     }
     for (label, file, bytes) in opus {
@@ -172,6 +159,57 @@ pub fn sound_check(path: &Path, no_sandbox: bool) -> Result<(), Failure> {
     Ok(())
 }
 
+/// A family with banks, or a variant of one, as a sound names it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Kind {
+    /// The family's codec.
+    codec: Codec,
+    /// The variant tag 5 names, where the name is a variant's.
+    variant: Option<u8>,
+}
+
+/// A sound of a family with banks as the command line gives it:
+/// `LABEL=FAMILY,BANK[+BANK...],FILE`, the file read.
+struct Instrumental {
+    label: String,
+    kind: Kind,
+    banks: Vec<String>,
+    bytes: Vec<u8>,
+}
+
+/// Reads `LABEL=FAMILY,BANK[+BANK...],FILE` and its file.
+fn instrumental(given: &str) -> Result<Instrumental, Failure> {
+    let (label, rest) = labelled(given)?;
+    let form = "LABEL=FAMILY,BANK[+BANK...],FILE";
+    let (family, rest) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
+    let (named, file) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
+    let banks = named.split('+').map(str::to_owned).collect();
+    Ok(Instrumental {
+        label,
+        kind: family_of(family)?,
+        banks,
+        bytes: read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?,
+    })
+}
+
+/// Gives `sound` the variant, the banks and the label `given` names: each
+/// bank one packed before it, of its family (MIDI-57).
+fn name_banks(sound: &mut Sound, packed: &[Sound], given: &Instrumental) -> Result<(), Failure> {
+    sound.variant = given.kind.variant;
+    for bank in &given.banks {
+        let held = packed
+            .iter()
+            .find(|sound| sound.codec == Codec::Bank && sound.label.as_deref() == Some(bank.as_bytes()))
+            .ok_or_else(|| refused(&given.label, &format!("no bank is labelled {bank:?}")))?;
+        if held.family != Some(given.kind.codec) {
+            return Err(refused(&given.label, &format!("the bank {bank:?} is of another family")));
+        }
+        sound.banks.push(held.handle);
+    }
+    sound.label = Some(given.label.clone().into_bytes());
+    Ok(())
+}
+
 /// `LABEL=REST` split, the label checked to be one a sound may carry.
 fn labelled(given: &str) -> Result<(String, String), Failure> {
     let (label, rest) = given.split_once('=').ok_or_else(|| usage(given, "LABEL=..."))?;
@@ -181,12 +219,14 @@ fn labelled(given: &str) -> Result<(String, String), Failure> {
     Ok((label.to_owned(), rest.to_owned()))
 }
 
-/// The family named `name`.
-fn family_of(name: &str) -> Result<Codec, Failure> {
-    FAMILIES.iter().find(|(known, _)| *known == name).map(|&(_, codec)| codec).ok_or_else(|| {
-        let names: Vec<&str> = FAMILIES.iter().map(|(known, _)| *known).collect();
-        (exit::USAGE, format!("{name}: the family is one of {}", names.join(", ")))
-    })
+/// The family named `name`, and the variant of it the name plays.
+fn family_of(name: &str) -> Result<Kind, Failure> {
+    FAMILIES.iter().find(|(known, ..)| *known == name).map(|&(_, codec, variant)| Kind { codec, variant }).ok_or_else(
+        || {
+            let names: Vec<&str> = FAMILIES.iter().map(|(known, ..)| *known).collect();
+            (exit::USAGE, format!("{name}: the family is one of {}", names.join(", ")))
+        },
+    )
 }
 
 /// A value not in the form its option takes.
@@ -208,7 +248,7 @@ fn found_line(found: &Found<'_>) -> String {
         _ if found.local => ", local".to_owned(),
         _ => format!(", {} blocks", found.blocks),
     };
-    format!("{}: {}{length}, {} bytes", label.escape_debug(), codec_name(found.codec), found.bytes)
+    format!("{}: {}{length}, {} bytes", label.escape_debug(), sound_name(found.codec, found.variant), found.bytes)
 }
 
 /// One line of a stream file's OBJECT.
@@ -235,6 +275,15 @@ fn seconds(samples: u64) -> String {
     const HUNDREDTHS: u64 = 100;
     let hundredths = samples.saturating_mul(HUNDREDTHS).checked_div(u64::from(OPUS_RATE)).unwrap_or(0);
     format!("{}.{:02} s", hundredths / HUNDREDTHS, hundredths % HUNDREDTHS)
+}
+
+/// A sound's name: its variant's, where its family has more than one and it
+/// plays another than the first, else its codec's.
+fn sound_name(codec: Codec, variant: u8) -> &'static str {
+    FAMILIES
+        .iter()
+        .find(|&&(_, family, named)| family == codec && named == Some(variant))
+        .map_or_else(|| codec_name(codec), |&(name, ..)| name)
 }
 
 /// A codec's name.

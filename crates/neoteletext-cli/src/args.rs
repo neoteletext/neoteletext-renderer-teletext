@@ -1310,16 +1310,18 @@ const SOUND_PACK: Spec = Spec::new(
             "bank",
             "bank",
             "LABEL=FAMILY,FILE",
-            "A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8 or synth80), its \
-            image in the family's form from FILE (MIDI-55, MIDI-56)",
+            "A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8 or synth80; a \
+            variant's name, synth60, synth52 or synth51, gives its family's), its image in the family's \
+            form from FILE (MIDI-55, MIDI-56)",
         )
         .many(),
         Arg::option(
             "local",
             "local",
             "LABEL=FAMILY,BANK[+BANK...],FILE",
-            "A local sound named LABEL of FAMILY (RULE-60), naming the banks labelled BANK, its setup an \
-            event list from FILE with every event at tick 0",
+            "A local sound named LABEL of FAMILY (RULE-60), or of the variant synth60, synth52 or synth51 \
+            (MIDI-48), naming the banks labelled BANK, its setup an event list from FILE with every event \
+            at tick 0",
         )
         .many(),
         NO_SANDBOX,
