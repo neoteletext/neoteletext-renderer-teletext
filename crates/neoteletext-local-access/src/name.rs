@@ -12,6 +12,10 @@ use crate::list::AllowList;
 /// The name of this computer (RFC 6761 section 6.3).
 pub const LOCALHOST_NAME: &str = "localhost";
 
+/// The suffix of every name under this computer's own (RFC 6761 section
+/// 6.3: `localhost` and every name under it are this computer's).
+pub const LOCALHOST_SUFFIX: &str = ".localhost";
+
 /// Name suffixes that name this computer or a local network, compared
 /// without regard to case: DEC-7467's list joined with those the engine
 /// refused through a proxy (decision E.113, REQ-3696), the wider list
@@ -24,7 +28,7 @@ pub const LOCALHOST_NAME: &str = "localhost";
 ///   never delegated (RFC 6762 appendix G);
 /// - `.localdomain`: the local domain many systems give themselves.
 pub const LOCAL_NAME_SUFFIXES: [&str; 9] =
-    [".localhost", ".local", ".internal", ".home.arpa", ".lan", ".corp", ".intranet", ".private", ".localdomain"];
+    [LOCALHOST_SUFFIX, ".local", ".internal", ".home.arpa", ".lan", ".corp", ".intranet", ".private", ".localdomain"];
 
 /// The longest name, without its final dot (RFC 1035 section 2.3.4).
 pub const MAX_NAME_BYTES: usize = 253;
@@ -44,6 +48,11 @@ pub enum NameRefusal {
     Numeric,
     /// A local name ([`is_local_name`]), refused without `--allow-local-ips`.
     Local,
+    /// `localhost` or a name under it whose answer holds an address that
+    /// is not this computer's ([`judge_answer`]): refused after the
+    /// lookup, whole, whatever the list allows (the security review of 3
+    /// December 2026, finding P09-2).
+    NotLoopback,
 }
 
 /// What a host is, before any lookup.
@@ -66,7 +75,8 @@ pub enum HostCheck {
 /// 2. a host that is not a DNS name is refused;
 /// 3. a name whose last label begins with a digit is refused as numeric;
 /// 4. a local name is refused unless the flag was given (`flag` is
-///    `Some`), and is then resolved like any other;
+///    `Some`), and is then resolved like any other, its answer judged by
+///    [`judge_answer`] as well as by the rule;
 /// 5. anything else is resolved.
 #[must_use]
 pub fn judge_host(host: &str, flag: Option<&AllowList>) -> HostCheck {
@@ -85,6 +95,51 @@ pub fn judge_host(host: &str, flag: Option<&AllowList>) -> HostCheck {
         return HostCheck::Refused(NameRefusal::Local);
     }
     HostCheck::Resolve
+}
+
+/// Whether the answer `addresses` the resolver gave for `host` may stand,
+/// by the name alone: the answer for `localhost` or a name under it, with
+/// one final dot removed and letter case ignored, must hold loopback
+/// addresses only (127.0.0.0/8 or `::1`, an IPv4 address embedded in IPv6
+/// unwrapped), or it is refused whole. Any other name's answer stands
+/// here and is judged by the rule alone. An empty answer stands: the
+/// caller already fails a name with no address.
+///
+/// Why (finding P09-2): a caller that takes such a name for this computer
+/// by its name, as the browser does when it gives a channel at
+/// `x.localhost` the loopback address space and counts it a secure
+/// context, is right only if the name never leads anywhere else. RFC 6761
+/// section 6.3 lets an application answer these names with loopback
+/// addresses alone; a resolver that answers one with another address is
+/// not believed. Every caller that looks a name up after
+/// [`judge_host`] said [`HostCheck::Resolve`] asks this of the answer
+/// before any address of it is used.
+///
+/// # Errors
+/// [`NameRefusal::NotLoopback`] when the name is this computer's and an
+/// address of its answer is not.
+pub fn judge_answer(host: &str, addresses: impl IntoIterator<Item = IpAddr>) -> Result<(), NameRefusal> {
+    if is_localhost_name(host) && !addresses.into_iter().all(|address| address.to_canonical().is_loopback()) {
+        return Err(NameRefusal::NotLoopback);
+    }
+    Ok(())
+}
+
+/// Whether `name`, with one final dot removed and letter case ignored, is
+/// this computer's own: `localhost` or a name under it (RFC 6761 section
+/// 6.3).
+#[must_use]
+pub fn is_localhost_name(name: &str) -> bool {
+    let name = name.strip_suffix('.').unwrap_or(name);
+    name.eq_ignore_ascii_case(LOCALHOST_NAME) || ends_with_ignoring_case(name, LOCALHOST_SUFFIX)
+}
+
+/// Whether `name` ends with `suffix`, letter case ignored.
+fn ends_with_ignoring_case(name: &str, suffix: &str) -> bool {
+    name.len()
+        .checked_sub(suffix.len())
+        .and_then(|start| name.get(start..))
+        .is_some_and(|end| end.eq_ignore_ascii_case(suffix))
 }
 
 /// The address `host` writes out, if it is one: dotted-decimal IPv4 (the
@@ -122,10 +177,7 @@ fn is_dns_name(name: &str) -> bool {
 pub fn is_local_name(name: &str) -> bool {
     let name = name.strip_suffix('.').unwrap_or(name);
     let ends_with = |suffix: &str| {
-        name.len()
-            .checked_sub(suffix.len())
-            .and_then(|start| name.get(start..))
-            .is_some_and(|end| end.eq_ignore_ascii_case(suffix))
+        ends_with_ignoring_case(name, suffix)
             || suffix.strip_prefix('.').is_some_and(|bare| name.eq_ignore_ascii_case(bare))
     };
     name.eq_ignore_ascii_case(LOCALHOST_NAME)

@@ -11,6 +11,7 @@
 )]
 
 use super::connection::READS_AHEAD;
+use super::reach::StandInResolver;
 use super::*;
 use neoteletext_local_access::{Access, AllowList, NameRefusal};
 use neoteletext_web::port::Received;
@@ -490,4 +491,66 @@ fn addresses_are_written_as_the_engine_writes_them() {
     assert_eq!(web_address([127, 0, 0, 1].into()), IpAddress::V4([127, 0, 0, 1]));
     assert_eq!(web_address(std::net::Ipv6Addr::LOCALHOST.into()), IpAddress::V6([0, 0, 0, 0, 0, 0, 0, 1]));
     assert!(web_address([127, 0, 0, 1].into()).is_blocked());
+}
+
+/// Finding P09-2 of the security review of 3 December 2026 (TODO-7587),
+/// with the stand-in resolver TODO-7520 step 1 asked for: with local
+/// access allowed, the answer for a name under `.localhost` that holds an
+/// address elsewhere is refused whole, a loopback address beside it or
+/// not, nothing is connected to, and the log hears why; an answer of
+/// loopback addresses alone is reached, and another name's answer is
+/// judged by the rule alone. Before the fix the public address was
+/// accepted as any public address is and connected to.
+#[test]
+fn a_localhost_name_answered_with_an_address_elsewhere_is_refused() {
+    /// An address on the internet (TEST-NET-3, RFC 5737), which nothing
+    /// is to be connected to.
+    const ELSEWHERE: [u8; 4] = [203, 0, 113, 14];
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let resolver: StandInResolver = {
+        let asked = Arc::clone(&asked);
+        Arc::new(move |host: &str, port: u16| {
+            asked.lock().unwrap().push(host.to_owned());
+            Ok(match host {
+                "evil.localhost" => vec![SocketAddr::from((ELSEWHERE, port))],
+                "mixed.localhost." => {
+                    vec![SocketAddr::from(([127, 0, 0, 1], port)), SocketAddr::from((ELSEWHERE, port))]
+                }
+                _ => vec![SocketAddr::from(([127, 0, 0, 1], port))],
+            })
+        })
+    };
+    let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = {
+        let heard = Arc::clone(&heard);
+        Arc::new(move |attempt: &LocalAttempt<'_>| heard.lock().unwrap().push((attempt.address, attempt.outcome)))
+    };
+    let connector = SystemConnector::new(Some(&list("all")), None).unwrap().with_resolver(resolver).with_log(log);
+    for host in ["evil.localhost", "mixed.localhost."] {
+        let error = connector.connect_tcp(host, port, Purpose::PageLoad).unwrap_err();
+        assert!(
+            matches!(&error, ReachError::Refused { refusal: LocalRefusal::Name(NameRefusal::NotLoopback), .. }),
+            "{host}: {error:?}"
+        );
+        assert_eq!(error.to_string(), format!("{host}: a name of this computer that resolved to an address elsewhere"));
+    }
+    assert!(matches!(
+        connector.connect_udp("evil.localhost", port, Purpose::Push),
+        Err(ReachError::Refused { refusal: LocalRefusal::Name(NameRefusal::NotLoopback), .. })
+    ));
+    let reached = connector.connect_tcp("good.localhost", port, Purpose::PageLoad).unwrap();
+    assert_eq!(reached.peer, SocketAddr::from(([127, 0, 0, 1], port)));
+    let loopback = Some(IpAddr::from([127, 0, 0, 1]));
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            (None, Err(NameRefusal::NotLoopback)),
+            (None, Err(NameRefusal::NotLoopback)),
+            (None, Err(NameRefusal::NotLoopback)),
+            (loopback, Ok(Access::Allowed)),
+        ]
+    );
+    assert_eq!(*asked.lock().unwrap(), ["evil.localhost", "mixed.localhost.", "evil.localhost", "good.localhost"]);
 }

@@ -334,6 +334,7 @@ fn from_host(check: HostCheck) -> OracleHost {
         HostCheck::Refused(NameRefusal::NotAName) => OracleHost::NotAName,
         HostCheck::Refused(NameRefusal::Numeric) => OracleHost::Numeric,
         HostCheck::Refused(NameRefusal::Local) => OracleHost::Local,
+        HostCheck::Refused(NameRefusal::NotLoopback) => panic!("judge_host refused a host by an answer it never saw"),
     }
 }
 

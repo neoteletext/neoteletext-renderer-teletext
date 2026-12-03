@@ -13,14 +13,16 @@
 //! (`neoteletext-local-access`, REQ-7487) at every step, as the browser's
 //! gateway does: a local, numeric or malformed name is refused before any
 //! lookup (DEC-7467 item 3); the system resolver is asked (DEC-7467 item
-//! 1); an answer holding any address the rule refuses is refused whole
-//! (REQ-7480); the address the socket reached is checked again; and
+//! 1); the answer for `localhost` or a name under it is refused whole
+//! unless every address of it is a loopback address (finding P09-2 of the
+//! security review of 3 December 2026); an answer holding any address the
+//! rule refuses is refused whole (REQ-7480); the address the socket reached is checked again; and
 //! through a proxy the destination is resolved and checked here and the
 //! proxy is asked for the checked address, the name kept for TLS and the
 //! `Host` header, while the proxy's own address and port are reached
 //! without the list, for the proxy connection only (DEC-637 version 4).
 
-use neoteletext_local_access::{Access, AllowList, HostCheck, NameRefusal, decide, judge_host};
+use neoteletext_local_access::{Access, AllowList, HostCheck, NameRefusal, decide, judge_answer, judge_host};
 use neoteletext_web::consts::DEFAULT_CONNECT_TIMEOUT_US;
 use neoteletext_web::proxy::{Proxy, ProxyKind, TunnelError, tunnel};
 use neoteletext_web::url::IpAddress;
@@ -57,7 +59,8 @@ pub enum Purpose {
 /// connecting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LocalRefusal {
-    /// The name was refused before any lookup.
+    /// The name was refused before any lookup, or by its answer
+    /// ([`NameRefusal::NotLoopback`]).
     Name(NameRefusal),
     /// An address of the answer, or the address written out, is refused,
     /// with the rule's outcome.
@@ -127,6 +130,9 @@ impl core::fmt::Display for ReachError {
                     write!(formatter, "{host}: an address in a form that is not dotted decimal")
                 }
                 LocalRefusal::Name(NameRefusal::NotAName) => write!(formatter, "{host}: not a host name"),
+                LocalRefusal::Name(NameRefusal::NotLoopback) => {
+                    write!(formatter, "{host}: a name of this computer that resolved to an address elsewhere")
+                }
                 LocalRefusal::Address(address, _) => {
                     write!(formatter, "{host}: {address} is on this computer or the local network (REQ-SEC-006)")
                 }
@@ -191,7 +197,7 @@ pub trait Connector: Send + Sync {
 }
 
 /// One request for this computer or the local network, allowed or
-/// refused, or a name refused before lookup, as [`SystemConnector`] tells
+/// refused, or a name refused before lookup or by its answer, as [`SystemConnector`] tells
 /// its log (the browser's DEC-7466 item 4). Nothing of the request's body
 /// or headers is in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,7 +208,8 @@ pub struct LocalAttempt<'a> {
     pub port: u16,
     /// What the connection is for.
     pub purpose: Purpose,
-    /// The address judged, none for a name refused before lookup.
+    /// The address judged, none for a name refused before lookup or by
+    /// its answer.
     pub address: Option<IpAddr>,
     /// Allowed, or why not.
     pub outcome: Result<Access, NameRefusal>,
@@ -210,6 +217,11 @@ pub struct LocalAttempt<'a> {
 
 /// Where [`SystemConnector`] tells of each local attempt.
 pub type LocalLog = Arc<dyn Fn(&LocalAttempt<'_>) + Send + Sync>;
+
+/// A resolver a test puts in the system's place: the addresses it gives
+/// a name and port, or its failure.
+#[cfg(test)]
+pub(crate) type StandInResolver = Arc<dyn Fn(&str, u16) -> std::io::Result<Vec<SocketAddr>> + Send + Sync>;
 
 /// A proxy as configured: its kind, its name, and the one address and
 /// port it was resolved to when configured, which alone are allowed, and
@@ -229,16 +241,20 @@ pub struct SystemConnector {
     local: Option<AllowList>,
     proxy: Option<ConfiguredProxy>,
     log: Option<LocalLog>,
+    /// In a test, the resolver asked in the system's place. No build but
+    /// a test's has it: the system resolver is the only one a program is
+    /// given (DEC-7467 item 1).
+    #[cfg(test)]
+    resolver: Option<StandInResolver>,
 }
 
 impl core::fmt::Debug for SystemConnector {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter
-            .debug_struct("SystemConnector")
-            .field("local", &self.local)
-            .field("proxy", &self.proxy)
-            .field("log", &self.log.is_some())
-            .finish()
+        let mut debug = formatter.debug_struct("SystemConnector");
+        debug.field("local", &self.local).field("proxy", &self.proxy).field("log", &self.log.is_some());
+        #[cfg(test)]
+        debug.field("resolver", &self.resolver.is_some());
+        debug.finish()
     }
 }
 
@@ -258,7 +274,40 @@ impl SystemConnector {
                 Ok::<_, ReachError>(ConfiguredProxy { kind: proxy.kind, name: proxy.host.clone(), address })
             })
             .transpose()?;
-        Ok(Self { local: local.copied(), proxy, log: None })
+        Ok(Self {
+            local: local.copied(),
+            proxy,
+            log: None,
+            #[cfg(test)]
+            resolver: None,
+        })
+    }
+
+    /// The same connector, asking `resolver` in the system resolver's
+    /// place for every destination's name: for a test of what the
+    /// connector does with an answer the system would not give.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_resolver(mut self, resolver: StandInResolver) -> Self {
+        self.resolver = Some(resolver);
+        self
+    }
+
+    /// The resolver's answer for `host` and `port`: the system's, or in a
+    /// test the stand-in's when one was given.
+    #[cfg_attr(
+        not(test),
+        allow(
+            clippy::unused_self,
+            reason = "the connector's stand-in resolver, which only a test build holds, is read here"
+        )
+    )]
+    fn resolved(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, ReachError> {
+        #[cfg(test)]
+        if let Some(resolver) = &self.resolver {
+            return resolver(host, port).map_err(|error| ReachError::Resolve { host: host.to_owned(), error });
+        }
+        resolve(host, port).map(Iterator::collect)
     }
 
     /// The same connector, telling `log` of every local attempt.
@@ -284,7 +333,8 @@ impl SystemConnector {
     /// The addresses `host` and `port` may be connected to, in the
     /// resolver's order: the address written out, or every address the
     /// name resolves to, each allowed by the rule; refused whole when any
-    /// is not (REQ-7480).
+    /// is not (REQ-7480), and when the name is this computer's and any is
+    /// not a loopback address (finding P09-2).
     fn checked(&self, host: &str, port: u16, purpose: Purpose) -> Result<Vec<SocketAddr>, ReachError> {
         let refused = |refusal| ReachError::Refused { host: host.to_owned(), refusal };
         let candidates: Vec<SocketAddr> = match judge_host(host, self.local.as_ref()) {
@@ -293,7 +343,18 @@ impl SystemConnector {
                 return Err(refused(LocalRefusal::Name(why)));
             }
             HostCheck::Address(address) => vec![SocketAddr::new(address, port)],
-            HostCheck::Resolve => resolve(host, port)?.collect(),
+            HostCheck::Resolve => {
+                let answer = self.resolved(host, port)?;
+                // `localhost` and the names under it are taken for this
+                // computer by their name, so an answer that leads
+                // elsewhere is refused whole, before any address of it is
+                // judged or connected to.
+                if let Err(why) = judge_answer(host, answer.iter().map(SocketAddr::ip)) {
+                    self.tell(&LocalAttempt { host, port, purpose, address: None, outcome: Err(why) });
+                    return Err(refused(LocalRefusal::Name(why)));
+                }
+                answer
+            }
         };
         if candidates.is_empty() {
             return Err(ReachError::NoAddress { host: host.to_owned() });

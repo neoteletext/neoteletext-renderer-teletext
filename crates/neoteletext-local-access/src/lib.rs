@@ -8,7 +8,10 @@
 //!   engine's REQ-SEC-006 and decision E.115).
 //! - [`name`]: what a host is before any lookup: an address written out, a
 //!   name to give the system resolver, or a name refused before lookup
-//!   because it is local, numeric or not a name (DEC-7467 item 3).
+//!   because it is local, numeric or not a name (DEC-7467 item 3); and,
+//!   after a lookup, whether the answer for `localhost` or a name under it
+//!   holds loopback addresses alone (finding P09-2 of the security review
+//!   of 3 December 2026).
 //! - [`list`]: the list `--allow-local-ips` gives (`all`, `localhost`,
 //!   single addresses and CIDR ranges), read with every refusal of
 //!   DEC-7466 item 2, and whether it allows an address.
@@ -54,7 +57,7 @@ pub mod space;
 
 pub use decide::{Access, Asker, decide};
 pub use list::{AllowList, Item, ListError, Refusal};
-pub use name::{HostCheck, NameRefusal, judge_host};
+pub use name::{HostCheck, NameRefusal, is_localhost_name, judge_answer, judge_host};
 pub use space::{AddressSpace, space_of};
 
 #[cfg(test)]

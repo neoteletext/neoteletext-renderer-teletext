@@ -92,3 +92,33 @@ fn with_the_flag_a_local_name_is_resolved() {
     assert_eq!(judge_host("127.1", Some(&flag)), HostCheck::Refused(NameRefusal::Numeric));
     assert_eq!(judge_host("a_b", Some(&flag)), HostCheck::Refused(NameRefusal::NotAName));
 }
+
+/// Finding P09-2 of the security review of 3 December 2026 (TODO-7587):
+/// the answer for `localhost` or a name under it stands only when every
+/// address of it is a loopback address, an IPv4 address embedded in IPv6
+/// unwrapped; another name's answer is left to the rule. Before the fix
+/// there was no such judgement, and the rule took the public address of
+/// `evil.localhost` as it takes any public address.
+#[test]
+fn a_localhost_names_answer_must_be_loopback_alone() {
+    let public: IpAddr = "93.184.215.14".parse().unwrap();
+    let loopback: IpAddr = "127.0.0.1".parse().unwrap();
+    let other_loopback: IpAddr = "127.8.9.10".parse().unwrap();
+    let v6_loopback: IpAddr = "::1".parse().unwrap();
+    let mapped_loopback: IpAddr = "::ffff:127.0.0.1".parse().unwrap();
+    let mapped_public: IpAddr = "::ffff:93.184.215.14".parse().unwrap();
+    let private: IpAddr = "192.168.1.5".parse().unwrap();
+    for host in ["evil.localhost", "EVIL.LocalHost.", "localhost", "a.b.localhost"] {
+        assert_eq!(judge_answer(host, [public]), Err(NameRefusal::NotLoopback), "{host}");
+        assert_eq!(judge_answer(host, [loopback, public]), Err(NameRefusal::NotLoopback), "{host}");
+        assert_eq!(judge_answer(host, [private]), Err(NameRefusal::NotLoopback), "{host}");
+        assert_eq!(judge_answer(host, [mapped_public]), Err(NameRefusal::NotLoopback), "{host}");
+        assert_eq!(judge_answer(host, [loopback, other_loopback, v6_loopback, mapped_loopback]), Ok(()), "{host}");
+        assert_eq!(judge_answer(host, []), Ok(()), "{host}: an empty answer is the caller's to fail");
+    }
+    for host in ["example.com", "localhost.example", "notlocalhost", "printer.local"] {
+        assert_eq!(judge_answer(host, [public, private]), Ok(()), "{host}");
+    }
+    assert!(is_localhost_name("LOCALHOST."));
+    assert!(!is_localhost_name("xlocalhost"));
+}
