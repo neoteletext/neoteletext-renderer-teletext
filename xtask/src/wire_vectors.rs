@@ -74,6 +74,26 @@ const BANK: u8 = 2;
 /// The setup of RULE-61's example: at tick 0, a program change to program
 /// 0 on MIDI channel 1.
 const SETUP: [u8; 3] = [0x00, 0xC0, 0x00];
+/// The handles of synth303's sound vectors (DEC-7154, TODO-7155), example
+/// values: a stored, a live and a local sound of codec 20, each naming the
+/// bank [`BANK`] of family 20.
+const SYNTH303_STORED: u8 = 3;
+/// See [`SYNTH303_STORED`].
+const SYNTH303_LIVE: u8 = 4;
+/// See [`SYNTH303_STORED`].
+const SYNTH303_LOCAL: u8 = 5;
+/// synth303's bass key of its stored vector, an example value: C2.
+const SYNTH303_KEY: u8 = 36;
+/// The key it slides to, an octave up.
+const SYNTH303_SLID_KEY: u8 = 48;
+/// The tick of the slid note's start and of the first note's end, an
+/// example value: halfway through the block.
+const SYNTH303_SLIDE_TICK: u64 = 100;
+/// The tick of the slid note's end, an example value: within the one
+/// block of 200 ticks (MIDI-17).
+const SYNTH303_END_TICK: u64 = 190;
+/// The velocity of a plain note, an example value below the accent's.
+const SYNTH303_PLAIN_VELOCITY: u8 = 64;
 
 /// One row of the table.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -490,6 +510,66 @@ fn object(rows: &mut Vec<Row>) -> Result<(), String> {
         name: "local_sound_as_the_server_writes_it",
         value: hexadecimal(&sound.object_record().map_err(refused)?),
         meaning: "the OBJECT of RULE-61's example as the server writes it: synth106_local handle=1 generation=1 variant=0 banks=[2], a setup block of 3 bytes",
+    });
+    synth303(rows)
+}
+
+/// The OBJECTs of synth303, codec 20 (DEC-7154 item 1): its bank, a stored
+/// sound of one block that plays an accented note and slides to a plain
+/// one (synth303.md: accent by velocity, slide by legato), a live sound and
+/// a local sound, each of the last three naming the bank.
+fn synth303(rows: &mut Vec<Row>) -> Result<(), String> {
+    use neoteletext_audio::encode::{TimedEvent, event_blocks};
+    use neoteletext_audio_instruments::midi::{ChannelMessage, Message, status};
+    use neoteletext_audio_instruments::synth303::Patch;
+    use neoteletext_audio_instruments::synth303::interface::{MOST_BANK_IMAGE_BYTES, build_bank};
+    use neoteletext_audio_instruments::synth303::law::ACCENT_VELOCITY;
+
+    let refused = |error| format!("a synth303 vector does not encode: {error:?}");
+    let mut image = [0_u8; MOST_BANK_IMAGE_BYTES];
+    let length = build_bank(&[Patch::DEFAULT], &mut image).map_err(|error| format!("{error:?}"))?;
+    let bank = Sound::bank(BANK, 1, Codec::Synth303, image.get(..length).ok_or("the bank overran its image")?)
+        .map_err(refused)?;
+    rows.push(Row {
+        kind: "object",
+        name: "synth303_bank",
+        value: hexadecimal(&bank.object_record().map_err(refused)?),
+        meaning: "a bank for synth303, family code 20: handle=2 generation=1, one patch of 8 bytes, the default panel",
+    });
+    let note = |kind, key, velocity| Message::Channel(ChannelMessage::new(kind, 0, key, velocity));
+    let events = [
+        TimedEvent { tick: 0, message: note(status::NOTE_ON, SYNTH303_KEY, ACCENT_VELOCITY) },
+        TimedEvent {
+            tick: SYNTH303_SLIDE_TICK,
+            message: note(status::NOTE_ON, SYNTH303_SLID_KEY, SYNTH303_PLAIN_VELOCITY),
+        },
+        TimedEvent { tick: SYNTH303_SLIDE_TICK, message: note(status::NOTE_OFF, SYNTH303_KEY, 0) },
+        TimedEvent { tick: SYNTH303_END_TICK, message: note(status::NOTE_OFF, SYNTH303_SLID_KEY, 0) },
+    ];
+    let blocks = event_blocks(&events, 1).map_err(|error| format!("{error:?}"))?;
+    let mut stored = Sound::events(SYNTH303_STORED, 1, Codec::Synth303, &blocks).map_err(refused)?;
+    stored.banks = vec![BANK];
+    rows.push(Row {
+        kind: "object",
+        name: "synth303_stored",
+        value: hexadecimal(&stored.object_record().map_err(refused)?),
+        meaning: "a stored sound of synth303, codec 20: handle=3 generation=1 banks=[2], one block: key 36 accented, sliding to key 48",
+    });
+    let mut live = Sound::live_events(SYNTH303_LIVE, 1, Codec::Synth303).map_err(refused)?;
+    live.banks = vec![BANK];
+    rows.push(Row {
+        kind: "object",
+        name: "synth303_live",
+        value: hexadecimal(&live.object_record().map_err(refused)?),
+        meaning: "a live sound of synth303, codec 20: handle=4 generation=1 banks=[2]",
+    });
+    let mut local = Sound::local(SYNTH303_LOCAL, 1, Codec::Synth303, &SETUP).map_err(refused)?;
+    local.banks = vec![BANK];
+    rows.push(Row {
+        kind: "object",
+        name: "synth303_local",
+        value: hexadecimal(&local.object_record().map_err(refused)?),
+        meaning: "a local sound of synth303, codec 20: handle=5 generation=1 banks=[2], the setup of RULE-61's example",
     });
     Ok(())
 }

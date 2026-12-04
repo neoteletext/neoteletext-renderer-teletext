@@ -1001,6 +1001,71 @@ fn a_local_sounds_object_is_this_wire_vector() {
     assert_eq!(read.blocks, [0, 0, 0, 0, 0, 3, 0x00, 0xC0, 0x00]);
 }
 
+/// The bytes of the wire vectors' row `object NAME`.
+fn object_row(name: &str) -> Vec<u8> {
+    let prefix = format!("object\t{name}\t");
+    let row = include_str!("../../neoteletext-web/src/wire_vectors.tsv")
+        .lines()
+        .find_map(|line| line.strip_prefix(prefix.as_str()))
+        .and_then(|rest| rest.split('\t').next())
+        .unwrap_or_else(|| panic!("the table has the row {name}"));
+    (0..row.len()).step_by(2).map(|at| u8::from_str_radix(&row[at..at + 2], 16).expect("hexadecimal")).collect()
+}
+
+// Verifies DEC-7154 item 1 and MIDI-107 (TODO-7155): the wire vectors'
+// rows for synth303 read as a bank for family code 20 and a stored, a live
+// and a local sound of codec 20 naming it; and a receiver given them and
+// the stored sound's block plays it as synth303.
+#[test]
+fn synth303s_wire_vectors_are_codec_20_and_its_bank() {
+    let read = |name: &str| {
+        let bytes = object_row(name);
+        let Ok(Record::Object(object)) = parse(&bytes) else { panic!("{name} is an OBJECT") };
+        (object.handle, object.codec, object.family, object.banks().to_vec(), object.blocks, object.local)
+    };
+    assert_eq!(Codec::Synth303.code(), 20);
+    assert_eq!(read("synth303_bank"), (2, Some(Codec::Bank), Some(20), vec![], 1, false));
+    assert_eq!(read("synth303_stored"), (3, Some(Codec::Synth303), None, vec![2], 1, false));
+    assert_eq!(read("synth303_live"), (4, Some(Codec::Synth303), None, vec![2], 0, false));
+    assert_eq!(read("synth303_local"), (5, Some(Codec::Synth303), None, vec![2], 1, true));
+    let bytes = object_row("synth303_bank");
+    let Ok(Record::Object(bank)) = parse(&bytes) else { panic!("an OBJECT") };
+    assert_eq!(bank.samples, 8, "one patch of 8 bytes");
+
+    // The rows are what the encoder writes for these sounds: the bank of
+    // the default panel, and the stored sound's block.
+    let image = synth303::Patch::DEFAULT.to_bytes();
+    let bank_sound = Sound::bank(2, 1, Codec::Synth303, &image).unwrap();
+    assert_eq!(bank_sound.object_record().unwrap(), object_row("synth303_bank"));
+    let note = |kind, key, velocity| Message::Channel(ChannelMessage::new(kind, 0, key, velocity));
+    let events = [
+        TimedEvent { tick: 0, message: note(status::NOTE_ON, 36, 100) },
+        TimedEvent { tick: 100, message: note(status::NOTE_ON, 48, 64) },
+        TimedEvent { tick: 100, message: note(status::NOTE_OFF, 36, 0) },
+        TimedEvent { tick: 190, message: note(status::NOTE_OFF, 48, 0) },
+    ];
+    let blocks = event_blocks(&events, 1).unwrap();
+    let mut stored = Sound::events(3, 1, Codec::Synth303, &blocks).unwrap();
+    stored.banks = vec![2];
+    assert_eq!(stored.object_record().unwrap(), object_row("synth303_stored"));
+
+    // Played through a receiver from the rows' OBJECTs, the stored sound
+    // is heard as synth303's.
+    let mut arena = vec![0_u8; 128 * 1024];
+    let mut receiver: Receiver<'_, 8, 2> = Receiver::new(&mut arena);
+    let mut sink = Recorder::default();
+    for record in [object_row("synth303_bank")].into_iter().chain(bank_sound.data_records()) {
+        receiver.push_record(&record, &mut sink);
+    }
+    for record in [object_row("synth303_stored")].into_iter().chain(stored.data_records()) {
+        receiver.push_record(&record, &mut sink);
+    }
+    receiver.push_record(&play(0, 1, &stored), &mut sink);
+    run(&mut receiver, &mut sink, 0, FOREVER_MS);
+    assert_eq!(sink.names(), vec![(0, SoundId { handle: 3, generation: 1 }, INSTRUMENT_RATE)]);
+    assert!(loud(&sink.streams[0].pcm), "synth303 sounded from the vectors");
+}
+
 // Verifies RULE-60 (REQ-6527): what the tag refuses and where it means
 // nothing.
 #[test]
