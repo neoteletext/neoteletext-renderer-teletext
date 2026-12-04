@@ -436,7 +436,7 @@ impl Scripted {
 }
 
 impl Pull for Scripted {
-    fn pull(&mut self, voice: usize, key: SoundKey, block: &mut [i16]) {
+    fn pull(&mut self, voice: usize, key: SoundKey, _taps: &Taps<'_>, block: &mut [i16]) {
         assert_eq!((voice, key), (0, (9, 1)), "the voice and the sound it plays");
         assert!((1..=LOCAL_BLOCK_SAMPLES).contains(&block.len()), "a block of 1 to 128 samples: {}", block.len());
         block.fill(self.value);
@@ -497,7 +497,7 @@ fn a_device_buffer_is_pulled_in_blocks_of_128_samples() {
         blocks: Vec<usize>,
     }
     impl Pull for Stepping {
-        fn pull(&mut self, _voice: usize, _key: SoundKey, block: &mut [i16]) {
+        fn pull(&mut self, _voice: usize, _key: SoundKey, _taps: &Taps<'_>, block: &mut [i16]) {
             // The second block of the run holds the note: a message that
             // came while the first was being rendered.
             block.fill(if self.blocks.is_empty() { 0 } else { 10_000 });
