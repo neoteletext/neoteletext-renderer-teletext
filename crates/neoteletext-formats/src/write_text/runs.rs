@@ -498,6 +498,7 @@ pub(crate) fn visual_stretches(
 /// The sets a run in the Table 32 value `value` is written in, as
 /// [`run_stretches`] chose them: for the picture text encoder, which needs
 /// a stretch's G0 set and the G2 set of its marks.
+#[cfg(feature = "picture-text")]
 pub(crate) fn stretch_sets(value: u8, page_value: u8, own: bool) -> Option<(CharSet, CharSet)> {
     let sets = run_sets(value, value != page_value, own)?;
     Some((sets.default, CharSet::G2(sets.g2)))

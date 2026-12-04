@@ -81,6 +81,7 @@ pub mod json;
 pub mod sha1;
 pub mod sha256;
 
+pub mod local;
 pub mod proxy;
 pub mod url;
 pub mod user_agent;
@@ -98,8 +99,10 @@ pub mod discovery;
 pub mod font_library;
 pub mod map;
 pub mod records;
+pub mod scripts;
 #[cfg(feature = "alloc")]
 pub mod small_page;
+pub mod sounds;
 pub mod subpages;
 
 pub mod agent;

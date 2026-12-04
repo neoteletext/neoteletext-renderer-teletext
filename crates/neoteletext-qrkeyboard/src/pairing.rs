@@ -18,7 +18,7 @@ pub const TAG_PAKE_SHARE: u8 = 0xE0;
 pub const TAG_PAKE_CONFIRM: u8 = 0xE2;
 
 /// How the two ends share a secret.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone)]
 pub enum Secret {
     /// No-PIN mode: the random key the QR carries.
     Key([u8; SECRET_BYTES]),
@@ -134,7 +134,7 @@ impl Pairing {
         let (first, second) = salt.split_at_mut(SALT_BYTES);
         first.copy_from_slice(&device);
         second.copy_from_slice(&phone);
-        let (sealer, opener) = directional_keys(secret, self.role, &salt);
+        let (sealer, opener) = directional_keys(secret, self.role, &salt)?;
         Some(Outcome::Paired(Box::new((sealer, opener))))
     }
 }

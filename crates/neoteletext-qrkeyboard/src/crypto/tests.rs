@@ -63,8 +63,8 @@ fn a_wrong_pin_fails_confirmation_and_a_bad_share_is_refused() {
 fn frames_agree_with_qrkeyboard_and_refuse_replay() {
     let secret: [u8; 32] = core::array::from_fn(|index| 0x40 + index as u8);
     let salt: [u8; 32] = core::array::from_fn(|index| 0x80 + index as u8);
-    let (mut device_send, mut device_open) = directional_keys(&secret, Role::Device, &salt);
-    let (mut phone_send, mut phone_open) = directional_keys(&secret, Role::Phone, &salt);
+    let (mut device_send, mut device_open) = directional_keys(&secret, Role::Device, &salt).unwrap();
+    let (mut phone_send, mut phone_open) = directional_keys(&secret, Role::Phone, &salt).unwrap();
     let plaintext = [0x10, b'{', b'}'];
     let frame = device_send.seal(&plaintext).unwrap();
     assert_eq!(hex(&frame), "e1000000000000000000000000a07f153c5fcbfdedc62359dd2b767ba04f9a31");

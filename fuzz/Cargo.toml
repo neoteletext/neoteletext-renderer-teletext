@@ -43,17 +43,30 @@ neoteletext-rules = { path = "../crates/neoteletext-rules" }
 # The pipe between neottx's fetcher and decoder processes (REQ-SEC-018),
 # and the terminal replies `neottx` reads when it asks for graphics
 # (DEC-2459). Without its default features the application crate builds
-# no TLS and no web module: neither needs them.
-neoteletext-app = { path = "../crates/neoteletext-app", default-features = false }
+# no TLS; `live` is on for `neottx convert`'s script paths (TODO-7354),
+# whose SCRIPT_REF records are the web module's channel records.
+neoteletext-app = { path = "../crates/neoteletext-app", default-features = false, features = ["live"] }
 # The qrkeyboard client's readers of what the relay and the phone send
 # (REQ-SEC-003).
 neoteletext-qrkeyboard = { path = "../crates/neoteletext-qrkeyboard" }
 neoteletext-picture = { path = "../crates/neoteletext-picture" }
+# neottx's command-line parser (DEC-7168 item 3). The parser needs none of
+# the program's optional areas, since the commands are the same in every
+# build; `sound` is kept because `rules-run` reads sound records with it.
+neoteletext-cli = { path = "../crates/neoteletext-cli", default-features = false, features = ["sound"] }
 # The HTTP/3 layer's readers, at either end (REQ-6986).
 neoteletext-http3 = { path = "../crates/neoteletext-http3" }
+# The one local access rule, fuzzed against the independent checker (REQ-7492 item 2).
+neoteletext-local-access = { path = "../crates/neoteletext-local-access" }
+# The independent checker, test-only, never linked by a program (REQ-7492 items 1 and 3).
+neoteletext-local-access-oracle = { path = "local-access-oracle" }
 
 [workspace]
-members = ["."]
+# The independent checker of the local access rule is a member (REQ-7492
+# item 1), and a default one, so that the fuzz workspace's clippy and tests
+# cover it.
+members = [".", "local-access-oracle"]
+default-members = [".", "local-access-oracle"]
 
 [profile.release]
 debug = 1
@@ -375,8 +388,29 @@ doc = false
 bench = false
 
 [[bin]]
+name = "command_line"
+path = "fuzz_targets/command_line.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "qrkeyboard_frames"
+path = "fuzz_targets/qrkeyboard_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "picture_convert"
 path = "fuzz_targets/picture_convert.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bitmap_present"
+path = "fuzz_targets/bitmap_present.rs"
 test = false
 doc = false
 bench = false
@@ -494,6 +528,20 @@ doc = false
 bench = false
 
 [[bin]]
+name = "agent_scripts"
+path = "fuzz_targets/agent_scripts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "channel_file_scripts"
+path = "fuzz_targets/channel_file_scripts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "http3_reader"
 path = "fuzz_targets/http3_reader.rs"
 test = false
@@ -510,6 +558,20 @@ bench = false
 [[bin]]
 name = "alt_svc"
 path = "fuzz_targets/alt_svc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "convert_scripts"
+path = "fuzz_targets/convert_scripts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "local_access_differential"
+path = "fuzz_targets/local_access_differential.rs"
 test = false
 doc = false
 bench = false

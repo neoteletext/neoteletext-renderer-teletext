@@ -2,11 +2,11 @@
 //! caller (REQ-GEN-003, REQ-SEC-020).
 
 use crate::consts::{
-    ALLOWED_LOCAL, DEFAULT_CONNECT_TIMEOUT_US, DEFAULT_DESCRIPTOR_LIMIT, DEFAULT_FETCH_INTERVAL_US,
+    DEFAULT_CHANNEL_FILE_LIMIT, DEFAULT_CONNECT_TIMEOUT_US, DEFAULT_DESCRIPTOR_LIMIT, DEFAULT_FETCH_INTERVAL_US,
     DEFAULT_HEADER_LIMIT, DEFAULT_PAGE_LIMIT, DEFAULT_PUSH_LIMIT, DEFAULT_RESPONSE_TIMEOUT_US,
 };
-use crate::url::IpAddress;
 use neoteletext_core::types::{PageAddress, SubCode};
+use neoteletext_local_access::AllowList;
 
 /// The one page a snapshot asks for (REQ-6880, DEC-6875 item 3): a display
 /// page, and a sub-code, [`SubCode::ANY`] (3F7F) for the page as a whole.
@@ -32,6 +32,10 @@ pub struct Config {
     pub push_limit: usize,
     /// Largest descriptor (REQ-WEB-008), at most the body buffer.
     pub descriptor_limit: usize,
+    /// Largest `channel.ttx`, a channel's entry file, at most the body
+    /// buffer: larger than a descriptor, for the scripts it may name
+    /// (neoteletext-common's DEC-7287 item 9).
+    pub channel_file_limit: usize,
     /// Largest response head (REQ-WEB-008), at most the head buffers.
     pub header_limit: usize,
     /// Shortest interval between fetches (REQ-WEB-004).
@@ -43,9 +47,11 @@ pub struct Config {
     /// The port can offer TLS. Without it, HTTPS addresses are reported
     /// unreachable (REQ-WEB-008).
     pub tls_available: bool,
-    /// Local-network addresses explicitly allowed (REQ-SEC-006). None by
-    /// default.
-    pub allowed_local: [Option<IpAddress>; ALLOWED_LOCAL],
+    /// The list `--allow-local-ips` gave (REQ-SEC-006, REQ-7487): `all`,
+    /// `localhost`, addresses and ranges. `None`, the default, is no flag:
+    /// nothing on this computer or the local network is reached, and a
+    /// local name is refused before any lookup (DEC-7466, DEC-7467).
+    pub local_access: Option<AllowList>,
     /// Refuse redirects of descriptor, page, bundle and contents requests
     /// that leave the channel, reporting [`Event::RedirectToOtherChannel`](super::Event::RedirectToOtherChannel)
     /// instead, so that the viewer can confirm another channel before
@@ -59,10 +65,11 @@ pub struct Config {
     /// The program the agent names itself as, in its `User-Agent`
     /// (REQ-WEB-031); `None` names the engine.
     pub product: Option<crate::user_agent::Product>,
-    /// The port's transport goes through a proxy (REQ-WEB-032), so the
-    /// peer it reports is the proxy, which the user chose: the local
-    /// network is then refused by what the agent can see of a host before
-    /// it connects ([`crate::proxy::hidden_local`]), not by the peer.
+    /// The port's transport goes through a proxy (REQ-WEB-032). The rule
+    /// is the same as without one (DEC-637 version 4, REQ-3695): the
+    /// port's connector resolves the destination here, checks it, asks the
+    /// proxy for the checked address and reports that address as the one
+    /// reached, which the agent checks as it checks a direct connection's.
     pub proxied: bool,
     /// Snapshot mode (REQ-6880): the agent fetches this one page as a
     /// stranger sees it and nothing else, then ends with
@@ -84,12 +91,13 @@ impl Default for Config {
             page_limit: DEFAULT_PAGE_LIMIT,
             push_limit: DEFAULT_PUSH_LIMIT,
             descriptor_limit: DEFAULT_DESCRIPTOR_LIMIT,
+            channel_file_limit: DEFAULT_CHANNEL_FILE_LIMIT,
             header_limit: DEFAULT_HEADER_LIMIT,
             fetch_interval_us: DEFAULT_FETCH_INTERVAL_US,
             connect_timeout_us: DEFAULT_CONNECT_TIMEOUT_US,
             response_timeout_us: DEFAULT_RESPONSE_TIMEOUT_US,
             tls_available: true,
-            allowed_local: [None; ALLOWED_LOCAL],
+            local_access: None,
             redirects_within_channel: true,
             product: None,
             proxied: false,
@@ -114,6 +122,13 @@ pub struct Buffers<'m> {
     pub push_request: &'m mut [u8],
     /// One push message.
     pub push_message: &'m mut [u8],
+    /// The table of the open channel's pages' scripts, kept from its
+    /// `channel.ttx` (neoteletext-common's DEC-7287 item 9):
+    /// [`crate::scripts::MAX_TABLE_BYTES`] holds any a channel may give. A
+    /// table that does not fit is not kept at all, which is reported
+    /// ([`Event::ScriptsIgnored`](super::Event::ScriptsIgnored)); a port
+    /// that runs no script gives an empty buffer.
+    pub scripts: &'m mut [u8],
 }
 
 /// The default body buffer: a page response. A part of a page's list is far
@@ -128,6 +143,10 @@ const _: () = assert!(crate::subpages::MAX_BYTES <= BODY_BYTES, "a part of a lis
 const PUSH_HEAD_BYTES: usize = if cfg!(feature = "push") { DEFAULT_HEADER_LIMIT } else { 0 };
 const PUSH_REQUEST_BYTES: usize = if cfg!(feature = "push") { crate::consts::DEFAULT_REQUEST_LIMIT } else { 0 };
 const PUSH_MESSAGE_BYTES: usize = if cfg!(feature = "push") { DEFAULT_PUSH_LIMIT } else { 0 };
+/// The default script table: room for every table a channel may give.
+const SCRIPT_TABLE_BYTES: usize = crate::scripts::MAX_TABLE_BYTES;
+// The default body buffer holds the largest `channel.ttx` by default.
+const _: () = assert!(DEFAULT_CHANNEL_FILE_LIMIT <= BODY_BYTES, "a channel's entry file fits the body buffer");
 
 /// Buffers of the default sizes, for callers that do not need to choose.
 #[derive(Debug)]
@@ -138,6 +157,7 @@ pub struct Storage {
     push_head: [u8; PUSH_HEAD_BYTES],
     push_request: [u8; PUSH_REQUEST_BYTES],
     push_message: [u8; PUSH_MESSAGE_BYTES],
+    scripts: [u8; SCRIPT_TABLE_BYTES],
 }
 
 impl Default for Storage {
@@ -162,6 +182,7 @@ impl Storage {
             push_head: [0; PUSH_HEAD_BYTES],
             push_request: [0; PUSH_REQUEST_BYTES],
             push_message: [0; PUSH_MESSAGE_BYTES],
+            scripts: [0; SCRIPT_TABLE_BYTES],
         }
     }
 
@@ -174,13 +195,14 @@ impl Storage {
             push_head: &mut self.push_head,
             push_request: &mut self.push_request,
             push_message: &mut self.push_message,
+            scripts: &mut self.scripts,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BODY_BYTES, DEFAULT_HEADER_LIMIT, DEFAULT_PUSH_LIMIT, Storage};
+    use super::{BODY_BYTES, DEFAULT_HEADER_LIMIT, DEFAULT_PUSH_LIMIT, SCRIPT_TABLE_BYTES, Storage};
     use crate::consts::DEFAULT_REQUEST_LIMIT;
 
     // Decision E.61 (TODO-1106): the default buffers follow the features: a
@@ -188,7 +210,7 @@ mod tests {
     // one with push the push connection's as well.
     #[test]
     fn the_default_buffers_follow_the_push_feature() {
-        let fetch = DEFAULT_HEADER_LIMIT + DEFAULT_REQUEST_LIMIT + BODY_BYTES;
+        let fetch = DEFAULT_HEADER_LIMIT + DEFAULT_REQUEST_LIMIT + BODY_BYTES + SCRIPT_TABLE_BYTES;
         let push = DEFAULT_HEADER_LIMIT + DEFAULT_REQUEST_LIMIT + DEFAULT_PUSH_LIMIT;
         let expected = if cfg!(feature = "push") { fetch + push } else { fetch };
         assert_eq!(size_of::<Storage>(), expected);

@@ -9,36 +9,37 @@ use std::path::Path;
 /// REQ-175): each part given replaces the preset's, and the whole is
 /// checked by the reader, which refuses one it cannot use with the usage
 /// status.
-#[derive(clap::Args, Clone, Debug, Default)]
+#[derive(Clone, Debug, Default)]
+#[cfg_attr(not(feature = "slice"), expect(dead_code, reason = "read only in a build with the slicer"))]
 pub struct SliceGeometry {
     /// Sample rate in hertz.
-    #[arg(long, value_name = "HZ")]
     pub sample_rate: Option<u32>,
     /// Samples in each line of the file.
-    #[arg(long, value_name = "N")]
     pub samples_per_line: Option<usize>,
     /// Bits in each sample: 8, or 16 as two bytes least significant first.
-    #[arg(long, value_name = "BITS", value_parser = ["8", "16"])]
     pub sample_size: Option<String>,
     /// Lines in each field of the file.
-    #[arg(long, value_name = "N")]
     pub lines_per_field: Option<usize>,
     /// The lines of each field that are sliced, counted from 0: FIRST-LAST.
-    #[arg(long, value_name = "FIRST-LAST", value_parser = used_lines)]
     pub used_lines: Option<(usize, usize)>,
     /// The television line number of the first line of each field: A,B.
-    #[arg(long, value_name = "A,B", value_parser = first_lines)]
     pub first_lines: Option<[u16; 2]>,
 }
 
 /// Reads `FIRST-LAST`.
-fn used_lines(text: &str) -> Result<(usize, usize), String> {
+///
+/// # Errors
+/// What is wrong with it.
+pub fn used_lines(text: &str) -> Result<(usize, usize), String> {
     let (first, last) = text.split_once('-').ok_or("give FIRST-LAST")?;
     Ok((first.parse().map_err(|_| "FIRST is not a number")?, last.parse().map_err(|_| "LAST is not a number")?))
 }
 
 /// Reads `A,B`.
-fn first_lines(text: &str) -> Result<[u16; 2], String> {
+///
+/// # Errors
+/// What is wrong with it.
+pub fn first_lines(text: &str) -> Result<[u16; 2], String> {
     let (first, second) = text.split_once(',').ok_or("give A,B")?;
     Ok([first.parse().map_err(|_| "A is not a line number")?, second.parse().map_err(|_| "B is not a line number")?])
 }

@@ -19,6 +19,13 @@ use neoteletext_qrkeyboard::screen::{Event, Join, Screen};
 
 const LIMIT: Duration = Duration::from_secs(30);
 
+/// A connector that reaches a relay on this computer, as `--allow-local
+/// localhost` gives (REQ-7488).
+fn connector() -> std::sync::Arc<neoteletext_transport::SystemConnector> {
+    let list = neoteletext_local_access::AllowList::parse(["localhost"]).unwrap();
+    std::sync::Arc::new(neoteletext_transport::SystemConnector::new(Some(&list), None).unwrap())
+}
+
 fn relay() -> String {
     std::env::var("QRKEYBOARD_RELAY").expect("QRKEYBOARD_RELAY names the running relay to pair through")
 }
@@ -29,7 +36,7 @@ fn screen(relay: String, config: ScreenConfig) -> (Join, mpsc::Receiver<Event>) 
     let (join_sender, join) = mpsc::channel();
     let (events_sender, events) = mpsc::channel();
     thread::spawn(move || {
-        let mut screen = Screen::create(&relay, config, None).unwrap();
+        let mut screen = Screen::create(&relay, config, connector()).unwrap();
         join_sender.send(screen.join().clone()).unwrap();
         let started = Instant::now();
         while let Some(left) = LIMIT.checked_sub(started.elapsed()) {
@@ -63,7 +70,7 @@ fn a_phone_pairs_by_key_and_types() {
         ScreenConfig { name: "neoteletext test".into(), layout: Layout::Terminal, pin: false, rejoin_seconds: Some(0) };
     let (join, events) = screen(relay(), config);
     assert!(join.url.contains("&k=") && join.pin.is_none());
-    let mut phone = Phone::join(&join.url, None).unwrap();
+    let mut phone = Phone::join(&join.url, None, &*connector()).unwrap();
     // In no-PIN mode the phone is connected by its first sealed frame
     // (decision E.116 item 3), so it presses before the screen says so.
     assert!(phone.press("ColorF0Red").unwrap());
@@ -91,9 +98,9 @@ fn a_phone_pairs_by_pin_and_a_wrong_pin_fails() {
     let pin = join.pin.clone().unwrap();
     assert!(!join.url.contains("&k="), "no key in a PIN code's QR");
     let wrong = if pin == "1234" { "4321" } else { "1234" };
-    assert!(Phone::join(&join.url, Some(wrong)).is_err());
+    assert!(Phone::join(&join.url, Some(wrong), &*connector()).is_err());
     until(&events, &Event::PinFailed(4));
-    let mut phone = Phone::join(&join.url, Some(&pin)).unwrap();
+    let mut phone = Phone::join(&join.url, Some(&pin), &*connector()).unwrap();
     until(&events, &Event::Connected);
     assert!(phone.press("5").unwrap());
     until(&events, &Event::Up("5".into()));

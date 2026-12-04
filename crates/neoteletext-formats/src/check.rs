@@ -56,6 +56,13 @@ pub enum Problem {
     TooManyLogLines,
     /// A row longer than the page, which a reader cuts.
     RowTooLong,
+    /// A `JS` line whose script name is not one (DEC-7287 items 9 and 10).
+    BadScriptName,
+    /// A `JS` line after the first of its page (DEC-7287 item 10).
+    SecondScriptLine,
+    /// A `JS` line on a page with sub-code 3F7F, which names no sub-page
+    /// (TODO-7436).
+    ScriptWithoutSubPage,
     /// A warning.
     Warning(Warning),
 }
@@ -73,6 +80,9 @@ impl Problem {
             IssueKind::BadLogLine(why) => Self::BadLogLine(why),
             IssueKind::TooManyLogLines => Self::TooManyLogLines,
             IssueKind::RowTooLong => Self::RowTooLong,
+            IssueKind::BadScriptName => Self::BadScriptName,
+            IssueKind::SecondScriptLine => Self::SecondScriptLine,
+            IssueKind::ScriptWithoutSubPage => Self::ScriptWithoutSubPage,
         }
     }
 }

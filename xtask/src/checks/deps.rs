@@ -35,6 +35,8 @@ const PERMITTED: &[(&str, &[&str])] = &[
             // The RULES and ANIMATE records are read with the rule table's
             // own decoder (page-rules.md RULE-41, animation.md ANIM-6).
             "neoteletext-rules",
+            // The one local access rule (REQ-7487).
+            "neoteletext-local-access",
         ],
     ),
     ("neoteletext-image", &["neoteletext-core"]),
@@ -56,6 +58,9 @@ const PERMITTED: &[(&str, &[&str])] = &[
     // REQ-6986: no dependency of any kind, so the server links the same
     // readers as every client.
     ("neoteletext-http3", &[]),
+    // REQ-7487: no dependency of any kind, so the engine and the browser
+    // decide local access by the same code.
+    ("neoteletext-local-access", &[]),
 ];
 
 /// `cargo tree`'s output for `krate`: its resolved normal dependencies with

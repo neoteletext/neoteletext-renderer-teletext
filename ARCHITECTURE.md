@@ -271,6 +271,8 @@ The picture-to-page converter sits beside the page layers, as audio and input do
 
 For renderer parity (REQ-6763, PAR-9 and PAR-11) `convert_raster` takes pixels already decoded, the path the server's mosaic fallback uses; the decoders are behind the default feature `decode`, so the server links the converter without them. `languages` (feature `picture-languages`, default) writes a picture as ReGIS or NAPLPS: fitted to the language's canvas with `fit`, reduced by `quant`, each row's runs merged into rectangles, ReGIS shortened by the ReGIS repository's minifier, and both checked by drawing with the project's own renderers.
 
+The teletext sixel bitmap of the script API (neoteletext-common's `docs/script-api.md` section 5.7, DEC-7245, DEC-7355) is the module `bitmap`: `bitmap::present` takes an 80 by 69 raster of Colour Map entries over rows 1 to 23, the cells reserved for characters, the level, the Colour Map and the X/26 triplets the page has left, and makes a `BitmapFrame` (each row's Level 1 codes, each cell as drawn, the column triplets) what the raster shows, reporting only the rows and cells that differ from the frame before. `cells` holds the cell rule and a small receiver that says what a row shows, `spacing` the Level 1 rule (the least-error row, by a dynamic programme over the row's attribute states) and `nonspacing` the rule of Levels 2.5 and 3.5. It allocates nothing and keeps nothing between calls; the browser's script host keeps the two buffers.
+
 ### Pictures in other languages — `regis`, `naplps` and the picture text encoder (REQ-6761 to REQ-6763)
 
 ReGIS and NAPLPS pictures are drawn by the project's own renderers, the `regis` and `naplps` crates of their repositories, pinned by commit (DEC-6579, DEC-6760). The engine does not draw them in its core: `neoteletext-formats::picture_text` (feature `picture-text`) writes a program's Unicode text into a picture in the 55 provided sets, choosing the sets by calling into `write_text`'s run encoder (`visual_characters`, `visual_stretches`), and `neoteletext-core::glyphs::joining` gives the renderers the joining data of the plain Arabic-script sets from the compiled glyph table. `neoteletext-input::caps` names the two capabilities, `REGIS_CAP` and `NAPLPS_CAP`. `SNAPSHOT_CAP` (bit 25) is the capability of a snapshot connection, which asks for one page as a stranger sees it and nothing else (REQ-6879; `neoteletext-input::snapshot` writes its request). `neottx` (`neoteletext-cli`'s `picture` module and `commands/picture.rs`) draws picture files and the pictures a `.t42` file's records carry, checks them, writes them into a static channel's sub-page, and writes text as pictures.
@@ -478,6 +480,7 @@ Each boundary is one narrow type. Nothing reaches past its neighbour.
 | `neoteletext-opus` | Audio: the Opus decoder of the audio profile (decision E.123) | `no_std`, no allocation, integer only |
 | `neoteletext-rules` | Page rules (section 3, "Page rules"): the rule table's codec, checks and evaluator, and the animation operations | `no_std`, no allocation, integer only, no dependency |
 | `neoteletext-http3` | HTTP/3 without input or output (REQ-6986): QUIC's variable-length integers, RFC 9114's frames, stream types and SETTINGS, RFC 9204's QPACK with no dynamic table, and the extended CONNECT of RFC 9220 at either end; it reads byte slices and writes byte vectors, so `neoteletext-transport` and the NeoTeletext server read a peer's bytes with the same code | `no_std` with `alloc`, no dependency |
+| `neoteletext-local-access` | The one local access rule (REQ-7487, the browser's DEC-7466, DEC-7467 and DEC-7470): the address spaces with embedded IPv4 unwrapped, the local names refused before lookup, the `--allow-local-ips` list and the decision, shared by the engine's agent and connector and by the browser's gateway and broker | `no_std`, no allocation, no dependency |
 | `neoteletext-picture` | Pictures (section 3, "Pictures"): pictures to pages, and to ReGIS and NAPLPS (`picture-languages`, linking `regis`, `regis-minify` and `naplps`) | `std`, sans-IO |
 | `neoteletext-picture-cli` | L9: the program `neottx-picture` | `std` |
 | `neoteletext-transport` | L9: a client's sockets: the reader thread, the TLS pump, the blocking writes and the connection through a proxy, shared by `neoteletext-app`, `neoteletext-qrkeyboard` and the browser's fetcher (DEC-1905); and a client's HTTP/3 connection over QUIC, on which each WebSocket is a stream (REQ-6985, DEC-6988: `quinn-proto` driven by this crate's threads, with `neoteletext-http3`) | `std` |
@@ -527,25 +530,29 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `png/`: the PNG writer's deflate encoder.
 
 **`neoteletext-picture`**
+- `bitmap/`: the sixel bitmap's cell rule and receiver model (`cells`), its Level 1 rule (`spacing`) and its rule of Levels 2.5 and 3.5 (`nonspacing`).
 - `raster/`: the resampler's tests against stored output.
 
 **`neoteletext-web`**
 - `http/`: the response head parser, the head as the profile reads it, and the body's framing.
 - `url/`: the strict address parser's lexical pass, host grammar and path grammar.
 - `proxy/`: the HTTP `CONNECT` and SOCKS5 handshakes, and the blocking tunnel over `std::io` (feature `std`).
-- `descriptor/`: the descriptor's member grammar, its page address template and its links to other sites.
+- `descriptor/`: the descriptor's member grammar, its page address template, its links to other sites, and the member `scripts` of a channel's `channel.ttx` (`scripts`, neoteletext-common's DEC-7254), whose entries `page_scripts` gives from the file's bytes.
 - `subpages/`: a channel's pages laid out as files (feature `std`).
-- `records/`: a channel's records on its push connection (DOC-1951), one file a record type, each with its encoder and its bounded reader: `index`, `log`, `links`, `subpages`, `state` (viewer state's three records), `redirect` and `denied`, those of the page rule table and animation, and `paint` (how a picture's stream is painted, DEC-7031), and for the index, LINKS and SUBPAGES records the progress of a sending; `RecordReader` reassembles a push stream's fragments and reads the records they carry.
+- `records/`: a channel's records on its push connection (DOC-1951), one file a record type, each with its encoder and its bounded reader: `index`, `log`, `links`, `subpages`, `state` (viewer state's three records), `redirect` and `denied`, those of the page rule table and animation, and `paint` (how a picture's stream is painted, DEC-7031), and for the index, LINKS and SUBPAGES records the progress of a sending; `RecordReader` reassembles a push stream's fragments and reads the records they carry. `script_ref` is the record that names a sub-page's script in a T42 file (type 37, DEC-7287 item 10); type 36 is left unassigned.
 - `zxnet/`: the live feed's channel, vocabulary, messages, page walk and connection.
-- `agent/`: the user agent's parts: configuration, vocabulary, entry point, service opening, requests, responses, pages, the memory of hosts reached securely (`secure`), the fetch and push connections, and snapshot mode (`snapshot`).
+- `agent/`: the user agent's parts: configuration, vocabulary, entry point, service opening, requests, responses, pages, the memory of hosts reached securely (`secure`), the fetch and push connections, and snapshot mode (`snapshot`). `script` keeps the table of the open channel's scripts and fetches each from the channel's folder; `sound` fetches the sound files a script loads by name from the same folder (neoteletext-common's DEC-7649).
+- `scripts`: every rule on a channel's scripts, each in one function: where a script may come from (`script_url`, `may_load`; DEC-7264 item 5), what its file must be (`media_accepted`), that a live channel and a push connection run none, and which of two references wins; and the table of a channel's pages' scripts. A script's name itself is the core's `ScriptName`.
+- `sounds`: every rule on a channel's sound files, the `.ttau` files a script loads or streams (neoteletext-common's DEC-7649), each in one function: where one may come from (`sound_url`, `may_load`, by the scripts' rule) and what media type its answer must have (`media_accepted`). A sound file's name itself is the core's `SoundName`.
 
 **`neoteletext-audio`, `neoteletext-audio-mix`**
 - `idl/`: record reassembly from fragments.
 - `record/`: the record frame every record type shares.
 - `store/`: the arena sounds are defined in, and a live sound's ring.
-- `receiver/`: the broadcast and network carriages, the file carriage, starting plays, sending samples to the sink, the fades at a lost block (`fade`) and the `concealed` report (`loss`).
+- `receiver/`: the broadcast and network carriages, the file carriage, starting plays, sending samples to the sink, the fades at a lost block (`fade`) and the `concealed` report (`loss`), the handles reserved for a port's own sounds (`reserve`) and the end of a live sound its port says (`end`).
 - `ttau`: the `.ttau` file's records, framed by their lengths.
-- `ogg` (features `encode` and `opus`): an encoder's Ogg Opus file read into the profile's packets for `neottx sound`, every page bounded and checked (DEC-2448).
+- `sound_file`: the two kinds of `.ttau` file a JavaScript page loads (neoteletext-common's DEC-7649): a sound file of labelled stored sounds, checked with the receiver's own reader (`check_sounds`), and a stream file of one live Opus sound in records of one length, whose record for any block is found by arithmetic (`Stream`, `check_stream`).
+- `ogg` (features `encode` and `opus`): an encoder's Ogg Opus file read into the profile's packets for `neottx sound`, every page bounded and checked (DEC-2448); `read_ogg_opus_stream` allows a stream file's longer count of packets.
 - `mixer/` (`neoteletext-audio-mix`): live sounds in the mixer.
 - `receiver/instruments` (features `synth6581` and `synth7`): the instruments that follow instrument sounds in order, as the Opus decoders follow Opus sounds, a budget of blocks a call (REQ-6411).
 - `receiver/instruments/analogue` (features `synth106`, `synthd`, `synth53`, `synth8`, `synth80` and `synth303`): the analogue synthesizers, played as synth7 is, from its block of slots under a codec each and a patch bank of the instrument's family (DEC-6429).
@@ -577,11 +584,17 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `client`: the extended CONNECT that opens a WebSocket, the streams a server opens read from their first byte, and a WebSocket's stream once answered.
 - `limits`, `error`: every bound, and the codes of RFC 9114 section 8.1.
 
+**`neoteletext-local-access`**
+- `space`: the address space of an address, by one table for each family and the five prefixes that embed an IPv4 address; and whether a whole range is loopback or local.
+- `name`: a host before any lookup: an address written out, a name to resolve, or one refused as local, numeric or not a name.
+- `list`: the `--allow-local-ips` list in a fixed array, its reading with every refusal, and its matching; the messages behind the feature `messages`.
+- `decide`: the decision in its one order, and the outcome the callers log.
+
 **`neoteletext-transport`**
 - `connection`: an open connection: its reader thread, what it read taken plain or through TLS, and the blocking writes.
 - `tls`: the client configuration, Mozilla's roots and the handshake over any blocking stream.
-- `reach`: a socket within the connect limit, direct or through the proxy.
-- `quic`: `Http3Connection`, one QUIC connection carrying HTTP/3 that its owners share (neoteletext-common's DEC-6979): a thread waits on its UDP socket and another drives `quinn-proto` and its timers; `open_websocket` sends an extended CONNECT (RFC 9220) and gives a `WebSocketStream`, whose content is the WebSocket's bytes in DATA frames. Its bounds are the module's constants. Never through a proxy.
+- `reach`: the `Connector` trait, the one way to the network, which every caller passes and the browser implements with its gateway and broker (REQ-7488); `SystemConnector`, the engine's own, which refuses local names before lookup, resolves through the system resolver, refuses an answer holding any refused address, checks the address reached, and through a proxy asks for the checked address (DEC-637 version 4); `through_proxy` for a connector that opens the proxy's socket itself. Clippy forbids every other direct resolve or outgoing socket in both workspaces.
+- `quic`: `Http3Connection`, one QUIC connection carrying HTTP/3 that its owners share (neoteletext-common's DEC-6979), over a UDP socket a connector connected (`connect`) or one handed over (`connect_on`): a thread waits on its UDP socket and another drives `quinn-proto` and its timers; `open_websocket` sends an extended CONNECT (RFC 9220) and gives a `WebSocketStream`, whose content is the WebSocket's bytes in DATA frames. Its bounds are the module's constants. Never through a proxy.
 
 **`neoteletext-qrkeyboard`**
 - `crypto/`: SPAKE2 pairing and sealed frames.
@@ -702,6 +715,7 @@ What each library crate may use of `neoteletext-core`, which `cargo xtask check-
 | `neoteletext-opus` | — |
 | `neoteletext-rules` | — |
 | `neoteletext-http3` | — |
+| `neoteletext-local-access` | — |
 | `neoteletext-picture` | Foundation (the page's geometry, attributes, triplet fields and the Colour Map's defaults) |
 
 The application crates use whatever they need of it.

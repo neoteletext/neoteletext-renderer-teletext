@@ -49,7 +49,7 @@ impl Screen {
             reconnect_delay: RECONNECT_FIRST,
             acknowledged: VecDeque::new(),
             held: Vec::new(),
-            proxy: None,
+            connector: connector(),
             wakes,
             wake_sender,
         }
@@ -90,6 +90,13 @@ fn receive(screen: &mut Screen, frame: &[u8]) -> Vec<Event> {
     let mut events = Vec::new();
     screen.binary(frame, &mut events);
     events
+}
+
+/// A connector that reaches a relay on this computer, as `--allow-local
+/// localhost` gives (REQ-7488).
+fn connector() -> Arc<neoteletext_transport::SystemConnector> {
+    let list = neoteletext_local_access::AllowList::parse(["localhost"]).unwrap();
+    Arc::new(neoteletext_transport::SystemConnector::new(Some(&list), None).unwrap())
 }
 
 #[test]
@@ -157,7 +164,7 @@ fn an_owner_token_outside_the_id_alphabet_is_refused() {
     // a space, a non-ASCII letter and a NUL.
     for token in [r"owner\r\nX-Injected: 1", "own er", r"ownér", r"own\u0000er"] {
         let config = ScreenConfig { name: "test".into(), layout: Layout::Terminal, pin: false, rejoin_seconds: None };
-        let result = Screen::create(&instance_relay(token), config, None);
+        let result = Screen::create(&instance_relay(token), config, connector());
         assert_eq!(result.err(), Some(Error::Protocol("an owner token")), "{token}");
     }
 }

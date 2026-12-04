@@ -136,3 +136,46 @@ fn every_row_too_long_is_reported_past_the_pages_issue_capacity() {
         .collect();
     assert_eq!(reported, (1..=rows).collect::<Vec<_>>(), "{stdout}");
 }
+
+/// neoteletext-common's DEC-7287 item 10: a `JS` line whose name is not a
+/// script name, and a second `JS` line of a page, are each reported as an
+/// error on its line and fail the check; a page with one good line passes.
+#[test]
+fn a_bad_script_line_is_an_error() {
+    let folder = folder_of(
+        "check-script-line",
+        &[
+            ("good.tti", "PN,10000\nJS,boat.js\nOL,1,hello\n"),
+            ("outside.tti", "PN,10000\nJS,../boat.js\nOL,1,hello\n"),
+            ("twice.tti", "PN,10000\nJS,boat.js\nJS,other.js\nOL,1,hello\n"),
+        ],
+    );
+    let good = check(&folder.join("good.tti"));
+    assert_eq!(good.status.code(), Some(0), "{good:?}");
+    let outside = check(&folder.join("outside.tti"));
+    assert_eq!(outside.status.code(), Some(i32::from(CHECK_ERRORS)), "{outside:?}");
+    assert!(
+        String::from_utf8_lossy(&outside.stdout).contains("outside.tti:2: page 100 sub-page 0: error: BadScriptName"),
+        "{outside:?}"
+    );
+    let twice = check(&folder.join("twice.tti"));
+    assert_eq!(twice.status.code(), Some(i32::from(CHECK_ERRORS)), "{twice:?}");
+    assert!(
+        String::from_utf8_lossy(&twice.stdout).contains("twice.tti:3: page 100 sub-page 0: error: SecondScriptLine"),
+        "{twice:?}"
+    );
+}
+
+/// TODO-7436: a `JS` line on a sub-page with sub-code 3F7F, which names no
+/// particular sub-page and which a `SCRIPT_REF` record cannot name, is an
+/// error on its line.
+#[test]
+fn a_script_line_on_sub_code_3f7f_is_an_error() {
+    let folder = folder_of("check-script-any", &[("any.tti", "PN,10000\nSC,3F7F\nJS,any.js\nOL,1,ANY\n")]);
+    let any = check(&folder.join("any.tti"));
+    assert_eq!(any.status.code(), Some(i32::from(CHECK_ERRORS)), "{any:?}");
+    assert!(
+        String::from_utf8_lossy(&any.stdout).contains("any.tti:3: page 100 sub-page 0: error: ScriptWithoutSubPage"),
+        "{any:?}"
+    );
+}

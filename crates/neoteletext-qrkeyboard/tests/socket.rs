@@ -74,13 +74,21 @@ fn server(listener: &TcpListener, replies: &mpsc::Sender<u8>) {
     }
 }
 
+/// A connector that reaches a relay on this computer, as `--allow-local
+/// localhost` gives (REQ-7488).
+fn connector() -> std::sync::Arc<neoteletext_transport::SystemConnector> {
+    let list = neoteletext_local_access::AllowList::parse(["localhost"]).unwrap();
+    std::sync::Arc::new(neoteletext_transport::SystemConnector::new(Some(&list), None).unwrap())
+}
+
 #[test]
 fn a_receive_that_may_not_wait_answers_a_ping_and_sees_the_close() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let (replies, answers) = mpsc::channel();
     std::thread::spawn(move || server(&listener, &replies));
-    let mut socket = WebSocket::connect(&parse(&format!("ws://127.0.0.1:{port}/")).unwrap(), None, None, None).unwrap();
+    let mut socket =
+        WebSocket::connect(&parse(&format!("ws://127.0.0.1:{port}/")).unwrap(), None, &*connector(), None).unwrap();
 
     let started = Instant::now();
     let closed = loop {
@@ -141,7 +149,7 @@ fn connect_asking(asked: Option<&str>, answer: Option<&'static str>) -> (bool, O
     let (offered, seen) = mpsc::channel();
     std::thread::spawn(move || upgrade(&listener, answer, &offered));
     let url = parse(&format!("ws://127.0.0.1:{port}/")).unwrap();
-    let connected = WebSocket::connect(&url, asked, None, None).is_ok();
+    let connected = WebSocket::connect(&url, asked, &*connector(), None).is_ok();
     (connected, seen.recv().unwrap())
 }
 

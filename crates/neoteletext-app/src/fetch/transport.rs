@@ -7,21 +7,21 @@ use super::decoder_link::send;
 use super::wakes::Wake;
 use crate::pipe::{Frame, Notice};
 use neoteletext_transport::{
-    Connection, SOCKET_READ, TlsFailure, client_config, connect_within_limit, mozilla_roots, open_tunnel, start_tls,
+    Connection, Connector, Purpose, Reached, SOCKET_READ, TlsFailure, client_config, mozilla_roots, start_tls,
     web_address,
 };
 use neoteletext_web::port::{ConnectionId, LinkState, RandomSource, Received, Security, Transport};
-use neoteletext_web::proxy::Proxy;
 use std::io::ErrorKind;
-use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, TcpStream};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use writer::Outgoing;
 
 mod writer;
 
-/// A transport over std sockets and rustls, checking every resolved
-/// address against the policy before connecting (decision 27), whose
+/// A transport over std sockets and rustls, each connection made by the
+/// connector it is given (REQ-7488), which checks every address by the
+/// one local access rule (decision 27, REQ-7487), and whose
 /// connections each wake the loop when bytes arrive. A connection is opened
 /// on a thread of its own, so that `connect` returns at once and the loop
 /// goes on while a name resolves, a proxy answers and TLS shakes hands
@@ -93,10 +93,19 @@ type Opened = Result<(Open, IpAddr), String>;
 #[derive(Clone)]
 struct Opener {
     tls: Arc<rustls::ClientConfig>,
-    allowed_local: Vec<IpAddr>,
+    /// What every connection is made through: directly or through the
+    /// proxy, by the one local access rule (REQ-7488).
+    connector: Arc<dyn Connector>,
     wake: Sender<Wake>,
-    /// Every connection goes through this proxy (REQ-WEB-032).
-    proxy: Option<Proxy>,
+}
+
+/// What a connection of the agent's is for, as the connector is told.
+const fn purpose(connection: ConnectionId) -> Purpose {
+    match connection {
+        ConnectionId::Fetch => Purpose::PageLoad,
+        ConnectionId::Push => Purpose::Push,
+        ConnectionId::Live => Purpose::LiveFeed,
+    }
 }
 
 fn slot(connection: ConnectionId) -> usize {
@@ -108,16 +117,16 @@ fn slot(connection: ConnectionId) -> usize {
 }
 
 impl StdTransport {
-    /// A transport trusting the Mozilla root certificates, waking the loop
-    /// through `wake`.
+    /// A transport trusting the Mozilla root certificates, making every
+    /// connection through `connector` and waking the loop through `wake`.
     #[must_use]
-    pub fn new(allowed_local: &[IpAddr], wake: Sender<Wake>, proxy: Option<Proxy>) -> Self {
+    pub fn new(connector: Arc<dyn Connector>, wake: Sender<Wake>) -> Self {
         let tls = client_config(mozilla_roots());
         Self {
             streams: [None, None, None],
             states: [LinkState::Closed; 3],
             openings: [None, None, None],
-            opener: Opener { tls: Arc::new(tls), allowed_local: allowed_local.to_vec(), wake, proxy },
+            opener: Opener { tls: Arc::new(tls), connector, wake },
         }
     }
 
@@ -149,29 +158,19 @@ impl StdTransport {
 }
 
 impl Opener {
-    /// A socket that reaches `host` and `port`: directly, to an address the
-    /// local-network rule allows, or through the proxy, whose address the
-    /// user chose, after its handshake (REQ-WEB-032). With it, the host's
-    /// first bytes when the proxy's answer brought them.
-    fn reach(&self, host: &str, port: u16) -> Result<(TcpStream, IpAddr, Vec<u8>), String> {
-        let (socket, early) = if let Some(proxy) = &self.proxy {
-            open_tunnel(proxy, host, port).map_err(|error| error.to_string())?
-        } else {
-            let candidates: Vec<SocketAddr> =
-                (host, port).to_socket_addrs().map_err(|error| format!("{host}: {error}"))?.collect();
-            let allowed = candidates
-                .iter()
-                .find(|address| !web_address(address.ip()).is_blocked() || self.allowed_local.contains(&address.ip()))
-                .ok_or_else(|| format!("{host}: every address is on a blocked local network (REQ-SEC-006)"))?;
-            (connect_within_limit(allowed, host).map_err(|error| error.to_string())?, Vec::new())
-        };
+    /// A socket that reaches `host` and `port`, by the connector: the
+    /// address it reached (through a proxy, the destination's checked
+    /// address), and the host's first bytes when a proxy's answer brought
+    /// them (REQ-WEB-032, DEC-637 version 4).
+    fn reach(&self, host: &str, port: u16, purpose: Purpose) -> Result<(TcpStream, IpAddr, Vec<u8>), String> {
+        let Reached { socket, peer, early } =
+            self.connector.connect_tcp(host, port, purpose).map_err(|error| error.to_string())?;
         socket.set_nodelay(true).map_err(|error| error.to_string())?;
-        let peer = socket.peer_addr().map_err(|error| error.to_string())?.ip();
-        Ok((socket, peer, early))
+        Ok((socket, peer.ip(), early))
     }
 
-    fn open(&self, host: &str, port: u16, security: Security) -> Result<(Open, IpAddr), String> {
-        let (mut socket, peer, early) = self.reach(host, port)?;
+    fn open(&self, host: &str, port: u16, purpose: Purpose, security: Security) -> Result<(Open, IpAddr), String> {
+        let (mut socket, peer, early) = self.reach(host, port, purpose)?;
         let (tls, first) = match security {
             Security::Plain => (None, early),
             Security::Tls => {
@@ -221,7 +220,7 @@ impl Transport for StdTransport {
         let opener = self.opener.clone();
         let host = host.to_owned();
         std::thread::spawn(move || {
-            let result = opener.open(&host, port, security);
+            let result = opener.open(&host, port, purpose(connection), security);
             match handed.send(result) {
                 Ok(()) => {
                     let _ = opener.wake.send(Wake::Network);

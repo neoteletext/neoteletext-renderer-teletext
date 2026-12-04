@@ -102,8 +102,12 @@ const WEB_SCHEMES: [&str; 2] = ["http://", "https://"];
 
 #[cfg(feature = "live")]
 fn fetch_font(address: &str, options: &Options) -> Result<Vec<u8>, Failure> {
-    let (bytes, secure) =
-        neoteletext_app::live::fetch_font(address, options.no_sandbox, &options.allow_local, options.proxy.as_deref())?;
+    let (bytes, secure) = neoteletext_app::live::fetch_font(
+        address,
+        options.no_sandbox,
+        options.allow_local.as_ref(),
+        options.proxy.as_deref(),
+    )?;
     // REQ-SEC-005, REQ-SEC-008: a font that came over plain HTTP is said to.
     if !secure {
         eprintln!("neottx: {address}: the font came over plain HTTP, unencrypted");

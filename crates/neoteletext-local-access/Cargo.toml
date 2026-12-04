@@ -1,0 +1,21 @@
+[package]
+name = "neoteletext-local-access"
+description = "The one local access rule (the browser's DEC-7466, DEC-7467 and DEC-7470): the address spaces with embedded IPv4 unwrapped, the local names refused before lookup, the --allow-local-ips list and the decision; no_std, no allocation, no dependency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# REQ-7487: no dependency of any kind, not even another engine crate, so
+# that the engine and the browser (its gateway now, its broker later) decide
+# by the same code on every target.
+[dependencies]
+
+[features]
+# REQ-GEN-011 and REQ-GEN-016: the messages of a refused list item, and
+# `core::error::Error` for them, which need `core::fmt`.
+messages = []
+
+[lints]
+workspace = true

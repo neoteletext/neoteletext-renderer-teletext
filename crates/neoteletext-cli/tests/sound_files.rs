@@ -1,0 +1,216 @@
+//! Tests of `neottx sound pack`, `stream` and `check` (neoteletext-common's
+//! DEC-7649 items 1 and 2): what the commands write reads back through the
+//! receiver's file carriage as a browser reads it, and the checks refuse
+//! what a browser would.
+#![cfg(feature = "sound")]
+
+mod common;
+
+use common::{folder, neottx};
+
+use neoteletext_audio::ogg::write_ogg_opus;
+use neoteletext_audio::port::{SoundFormat, SoundId, Start, VoiceSink};
+use neoteletext_audio::receiver::Receiver;
+use neoteletext_audio::record::{Record, parse};
+use neoteletext_audio::sound_file::{MAX_SOUND_FILE_BYTES, check_sounds, check_stream};
+use neoteletext_audio::store::Entry;
+use neoteletext_audio::ttau::{End, records};
+use std::path::{Path, PathBuf};
+use std::process::Output;
+
+/// A constant-rate packet's length: 16 kbit/s at 20 ms.
+const PACKET: u16 = 40;
+/// The table of contents of a CELT-only full-band 20 ms mono frame (RFC
+/// 6716 section 3.1: configuration 31, code 0).
+const CELT_FULL_BAND_20_MS: u8 = 31 << 3;
+/// Samples in one 20 ms Opus frame at 48 kHz.
+const FRAME: u64 = 960;
+/// The serial number of the test's Ogg streams (RFC 3533 section 6).
+const SERIAL: u32 = 3;
+/// The store the files are read into: four times a sound file's bound.
+const ARENA: usize = 4 * MAX_SOUND_FILE_BYTES;
+/// A local sound's setup: a program change to program 1 on channel 1, then
+/// controller 7 at 100, both at tick 0.
+const SETUP: [u8; 7] = [0x00, 0xC0, 0x01, 0x00, 0xB0, 0x07, 100];
+/// A bank image's bytes: the store keeps a bank as given, and these tests
+/// never play it.
+const BANK_IMAGE_BYTES: usize = 4_104;
+/// The status of a usage error, and of input refused (`neoteletext_app::exit`).
+const USAGE: i32 = 2;
+const INPUT: i32 = 3;
+
+/// An Ogg Opus file of `count` packets.
+fn ogg(count: usize) -> Vec<u8> {
+    let packets: Vec<u8> = (0..count)
+        .flat_map(|index| {
+            let mut packet = vec![CELT_FULL_BAND_20_MS];
+            packet.extend((1..PACKET).map(|byte| u8::try_from((index * 7 + usize::from(byte)) % 251).unwrap()));
+            packet
+        })
+        .collect();
+    write_ogg_opus(&packets, PACKET, u64::try_from(count).unwrap() * FRAME, SERIAL)
+}
+
+/// Runs neottx with `arguments`, paths among them as given.
+fn run(arguments: &[&str]) -> Output {
+    neottx(arguments)
+}
+
+fn text(path: &Path) -> &str {
+    path.to_str().unwrap()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// A folder holding two Opus files, a bank image and a setup.
+fn inputs(name: &str) -> (PathBuf, [PathBuf; 4]) {
+    let folder = folder(name);
+    let files =
+        [folder.join("click.opus"), folder.join("chime.opus"), folder.join("piano.bank"), folder.join("keys.mid")];
+    std::fs::write(&files[0], ogg(3)).unwrap();
+    std::fs::write(&files[1], ogg(60)).unwrap();
+    std::fs::write(&files[2], vec![0x42; BANK_IMAGE_BYTES]).unwrap();
+    std::fs::write(&files[3], SETUP).unwrap();
+    (folder, files)
+}
+
+#[derive(Default)]
+struct Silent;
+
+impl VoiceSink for Silent {
+    fn define(&mut self, _: SoundId, _: SoundFormat) {}
+    fn samples(&mut self, _: SoundId, _: u32, _: &[i16]) {}
+    fn forget(&mut self, _: SoundId) {}
+    fn stream(&mut self, _: u8, _: SoundId, _: u32) {}
+    fn stream_samples(&mut self, _: u8, _: SoundId, _: &[i16]) {}
+    fn end_stream(&mut self, _: u8, _: SoundId) {}
+    fn start(&mut self, _: u8, _: Start) {}
+    fn stop(&mut self, _: u8, _: u16) {}
+    fn gain(&mut self, _: u8, _: u8, _: u16) {}
+    fn plays_local(&self) -> bool {
+        true
+    }
+}
+
+// DEC-7649 item 1: `sound pack` writes a sound file of banks, local
+// sounds and Opus sounds that the receiver reads whole, and `sound check`
+// lists each sound.
+#[test]
+fn a_packed_sound_file_reads_back_whole() {
+    let (folder, [click, chime, bank, setup]) = inputs("sound-pack");
+    let output = folder.join("sounds.ttau");
+    let bank_argument = format!("piano=synth7,{}", text(&bank));
+    let local_argument = format!("keys=synth7,piano,{}", text(&setup));
+    let click_argument = format!("click={}", text(&click));
+    let chime_argument = format!("chime={}", text(&chime));
+    let packed = run(&[
+        "sound",
+        "pack",
+        text(&output),
+        "--opus",
+        &click_argument,
+        "--opus",
+        &chime_argument,
+        "--bank",
+        &bank_argument,
+        "--local",
+        &local_argument,
+    ]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut labels = Vec::new();
+    check_sounds(&file, &mut arena, &mut |found| labels.push(String::from_utf8_lossy(found.label).into_owned()))
+        .unwrap();
+    assert_eq!(labels, ["piano", "keys", "click", "chime"], "banks first, then local sounds, then Opus");
+    let mut receiver = Receiver::<8, 1>::new(&mut arena);
+    assert_eq!(receiver.push_file(&file, &mut Silent), End::Complete);
+    assert_eq!(receiver.store().entries().filter(|entry| entry.complete()).count(), 4);
+    assert!(receiver.store().entry(2).is_some_and(|entry| entry.banks() == [1]), "keys names piano");
+
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    assert!(listing.contains("chime: opus, 1.20 s, 2400 bytes"), "{listing}");
+    assert!(listing.contains("keys: synth7, local"), "{listing}");
+    assert!(listing.contains("a sound file of 4 sounds"), "{listing}");
+}
+
+// DEC-7649 item 2: `sound stream` writes a stream file whose OBJECT carries
+// its length, and whose records the receiver reads as a live sound's.
+#[test]
+fn a_stream_file_reads_back_as_a_live_sound() {
+    let (folder, [_, chime, _, _]) = inputs("sound-stream");
+    let output = folder.join("episode.ttau");
+    let streamed = run(&["sound", "stream", text(&output), "--label", "Episode 1", text(&chime)]);
+    assert!(streamed.status.success(), "{}", stderr(&streamed));
+    let file = std::fs::read(&output).unwrap();
+    let stream = check_stream(&file).unwrap();
+    assert_eq!(
+        (stream.label, stream.blocks, stream.packet_bytes, stream.records()),
+        (&b"Episode 1"[..], 60, PACKET, 3)
+    );
+    let first = records(&file).next().unwrap();
+    let Ok(Record::Object(object)) = parse(first) else { panic!("an OBJECT first") };
+    assert_eq!((object.samples, object.stream_blocks), (0, Some(60)));
+    let mut arena = vec![0; ARENA];
+    let mut receiver = Receiver::<8, 1>::new(&mut arena);
+    assert_eq!(receiver.push_file(&file, &mut Silent), End::Complete);
+    let entry = receiver.store().entry(1).copied();
+    assert!(entry.is_some_and(|entry: Entry| entry.live), "a live sound");
+    assert_eq!(receiver.statistics().records_refused, 0);
+
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    assert!(
+        listing.contains("a stream file: Episode 1: opus stream, 1.20 s, 60 blocks of 40 bytes in 3 records of 25"),
+        "{listing}"
+    );
+}
+
+// DEC-7649 items 1 and 2: what a browser would refuse, the commands refuse,
+// with the input status and the reason; the T42 usage of `sound` is kept.
+#[test]
+fn the_commands_refuse_what_a_browser_would() {
+    let (folder, [click, chime, bank, setup]) = inputs("sound-refused");
+    let output = folder.join("sounds.ttau");
+    let nothing = run(&["sound", "pack", text(&output)]);
+    assert_eq!(nothing.status.code(), Some(USAGE));
+
+    let click_argument = format!("click={}", text(&click));
+    let again = format!("click={}", text(&chime));
+    let twice = run(&["sound", "pack", text(&output), "--opus", &click_argument, "--opus", &again]);
+    assert_eq!(twice.status.code(), Some(INPUT));
+    assert!(stderr(&twice).contains("repeats an earlier sound's label"), "{}", stderr(&twice));
+
+    let no_bank = format!("keys=synth7,piano,{}", text(&setup));
+    let missing = run(&["sound", "pack", text(&output), "--local", &no_bank]);
+    assert_eq!(missing.status.code(), Some(INPUT));
+    assert!(stderr(&missing).contains("no bank is labelled \"piano\""), "{}", stderr(&missing));
+
+    let unknown = format!("piano=synth9,{}", text(&bank));
+    let family = run(&["sound", "pack", text(&output), "--bank", &unknown]);
+    assert_eq!(family.status.code(), Some(USAGE));
+
+    // A damaged file, and a stream file cut short.
+    let damaged = folder.join("damaged.ttau");
+    let packed = run(&["sound", "pack", text(&damaged), "--opus", &click_argument]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+    let mut bytes = std::fs::read(&damaged).unwrap();
+    bytes[6] ^= 0xFF;
+    std::fs::write(&damaged, &bytes).unwrap();
+    let checked = run(&["sound", "check", text(&damaged)]);
+    assert_eq!(checked.status.code(), Some(INPUT));
+    assert!(stderr(&checked).contains("record 0 is damaged"), "{}", stderr(&checked));
+    let stream = folder.join("stream.ttau");
+    assert!(run(&["sound", "stream", text(&stream), "--label", "x", text(&chime)]).status.success());
+    let bytes = std::fs::read(&stream).unwrap();
+    let kept: usize = records(&bytes).take(2).map(<[u8]>::len).sum();
+    std::fs::write(&stream, &bytes[..kept]).unwrap();
+    let short = run(&["sound", "check", text(&stream)]);
+    assert_eq!(short.status.code(), Some(INPUT));
+    assert!(stderr(&short).contains("fewer blocks than the stream's length"), "{}", stderr(&short));
+}

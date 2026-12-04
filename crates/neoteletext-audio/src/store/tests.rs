@@ -30,6 +30,7 @@ fn object(handle: u8, generation: u16, samples: u32) -> Object<'static> {
         keys: None,
         total: None,
         local: false,
+        stream_blocks: None,
     }
 }
 

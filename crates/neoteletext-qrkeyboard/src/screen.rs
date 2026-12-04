@@ -3,10 +3,11 @@
 //! as qrkeyboard's screen SDK does (`v1.ts`), without its browser parts.
 
 use std::collections::VecDeque;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use neoteletext_transport::Connector;
 use neoteletext_web::url::Url;
 
 use crate::config::{CONFIG_HASH_BYTES, ScreenConfig};
@@ -120,8 +121,9 @@ pub struct Screen {
     reconnect_delay: Duration,
     acknowledged: VecDeque<(String, bool)>,
     held: Vec<(String, Instant)>,
-    /// Every connection to the relay goes through this proxy (REQ-WEB-032).
-    proxy: Option<neoteletext_web::proxy::Proxy>,
+    /// What every connection to the relay is made through: the local
+    /// access rule and the proxy, if any (REQ-WEB-032, REQ-7488).
+    connector: Arc<dyn Connector>,
     /// What ends a wait: the relay socket's reader and every [`Waker`].
     wakes: mpsc::Receiver<Wake>,
     wake_sender: mpsc::Sender<Wake>,
@@ -132,11 +134,11 @@ pub struct Screen {
 fn open(
     address: &Url,
     owner: &str,
-    proxy: Option<&neoteletext_web::proxy::Proxy>,
+    connector: &dyn Connector,
     wake_sender: &mpsc::Sender<Wake>,
 ) -> Result<WebSocket, Error> {
     let waker = Waker::new(wake_sender.clone(), Wake::Network);
-    let mut socket = WebSocket::connect(address, None, proxy, Some(waker))?;
+    let mut socket = WebSocket::connect(address, None, connector, Some(waker))?;
     let auth = Value::object(&[("t", Value::string("auth")), ("owner", Value::string(owner))]);
     socket.send_text(&auth.text())?;
     Ok(socket)
@@ -161,11 +163,7 @@ impl Screen {
     /// # Errors
     /// A configuration outside the relay's limits, a relay that cannot be
     /// reached, refuses, or answers out of protocol.
-    pub fn create(
-        relay: &str,
-        config: ScreenConfig,
-        proxy: Option<neoteletext_web::proxy::Proxy>,
-    ) -> Result<Self, Error> {
+    pub fn create(relay: &str, config: ScreenConfig, connector: Arc<dyn Connector>) -> Result<Self, Error> {
         config.check()?;
         let relay = net::parse(relay.trim_end_matches('/'))?;
         let origin = relay.as_str().trim_end_matches('/').to_owned();
@@ -174,7 +172,7 @@ impl Screen {
             "POST",
             None,
             Some(&config.value().text()),
-            proxy.as_ref(),
+            &*connector,
         )?;
         if status != neoteletext_web::consts::STATUS_OK {
             return Err(Error::Status(status));
@@ -231,7 +229,7 @@ impl Screen {
             reconnect_delay: RECONNECT_FIRST,
             acknowledged: VecDeque::new(),
             held: Vec::new(),
-            proxy,
+            connector,
             wakes,
             wake_sender,
         };
@@ -240,7 +238,7 @@ impl Screen {
     }
 
     fn connect(&mut self) -> Result<(), Error> {
-        let socket = open(&self.socket_address, &self.owner, self.proxy.as_ref(), &self.wake_sender)?;
+        let socket = open(&self.socket_address, &self.owner, &*self.connector, &self.wake_sender)?;
         self.socket = Some(socket);
         self.reconnect_at = None;
         Ok(())
@@ -255,11 +253,11 @@ impl Screen {
         let (handed, opening) = mpsc::channel();
         let address = self.socket_address;
         let owner = self.owner.clone();
-        let proxy = self.proxy.clone();
+        let connector = Arc::clone(&self.connector);
         let wake_sender = self.wake_sender.clone();
         self.opening = Some(opening);
         thread::spawn(move || {
-            let opened = open(&address, &owner, proxy.as_ref(), &wake_sender);
+            let opened = open(&address, &owner, &*connector, &wake_sender);
             if handed.send(opened).is_ok() {
                 Waker::new(wake_sender, Wake::Network).wake();
             }
@@ -319,7 +317,7 @@ impl Screen {
         self.pairing = None;
         let origin = self.relay.as_str().trim_end_matches('/');
         let end = net::parse(&format!("{origin}/i/{}/end", self.join.code))?;
-        let (status, _) = net::request(&end, "POST", Some(&self.owner), None, self.proxy.as_ref())?;
+        let (status, _) = net::request(&end, "POST", Some(&self.owner), None, &*self.connector)?;
         if status == neoteletext_web::consts::STATUS_OK || status == neoteletext_web::consts::STATUS_NOT_FOUND {
             Ok(())
         } else {

@@ -28,6 +28,9 @@ neoteletext-input.workspace = true
 # and its one reader of an animation operation (page-rules.md RULE-41,
 # animation.md ANIM-6).
 neoteletext-rules.workspace = true
+# The one local access rule, shared with the browser (REQ-7487): what a
+# connection may reach on this computer and the local network.
+neoteletext-local-access.workspace = true
 
 [features]
 # Decision E.61: each part of the user agent that a run-time choice reaches

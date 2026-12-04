@@ -33,14 +33,11 @@ pub const PORT_HTTP: u16 = 80;
 pub const PORT_HTTPS: u16 = 443;
 /// The most decimal digits a port may have (65535).
 pub const MAX_PORT_DIGITS: usize = 5;
-/// Octets of an IPv4 address.
-pub const IPV4_OCTETS: usize = 4;
-/// The most decimal digits of one IPv4 octet.
-pub const MAX_IPV4_OCTET_DIGITS: usize = 3;
-/// 16-bit groups of an IPv6 address (RFC 4291 section 2.2).
-pub const IPV6_GROUPS: usize = 8;
-/// The most hexadecimal digits of one IPv6 group (RFC 4291 section 2.2).
-pub const MAX_IPV6_GROUP_DIGITS: usize = 4;
+/// Octets of an IPv4 address: the local access rule's, whose reader the
+/// URL parser uses.
+pub const IPV4_OCTETS: usize = neoteletext_local_access::literal::IPV4_OCTETS;
+/// 16-bit groups of an IPv6 address (RFC 4291 section 2.2), as for IPv4.
+pub const IPV6_GROUPS: usize = neoteletext_local_access::literal::IPV6_GROUPS;
 
 // ---------------------------------------------------------------------------
 // HTTP/1.1 (RFC 9110, RFC 9112) and the profile of REQ-WEB-014
@@ -118,6 +115,11 @@ pub const DEFAULT_PAGE_LIMIT: usize = 256 * 1024;
 pub const DEFAULT_PUSH_LIMIT: usize = 64 * 1024;
 /// Default limit of the service descriptor (REQ-WEB-008).
 pub const DEFAULT_DESCRIPTOR_LIMIT: usize = 16 * 1024;
+/// Default limit of a channel's entry file, `channel.ttx`, alone
+/// (neoteletext-common's DEC-7287 item 9): room for the script of each of
+/// [`crate::scripts::MAX_SCRIPT_PAGES`] pages, which the descriptor's
+/// limit does not have.
+pub const DEFAULT_CHANNEL_FILE_LIMIT: usize = 64 * 1024;
 /// Default limit of the headers of one response (REQ-WEB-008).
 pub const DEFAULT_HEADER_LIMIT: usize = 16 * 1024;
 /// Default room for one outgoing request: its request line and headers.
@@ -188,6 +190,13 @@ pub const ACCEPT_DISCOVERY: &[u8] = media::HTML;
 /// What a font fetched from an address is asked for as (REQ-123,
 /// DEC-2377): the type hosts give `.bdf` files, or a plain octet stream.
 pub const ACCEPT_FONT: &[u8] = b"application/x-font-bdf, application/octet-stream";
+/// The `Accept` header of a request for a script (neoteletext-common's
+/// DEC-7287 item 9): the JavaScript media type of RFC 9239 section 6.
+pub const ACCEPT_SCRIPT: &[u8] = b"text/javascript";
+/// What a sound file is asked for as (neoteletext-common's DEC-7649
+/// choice (a)): its own type, or the plain octet stream a static host
+/// gives an extension it does not know.
+pub const ACCEPT_SOUND: &[u8] = b"application/x-teletext-audio, application/octet-stream";
 /// The only transfer coding accepted (RFC 9112 section 7.1).
 pub const CHUNKED: &[u8] = b"chunked";
 /// The `Connection` option that ends a persistent connection (RFC 9112
@@ -213,12 +222,37 @@ pub mod media {
     pub const FONT_BDF: &[u8] = b"application/x-font-bdf";
     /// The service descriptor (RFC 8259 section 11).
     pub const JSON: &[u8] = b"application/json";
+    /// A sound file, the audio profile's `.ttau` carriage (REQ-AUD-008),
+    /// defined by this project (neoteletext-common's DEC-7649 choice (a)).
+    pub const TELETEXT_AUDIO: &[u8] = b"application/x-teletext-audio";
     /// What a host answers a missing file with, often with status 200
     /// (REQ-WEB-027).
     pub const HTML: &[u8] = b"text/html";
     /// A channel's folder, as a pointer of discovery names it
     /// (DEC-2475): no file is served with it.
     pub const CHANNEL: &[u8] = b"application/vnd.neoteletext+json";
+    /// The JavaScript media types: every essence the WHATWG MIME Sniffing
+    /// standard, under "MIME type groups", lists as a JavaScript
+    /// MIME type essence match, and no other. A script's file is accepted
+    /// only with one of them (neoteletext-common's DEC-7287 item 9).
+    pub const JAVASCRIPT: [&[u8]; 16] = [
+        b"application/ecmascript",
+        b"application/javascript",
+        b"application/x-ecmascript",
+        b"application/x-javascript",
+        b"text/ecmascript",
+        b"text/javascript",
+        b"text/javascript1.0",
+        b"text/javascript1.1",
+        b"text/javascript1.2",
+        b"text/javascript1.3",
+        b"text/javascript1.4",
+        b"text/javascript1.5",
+        b"text/jscript",
+        b"text/livescript",
+        b"text/x-ecmascript",
+        b"text/x-javascript",
+    ];
 }
 
 /// Cache-Control directives honoured (RFC 9111 section 5.2.2).
@@ -610,7 +644,5 @@ pub const PAGE_QUEUE: usize = 16;
 pub const CACHE_ENTRIES: usize = 32;
 /// Hosts remembered as reached over HTTPS this session (REQ-SEC-007).
 pub const SECURE_HOSTS: usize = 32;
-/// Local-network addresses the configuration may allow (REQ-SEC-006).
-pub const ALLOWED_LOCAL: usize = 4;
 /// Pages a push subscription may name (REQ-WEB-005).
 pub const MAX_SUBSCRIBED_PAGES: usize = 32;

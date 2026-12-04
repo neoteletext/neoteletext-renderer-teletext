@@ -1,9 +1,9 @@
 //! The line dispatcher: each line to its command, the page commands, the
-//! file-level commands (`PN`, `DE`, `DS`, `LG`), `OL` rows, and the
+//! file-level commands (`PN`, `DE`, `DS`, `LG`), `OL` rows, the `JS` line, and the
 //! diagnostics and issues every command reports.
 
 use neoteletext_core::consts::{COLUMNS, PACKET_ENHANCEMENT, PACKET_MAGAZINE_ENHANCEMENT, STORED_ROWS};
-use neoteletext_core::types::SubCode;
+use neoteletext_core::types::{ScriptName, SubCode};
 
 use crate::consts::TTI_COMMAND_BYTES;
 use crate::item::{Capacity, Diagnostic, DiagnosticKind, Item};
@@ -104,6 +104,7 @@ impl TtiReader {
             b"LK" => self.number_link_line(args, out),
             b"LT" => self.text_link_line(args, out),
             b"CU" => self.cursor_line(args, out),
+            b"JS" => self.script_line(args, out),
             b"RE" => match hex(args).filter(|&value| value <= REGION_LAST) {
                 Some(value) => self.page.region = u8::try_from(value).ok(),
                 None => self.diagnostic(bad, out),
@@ -160,10 +161,30 @@ impl TtiReader {
         }
     }
 
+    /// `JS,<script name>`: the script of this sub-page (neoteletext-common's
+    /// DEC-7255; DEC-7287 item 10). The name is read exactly as written,
+    /// by the one rule every script name is read by. Only the first `JS`
+    /// line of a page counts: a later one is reported and ignored, and so
+    /// is a line whose name is not a script name, which names no script.
+    fn script_line(&mut self, args: &[u8], out: &mut dyn FnMut(Item<'_>)) {
+        if core::mem::replace(&mut self.script_line, true) {
+            self.issue(IssueKind::SecondScriptLine, out);
+            return;
+        }
+        match ScriptName::parse(args) {
+            Some(name) => {
+                self.page.script = Some(name);
+                self.script_line_number = self.lines.number();
+            }
+            None => self.issue(IssueKind::BadScriptName, out),
+        }
+    }
+
     fn page_number(&mut self, args: &[u8], out: &mut dyn FnMut(Item<'_>)) {
         self.emit(out);
         self.page.clear();
         self.log_lines = 0;
+        self.script_line = false;
         self.function_designation = None;
         self.page.description = self.file_description;
         self.page.source = self.file_source;
@@ -231,6 +252,16 @@ impl TtiReader {
     }
 
     pub(super) fn emit(&mut self, out: &mut dyn FnMut(Item<'_>)) {
+        // A script belongs to one sub-page, and a `SCRIPT_REF` record names
+        // one by a sub-code of 0000 to 3F7E (DEC-7287 item 10). Sub-code
+        // 3F7F names no particular sub-page (EN 300 706 clause 9.6.1), so a
+        // `JS` line on such a page names no script: no reader keeps what no
+        // writer could carry (TODO-7436). Judged as the page ends, since
+        // its `SC` line may follow its `JS` line.
+        if self.page.script.is_some() && self.page.subcode.is_any() {
+            self.page.script = None;
+            self.issue_at(IssueKind::ScriptWithoutSubPage, self.script_line_number, out);
+        }
         if self.started || self.has_content {
             out(Item::Page(&self.page));
         }

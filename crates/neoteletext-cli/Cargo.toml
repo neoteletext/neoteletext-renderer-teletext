@@ -24,18 +24,22 @@ naplps.workspace = true
 naplps-fonts.workspace = true
 neoteletext-image = { workspace = true, features = ["std", "alloc"] }
 neoteletext-app.workspace = true
+# The --allow-local list read from the command line (REQ-7487).
+neoteletext-local-access = { workspace = true, features = ["messages"] }
 # The channel rules and the contents format of `neottx contents` (REQ-CLI-008).
 # with `neottx html`'s pages.
 neoteletext-web = { workspace = true, features = ["alloc"] }
 # The page rule table of `neottx rules-run`, and the animation operations
 # an ANIMATE record and a rule's action share (animation.md ANIM-6, ANIM-18).
 neoteletext-rules.workspace = true
-# Writing sounds as the audio profile's packets (REQ-CLI-011).
-neoteletext-audio = { workspace = true, features = ["encode", "opus"], optional = true }
+# The audio profile's records, in every build: `neottx rules-run` reads and
+# writes a rule's `CONTROL` command by them (REQ-AUD-006), whatever the
+# program's features. Named here with no feature of its own, it is the
+# record, store and receiver code alone; the `sound` feature below adds the
+# encoder and Opus that `neottx sound` writes with (REQ-CLI-011).
+neoteletext-audio.workspace = true
 # DEVELOPMENT.md section 7: an application crate pins its own
 # dependencies exactly, each with its licence.
-# MIT or Apache-2.0: the command line.
-clap = { version = "=4.6.7", features = ["derive"] }
 # MIT: the terminal of `neottx view`.
 crossterm = { version = "=0.29.0", optional = true }
 # The readable patch fields of each synthesizer family, by which the JSON
@@ -58,6 +62,8 @@ serde_json = "=1.0.154"
 neoteletext-input.workspace = true
 # A phone as the keyboard through qrkeyboard (`neottx qr`, `neottx keyboard`).
 neoteletext-qrkeyboard = { workspace = true, optional = true }
+# The connector `neottx keyboard` makes its connections through (REQ-7488).
+neoteletext-transport = { workspace = true, optional = true }
 # MIT or Apache-2.0: typed text sent in Unicode Normalization Form C
 # (DOC-1937, REQ-INT-116; decision E.101). The input
 # crate is for microcontrollers too and allocates nothing, so the
@@ -87,11 +93,25 @@ live = ["neoteletext-app/live"]
 slice = ["neoteletext-app/slice"]
 # `neottx write-text`: pages from text in neoteletext's own sets.
 write-text = ["neoteletext-app/write-text"]
-# `neottx sound`: a sound as audio-profile packets (REQ-CLI-011).
-sound = ["dep:neoteletext-audio"]
+# `neottx sound`: a sound as audio-profile packets (REQ-CLI-011); and
+# `neottx sound pack`, `stream` and `check`, a JavaScript page's sound files
+# (neoteletext-common's DEC-7649), checked by a receiver that holds every
+# family's sounds and banks, as a browser's does.
+sound = [
+    "neoteletext-audio/encode",
+    "neoteletext-audio/opus",
+    "neoteletext-audio/synth6581",
+    "neoteletext-audio/synth7",
+    "neoteletext-audio/synth106",
+    "neoteletext-audio/synthd",
+    "neoteletext-audio/synth53",
+    "neoteletext-audio/synth8",
+    "neoteletext-audio/synth80",
+    "neoteletext-audio/synth303",
+]
 # `neottx qr` and `neottx keyboard`: qrkeyboard, with its TLS and
 # cryptography (decision E.93).
-keyboard = ["dep:neoteletext-qrkeyboard", "dep:unicode-normalization"]
+keyboard = ["dep:neoteletext-qrkeyboard", "dep:neoteletext-transport", "dep:unicode-normalization"]
 # The capabilities of Levels 2.5 and 3.5 that are not default (decision
 # E.105): objects and the Additional Flash Functions of Table 29. Not default; a build names them.
 objects = ["neoteletext-core/objects"]

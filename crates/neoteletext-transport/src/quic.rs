@@ -22,7 +22,9 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{self, ErrorKind};
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
+use std::net::{SocketAddr, UdpSocket};
+
+use crate::reach::{Connector, Purpose};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -300,23 +302,41 @@ pub struct Http3Connection {
 }
 
 impl Http3Connection {
-    /// Starts a connection to `peer`, whose certificate must be good for
-    /// `host`, and returns at once; [`Http3Connection::state`] says how it
-    /// goes, and `wake` is called when it is ready or lost. `peer` is an
-    /// address the caller resolved and checked by its own rule (REQ-6985
-    /// item 3); the socket takes datagrams from it alone.
+    /// Starts a connection to `host` and `port` through `connector`, which
+    /// resolves the name, checks every address by its rule and gives a UDP
+    /// socket connected to the address it chose (REQ-7488 item 1); then as
+    /// [`Http3Connection::connect_on`].
     ///
     /// # Errors
-    /// When no UDP socket can be made or pointed at `peer`, or `host` is
-    /// not a name a certificate can be checked against.
-    pub fn connect(tls: &QuicTls, peer: SocketAddr, host: &str, wake: Wake) -> io::Result<Self> {
-        let local: SocketAddr = match peer {
-            SocketAddr::V4(_) => (Ipv4Addr::UNSPECIFIED, 0).into(),
-            SocketAddr::V6(_) => (Ipv6Addr::UNSPECIFIED, 0).into(),
-        };
-        let socket = UdpSocket::bind(local)?;
-        // The kernel then passes on datagrams from this peer alone.
-        socket.connect(peer)?;
+    /// The connector's refusal or failure, or [`Http3Connection::connect_on`]'s.
+    pub fn connect(
+        tls: &QuicTls,
+        connector: &dyn Connector,
+        host: &str,
+        port: u16,
+        purpose: Purpose,
+        wake: Wake,
+    ) -> io::Result<Self> {
+        let (socket, _) = connector
+            .connect_udp(host, port, purpose)
+            .map_err(|error| io::Error::new(ErrorKind::ConnectionRefused, error.to_string()))?;
+        Self::connect_on(tls, socket, host, wake)
+    }
+
+    /// Starts a connection over `socket`, a UDP socket already bound and
+    /// connected to the checked address of the server (by the engine's
+    /// connector, or by the browser's broker, which hands it over;
+    /// REQ-7488, the browser's REQ-7491), whose certificate must be good
+    /// for `host`, and returns at once; [`Http3Connection::state`] says how
+    /// it goes, and `wake` is called when it is ready or lost. The socket
+    /// takes datagrams from its peer alone, and this connection opens no
+    /// socket of its own.
+    ///
+    /// # Errors
+    /// When the socket is not connected or its timeout cannot be set, or
+    /// `host` is not a name a certificate can be checked against.
+    pub fn connect_on(tls: &QuicTls, socket: UdpSocket, host: &str, wake: Wake) -> io::Result<Self> {
+        let peer = socket.peer_addr()?;
         // A socket silent for the idle timeout is a connection lost, so
         // its thread ends then, and within that of the driver's end.
         socket.set_read_timeout(Some(IDLE_TIMEOUT))?;

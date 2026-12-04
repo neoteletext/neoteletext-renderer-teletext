@@ -23,6 +23,7 @@ mod ansi;
 mod args;
 #[cfg(any(feature = "view", feature = "keyboard"))]
 mod clock;
+mod command_line;
 mod commands;
 mod frame;
 mod image;
@@ -42,6 +43,37 @@ mod terminal;
 mod view;
 
 pub use run::run;
+
+/// Reads `arguments` as neottx's command line, without running anything:
+/// the text to print instead of running, if any, and whether it is a
+/// usage error. For the fuzz target of the parser (REQ-TST-040), which
+/// reads the command line as untrusted input.
+#[doc(hidden)]
+#[must_use]
+pub fn read_command_line(arguments: impl IntoIterator<Item = std::ffi::OsString>) -> Option<(String, bool)> {
+    match command_line::parse(&args::NEOTTX, arguments) {
+        command_line::Outcome::Run(_) => None,
+        command_line::Outcome::Print { text, error } => Some((text, error)),
+    }
+}
+
+/// Reads `arguments` as neottx's command line, without running anything:
+/// the values given for the argument `id` when the line would run, as the
+/// parser holds them. For the fuzz target of the parser (REQ-TST-040),
+/// which checks that a value reaches the command byte for byte.
+#[doc(hidden)]
+#[must_use]
+pub fn command_line_values(
+    arguments: impl IntoIterator<Item = std::ffi::OsString>,
+    id: &str,
+) -> Option<Vec<std::ffi::OsString>> {
+    match command_line::parse(&args::NEOTTX, arguments) {
+        command_line::Outcome::Run(matches) => {
+            Some(matches.paths(id).into_iter().map(std::path::PathBuf::into_os_string).collect())
+        }
+        command_line::Outcome::Print { .. } => None,
+    }
+}
 
 use neoteletext_input::MAX_MESSAGE;
 

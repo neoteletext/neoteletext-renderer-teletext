@@ -1,10 +1,9 @@
-//! A connection to the relay, plain or over TLS, directly or through the
-//! proxy (REQ-WEB-032).
+//! A connection to the relay, plain or over TLS, made by the connector the
+//! caller gives, directly or through its proxy (REQ-WEB-032, REQ-7488).
 
 use super::tls_config;
 use crate::Error;
-use neoteletext_transport::{connect_within_limit, first_address, open_tunnel, start_tls};
-use neoteletext_web::proxy::Proxy;
+use neoteletext_transport::{Connector, Purpose, Reached, start_tls};
 use neoteletext_web::url::Url;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpStream};
@@ -19,28 +18,23 @@ pub enum Stream {
 }
 
 impl Stream {
-    /// Connects to `url`'s host, with TLS for `https` and `wss`.
+    /// Connects to `url`'s host through `connector`, which holds to the
+    /// local access rule and goes through the proxy if it has one
+    /// (REQ-7488 item 2, REQ-WEB-032), with TLS for `https` and `wss`.
     ///
     /// # Errors
-    /// When the name does not resolve, the connection is refused or times
-    /// out, or TLS fails.
-    pub fn connect(url: &Url, proxy: Option<&Proxy>) -> Result<Self, Error> {
+    /// When the connector refuses or fails, or TLS fails.
+    pub fn connect(url: &Url, connector: &dyn Connector) -> Result<Self, Error> {
         let host = url.host_text();
-        let mut socket = if let Some(proxy) = proxy {
-            // Through the proxy the port's setting names (REQ-WEB-032).
-            let (socket, first) =
-                open_tunnel(proxy, host, url.port()).map_err(|error| Error::Network(error.to_string()))?;
-            // The relay speaks only when spoken to, over HTTP and TLS
-            // alike: bytes of its before this side's first are a broken
-            // protocol, not data to keep.
-            if !first.is_empty() {
-                return Err(Error::Protocol("the relay spoke through the proxy before it was asked"));
-            }
-            socket
-        } else {
-            let target = first_address(host, url.port()).map_err(|error| Error::Network(error.to_string()))?;
-            connect_within_limit(&target, host).map_err(|error| Error::Network(error.to_string()))?
-        };
+        let Reached { mut socket, early, .. } = connector
+            .connect_tcp(host, url.port(), Purpose::Keyboard)
+            .map_err(|error| Error::Network(error.to_string()))?;
+        // The relay speaks only when spoken to, over HTTP and TLS alike:
+        // bytes of its before this side's first are a broken protocol, not
+        // data to keep.
+        if !early.is_empty() {
+            return Err(Error::Protocol("the relay spoke through the proxy before it was asked"));
+        }
         socket.set_nodelay(true).map_err(|error| Error::Network(error.to_string()))?;
         if !url.is_secure() {
             return Ok(Self::Plain(socket));

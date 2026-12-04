@@ -16,6 +16,7 @@ use crate::mozilla_roots;
 use neoteletext_http3::stream::{Message as RequestStream, MessageEvent};
 use neoteletext_http3::{frame, message, qpack};
 use quinn_proto::crypto::rustls::QuicServerConfig;
+use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 /// How long a test gives what should happen at once.
@@ -85,6 +86,7 @@ fn server(play: Play) -> Server {
         .unwrap();
     tls.alpn_protocols = vec![ALPN_HTTP3.to_vec()];
     let config = quinn_proto::ServerConfig::with_crypto(Arc::new(QuicServerConfig::try_from(tls).unwrap()));
+    #[allow(clippy::disallowed_methods, reason = "the played server listens on this computer")]
     let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     socket.set_read_timeout(Some(SERVER_TICK)).unwrap();
     let address = socket.local_addr().unwrap();
@@ -117,6 +119,10 @@ fn serve(socket: &UdpSocket, config: quinn_proto::ServerConfig, play: Play, seen
                     }
                 }
                 Some(DatagramEvent::Response(transmit)) => {
+                    #[allow(
+                        clippy::disallowed_methods,
+                        reason = "the played server answers its client on this computer"
+                    )]
                     let _ = socket.send_to(&buffer[..transmit.size], transmit.destination);
                 }
                 None => {}
@@ -162,6 +168,7 @@ fn serve(socket: &UdpSocket, config: quinn_proto::ServerConfig, play: Play, seen
             loop {
                 buffer.clear();
                 let Some(transmit) = connection.poll_transmit(Instant::now(), 1, &mut buffer) else { break };
+                #[allow(clippy::disallowed_methods, reason = "the played server answers its client on this computer")]
                 let _ = socket.send_to(&buffer[..transmit.size], *from);
             }
         }
@@ -258,9 +265,57 @@ fn until(longer: Duration, mut met: impl FnMut() -> bool) -> bool {
     false
 }
 
+/// A UDP socket of this computer connected to `peer`, as a connector or
+/// the browser's broker hands one over.
+fn socket_to(peer: SocketAddr) -> UdpSocket {
+    #[allow(clippy::disallowed_methods, reason = "a test client of a server played on this computer")]
+    let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    #[allow(clippy::disallowed_methods, reason = "a test client of a server played on this computer")]
+    socket.connect(peer).unwrap();
+    socket
+}
+
+/// A connector that hands over a socket connected to the played server and
+/// records each request, standing in for the engine's and the browser's.
+struct Recording {
+    server: SocketAddr,
+    asked: Mutex<Vec<(String, u16, Purpose, bool)>>,
+}
+
+impl Connector for Recording {
+    fn connect_tcp(&self, host: &str, port: u16, purpose: Purpose) -> Result<crate::Reached, crate::ReachError> {
+        self.asked.lock().unwrap().push((host.to_owned(), port, purpose, false));
+        Err(crate::ReachError::NoAddress { host: host.to_owned() })
+    }
+
+    fn connect_udp(
+        &self,
+        host: &str,
+        port: u16,
+        purpose: Purpose,
+    ) -> Result<(UdpSocket, SocketAddr), crate::ReachError> {
+        self.asked.lock().unwrap().push((host.to_owned(), port, purpose, true));
+        Ok((socket_to(self.server), self.server))
+    }
+}
+
+/// REQ-7488 item 1: the connection asks its connector for its one UDP
+/// socket, connected, and opens none of its own.
+#[test]
+fn the_connection_asks_its_connector_for_its_socket() {
+    let server = server(WELL);
+    let tls = quic_tls(server.roots.clone()).unwrap();
+    let connector = Recording { server: server.address, asked: Mutex::new(Vec::new()) };
+    let connection =
+        Http3Connection::connect(&tls, &connector, "localhost", 443, Purpose::Push, Arc::new(|| {})).unwrap();
+    assert_eq!(*connector.asked.lock().unwrap(), [("localhost".to_owned(), 443, Purpose::Push, true)]);
+    assert_eq!(connection.peer(), server.address);
+    assert!(until(Duration::ZERO, || connection.state() == ConnectionState::Ready));
+}
+
 fn connect(server: &Server) -> Http3Connection {
     let tls = quic_tls(server.roots.clone()).unwrap();
-    Http3Connection::connect(&tls, server.address, "localhost", Arc::new(|| {})).unwrap()
+    Http3Connection::connect_on(&tls, socket_to(server.address), "localhost", Arc::new(|| {})).unwrap()
 }
 
 fn request(path: &'static [u8], wake: Wake) -> StreamRequest<'static> {
@@ -350,7 +405,7 @@ fn a_certificate_the_roots_do_not_hold_fails_the_connection() {
     let server = server(WELL);
     let tls = quic_tls(mozilla_roots()).unwrap();
     let (wake, woken) = counter();
-    let connection = Http3Connection::connect(&tls, server.address, "localhost", wake).unwrap();
+    let connection = Http3Connection::connect_on(&tls, socket_to(server.address), "localhost", wake).unwrap();
     let stream = connection.open_websocket(&request(b"/ch/push", Arc::new(|| {}))).unwrap();
     assert!(until(Duration::ZERO, || connection.state() == ConnectionState::Lost(Lost::Unreachable)));
     assert_eq!(stream.state(), StreamState::Ended);
@@ -364,7 +419,8 @@ fn a_certificate_the_roots_do_not_hold_fails_the_connection() {
 fn a_certificate_for_another_name_fails_the_connection() {
     let server = server(WELL);
     let tls = quic_tls(server.roots.clone()).unwrap();
-    let connection = Http3Connection::connect(&tls, server.address, "other.example", Arc::new(|| {})).unwrap();
+    let connection =
+        Http3Connection::connect_on(&tls, socket_to(server.address), "other.example", Arc::new(|| {})).unwrap();
     assert!(until(Duration::ZERO, || connection.state() == ConnectionState::Lost(Lost::Unreachable)));
 }
 
@@ -384,11 +440,13 @@ fn a_server_without_extended_connect_is_refused() {
 /// handshake timeout, and not before.
 #[test]
 fn a_silent_peer_fails_the_connection_at_the_handshake_timeout() {
+    #[allow(clippy::disallowed_methods, reason = "a silent peer played on this computer")]
     let silent = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let tls = quic_tls(mozilla_roots()).unwrap();
     let started = Instant::now();
     let connection =
-        Http3Connection::connect(&tls, silent.local_addr().unwrap(), "localhost", Arc::new(|| {})).unwrap();
+        Http3Connection::connect_on(&tls, socket_to(silent.local_addr().unwrap()), "localhost", Arc::new(|| {}))
+            .unwrap();
     assert!(until(HANDSHAKE_TIMEOUT, || connection.state() == ConnectionState::Lost(Lost::Unreachable)));
     let took = started.elapsed();
     assert!(took >= HANDSHAKE_TIMEOUT, "not before the timeout: {took:?}");

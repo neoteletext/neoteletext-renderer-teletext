@@ -8,7 +8,7 @@ use super::page::cached_as;
 use super::{Cached, Event, Exchange, Failure, Link, Output, PageFile, Purpose, Sink, Target, UserAgent, Want, event};
 use crate::bytes::{Overflow, Writer};
 use crate::channel::{self, ChannelFile};
-use crate::consts::{ACCEPT_PAGES, CRLF, IDENTITY, header};
+use crate::consts::{ACCEPT_PAGES, ACCEPT_SCRIPT, ACCEPT_SOUND, CRLF, IDENTITY, header};
 use crate::http::{self, Method};
 use crate::port::{ConnectionId, RandomSource, Security};
 use crate::subpages::PartNumber;
@@ -24,26 +24,20 @@ impl<R: RandomSource> UserAgent<'_, R> {
         if self.is_downgrade(url) {
             return Some(Failure::Downgrade);
         }
-        if url.ip().is_some_and(|ip| self.blocked(ip)) {
-            return Some(Failure::Blocked);
-        }
-        // Through a proxy, names are resolved there: a local name is
-        // refused before the proxy is asked (REQ-WEB-032, REQ-SEC-006).
-        let allowed = url.ip().is_some_and(|ip| self.config.allowed_local.contains(&Some(ip)));
-        if self.config.proxied && !allowed && crate::proxy::hidden_local(url.host_text()) {
+        // An address the rule refuses, or a name refused before any
+        // lookup, directly and through a proxy alike (REQ-SEC-006,
+        // DEC-7467 item 3, DEC-637 version 4).
+        if crate::local::refused_before_connecting(url.host_text(), self.config.local_access.as_ref()) {
             return Some(Failure::Blocked);
         }
         None
     }
 
-    fn blocked(&self, address: IpAddress) -> bool {
-        address.is_blocked() && !self.config.allowed_local.contains(&Some(address))
-    }
-
-    /// Whether the peer a connection reached is refused: never through a
-    /// proxy, whose address it is (REQ-WEB-032).
+    /// Whether the address a connection reached is refused: through a
+    /// proxy too, where the port reports the destination's checked address
+    /// it asked the proxy for (REQ-3695 item 2).
     pub(super) fn peer_blocked(&self, peer: IpAddress) -> bool {
-        !self.config.proxied && self.blocked(peer)
+        crate::local::reached_refused(peer, self.config.local_access.as_ref())
     }
 
     pub(super) fn report_refusal(connection: ConnectionId, url: &Url, failure: Failure, sink: &mut Sink<'_>) {
@@ -68,6 +62,15 @@ impl<R: RandomSource> UserAgent<'_, R> {
                 request
             } else if let Some(url) = self.contents.take() {
                 (Purpose::Contents, url, Method::Get)
+            } else if let Some(request) = self.script_request(sink) {
+                // A script follows the page it goes with, without waiting
+                // for the rate limit: it is part of showing that page.
+                request
+            } else if let Some(request) = self.sound_request(sink) {
+                // A sound file a script loads, after any script waiting and
+                // without the pages' rate limit: the decoder, the core and
+                // the fetcher count loads (DEC-7649 item 5).
+                request
             } else if !self.live && self.queue.iter().any(Option::is_some) && now >= self.next_fetch_at {
                 let Some(queued) = self.take_queued() else { return };
                 let request = match queued.want {
@@ -135,10 +138,14 @@ impl<R: RandomSource> UserAgent<'_, R> {
         subcode: Option<SubCode>,
         sink: &mut Sink<'_>,
     ) -> Option<(Purpose, Url, Method)> {
-        let Some(descriptor) = &self.descriptor else {
+        if self.descriptor.is_none() {
             event(sink, Event::FetchFailed { page, subcode, failure: Failure::NoService });
             return None;
-        };
+        }
+        // The page's scripts follow it (DEC-7254), whether its file is
+        // asked for or the copy held is still fresh.
+        self.scripts_with_page(page, subcode, sink);
+        let descriptor = self.descriptor.as_ref()?;
         // A sub-page of a page whose list answered is a file of its
         // own (REQ-WEB-019); any other request is for the page's file, and
         // so is 3F7F, which in a link names no particular sub-page
@@ -245,6 +252,8 @@ impl<R: RandomSource> UserAgent<'_, R> {
         http::write_header(&mut writer, header::USER_AGENT, self.named_as.as_bytes())?;
         let accept = match exchange.purpose {
             Purpose::Resource(role) => role.accept(),
+            Purpose::Script(_) => ACCEPT_SCRIPT,
+            Purpose::Sound(_) => ACCEPT_SOUND,
             _ => ACCEPT_PAGES,
         };
         http::write_header(&mut writer, header::ACCEPT, accept)?;

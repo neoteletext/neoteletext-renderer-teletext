@@ -3,12 +3,12 @@
 
 use super::{Incoming, MAX_HEAD, OsRandom, READ_CHUNK, RESPONSE_TIMEOUT, Stream, Waker, later};
 use crate::{Error, MAX_FRAME_BYTES};
+use neoteletext_transport::Connector;
 use neoteletext_transport::{Connection, write_records};
 use neoteletext_web::bytes::Writer;
 use neoteletext_web::consts::{OPCODE_BINARY, OPCODE_CLOSE, OPCODE_PONG, OPCODE_TEXT};
 use neoteletext_web::http::{HeadCollector, parse_head};
 use neoteletext_web::port::Received;
-use neoteletext_web::proxy::Proxy;
 use neoteletext_web::url::Url;
 use neoteletext_web::ws::{self, FrameReader, WsMessage};
 use std::time::{Duration, Instant};
@@ -57,10 +57,10 @@ impl WebSocket {
     pub fn connect(
         url: &Url,
         subprotocol: Option<&str>,
-        proxy: Option<&Proxy>,
+        connector: &dyn Connector,
         waker: Option<Waker>,
     ) -> Result<Self, Error> {
-        let mut stream = Stream::connect(url, proxy)?;
+        let mut stream = Stream::connect(url, connector)?;
         let mut random = OsRandom;
         let key = ws::new_key(&mut random);
         let mut buffer = vec![0_u8; MAX_HEAD];

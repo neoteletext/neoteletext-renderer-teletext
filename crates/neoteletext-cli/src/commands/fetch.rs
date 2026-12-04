@@ -2,7 +2,7 @@
 //! refusal in a build without live feeds.
 
 use neoteletext_app::Failure;
-use std::net::IpAddr;
+use neoteletext_local_access::AllowList;
 
 /// `neottx fetch`, the fetcher process of live mode (REQ-SEC-018), which
 /// `neottx` starts by running itself again.
@@ -10,7 +10,7 @@ use std::net::IpAddr;
 pub fn fetch(
     address: &str,
     no_sandbox: bool,
-    allow_local: &[IpAddr],
+    allow_local: Option<&AllowList>,
     proxy: Option<&str>,
     walk: bool,
     font: bool,
@@ -26,7 +26,7 @@ pub fn fetch(
 pub fn fetch(
     _address: &str,
     _no_sandbox: bool,
-    _allow_local: &[IpAddr],
+    _allow_local: Option<&AllowList>,
     _proxy: Option<&str>,
     _walk: bool,
     _font: bool,

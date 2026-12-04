@@ -51,6 +51,7 @@ fn round_trip(text: &[u8]) {
         assert_eq!((a.fastext, a.fastext_row_24), (b.fastext, b.fastext_row_24), "{text}");
         assert_eq!((a.links.as_slice(), a.links_valid), (b.links.as_slice(), b.links_valid), "{text}");
         assert_eq!((a.issues.as_slice(), a.considered), (b.issues.as_slice(), b.considered), "{text}");
+        assert_eq!(a.script, b.script, "{text}");
     }
     assert_eq!(left, right);
 }
@@ -169,4 +170,23 @@ fn a_withdrawn_font_line_is_not_written() {
     let mut written = Vec::new();
     write_tti(&pages.iter().collect::<Vec<_>>(), &mut written).unwrap();
     assert!(!String::from_utf8_lossy(&written).contains("TF,"), "{}", String::from_utf8_lossy(&written));
+}
+
+/// DEC-7287 item 10: a sub-page's script is written as its `JS` line, once,
+/// and reading the file gives the same pages.
+#[test]
+fn a_script_line_round_trips() {
+    let text = b"PN,10001\nJS,boat.js\nOL,1,One\nPN,10002\nOL,1,Two\nPN,10003\nJS,tides-2.js\n";
+    round_trip(text);
+    let (pages, _) = read(text);
+    let mut written = Vec::new();
+    write_tti(&pages.iter().collect::<Vec<_>>(), &mut written).unwrap();
+    let written = String::from_utf8(written).unwrap();
+    let lines: Vec<&str> = written.lines().filter(|line| line.starts_with("JS")).collect();
+    assert_eq!(lines, ["JS,boat.js", "JS,tides-2.js"]);
+    // A page with no script writes no line.
+    let (pages, _) = read(b"PN,10000\nOL,1,Plain\n");
+    let mut written = Vec::new();
+    write_tti(&pages.iter().collect::<Vec<_>>(), &mut written).unwrap();
+    assert!(!String::from_utf8(written).unwrap().contains("JS"));
 }

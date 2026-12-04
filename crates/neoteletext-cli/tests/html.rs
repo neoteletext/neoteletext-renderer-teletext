@@ -125,11 +125,35 @@ fn an_entry_file_over_its_limit_is_refused_before_it_is_read() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("html-entry-limit");
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
-    let limit = neoteletext_web::consts::DEFAULT_DESCRIPTOR_LIMIT;
+    // A channel's entry file has a bound of its own (DEC-7287 item 9).
+    let limit = neoteletext_web::consts::DEFAULT_CHANNEL_FILE_LIMIT;
+    assert_eq!(limit, 64 * 1024);
     let file = std::fs::File::create(folder.join(neoteletext_web::channel::SETTINGS_FILE)).unwrap();
     file.set_len(limit as u64 + 1).unwrap();
     let output = html(&folder, &[]);
     assert_eq!(output.status.code(), Some(3));
     let message = String::from_utf8_lossy(&output.stderr);
     assert!(message.contains(&format!("larger than {limit} bytes")), "{message}");
+}
+
+/// neoteletext-common's DEC-7287 item 9: a channel's entry file may name a
+/// script for each of 800 pages, which takes more than a descriptor's
+/// 16 KiB; such a file is read, with its `scripts` member.
+#[test]
+fn an_entry_file_that_names_many_scripts_is_read() {
+    let folder = channel("html-scripts");
+    let mut settings = String::from(r#"{"name":"Scripted","scripts":{"channel":"channel.js","pages":{"#);
+    for index in 0..800_usize {
+        let page = 0x100 + index;
+        let entry = format!("\"{page:03X}\":\"{}{page:03X}.js\"", "a".repeat(40));
+        settings.push_str(if index == 0 { "" } else { "," });
+        settings.push_str(&entry);
+    }
+    settings.push_str("}}}");
+    assert!(settings.len() > neoteletext_web::consts::DEFAULT_DESCRIPTOR_LIMIT, "{}", settings.len());
+    assert!(settings.len() <= neoteletext_web::consts::DEFAULT_CHANNEL_FILE_LIMIT, "{}", settings.len());
+    std::fs::write(folder.join(neoteletext_web::channel::SETTINGS_FILE), settings).unwrap();
+    let output = html(&folder, &[]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(read(&folder, "index.html").contains("<h1>Scripted</h1>"));
 }

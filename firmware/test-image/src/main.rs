@@ -324,12 +324,16 @@ mod web_readers {
         black_box(Descriptor::parse_channel(bytes, base).is_ok());
     }
 
-    /// A channel identity read, the bytes a key signs for it, and a key
-    /// identifier (DEC-6471, VS-203, VS-302).
-    fn viewer_state(text: &str, challenge: &[u8; CHALLENGE_BYTES], public_key: &[u8; PUBLIC_KEY_BYTES]) {
+    /// A channel identity read, the bytes a key signs for it on a connection
+    /// of input protocol `version` (DEC-6953), and a key identifier
+    /// (DEC-6471, VS-203, VS-302). The version is the caller's, so that the
+    /// image holds the check of it and not one folded away.
+    fn viewer_state(version: u32, text: &str, challenge: &[u8; CHALLENGE_BYTES], public_key: &[u8; PUBLIC_KEY_BYTES]) {
         if let Ok(identity) = ChannelIdentity::read(text) {
             let mut out = [0_u8; MAX_SIGNED_BYTES];
-            black_box(signed_bytes(Algorithm::Ed25519, Lifetime::Visit, challenge, &identity, &mut out).is_ok());
+            black_box(
+                signed_bytes(version, Algorithm::Ed25519, Lifetime::Visit, challenge, &identity, &mut out).is_ok(),
+            );
         }
         black_box(key_id(Algorithm::Ed25519, public_key));
     }
@@ -337,7 +341,7 @@ mod web_readers {
     #[used]
     static RECORDS: fn(&[u8]) = records;
     #[used]
-    static VIEWER_STATE: fn(&str, &[u8; CHALLENGE_BYTES], &[u8; PUBLIC_KEY_BYTES]) = viewer_state;
+    static VIEWER_STATE: fn(u32, &str, &[u8; CHALLENGE_BYTES], &[u8; PUBLIC_KEY_BYTES]) = viewer_state;
     #[used]
     static FILES: fn(&[u8], &Url) = files;
 }

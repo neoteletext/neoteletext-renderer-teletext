@@ -93,6 +93,10 @@ pub fn self_test() -> Result<(), (u8, String)> {
         .map_err(|error| (crate::exit::INPUT, error.to_string()))?;
     let file = std::fs::File::open("/etc/hostname").is_err();
     let program = std::process::Command::new("/bin/true").status().is_err();
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the probe connects to prove the sandbox forbids it, and sends nothing (REQ-SEC-017, REQ-7488 item 3)"
+    )]
     let network = std::net::TcpStream::connect(("1.1.1.1", 80)).is_err();
     println!("open file blocked: {file}\nstart program blocked: {program}\nnetwork blocked: {network}");
     if file && program && network {

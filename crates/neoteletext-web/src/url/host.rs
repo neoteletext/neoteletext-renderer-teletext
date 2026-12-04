@@ -4,10 +4,10 @@
 //! refused.
 
 use super::{IpAddress, UrlError};
-use crate::bytes::{Overflow, Writer, hex_value, parse_decimal};
-use crate::consts::{
-    IPV4_OCTETS, IPV6_GROUPS, MAX_HOST_NAME_LENGTH, MAX_IPV4_OCTET_DIGITS, MAX_IPV6_GROUP_DIGITS, MAX_LABEL_LENGTH,
-};
+use neoteletext_local_access::literal::{self, IPV4_GROUPS};
+
+use crate::bytes::{Overflow, Writer};
+use crate::consts::{IPV4_OCTETS, IPV6_GROUPS, MAX_HOST_NAME_LENGTH, MAX_LABEL_LENGTH};
 
 /// `text` as an IP address when it is one, as a host is written without
 /// brackets: strict dotted decimal, or RFC 4291's text form.
@@ -21,86 +21,18 @@ pub fn ip_literal(text: &str) -> Option<IpAddress> {
 }
 
 /// Parses an IPv4 address in strict dotted decimal: four parts of one to
-/// three digits, no leading zeros, each at most 255.
+/// three digits, no leading zeros, each at most 255. The local access
+/// rule's reader, so that a URL's host and the rule read an address alike.
 pub(super) fn parse_ipv4(text: &[u8]) -> Result<[u8; IPV4_OCTETS], UrlError> {
-    let mut octets = [0u8; IPV4_OCTETS];
-    let mut count = 0usize;
-    for part in text.split(|&b| b == b'.') {
-        let slot = octets.get_mut(count).ok_or(UrlError::Ipv4)?;
-        if part.len() > 1 && part.first() == Some(&b'0') {
-            return Err(UrlError::Ipv4);
-        }
-        let value = parse_decimal(part, MAX_IPV4_OCTET_DIGITS).ok_or(UrlError::Ipv4)?;
-        *slot = u8::try_from(value).map_err(|_| UrlError::Ipv4)?;
-        count = count.saturating_add(1);
-    }
-    if count == IPV4_OCTETS { Ok(octets) } else { Err(UrlError::Ipv4) }
+    literal::parse_ipv4(text).map(|address| address.octets()).ok_or(UrlError::Ipv4)
 }
 
 /// Parses an IPv6 address (RFC 4291 section 2.2): eight groups of one to
 /// four hexadecimal digits, one `::` standing for one or more zero groups,
-/// and an optional dotted IPv4 tail. Zone identifiers are rejected.
+/// and an optional dotted IPv4 tail. Zone identifiers are rejected. The
+/// local access rule's reader, as for IPv4.
 pub(super) fn parse_ipv6(text: &[u8]) -> Result<[u16; IPV6_GROUPS], UrlError> {
-    let mut head = [0u16; IPV6_GROUPS];
-    let mut tail = [0u16; IPV6_GROUPS];
-    let (head_text, tail_text) = match find_double_colon(text) {
-        Some(index) => (text.get(..index).unwrap_or(&[]), Some(text.get(index.saturating_add(2)..).unwrap_or(&[]))),
-        None => (text, None),
-    };
-    let head_count = parse_groups(head_text, &mut head, tail_text.is_none())?;
-    let tail_count = match tail_text {
-        Some(rest) => parse_groups(rest, &mut tail, true)?,
-        None => 0,
-    };
-    let total = head_count.saturating_add(tail_count);
-    let valid = match tail_text {
-        None => total == IPV6_GROUPS,
-        Some(_) => total < IPV6_GROUPS,
-    };
-    if !valid {
-        return Err(UrlError::Ipv6);
-    }
-    let mut groups = head;
-    let offset = IPV6_GROUPS.saturating_sub(tail_count);
-    for (index, &value) in tail.iter().take(tail_count).enumerate() {
-        if let Some(slot) = groups.get_mut(offset.saturating_add(index)) {
-            *slot = value;
-        }
-    }
-    Ok(groups)
-}
-
-fn find_double_colon(text: &[u8]) -> Option<usize> {
-    text.windows(2).position(|pair| pair == b"::")
-}
-
-/// Parses colon-separated groups into `groups`, returning how many were
-/// written. `ipv4_allowed` permits a dotted IPv4 tail as the last part.
-fn parse_groups(text: &[u8], groups: &mut [u16; IPV6_GROUPS], ipv4_allowed: bool) -> Result<usize, UrlError> {
-    if text.is_empty() {
-        return Ok(0);
-    }
-    let mut count = 0usize;
-    let parts = text.split(|&b| b == b':');
-    let total_parts = text.split(|&b| b == b':').count();
-    for (index, part) in parts.enumerate() {
-        let last = index.saturating_add(1) == total_parts;
-        if last && ipv4_allowed && part.contains(&b'.') {
-            let [a, b, c, d] = parse_ipv4(part).map_err(|_| UrlError::Ipv6)?;
-            for value in [u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d])] {
-                *groups.get_mut(count).ok_or(UrlError::Ipv6)? = value;
-                count = count.saturating_add(1);
-            }
-            continue;
-        }
-        if part.is_empty() || part.len() > MAX_IPV6_GROUP_DIGITS {
-            return Err(UrlError::Ipv6);
-        }
-        let value = part.iter().try_fold(0u16, |value, &d| Some((value << 4) | u16::from(hex_value(d)?)));
-        *groups.get_mut(count).ok_or(UrlError::Ipv6)? = value.ok_or(UrlError::Ipv6)?;
-        count = count.saturating_add(1);
-    }
-    Ok(count)
+    literal::parse_ipv6(text).map(|address| address.segments()).ok_or(UrlError::Ipv6)
 }
 
 /// True for a label that a URL parser elsewhere would read as a number:
@@ -147,8 +79,6 @@ pub(super) fn check_host(host: &[u8]) -> Result<Option<IpAddress>, UrlError> {
 /// The groups of an IPv4-mapped address's prefix, `::ffff:0:0/96` (RFC
 /// 4291 section 2.5.5.2): five zero groups, then `ffff`.
 const IPV4_MAPPED_PREFIX: [u16; IPV6_GROUPS - IPV4_GROUPS] = [0, 0, 0, 0, 0, 0xFFFF];
-/// The IPv6 groups an IPv4 address fills.
-const IPV4_GROUPS: usize = 2;
 /// The bits of one hexadecimal digit, and of one IPv6 group.
 const NIBBLE_BITS: u32 = 4;
 const NIBBLE_MASK: u16 = 0xF;

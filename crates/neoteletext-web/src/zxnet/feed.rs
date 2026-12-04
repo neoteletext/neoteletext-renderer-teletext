@@ -63,11 +63,7 @@ impl<R: RandomSource> ZxnetFeed<'_, R> {
     }
 
     fn connect(&mut self, now: Instant, sink: &mut LiveSink<'_>) {
-        let ip = self.channel.address().ip();
-        let allowed = ip.is_some_and(|ip| self.allowed_local == Some(ip));
-        let blocked = ip.is_some_and(IpAddress::is_blocked)
-            || self.proxied && crate::proxy::hidden_local(self.channel.address().host_text());
-        if blocked && !allowed {
+        if crate::local::refused_before_connecting(self.channel.address().host_text(), self.local_access.as_ref()) {
             self.phase = Phase::Stopped;
             event(sink, LiveEvent::Blocked);
             return;
@@ -81,7 +77,7 @@ impl<R: RandomSource> ZxnetFeed<'_, R> {
         if !matches!(self.phase, Phase::Connecting { .. }) {
             return;
         }
-        if !self.proxied && peer.is_blocked() && self.allowed_local != Some(peer) {
+        if crate::local::reached_refused(peer, self.local_access.as_ref()) {
             sink(LiveOutput::Close);
             self.phase = Phase::Stopped;
             event(sink, LiveEvent::Blocked);

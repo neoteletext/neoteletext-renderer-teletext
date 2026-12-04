@@ -22,6 +22,9 @@ neoteletext-web = { workspace = true, optional = true, features = ["default", "s
 neoteletext-input = { workspace = true, optional = true }
 embedded-io = { workspace = true, optional = true }
 neoteletext-transport = { workspace = true, optional = true }
+# The --allow-local list and the one local access rule (REQ-7487), with
+# the messages of a refused item.
+neoteletext-local-access = { workspace = true, features = ["messages"] }
 # Apache-2.0, ISC or MIT: TLS for live feeds and web services. Pinned
 # exactly, as an application crate's dependencies are (DEVELOPMENT.md
 # section 7).

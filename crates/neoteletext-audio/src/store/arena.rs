@@ -35,6 +35,7 @@ impl<const OBJECTS: usize> Store<'_, OBJECTS> {
             next: 0,
             arrived_ms: 0,
             edge: super::LiveEdge::Joined,
+            last: None,
             offset: 0,
             stamp: 0,
         };

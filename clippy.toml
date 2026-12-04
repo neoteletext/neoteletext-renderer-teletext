@@ -3,3 +3,22 @@
 # language, whose records the web crate carries (clippy's defaults kept
 # with "..").
 doc-valid-idents = ["NeoTeletext", "AltGr", "ReGIS", ".."]
+
+# REQ-7488 item 3, the browser's DEC-7470 item 3: no code of the engine
+# resolves a name or opens an outgoing socket but the system connector of
+# `neoteletext-transport` (`reach.rs`), through which every connection is
+# made by the one local access rule. Each other use is allowed at its site
+# with its reason, and the commit gate holds those sites to a reviewed list
+# (`NETWORK_ALLOWANCES` in scripts/check.sh).
+disallowed-methods = [
+    { path = "std::net::TcpStream::connect", reason = "connect through a neoteletext_transport::Connector (REQ-7488)" },
+    { path = "std::net::TcpStream::connect_timeout", reason = "connect through a neoteletext_transport::Connector (REQ-7488)" },
+    { path = "std::net::UdpSocket::bind", reason = "take a connected UDP socket from a neoteletext_transport::Connector (REQ-7488)" },
+    { path = "std::net::UdpSocket::connect", reason = "take a connected UDP socket from a neoteletext_transport::Connector (REQ-7488)" },
+    { path = "std::net::UdpSocket::send_to", reason = "a socket the connector connected sends to its peer alone (REQ-7488)" },
+    { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "names are resolved by a neoteletext_transport::Connector, after the local-name check (DEC-7467, REQ-7488)" },
+    { path = "libc::socket", reason = "connect through a neoteletext_transport::Connector (REQ-7488)", allow-invalid = true },
+    { path = "libc::connect", reason = "connect through a neoteletext_transport::Connector (REQ-7488)", allow-invalid = true },
+    { path = "libc::getaddrinfo", reason = "names are resolved by a neoteletext_transport::Connector (REQ-7488)", allow-invalid = true },
+    { path = "libc::gethostbyname", reason = "names are resolved by a neoteletext_transport::Connector (REQ-7488)", allow-invalid = true },
+]

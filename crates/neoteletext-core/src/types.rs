@@ -5,6 +5,8 @@ mod fixed_vec;
 mod font_glyph;
 mod presentation_fields;
 mod rect;
+mod script;
+mod sound;
 
 pub use address::{ControlBits, Magazine, PageAddress, PageNumber, SubCode, hex_digit};
 pub use fixed_vec::FixedVec;
@@ -13,6 +15,8 @@ pub use presentation_fields::{
     ColourWords, DefaultColourFields, Designations, FallbackFields, PresentationFields, Rgb12, SidePanelFields,
 };
 pub use rect::{CellRect, DotRect};
+pub use script::ScriptName;
+pub use sound::SoundName;
 
 /// A point in time in microseconds, from a monotonic clock supplied by the
 /// caller (REQ-GEN-005).
