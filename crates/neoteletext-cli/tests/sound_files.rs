@@ -138,6 +138,43 @@ fn a_packed_sound_file_reads_back_whole() {
     assert!(listing.contains("a sound file of 4 sounds"), "{listing}");
 }
 
+// DEC-7154 item 1 (TODO-7155): `sound pack` writes a bank for synth303,
+// family code 20, from the image its interface builds, and a local sound of
+// codec 20 naming it, and the receiver reads both as synth303's.
+#[test]
+fn a_synth303_bank_and_local_sound_pack_and_read_back() {
+    use neoteletext_audio::Codec;
+    use neoteletext_audio_instruments::synth303::interface::{MOST_BANK_IMAGE_BYTES, build_bank};
+    use neoteletext_audio_instruments::synth303::{Patch, Waveform};
+
+    let (folder, [_, _, bank, setup]) = inputs("sound-pack-synth303");
+    let square = Patch { waveform: Waveform::Square, cutoff: 20, ..Patch::DEFAULT };
+    let mut image = [0; MOST_BANK_IMAGE_BYTES];
+    let length = build_bank(&[Patch::DEFAULT, square], &mut image).unwrap();
+    std::fs::write(&bank, &image[..length]).unwrap();
+    let output = folder.join("sounds.ttau");
+    let bank_argument = format!("bass=synth303,{}", text(&bank));
+    let local_argument = format!("line=synth303,bass,{}", text(&setup));
+    let packed = run(&["sound", "pack", text(&output), "--bank", &bank_argument, "--local", &local_argument]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut receiver = Receiver::<8, 1>::new(&mut arena);
+    assert_eq!(receiver.push_file(&file, &mut Silent), End::Complete);
+    let codecs: Vec<(u8, Codec, bool, Vec<u8>)> = receiver
+        .store()
+        .entries()
+        .map(|entry| (entry.sound.handle, entry.codec, entry.local, entry.banks().to_vec()))
+        .collect();
+    assert_eq!(codecs, [(1, Codec::Bank, false, vec![]), (2, Codec::Synth303, true, vec![1])]);
+
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    assert!(listing.contains("line: synth303, local"), "{listing}");
+}
+
 // DEC-7649 item 2: `sound stream` writes a stream file whose OBJECT carries
 // its length, and whose records the receiver reads as a live sound's.
 #[test]
