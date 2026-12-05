@@ -9,6 +9,8 @@
 //! is heard dry (effects.md section 4 item 5). [`Family::PassThrough`] has
 //! no code and is never a codec.
 
+#[cfg(feature = "hallreverb")]
+use super::hallreverb::HallReverb;
 use super::passthrough::PassThrough;
 use super::{CHANNELS, Effect, Kernel, Storage};
 use crate::midi::block::{Events, Read};
@@ -21,17 +23,30 @@ pub enum Family {
     /// alone.
     /// No code names it.
     PassThrough,
+    /// The hall reverb ([`super::hallreverb`], DEC-7771), code 23.
+    #[cfg(feature = "hallreverb")]
+    HallReverb,
 }
 
+/// How many families this build has.
+const FAMILY_COUNT: usize = 1 + cfg!(feature = "hallreverb") as usize;
+
 /// Every family this build has.
-pub const FAMILIES: [Family; 1] = [Family::PassThrough];
+pub const FAMILIES: [Family; FAMILY_COUNT] = [
+    Family::PassThrough,
+    #[cfg(feature = "hallreverb")]
+    Family::HallReverb,
+];
 
 impl Family {
     /// The family of codec code `code`, where this build has its kernel.
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
-        let _ = code;
-        None
+        match code {
+            #[cfg(feature = "hallreverb")]
+            crate::midi::family::HALLREVERB => Some(Self::HallReverb),
+            _ => None,
+        }
     }
 
     /// The family's codec code; `None` for the pass-through, which has
@@ -40,6 +55,8 @@ impl Family {
     pub const fn code(self) -> Option<u8> {
         match self {
             Self::PassThrough => None,
+            #[cfg(feature = "hallreverb")]
+            Self::HallReverb => Some(crate::midi::family::HALLREVERB),
         }
     }
 
@@ -49,6 +66,8 @@ impl Family {
     pub const fn name(self) -> &'static str {
         match self {
             Self::PassThrough => "passthrough",
+            #[cfg(feature = "hallreverb")]
+            Self::HallReverb => "hallreverb",
         }
     }
 
@@ -67,6 +86,10 @@ impl Family {
         match self {
             Self::PassThrough => {
                 PassThrough::<[i16; 0], [i32; 0]>::storage(&setup_of::<PassThrough<[i16; 0], [i32; 0]>>(setup))
+            }
+            #[cfg(feature = "hallreverb")]
+            Self::HallReverb => {
+                HallReverb::<[i16; 0], [i32; 0]>::storage(&setup_of::<HallReverb<[i16; 0], [i32; 0]>>(setup))
             }
         }
     }
@@ -90,9 +113,16 @@ fn setup_of<K: Kernel>(setup: &[u8]) -> K::Setup {
 /// An effect of any family over storage `C` and `W`, which its caller
 /// allocates to the size [`Family::storage`] gives.
 #[derive(Clone, Debug)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "an effect is held in place, as a local sound's instrument is: the crate has no allocator to box it with"
+)]
 pub enum AnyEffect<C, W> {
     /// The pass-through.
     PassThrough(Effect<PassThrough<C, W>>),
+    /// The hall reverb.
+    #[cfg(feature = "hallreverb")]
+    HallReverb(Effect<HallReverb<C, W>>),
 }
 
 /// Does `$then` with the [`Effect`] `$value` holds, bound to `$effect`.
@@ -100,6 +130,8 @@ macro_rules! with_effect {
     ($value:expr, $effect:ident => $then:expr) => {
         match $value {
             AnyEffect::PassThrough($effect) => $then,
+            #[cfg(feature = "hallreverb")]
+            AnyEffect::HallReverb($effect) => $then,
         }
     };
 }
@@ -119,6 +151,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
     pub fn new(family: Family, setup: &[u8], cells: C, words: W) -> Option<Self> {
         match family {
             Family::PassThrough => made::<PassThrough<C, W>>(setup, cells, words).map(Self::PassThrough),
+            #[cfg(feature = "hallreverb")]
+            Family::HallReverb => made::<HallReverb<C, W>>(setup, cells, words).map(Self::HallReverb),
         }
     }
 
@@ -127,6 +161,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
     pub const fn family(&self) -> Family {
         match self {
             Self::PassThrough(_) => Family::PassThrough,
+            #[cfg(feature = "hallreverb")]
+            Self::HallReverb(_) => Family::HallReverb,
         }
     }
 
