@@ -150,6 +150,7 @@ const BUILDS: &[Build] = &[
     // feature, which names it.
     Build { package: "neoteletext-audio-instruments", features: "effects" },
     Build { package: "neoteletext-audio-instruments", features: "tapeecho" },
+    Build { package: "neoteletext-audio-instruments", features: "spring" },
     Build { package: "neoteletext-audio-instruments", features: "hallreverb" },
     Build { package: "neoteletext-audio-instruments", features: "bandvocoder" },
     // synth808 (TODO-7019).

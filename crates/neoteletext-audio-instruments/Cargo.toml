@@ -61,6 +61,9 @@ effects = ["analog"]
 # channel vocoder) and joins `effects::Family` behind its feature. Until
 # then the feature makes no family. Not on by default.
 tapeecho = ["effects"]
+# The tape echo's optional spring (DEC-7770 section 8): one dispersive
+# all-pass loop, its storage taken with the echo's. Not on by default.
+spring = ["tapeecho"]
 hallreverb = ["effects"]
 bandvocoder = ["effects"]
 # synth808, made from the analogue building blocks (TODO-7019), codec 21.

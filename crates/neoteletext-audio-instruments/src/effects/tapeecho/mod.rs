@@ -36,7 +36,9 @@
 //! | 113 | Saturation, the drive d | 16^(v ÷ 127) | 32: 2.0 |
 //! | 114 | Hiss | off at 0; else -90 + 50 (v - 1) ÷ 126 dBFS | 0 |
 //! | 115 | Inertia | 4 s × (v ÷ 127)² shortening, 1.77 times it lengthening | 66: 1.08 s |
-//! | 116, 117, 118 | The spring's level, decay and length | kept, with no effect: the spring is not built | 0, 76, 65 |
+//! | 116 | The spring's level (the feature `spring`) | MIDI-82's square law; 0 leaves the spring idle | 0 |
+//! | 117 | The spring's decay, its loop gain's size | 0.4 + 0.5 v ÷ 127, applied negative | 76: 0.70 |
+//! | 118 | The spring's length, the period of its repeats | 30 + 50 v ÷ 127 ms | 65: 55.6 ms |
 //! | 119 | Tape length, in the setup block only | 0.5 s × (v + 1), v held to 32 | 7: 4.0 s |
 //!
 //! A change is smoothed so that it does not click (design section 6):
@@ -45,12 +47,13 @@
 //! inertia. Settings given before the first sample (the setup block's)
 //! stand at once.
 //!
-//! # Not built: the spring
+//! # The spring
 //!
-//! The design's optional spring (its section 8) is gated on the owner's
-//! ruling of DEC-7770's open question 1, which rdm does not yet record;
-//! so controllers 116 to 118 are taken and kept and change nothing, and
-//! a page that sets them hears the echo alone.
+//! Behind the feature `spring`, the echo has its optional spring (design
+//! section 8): one dispersive all-pass loop, fed by the input and the
+//! heads at the spring level, its output added to the heads' (`spring`).
+//! Without the feature, controllers 116 to 118 are taken and kept and
+//! change nothing, and a page that sets them hears the echo alone.
 //!
 //! # Memory and work
 //!
@@ -67,6 +70,8 @@
 
 mod motion;
 mod record;
+#[cfg(feature = "spring")]
+mod spring;
 mod tables;
 mod tape;
 
@@ -147,15 +152,15 @@ pub const HISS_CONTROLLER: u8 = 114;
 ///
 /// Source: design section 6.
 pub const INERTIA: u8 = 115;
-/// The spring's level: kept, with no effect (the spring is not built).
+/// The spring's level: with no effect without the feature `spring`.
 ///
 /// Source: design section 6.
 pub const SPRING_LEVEL: u8 = 116;
-/// The spring's decay: kept, with no effect.
+/// The spring's decay: with no effect without the feature `spring`.
 ///
 /// Source: design section 6.
 pub const SPRING_DECAY: u8 = 117;
-/// The spring's length: kept, with no effect.
+/// The spring's length: with no effect without the feature `spring`.
 ///
 /// Source: design section 6.
 pub const SPRING_LENGTH: u8 = 118;
@@ -288,6 +293,18 @@ impl Setup {
     pub const fn blocks(self) -> usize {
         self.cells() >> BLOCK_SHIFT
     }
+
+    /// The words of storage: a coordinate for each block, and the
+    /// spring's history and delay line where the feature `spring` builds
+    /// it (design section 9).
+    #[must_use]
+    pub const fn words(self) -> usize {
+        #[cfg(feature = "spring")]
+        let spring = spring::WORDS;
+        #[cfg(not(feature = "spring"))]
+        let spring = 0;
+        self.blocks().saturating_add(spring)
+    }
 }
 // The memory at the default tape length: 196,800 cells of the tape and
 // one block more (design section 9: 405,900 bytes, and 132 more here).
@@ -395,6 +412,14 @@ impl Smoothed {
         }
     }
 
+    /// The control at the larger of its place and the place asked for,
+    /// standing there: for laws that rise with their value.
+    #[cfg(feature = "spring")]
+    const fn most(self) -> Self {
+        let place = if self.now > self.wanted { self.now } else { self.wanted };
+        Self { now: place, wanted: place }
+    }
+
     /// Whether the control stands at nothing and is asked for nothing.
     const fn is_off(self) -> bool {
         self.now == 0 && self.wanted == 0
@@ -450,8 +475,23 @@ pub struct TapeEcho<C, W> {
     low_cut: Smoothed,
     saturation: Smoothed,
     hiss: Smoothed,
-    /// The spring's controllers, kept.
-    spring: [u8; 3],
+    /// The spring's controllers 116 to 118, as last set.
+    spring_values: [u8; 3],
+    /// The spring, its level, its decay and its length.
+    #[cfg(feature = "spring")]
+    spring: spring::Spring,
+    #[cfg(feature = "spring")]
+    spring_level: Level,
+    #[cfg(feature = "spring")]
+    spring_decay: Smoothed,
+    #[cfg(feature = "spring")]
+    spring_length: Smoothed,
+    /// Whether the spring is run this block: it is heard, or still holds
+    /// sound; and whether it held none at the end of the last block.
+    #[cfg(feature = "spring")]
+    spring_running: bool,
+    #[cfg(feature = "spring")]
+    spring_resting: bool,
     record: Record,
     waver: Waver,
     /// The block's drive (Q26), its reciprocal (Q30) and hiss gain (Q31).
@@ -495,11 +535,11 @@ impl<C, W> TapeEcho<C, W> {
         self.setup
     }
 
-    /// The spring's controllers 116 to 118, as last set: kept, with no
-    /// effect.
+    /// The spring's controllers 116 to 118, as last set (with no effect
+    /// without the feature `spring`).
     #[must_use]
     pub const fn spring(&self) -> [u8; 3] {
-        self.spring
+        self.spring_values
     }
 }
 
@@ -511,7 +551,9 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> TapeEcho<C, W> {
     fn restart(&mut self) {
         self.speed.settle();
         let advance = self.speed.advance(0);
-        self.tape.restart(self.words.as_mut(), advance);
+        let words = self.words.as_mut();
+        let blocks = self.setup.blocks().min(words.len());
+        self.tape.restart(words.get_mut(..blocks).unwrap_or_default(), advance);
         self.placed = [false; HEADS];
         // Counted as sounding from here, so that a restart is not made
         // again at once by hiss too quiet to leave a nonzero cell.
@@ -547,7 +589,19 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> TapeEcho<C, W> {
         let shortening = INERTIA_SHORTENING.get(inertia).copied().unwrap_or(0);
         let lengthening = INERTIA_LENGTHENING.get(inertia).copied().unwrap_or(0);
         let advance = self.speed.tick(shortening, lengthening, modulation);
-        self.tape.begin_block(self.words.as_mut(), advance);
+        let words = self.words.as_mut();
+        let blocks = self.setup.blocks().min(words.len());
+        let (tape_words, spring_words) = words.split_at_mut(blocks);
+        self.tape.begin_block(tape_words, advance);
+        #[cfg(feature = "spring")]
+        {
+            self.spring_decay.tick();
+            self.spring_length.tick();
+            self.spring.tick(self.spring_length.of(&tables::SPRING_DELAY), self.spring_decay.of(&tables::SPRING_DECAY));
+            self.spring_running = !self.spring_level.is_silent() || !self.spring.is_idle(spring_words);
+        }
+        #[cfg(not(feature = "spring"))]
+        let _ = spring_words;
         for (head, &placed) in self.heads.iter_mut().zip(&self.placed) {
             if placed {
                 self.tape.guard(head);
@@ -569,11 +623,11 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for TapeEcho<C, W> {
     }
 
     fn storage(setup: &Setup) -> Storage {
-        Storage { cells: setup.cells(), words: setup.blocks() }
+        Storage { cells: setup.cells(), words: setup.words() }
     }
 
     fn new(setup: &Setup, mut cells: C, mut words: W) -> Option<Self> {
-        if cells.as_mut().len() != setup.cells() || words.as_mut().len() != setup.blocks() {
+        if cells.as_mut().len() != setup.cells() || words.as_mut().len() != setup.words() {
             return None;
         }
         cells.as_mut().fill(0);
@@ -599,7 +653,19 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for TapeEcho<C, W> {
             low_cut: Smoothed::at(default::LOW_CUT),
             saturation: Smoothed::at(default::SATURATION),
             hiss: Smoothed::at(default::HISS),
-            spring: default::SPRING,
+            spring_values: default::SPRING,
+            #[cfg(feature = "spring")]
+            spring: spring::Spring::new(),
+            #[cfg(feature = "spring")]
+            spring_level: Level::at(wanted(default::SPRING[0])),
+            #[cfg(feature = "spring")]
+            spring_decay: Smoothed::at(default::SPRING[1]),
+            #[cfg(feature = "spring")]
+            spring_length: Smoothed::at(default::SPRING[2]),
+            #[cfg(feature = "spring")]
+            spring_running: false,
+            #[cfg(feature = "spring")]
+            spring_resting: true,
             record: Record::new(),
             waver: Waver::new(),
             drive: 0,
@@ -643,8 +709,14 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for TapeEcho<C, W> {
             HISS_CONTROLLER => self.hiss.set(value, at_once),
             INERTIA => self.inertia = value,
             SPRING_LEVEL..=SPRING_LENGTH => {
-                if let Some(kept) = self.spring.get_mut(usize::from(controller.wrapping_sub(SPRING_LEVEL))) {
+                if let Some(kept) = self.spring_values.get_mut(usize::from(controller.wrapping_sub(SPRING_LEVEL))) {
                     *kept = value;
+                }
+                #[cfg(feature = "spring")]
+                match controller {
+                    SPRING_LEVEL => self.spring_level.set(wanted(value), at_once),
+                    SPRING_DECAY => self.spring_decay.set(value, at_once),
+                    _ => self.spring_length.set(value, at_once),
                 }
             }
             // The tape is fixed at the start; the setup's own value is
@@ -663,12 +735,16 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for TapeEcho<C, W> {
         }
         self.started = true;
         let mut sounded = false;
+        #[cfg(feature = "spring")]
+        let mut spring_inputs = [0i32; PULLED_BLOCK_SAMPLES];
         for (sample, place) in out.iter_mut().enumerate().take(inputs.len()) {
             if self.tape.at_block_start() {
                 self.control_tick();
             }
             let cells = self.cells.as_mut();
             let words = self.words.as_mut();
+            let blocks = self.setup.blocks().min(words.len());
+            let words = words.get(..blocks).unwrap_or_default();
             let input = inputs.sum(sample);
             let now = self.tape.now().wrapping_add(self.compensation);
             let mut heads = 0i32;
@@ -694,6 +770,12 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for TapeEcho<C, W> {
                     heads = heads.saturating_add(if gain == ONE_Q28 { read } else { scale(read, gain) });
                 }
             }
+            // The spring hears the input and the heads at its level, and runs
+            // over the block once it is gathered.
+            #[cfg(feature = "spring")]
+            if let Some(fed) = spring_inputs.get_mut(sample) {
+                *fed = scale(input.saturating_add(heads), self.spring_level.next());
+            }
             *place = heads;
             let sum = input.saturating_add(scale(heads, self.feedback.next()));
             let cell = cell_of(self.record.process(sum, self.drive, self.inverse, self.hiss_gain));
@@ -701,13 +783,26 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for TapeEcho<C, W> {
             self.tape.write(cells, cell);
         }
         self.idle.count(out.len(), sounded);
+        #[cfg(feature = "spring")]
+        {
+            let words = self.words.as_mut();
+            let spring_words = words.get_mut(self.setup.blocks().min(words.len())..).unwrap_or_default();
+            if self.spring_running {
+                self.spring.process(spring_words, spring_inputs.get(..out.len()).unwrap_or_default(), out);
+            }
+            self.spring_resting = self.spring.is_idle(spring_words);
+        }
     }
 
     /// Idle once a whole tape's length has passed with no sound heard and
     /// none written: every cell is then zero (design section 10). Never
     /// while hiss is on, which the tape takes from silence.
     fn is_idle(&self) -> bool {
-        self.idle.is_idle() && self.hiss.is_off()
+        #[cfg(feature = "spring")]
+        let spring_resting = self.spring_resting;
+        #[cfg(not(feature = "spring"))]
+        let spring_resting = true;
+        self.idle.is_idle() && self.hiss.is_off() && spring_resting
     }
 
     /// An upper estimate of the samples a silent input takes to give exact
@@ -746,11 +841,36 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for TapeEcho<C, W> {
             .saturating_add(u64::from(RECORD_DELAY))
             .saturating_add(BLOCK_CELLS as u64);
         let tail = pass.saturating_mul(passes).saturating_add(PULLED_BLOCK_SAMPLES as u64);
+        // The spring rings on after the last of the echo reaches it: its
+        // loop's gain is at most 0.9 (design section 10), and a pass round
+        // it is its delay and the cascade's longest group delay.
+        #[cfg(feature = "spring")]
+        let tail = if self.spring_level.most() > 0 || !self.spring_resting {
+            let decay = u64::from(self.spring_decay.most().of(&tables::SPRING_DECAY))
+                .saturating_mul(TAIL_MARGIN.0)
+                .checked_div(TAIL_MARGIN.1)
+                .unwrap_or(u64::MAX);
+            let pass = u64::from(self.spring_length.most().of(&tables::SPRING_DELAY) >> spring::DELAY_BITS)
+                .saturating_add(u64::from(spring::LONGEST_GROUP_DELAY))
+                .saturating_add(u64::from(spring::WANDER_REACH));
+            tail.saturating_add(pass.saturating_mul(passes_to_silence(decay).saturating_add(1)))
+        } else {
+            tail
+        };
         Some(u32::try_from(tail).unwrap_or(u32::MAX))
     }
 
     fn clear(&mut self) {
         self.cells.as_mut().fill(0);
+        // The tape's coordinates are laid again at the next sound; the
+        // spring's history and line are emptied.
+        self.words.as_mut().fill(0);
+        #[cfg(feature = "spring")]
+        {
+            self.spring.clear();
+            self.spring_resting = true;
+            self.spring_running = false;
+        }
         self.record.clear();
         self.idle.emptied();
     }

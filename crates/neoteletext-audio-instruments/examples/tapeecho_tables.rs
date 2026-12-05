@@ -81,6 +81,20 @@ const HISS_QUIETEST_DB: f64 = -90.0;
 const HISS_SPAN_DB: f64 = 50.0;
 const INERTIA_LONGEST_S: f64 = 4.0;
 const LENGTHENING_FACTOR: f64 = 1.77;
+/// The spring's laws (design section 6, controllers 117 and 118), the
+/// sections that set its loop's delay, and its DC block (section 8).
+const SPRING_DECAY_LEAST: f64 = 0.4;
+const SPRING_DECAY_SPAN: f64 = 0.5;
+const SPRING_LENGTH_SHORTEST_MS: f64 = 30.0;
+const SPRING_LENGTH_SPAN_MS: f64 = 50.0;
+const SPRING_SECTIONS: f64 = 100.0;
+const SPRING_STRETCH: f64 = 6.0;
+const SPRING_ALLPASS: f64 = 0.62;
+const SPRING_DC_HZ: f64 = 40.0;
+/// Q28 and Q16 unity.
+const Q28: f64 = (1u64 << 28) as f64;
+const Q16: f64 = (1u64 << 16) as f64;
+
 /// The second harmonic's phase in the flutter, radians (design section 5).
 const FLUTTER_HARMONIC_RADIANS: f64 = 1.1;
 /// The shortest time constant of a smoothed control, seconds: section 6's
@@ -234,6 +248,7 @@ fn main() {
     writeln!(out, "];").expect("a string takes text");
     motion_laws(&mut out, control_rate);
     loop_laws(&mut out, tick);
+    spring_laws(&mut out);
     print!("{out}");
 }
 
@@ -317,6 +332,53 @@ fn motion_laws(out: &mut String, control_rate: f64) {
          /// Source: design section 5 (`0.35 sin(4π f_f t + 1.1)`).\n\
          pub const FLUTTER_HARMONIC_PHASE: u32 = {};",
         separated(i64::from(step(FLUTTER_HARMONIC_RADIANS / (2.0 * PI), 1.0)))
+    )
+    .expect("a string takes text");
+}
+
+/// A table that only the spring uses.
+fn spring_table(out: &mut String, name: &str, documentation: &str, values: &[u32]) {
+    let mut text = String::new();
+    table(&mut text, name, documentation, values);
+    out.push_str(&text.replacen("#[rustfmt::skip]", "#[cfg(feature = \"spring\")]\n#[rustfmt::skip]", 1));
+}
+
+/// The spring's laws and its DC block's pole.
+fn spring_laws(out: &mut String) {
+    // The cascade's group delay at the lowest frequencies, in samples:
+    // K (1 - a) ÷ (1 + a) a section.
+    let cascade = SPRING_SECTIONS * SPRING_STRETCH * (1.0 - SPRING_ALLPASS) / (1.0 + SPRING_ALLPASS);
+    spring_table(
+        out,
+        "SPRING_DELAY",
+        "The spring loop's delay in samples, Q16: the spring length, 30 + 50 v ÷\n\
+         127 ms, less its cascade's delay at the lowest frequencies, 100 × 6 ×\n\
+         (1 - 0.62) ÷ (1 + 0.62) = 140.7 samples, so that the low frequencies\n\
+         repeat at the spring length.\n\n\
+         Source: design section 6, controller 118, and section 8.",
+        &law(|value| {
+            let milliseconds = SPRING_LENGTH_SHORTEST_MS + SPRING_LENGTH_SPAN_MS * share(value);
+            fixed(milliseconds * SAMPLE_RATE / 1_000.0 - cascade, Q16)
+        }),
+    );
+    spring_table(
+        out,
+        "SPRING_DECAY",
+        "The spring loop's gain's magnitude, Q28 (the gain is negative): 0.4 +\n\
+         0.5 v ÷ 127, 0.4 to 0.9.\n\n\
+         Source: design section 6, controller 117.",
+        &law(|value| fixed(SPRING_DECAY_LEAST + SPRING_DECAY_SPAN * share(value), Q28)),
+    );
+    writeln!(
+        out,
+        "\n/// The pole r of the spring loop's DC block, (1 - z^-1) ÷ (1 - r z^-1),\n\
+         /// in Q28: e^(-2π 40 ÷ 48,000), a cut at 40 Hz.\n\
+         ///\n\
+         /// Source: design section 8 (\"a 40 Hz DC block (their `H_dc`)\"); Gamper,\n\
+         /// Parker and Välimäki, section 2.\n\
+         #[cfg(feature = \"spring\")]\n\
+         pub const SPRING_DC_POLE: i32 = {};",
+        separated(i64::from(fixed((-2.0 * PI * SPRING_DC_HZ / SAMPLE_RATE).exp(), Q28)))
     )
     .expect("a string takes text");
 }
