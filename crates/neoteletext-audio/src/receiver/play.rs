@@ -147,10 +147,19 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
     /// ends when that page is no longer open), when it is looped or waits
     /// for the current sound (it has no end to loop at or to follow), or
     /// when [`crate::MOST_LOCAL_SOUNDS`] already play on other channels.
+    /// An effect is started as a local sound and is refused as one, but is
+    /// not counted toward that bound, nor counts toward it (effects.md
+    /// section 10): effects are bounded by the channels and the memory of
+    /// the port that runs them.
     fn start_local(&mut self, index: u8, play: Play, entry: &Entry, sink: &mut dyn VoiceSink) {
-        let others =
-            self.local.iter().zip(0..CHANNELS).filter(|&(sound, channel)| sound.is_some() && channel != index).count();
-        if play.page.is_none() || play.looped || play.after_current || others >= crate::MOST_LOCAL_SOUNDS {
+        let others = self
+            .local
+            .iter()
+            .zip(0..CHANNELS)
+            .filter(|&(sound, channel)| channel != index && sound.is_some_and(|sound| !self.is_effect(sound)))
+            .count();
+        let crowded = !entry.codec.is_effect() && others >= crate::MOST_LOCAL_SOUNDS;
+        if play.page.is_none() || play.looped || play.after_current || crowded {
             if let Some(channel) = self.channels.get_mut(usize::from(index)) {
                 channel.waiting = None;
             }
@@ -203,6 +212,11 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
         if let Some(local) = self.local.get_mut(usize::from(index)) {
             *local = Some(entry.sound);
         }
+    }
+
+    /// Whether `sound` is an effect's, as the store holds it.
+    fn is_effect(&self, sound: crate::port::SoundId) -> bool {
+        self.store.entry(sound.handle).is_some_and(|entry| entry.sound == sound && entry.codec.is_effect())
     }
 
     /// Channel `index` plays a local sound no longer (RULE-60).

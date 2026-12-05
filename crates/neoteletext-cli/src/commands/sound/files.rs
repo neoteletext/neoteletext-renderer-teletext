@@ -249,6 +249,9 @@ fn codec_name(codec: Codec) -> &'static str {
         Codec::Synth80 => "synth80",
         Codec::Synth303 => "synth303",
         Codec::Bank => "bank",
+        Codec::TapeEcho => "tapeecho",
+        Codec::HallReverb => "hallreverb",
+        Codec::BandVocoder => "bandvocoder",
     }
 }
 
