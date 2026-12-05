@@ -133,5 +133,9 @@ required-features = ["synth303"]
 name = "effect_render"
 required-features = ["effects"]
 
+[[example]]
+name = "tapeecho_tables"
+required-features = ["tapeecho"]
+
 [lints]
 workspace = true

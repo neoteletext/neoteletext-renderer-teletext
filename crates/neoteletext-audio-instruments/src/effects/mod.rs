@@ -24,6 +24,8 @@
 //! - [`passthrough`]: a kernel that hands its input on, behind a delay a
 //!   setup controller sizes: never a codec, for testing the path before
 //!   any device exists.
+//! - `tapeecho` (the feature `tapeecho`): the tape echo, codec 22
+//!   (DEC-7770).
 //!
 //! # Signals
 //!
@@ -51,6 +53,8 @@ pub mod common;
 mod effect;
 pub mod family;
 pub mod passthrough;
+#[cfg(feature = "tapeecho")]
+pub mod tapeecho;
 
 pub use common::Common;
 pub use effect::Effect;
