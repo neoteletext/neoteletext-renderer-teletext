@@ -1,0 +1,286 @@
+//! The rim shot and the claves (specification section 7; validation
+//! `rim-shot/`).
+//!
+//! Two bridged-T resonators: IC21 at 450 Hz, and `IC20a`, the claves', at
+//! 2.5 kHz. At the rim shot SW11 puts C118 in parallel with C117, which
+//! takes `IC20a` to 1.77 kHz, and the two resonators' outputs, `IC20a`'s
+//! through the inverting buffer `IC20b`, meet at the base of the swing-type
+//! amplifier Q62, whose collector the envelope C24 feeds; its output
+//! passes the high-pass Q63 and R324 to the mixer IC19. At the claves
+//! SW11 returns `IC20b`'s inverted output to `IC20a`'s centre through R313,
+//! holding the resonator just below oscillation, and sends it to the mixer
+//! through R319. The JFET Q74 shorts the mixer's level control except
+//! for about 33 ms after each trigger, which ends the claves' ring.
+//!
+//! C118's connection is the validation's reading (its answer to the
+//! specification's open question 6), and R324 the value the validation
+//! calibrated (167 kΩ, its question B).
+
+use crate::analog::filter::{OnePole, StateVariable};
+
+use super::law::{self, Discharge, Pulse, RAIL, SoftClip, Taper, VOLT, attenuate, gain, millivolts, ratio_q24};
+use super::resonator::{Coefficients, Parts, Resonator};
+
+/// The rim shot's resonator IC21: C115 and C116 .0047 µF, R316 1 MΩ, R315
+/// 5.6 kΩ; 452 Hz, 10.8 ms to a tenth (validation 450.5 Hz, 12 ms).
+///
+/// Source: specification section 7.
+const RIM: Parts =
+    Parts { input_side: 4_700, output_side: 4_700, across: 1_000_000, centre: 5_600, returned: 0, return_gain: 0 };
+/// The claves' resonator `IC20a` with C118 .0022 µF in parallel with C117
+/// (the rim shot): C119 .0022 µF on the input side, C117 + C118 on the
+/// output side, R308 820 kΩ, R312 1 kΩ; 1.79 kHz, 5.5 ms to a tenth
+/// (validation 1767.6 Hz, 6.9 ms).
+///
+/// Source: specification section 7; validation `README.md` (C118's
+/// connection).
+const CLAVES_AT_RIM: Parts =
+    Parts { input_side: 2_200, output_side: 4_400, across: 820_000, centre: 1_000, returned: 0, return_gain: 0 };
+/// The claves' resonator without C118: 2.53 kHz (validation 2480 Hz).
+///
+/// Source: specification section 7.
+const CLAVES: Parts = Parts { output_side: 2_200, ..CLAVES_AT_RIM };
+/// The claves' resonator's loss with R313's return: the ideal circuit's
+/// loop gain through R313 390 kΩ (k1 = Cb + Ca (1 - 820/390)) is a
+/// little above one and would grow; the op-amps' lag holds it just below,
+/// and it falls to a tenth in 149 ms. The loss is that fall's: 2 ln 10 ÷
+/// (0.149 s × the voices' rate), Q31.
+///
+/// Source: validation `rim-shot/results/transient-summary.csv`
+/// (`claves_resonator_tenth_ms` 149.3 to 149.4).
+const CLAVES_LOSS: i32 = (((2 * 2_303_i64) << 31) / (149 * law::RATE as i64)) as i32;
+
+/// The rim shot's excitation: C111 .01 µF into R302 10 kΩ (100 µs), and
+/// the claves': C114 .001 µF into R311 10 kΩ (10 µs), each with its diode
+/// (D62, D64) holding it a drop below ground.
+///
+/// Source: specification section 7.
+const RIM_EDGE: (u32, u32) = (10_000, 10_000);
+/// See [`RIM_EDGE`].
+const CLAVES_EDGE: (u32, u32) = (10_000, 1_000);
+/// See [`RIM_EDGE`].
+const CLAMP: i32 = millivolts(-600);
+/// The share of each excitation that reaches its resonator, Q24: the rim
+/// shot's, the claves' at the rim shot, and the claves'.
+///
+/// Source: own calibration to validation `rim-shot/results/transient-summary.csv`
+/// at 4.3 V: the rim shot's resonator 7.37 Vpp, the claves' at the rim
+/// shot 2.25 Vpp, and the claves' output 6.0 Vpp.
+const EXCITATION: [i32; 3] = [ratio_q24(1_000, 1_000), ratio_q24(1_000, 1_000), ratio_q24(330, 1_000)];
+
+/// The node at Q62's base: IC21's output through R318 220 kΩ and `IC20b`'s
+/// through R320 22 kΩ, with R317 10 kΩ to ground: each output's share.
+///
+/// Source: validation `rim-shot/rs.cir` (the netlist's reading of the
+/// schematic); the shares are the divider's.
+const BASE_FROM_RIM: i32 = ((1_i64 << 30) * 100 / 3_300) as i32;
+/// See [`BASE_FROM_RIM`]: (1/22k) ÷ (1/220k + 1/22k + 1/10k).
+const BASE_FROM_CLAVES: i32 = ((1_i64 << 30) * 1_000 / 3_300) as i32;
+
+/// The envelope C24, charged from the trigger through D61 and R107:
+/// 0.833 of the trigger less 0.46 V (3.1 V at 4.3 V, 11.1 V at 13.9 V),
+/// discharged through R108 10 kΩ: 4.7 ms. Q62's collector stands a
+/// diode's drop below it (D63).
+///
+/// Source: validation `rim-shot/results/transient-summary.csv`
+/// (`envelope_c24_peak_v` 3.117 and 11.11), a straight line through the
+/// two; specification section 7 (R108, C24 0.47 µF).
+const ENVELOPE_SLOPE: i32 = (law::ONE_Q30 as i64 * 833 / 1_000) as i32;
+/// See [`ENVELOPE_SLOPE`].
+const ENVELOPE_OFFSET: i32 = millivolts(-460);
+/// See [`ENVELOPE_SLOPE`].
+const ENVELOPE_MICROSECONDS: u32 = 4_700;
+/// See [`ENVELOPE_SLOPE`].
+const DIODE: i32 = millivolts(600);
+
+/// The high-pass Q63: C121 and C122 .0047 µF, R322 10 kΩ and R325
+/// 330 kΩ: 591 Hz, Q ½√(330 / 10) = 2.87.
+///
+/// Source: specification section 7; the Sallen-Key high-pass's textbook
+/// equations.
+const HIGH_PASS_MILLIHERTZ: u32 = 591_000;
+/// See [`HIGH_PASS_MILLIHERTZ`].
+const HIGH_PASS_DAMPING: i32 = law::damping(287);
+/// The mixer's gain from the high-pass at the rim shot (through R324),
+/// and from `IC20b` at the claves (through R319 220 kΩ and R326 10 kΩ), Q24.
+///
+/// Source: validation `rim-shot/results/wave-first20ms-rs_v4.3.csv`
+/// (output -0.668 of the high-pass's swing, which sets R324's 167 kΩ);
+/// the claves' own calibration to 6.0 Vpp at 4.3 V.
+const MIXER: [i32; 2] = [ratio_q24(668, 1_000), ratio_q24(359, 1_000)];
+
+/// The mute: Q74 lets the mixer pass for 31 ms after the trigger and
+/// shuts it by 35 ms, as C113 brings its gate back above pinch-off.
+///
+/// Source: validation `rim-shot/results/transient-summary.csv` (`mute_open_ms`
+/// 31.0 to 34.7) and `README.md` ("31 to 35 ms after the trigger"); the
+/// straight fade between is own choice.
+const MUTE_OPEN_MICROSECONDS: u32 = 31_000;
+/// See [`MUTE_OPEN_MICROSECONDS`].
+const MUTE_SHUT_MICROSECONDS: u32 = 35_000;
+
+/// The claves' resonator swings rail to rail: 28 V peak to peak.
+///
+/// Source: validation `rim-shot/results/transient-summary.csv`
+/// (`claves_resonator_pp_v` 28.18).
+const CLAVES_RAIL: i32 = millivolts(14_000);
+
+/// The mixer's swing.
+const OUTPUT_CLIP: SoftClip = SoftClip::new(RAIL);
+
+/// RS/CL LEVEL: VR16 100 kΩ ("A") in the mixer's feedback, in parallel
+/// with R330 470 kΩ.
+///
+/// Source: specification section 7.
+const LEVEL_FIXED: u32 = 470_000;
+/// See [`LEVEL_FIXED`].
+const LEVEL_POT: u32 = 100_000;
+
+/// The settings the panel gives the circuit.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Settings {
+    /// RS/CL LEVEL's gain, Q30.
+    level: i32,
+}
+
+impl Settings {
+    /// From the knob's byte.
+    #[must_use]
+    pub fn new(level: u8) -> Self {
+        Self { level: law::level_gain(LEVEL_FIXED, LEVEL_POT, law::share(Taper::A, level)) }
+    }
+}
+
+/// The loops, worked out by the compiler.
+const RIM_LOOP: Coefficients = Coefficients::of(&RIM);
+/// See [`RIM_LOOP`].
+const CLAVES_AT_RIM_LOOP: Coefficients = Coefficients::of(&CLAVES_AT_RIM);
+/// See [`RIM_LOOP`].
+const CLAVES_LOOP: Coefficients = Coefficients { loss: CLAVES_LOSS, ..Coefficients::of(&CLAVES) };
+
+/// The rim shot and claves circuit.
+#[derive(Clone, Debug)]
+pub struct RimShot {
+    claves: bool,
+    pulse: Pulse,
+    rim_edge: OnePole,
+    claves_edge: OnePole,
+    rim: Resonator,
+    claves_resonator: Resonator,
+    envelope: Discharge,
+    high_pass: StateVariable,
+    /// Samples since the trigger, for the mute.
+    since: u32,
+}
+
+/// Below this the voice is at rest.
+const QUIET: i32 = VOLT >> 19;
+/// The envelope's fall each sample.
+const ENVELOPE_FALL: i32 = law::fall(ENVELOPE_MICROSECONDS);
+
+impl RimShot {
+    /// At rest.
+    #[must_use]
+    pub fn new() -> Self {
+        let mut rim_edge = OnePole::new();
+        rim_edge.set_cutoff(law::corner(RIM_EDGE.0, RIM_EDGE.1));
+        let mut claves_edge = OnePole::new();
+        claves_edge.set_cutoff(law::corner(CLAVES_EDGE.0, CLAVES_EDGE.1));
+        let mut high_pass = StateVariable::new();
+        high_pass.set(law::step(HIGH_PASS_MILLIHERTZ), HIGH_PASS_DAMPING);
+        Self {
+            claves: false,
+            pulse: Pulse::new(),
+            rim_edge,
+            claves_edge,
+            rim: Resonator::new(),
+            claves_resonator: Resonator::new(),
+            envelope: Discharge::new(),
+            high_pass,
+            since: u32::MAX,
+        }
+    }
+
+    /// Struck by a trigger of `millivolts`, the claves if `claves`.
+    pub fn strike(&mut self, millivolts_level: i32, claves: bool) {
+        self.claves = claves;
+        let trigger = millivolts(millivolts_level);
+        self.pulse.start(trigger);
+        if !claves {
+            self.envelope.charge(attenuate(trigger, ENVELOPE_SLOPE).saturating_add(ENVELOPE_OFFSET));
+        }
+        self.since = 0;
+    }
+
+    /// One sample of the voice's output.
+    #[inline]
+    pub fn tick(&mut self, settings: Settings) -> i32 {
+        let trigger = self.pulse.tick();
+        let [rim_share, claves_at_rim_share, claves_share] = EXCITATION;
+        let claves_in = self.claves_edge.high_pass(trigger).max(CLAMP);
+        let output = if self.claves {
+            let excitation = gain(claves_in, claves_share);
+            let resonator = excitation
+                .saturating_add(self.claves_resonator.tick(excitation, &CLAVES_LOOP, CLAVES_LOOP.low, CLAVES_RAIL))
+                .clamp(-CLAVES_RAIL, CLAVES_RAIL);
+            // The rim shot's resonator rings on, unheard.
+            let _ = self.rim.tick(0, &RIM_LOOP, RIM_LOOP.low, RAIL);
+            let _ = self.envelope.tick(ENVELOPE_FALL);
+            gain(resonator, MIXER[1])
+        } else {
+            let rim_in = gain(self.rim_edge.high_pass(trigger).max(CLAMP), rim_share);
+            let rim = rim_in.saturating_add(self.rim.tick(rim_in, &RIM_LOOP, RIM_LOOP.low, RAIL)).clamp(-RAIL, RAIL);
+            let excitation = gain(claves_in, claves_at_rim_share);
+            let claves = excitation
+                .saturating_add(self.claves_resonator.tick(
+                    excitation,
+                    &CLAVES_AT_RIM_LOOP,
+                    CLAVES_AT_RIM_LOOP.low,
+                    RAIL,
+                ))
+                .clamp(-RAIL, RAIL);
+            // IC20b inverts the claves' resonator.
+            let base = attenuate(rim, BASE_FROM_RIM).saturating_sub(attenuate(claves, BASE_FROM_CLAVES));
+            let top = self.envelope.tick(ENVELOPE_FALL).saturating_sub(DIODE);
+            let collector = law::swing(base, top);
+            gain(self.high_pass.tick(collector).high, MIXER[0])
+        };
+        let muted = attenuate(OUTPUT_CLIP.apply(output), self.mute());
+        self.since = self.since.saturating_add(1);
+        attenuate(muted, settings.level)
+    }
+
+    /// The mute's gain, Q30.
+    fn mute(&self) -> i32 {
+        let (open, shut) = (law::samples(MUTE_OPEN_MICROSECONDS), law::samples(MUTE_SHUT_MICROSECONDS));
+        if self.since < open {
+            law::ONE_Q30
+        } else if self.since >= shut {
+            0
+        } else {
+            let left = i64::from(shut.saturating_sub(self.since));
+            i32::try_from((left << 30).checked_div(i64::from(shut.saturating_sub(open))).unwrap_or(0)).unwrap_or(0)
+        }
+    }
+
+    /// Whether nothing sounds or is on its way.
+    #[must_use]
+    pub fn idle(&self) -> bool {
+        !self.pulse.high()
+            && self.since >= law::samples(MUTE_SHUT_MICROSECONDS)
+            && self.rim.quiet(QUIET)
+            && self.claves_resonator.quiet(QUIET)
+            && self.envelope.value < QUIET
+    }
+
+    /// Empties it.
+    pub fn reset(&mut self) {
+        *self = Self::new();
+    }
+}
+
+impl Default for RimShot {
+    fn default() -> Self {
+        Self::new()
+    }
+}
