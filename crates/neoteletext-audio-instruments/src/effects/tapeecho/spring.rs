@@ -296,5 +296,15 @@ impl Spring {
             *place = limit(place.saturating_add(self.output.tick(value).low));
         }
         self.quiet = if sounded { 0 } else { self.quiet.saturating_add(u32::try_from(length).unwrap_or(u32::MAX)) };
+        // The output's low-pass is outside the loop and is the analogue
+        // blocks' two-pole, whose products round down: fed zeros once the
+        // loop has emptied, it keeps a remainder of a few units below a
+        // 16-bit step for ever, so the spring's output would never reach
+        // the exact zero every effect's decay ends at (effects.md section
+        // 8 item 2). Once the spring rests it is emptied: a step of at
+        // most a 64th of a 16-bit sample, which no 16-bit output holds.
+        if self.is_idle(history) {
+            self.output.reset();
+        }
     }
 }

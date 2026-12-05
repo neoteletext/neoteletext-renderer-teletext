@@ -29,7 +29,7 @@ use neoteletext_audio_instruments::analog::filter::StateVariable;
 use neoteletext_audio_instruments::analog::frequency;
 use neoteletext_audio_instruments::effects::tapeecho::{SPRING_DECAY, SPRING_LENGTH, SPRING_LEVEL, Setup};
 use neoteletext_audio_instruments::effects::{Kernel, PULLED_BLOCK_SAMPLES};
-use tapeecho_support::{Echo, PathEcho, RATE, STEADY, echo, heads, run, with};
+use tapeecho_support::{Echo, PathEcho, RATE, STEADY, echo, heads, run, run_silent, with};
 
 /// The default tape, 4 s (controller 119 at 7).
 const TAPE_DEFAULT: u8 = 7;
@@ -333,6 +333,27 @@ fn the_spring_ends_in_exact_silence_and_goes_idle() {
     );
     assert!(last < tail, "sound at {last}, past the tail {tail}");
     assert!(echo.is_idle(), "not idle a tape's length past its tail");
+}
+
+// Verifies DEC-7770, design section 10, and DEC-7769, effects.md section
+// 8 item 2 ("every decay ends at exact zero"), in the kernel itself and
+// not only through the path's 16-bit samples: after a sound at the
+// longest spring and its slowest decay, once the spring has rested, the
+// kernel's own output is exactly zero. Before the fix of 5 December 2026
+// the spring's output low-pass, outside its loop, kept a remainder of up
+// to 4 units of the signal's 8 fraction bits for ever (measured by the
+// testing fork); the path rounded it away, so only this test sees it.
+#[test]
+fn the_springs_own_output_reaches_exact_zero_once_it_rests() {
+    let mut echo = spring(&[(SPRING_LENGTH, 127), (SPRING_DECAY, 127)]);
+    let sound: Vec<f64> = (0..14_400).map(|index| 0.4 * (2.0 * PI * 200.0 * f64::from(index) / RATE).sin()).collect();
+    let heard = run(&mut echo, &sound);
+    assert!(heard.iter().any(|&sample| sample != 0.0), "the spring is heard");
+    let tail = Kernel::tail(&echo).expect("a tail at a loop gain below one") as usize;
+    let tape = Setup { tape: TAPE_DEFAULT }.cells();
+    let after = run_silent(&mut echo, tail + tape + 4 * PULLED_BLOCK_SAMPLES);
+    let last = after.iter().rposition(|&sample| sample != 0).expect("the spring rings");
+    assert!(last < tail, "the kernel's output is {} at sample {last}, past the tail {tail}", after[last]);
 }
 
 // Verifies DEC-7770, design section 10 ("idle") and DEC-7769, effects.md
