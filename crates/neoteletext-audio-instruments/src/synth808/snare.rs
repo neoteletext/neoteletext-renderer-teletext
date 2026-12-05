@@ -55,18 +55,20 @@ pub const CHANGED_HIGH: Parts = Parts { output_side: 15_000, ..HIGH };
 /// Source: specification section 5.
 const LOW_REST: i32 = ((680_i64 << 30) / (680 + 100_000)) as i32;
 /// The low resonator's excitation as it reaches it, Q24: own calibration
-/// to the validation's 2.61 Vpp with SD TONE at the low end (the network
-/// alone gives 3.06).
-const LOW_TRIM: i32 = ratio_q24(853, 1_000);
+/// to validation `snare/results/transient-summary.csv`, `low_pp_v`
+/// 2.93 V, the low resonator's largest cycle at 4 V (TODO-7783 item 7;
+/// the network alone gives 3.15).
+const LOW_TRIM: i32 = ratio_q24(932, 1_000);
 /// See [`LOW_REST`]: R189 ‖ R190 in ohms.
 const LOW_EDGE_OHMS: u32 = 675;
 /// See [`LOW_REST`]: C57 in picofarads.
 const LOW_EDGE_PICOFARADS: u32 = 6_800;
 /// The high resonator's input: the divider R191 8.2 kΩ over R192 220 Ω.
 ///
-/// Source: specification section 5; times 0.83, own calibration to the
-/// validation's 3.01 Vpp with SD TONE at the high end.
-const HIGH_SHARE: i32 = ((220_i64 << 30) / (8_200 + 220) * 83 / 100) as i32;
+/// Source: specification section 5; times 0.928, own calibration to
+/// validation `snare/results/transient-summary.csv`, `high_pp_v` 6.15 V,
+/// the high resonator's largest cycle at 4 V (TODO-7783 item 7).
+const HIGH_SHARE: i32 = ((220_i64 << 30) / (8_200 + 220) * 928 / 1_000) as i32;
 
 /// SD TONE: VR8 100 kΩ ("B") with the low resonator at its end and the
 /// high one through R200 47 kΩ at the other, its wiper loaded by R204
@@ -80,11 +82,13 @@ const R200: i64 = 47_000;
 /// See [`TONE_POT`].
 const R204: i64 = 100_000;
 /// The mixer's gain from the tone wiper to the output at SD LEVEL full,
-/// Q24: 0.891 (R210 ‖ VR7 over R204 is 0.825).
+/// Q24: R210 ‖ VR7 over R204, 0.825. The mixer inverts.
 ///
-/// Source: validation `snare/results/transient-summary.csv`, drawn values
-/// at 4 V: tone 0 gives 2.61 Vpp for the low resonator's 2.93.
-const LOW_TO_OUTPUT: i32 = ratio_q24(891, 1_000);
+/// Source: specification section 5 (R210 470 kΩ, VR7 100 kΩ, R204
+/// 100 kΩ); validation `snare/sd.cir`'s waveforms at 4 V fit the output
+/// as -0.200 and -0.421 of the two resonators at SD TONE full and -0.402
+/// and -0.210 at its middle, the wiper's shares times 0.825.
+const LOW_TO_OUTPUT: i32 = ratio_q24(825, 1_000);
 
 /// The snappy envelope: Q47 follows SNAPPY's share of the trigger and
 /// charges C51; the noise VCA Q48 passes nothing until it stands
@@ -123,7 +127,7 @@ const NOISE_COUPLING: (u32, u32) = (27_000, 10_000);
 ///
 /// Source: specification section 5 (R204, R205); the validation's mixer
 /// gain as above.
-const NOISE_TO_OUTPUT: i32 = ratio_q24(891 * 100, 1_000 * 27);
+const NOISE_TO_OUTPUT: i32 = ratio_q24(825 * 100, 1_000 * 27);
 
 /// The mixer's swing.
 const OUTPUT_CLIP: SoftClip = SoftClip::new(RAIL);
@@ -243,7 +247,8 @@ impl Snare {
         let vca = gain(mul_volts(white, envelope), SNAPPY_GAIN);
         let noise = self.coupling.high_pass(self.noise_filter.tick(vca).high);
         let mixed = tones.saturating_add(gain(noise, NOISE_TO_OUTPUT));
-        attenuate(OUTPUT_CLIP.apply(mixed), settings.level)
+        // `IC13a` sums into its inverting input.
+        attenuate(OUTPUT_CLIP.apply(mixed.saturating_neg()), settings.level)
     }
 
     /// Whether nothing sounds or is on its way.

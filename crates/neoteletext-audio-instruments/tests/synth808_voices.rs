@@ -118,19 +118,23 @@ fn dec_7774_the_snares_resonators_ring_at_249_and_497_hz() {
     within("decay to a tenth", cycle_decay_to_tenth(&drum), 0.047, 0.15);
 }
 
-// Verifies DEC-7774 against snare/: the resonators alone are 2.61, 1.74
-// and 3.01 V peak to peak at TONE 0, 0.5 and 1; the instrument gives 2.61
-// and 3.03 V at the ends (within 5 %) but 2.27 V at the middle, 30 %
-// high: a weak fit (TODO-7783) held within 35 %. With SNAPPY and TONE at
-// the middle the drum is 2.78 V (built 3.06 V, within 15 %).
+// Verifies DEC-7774 against snare/ (`vout_pp_v`, the largest cycle of
+// the output, which the inverting mixer turns over): the resonators alone
+// are 2.61, 1.74 and 3.01 V at TONE 0, 0.5 and 1; the instrument gives
+// 2.64, 1.60 and 3.04 V (within 10 %; TODO-7783 item 7: the middle's dip
+// is the two resonators partly cancelling within the cycles the measure
+// reads, which needs the mixer's inversion). With SNAPPY and TONE at the
+// middle the drum is 2.78 V over the whole hit (built 3.05 V, within
+// 15 %), and with SNAPPY at nothing 2.31 V (built 2.33 V, within 5 %).
 #[test]
 fn dec_7774_the_snares_heights_by_tone() {
     let height =
-        |tone: u8| peak_to_peak(&hit(&with(byte::SD_SNAPPY, 0).with(byte::SD_TONE, tone), key::SNARE, PLAIN, 0.1));
+        |tone: u8| largest_cycle(&hit(&with(byte::SD_SNAPPY, 0).with(byte::SD_TONE, tone), key::SNARE, PLAIN, 0.1));
     within("TONE 0", height(0), 2.61, 0.05);
     within("TONE full", height(127), 3.01, 0.05);
-    within("TONE's middle (TODO-7783)", height(MIDDLE), 1.74, 0.35);
-    within("with the snappy noise", peak_to_peak(&hit(&Patch::DEFAULT, key::SNARE, PLAIN, 0.1)), 2.78, 0.15);
+    within("TONE's middle", height(MIDDLE), 1.74, 0.1);
+    within("with no snappy noise", peak_to_peak(&hit(&with(byte::SD_SNAPPY, 0), key::SNARE, PLAIN, 0.25)), 2.31, 0.05);
+    within("with the snappy noise", peak_to_peak(&hit(&Patch::DEFAULT, key::SNARE, PLAIN, 0.25)), 2.78, 0.15);
 }
 
 // --- toms and congas (validation tom/; specification section 6) ---------------
