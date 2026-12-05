@@ -21,6 +21,8 @@
 //!   the fade of controller 120, rendered from taps to samples.
 //! - [`family`]: the families by code and by name, and [`AnyEffect`], an
 //!   effect of any family, which [`crate::local::Local`] holds.
+//! - [`interface`]: each family's settings as a page's rules read them,
+//!   which builds under the feature `interface` alone too.
 //! - `hallreverb` (feature `hallreverb`): the hall reverb (DEC-7771),
 //!   code 23.
 //! - `bandvocoder` (feature `bandvocoder`): the channel vocoder, code 24
@@ -60,6 +62,8 @@ mod effect;
 pub mod family;
 #[cfg(feature = "hallreverb")]
 pub mod hallreverb;
+#[cfg(any(feature = "interface", feature = "effects"))]
+pub mod interface;
 pub mod passthrough;
 #[cfg(feature = "tapeecho")]
 pub mod tapeecho;

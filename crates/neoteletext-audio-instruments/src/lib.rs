@@ -104,6 +104,14 @@ extern crate std;
 pub mod analog;
 #[cfg(feature = "effects")]
 pub mod effects;
+/// The effects' settings as a page's rules read them, without their
+/// processing, for the server and the watched state (the feature
+/// `interface`; `server.md` SRV-88).
+#[cfg(all(feature = "interface", not(feature = "effects")))]
+pub mod effects {
+    #[path = "interface.rs"]
+    pub mod interface;
+}
 pub mod midi;
 pub mod output;
 #[cfg(feature = "interface")]

@@ -42,7 +42,7 @@ struct Section {
     layout: Layout,
 }
 
-const SECTIONS: [Section; 10] = [
+const SECTIONS: [Section; 13] = [
     Section {
         heading: "A.1 The synth6581 family (synth6581, synth8580): family code 12",
         code: family::SYNTH6581,
@@ -117,7 +117,32 @@ const SECTIONS: [Section; 10] = [
         note: None,
         layout: Layout::Ranges,
     },
+    Section {
+        heading: "A.11 tapeecho, an effect: family code 22",
+        code: family::TAPEECHO,
+        variant: 0,
+        note: Some(EFFECT_NOTE),
+        layout: Layout::Ranges,
+    },
+    Section {
+        heading: "A.12 hallreverb, an effect: family code 23",
+        code: family::HALLREVERB,
+        variant: 0,
+        note: Some(EFFECT_NOTE),
+        layout: Layout::Ranges,
+    },
+    Section {
+        heading: "A.13 bandvocoder, an effect: family code 24",
+        code: family::BANDVOCODER,
+        variant: 0,
+        note: Some(EFFECT_NOTE),
+        layout: Layout::Ranges,
+    },
 ];
+
+/// What the three effects' sections say before their tables
+/// (`neoteletext-audio-instruments`' `effects::interface`).
+const EFFECT_NOTE: &str = "An effect's fields are its settings (`docs/audio/effects.md`): numbers 0 to 6 the common controllers 7 and 20 to 25, then the family's own in controller order from 102. Each reads its controller's value as last given, from the setup block or a `LOCAL_MIDI` command, or its value at the start; `take` reads the mask's low four bits, tapeecho's `time` its controllers 27 and 59 as one 14-bit value in milliseconds, and its `tape_length` the setup's controller 119, which nothing later changes. Every part reads the same.";
 
 /// A field's range as the appendix writes it: `least to greatest`, or an
 /// enumeration's values in order.

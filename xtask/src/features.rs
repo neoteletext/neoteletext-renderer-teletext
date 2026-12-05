@@ -119,12 +119,14 @@ const BUILDS: &[Build] = &[
     },
     // What a page's rules read of a sound played from blocks (page-rules.md
     // RULE-30): alone it holds nothing, since no family is built; with one
-    // family; and the browser's build, every family watched.
+    // family; with one effect, whose settings a rule reads (appendix A.11);
+    // and the browser's build, every family and effect watched.
     Build { package: "neoteletext-audio", features: "watch" },
     Build { package: "neoteletext-audio", features: "synth7,watch" },
+    Build { package: "neoteletext-audio", features: "tapeecho,watch" },
     Build {
         package: "neoteletext-audio",
-        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,synth808,watch",
+        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,synth808,tapeecho,hallreverb,bandvocoder,watch",
     },
     Build { package: "neoteletext-audio-instruments", features: "" },
     Build { package: "neoteletext-audio-instruments", features: "synth6581" },
@@ -149,6 +151,10 @@ const BUILDS: &[Build] = &[
     // The effect path (DEC-7769): the framework alone, and each effect's
     // feature, which names it.
     Build { package: "neoteletext-audio-instruments", features: "effects" },
+    // The effects' readable settings with the framework, as the watched
+    // state builds them beside the kernels (page-rules.md appendix A.11 to
+    // A.13); the interface row above builds them without it.
+    Build { package: "neoteletext-audio-instruments", features: "effects,interface" },
     Build { package: "neoteletext-audio-instruments", features: "tapeecho" },
     Build { package: "neoteletext-audio-instruments", features: "spring" },
     Build { package: "neoteletext-audio-instruments", features: "hallreverb" },
