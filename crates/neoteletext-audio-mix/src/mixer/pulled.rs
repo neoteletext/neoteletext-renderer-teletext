@@ -15,8 +15,15 @@
 //! what a source renders from a message queued before a device buffer is
 //! heard from that buffer's first samples, not from wherever in a block the
 //! buffer before it ended.
+//!
+//! A pulled voice is also where an effect runs (DEC-7022 item 1): beside
+//! each block to fill the source is given the [`Taps`], what the voices
+//! numbered below this one gave the mix over the last block, and it may
+//! name those voices in a take mask ([`Pull::take_mask`]) to replace their
+//! direct path with its own samples. A local sound's source ignores the
+//! first and leaves the second empty.
 
-use super::{FRACTION_BITS, Mixer, Playing, VOICES};
+use super::{FRACTION_BITS, Mixer, Playing, Taps, VOICES, taps};
 use crate::sinc::{TAPS, TAPS_BEFORE};
 use crate::sound::{Sound, SoundKey};
 use alloc::vec::Vec;
@@ -54,14 +61,41 @@ pub trait Pull {
     /// the audio thread, and must not allocate or wait. A source applies
     /// what is queued for the sound's instrument, then renders the block
     /// (RULE-62).
-    fn pull(&mut self, voice: usize, key: SoundKey, block: &mut [i16]);
+    ///
+    /// `taps` holds what the voices numbered below `voice` gave the mix
+    /// over the last [`TAP_SAMPLES`](super::TAP_SAMPLES) output samples,
+    /// the newest being the sample before this block's first: the input of
+    /// a source that makes its samples from other voices, an effect
+    /// (DEC-7022 item 1). A source that makes its own sound, as a local
+    /// sound's instrument does, ignores it.
+    fn pull(&mut self, voice: usize, key: SoundKey, taps: &Taps<'_>, block: &mut [i16]);
+
+    /// The take mask of the pulled sound `key` that voice `voice` plays
+    /// (DEC-7022 item 1): bit `n` set says that this voice replaces voice
+    /// `n`'s direct path, as an insert effect replaces what it processes.
+    /// While the voice sounds, a taken voice is left out of the mix by as
+    /// much as this voice's gain stands at, so this voice's own gain ramp
+    /// crossfades the two as it starts and stops; the taken voice still
+    /// plays, and is still in the taps for this voice to read.
+    ///
+    /// The mixer asks after each block it pulls, so a mask a message
+    /// changed while the block was rendered holds from that block. Only
+    /// voices numbered below `voice` can be taken, those it can read: the
+    /// other bits, and those above [`TAKE_MASK_ALL`](super::TAKE_MASK_ALL),
+    /// are passed over. It is called on the audio thread and must not
+    /// allocate or wait. A source that takes nothing, as a local sound's
+    /// does, leaves this as it is: an empty mask.
+    fn take_mask(&mut self, voice: usize, key: SoundKey) -> u8 {
+        let _ = (voice, key);
+        0
+    }
 }
 
 /// The source of [`Mixer::render`], which has none: silence.
 pub(super) struct Silence;
 
 impl Pull for Silence {
-    fn pull(&mut self, _voice: usize, _key: SoundKey, block: &mut [i16]) {
+    fn pull(&mut self, _voice: usize, _key: SoundKey, _taps: &Taps<'_>, block: &mut [i16]) {
         block.fill(0);
     }
 }
@@ -117,7 +151,11 @@ impl Mixer {
             return;
         }
         let lookahead = i64::try_from(PULLED_LOOKAHEAD_SAMPLES).unwrap_or(0);
-        for playing in [voice.playing, voice.outgoing].into_iter().flatten() {
+        // The take mask each of the voice's two sounds gave with a block
+        // pulled here: the playing one's, then the outgoing one's.
+        let mut asked: [Option<u8>; 2] = [None; 2];
+        for (playing, asked) in [voice.playing, voice.outgoing].into_iter().zip(asked.iter_mut()) {
+            let Some(playing) = playing else { continue };
             let Some(sound) = self.sounds.iter_mut().find(|sound| sound.key() == playing.key && sound.is_pulled())
             else {
                 continue;
@@ -141,8 +179,18 @@ impl Mixer {
                 let wanted = usize::try_from(call_needs.saturating_sub(sound.written())).unwrap_or(0);
                 let mut block = [0_i16; LOCAL_BLOCK_SAMPLES];
                 let Some(block) = block.get_mut(..wanted.clamp(1, LOCAL_BLOCK_SAMPLES)) else { break };
-                source.pull(index, playing.key, block);
+                source.pull(index, playing.key, &self.taps.for_voice(index), block);
                 sound.write_live(block);
+                // Asked with each block, so a mask changed by a message the
+                // block applied holds from that block (DEC-7022 item 1).
+                *asked = Some(source.take_mask(index, playing.key) & taps::below(index));
+            }
+        }
+        if let Some(voice) = self.voices.get_mut(index) {
+            for (slot, asked) in [&mut voice.playing, &mut voice.outgoing].into_iter().zip(asked) {
+                if let (Some(playing), Some(mask)) = (slot.as_mut(), asked) {
+                    playing.take = mask;
+                }
             }
         }
     }

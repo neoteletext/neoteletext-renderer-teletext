@@ -52,6 +52,7 @@ neoteletext-audio-instruments = { workspace = true, features = [
     "synth53",
     "synth8",
     "synth80",
+    "synth303",
 ] }
 # MIT or Apache-2.0, pure Rust (DEC-6579): the program protocol's `rules`
 # message as JSON for `neottx rules-run` (page-rules.md RULE-35); the
@@ -106,6 +107,7 @@ sound = [
     "neoteletext-audio/synth53",
     "neoteletext-audio/synth8",
     "neoteletext-audio/synth80",
+    "neoteletext-audio/synth303",
 ]
 # `neottx qr` and `neottx keyboard`: qrkeyboard, with its TLS and
 # cryptography (decision E.93).

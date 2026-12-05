@@ -37,7 +37,7 @@ const GENERATION: u16 = 1;
 /// synth60 is synth106's second variant, and synth52 and synth51 synth53's.
 /// A bank is for its family whatever the variant (MIDI-55: a bank names a
 /// family's codec), so a variant's name gives its family's bank.
-const FAMILIES: [(&str, Codec, Option<u8>); 9] = [
+const FAMILIES: [(&str, Codec, Option<u8>); 10] = [
     ("synth7", Codec::Synth7, None),
     ("synth106", Codec::Synth106, None),
     ("synth60", Codec::Synth106, Some(neoteletext_audio::record::VARIANT_SYNTH60)),
@@ -47,6 +47,7 @@ const FAMILIES: [(&str, Codec, Option<u8>); 9] = [
     ("synth51", Codec::Synth53, Some(neoteletext_audio::record::VARIANT_SYNTH51)),
     ("synth8", Codec::Synth8, None),
     ("synth80", Codec::Synth80, None),
+    ("synth303", Codec::Synth303, None),
 ];
 
 /// `neottx sound pack`.
@@ -299,6 +300,7 @@ fn codec_name(codec: Codec) -> &'static str {
         Codec::Synth53 => "synth53",
         Codec::Synth8 => "synth8",
         Codec::Synth80 => "synth80",
+        Codec::Synth303 => "synth303",
         Codec::Bank => "bank",
     }
 }

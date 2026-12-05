@@ -466,3 +466,26 @@ fn a_faulty_painted_trigger_or_input_line_is_refused() {
         assert!(message.contains(part), "{inputs:?}: {message}");
     }
 }
+
+/// A `rules` message of one rule that reads synth303's `field` on part 1
+/// of channel 0 (RULE-28, RULE-35).
+fn synth303_reading(field: &str) -> String {
+    format!(
+        r#"{{"type":"rules","connections":"all","page":"122","sub":"0000","table":{{"rules":[{{"name":"r","on":{{"event":"becomes"}},"when":{{"read":{{"of":"synth","channel":0,"family":"synth303","part":1,"property":"field","field":"{field}"}},"op":">","value":0}},"do":[{{"type":"report"}}]}}]}}}}"#
+    )
+}
+
+/// RULE-28 and S303-24 (DEC-7154 items 2 and 6): the family `synth303`
+/// and each of its eight field names resolve, into a table the receiver's
+/// decoder takes; a name synth303 lacks is refused.
+#[test]
+fn synth303_and_its_field_names_resolve() {
+    for field in ["tuning", "cutoff", "resonance", "env_mod", "decay", "accent", "waveform", "volume"] {
+        let output = run_json(&format!("rules_run_json_synth303_{field}"), &synth303_reading(field), "");
+        assert!(output.status.success(), "{field}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+    let output = run_json("rules_run_json_synth303_brilliance", &synth303_reading("brilliance"), "");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("synth303 has no field `brilliance`"), "{stderr}");
+}

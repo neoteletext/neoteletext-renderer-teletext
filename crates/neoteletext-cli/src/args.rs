@@ -1310,8 +1310,8 @@ const SOUND_PACK: Spec = Spec::new(
             "bank",
             "bank",
             "LABEL=FAMILY,FILE",
-            "A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8 or synth80; a \
-            variant's name, synth60, synth52 or synth51, gives its family's), its image in the family's \
+            "A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8, synth80 or synth303; \
+            a variant's name, synth60, synth52 or synth51, gives its family's), its image in the family's \
             form from FILE (MIDI-55, MIDI-56)",
         )
         .many(),

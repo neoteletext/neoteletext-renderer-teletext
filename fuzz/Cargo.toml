@@ -34,6 +34,7 @@ neoteletext-audio-instruments = { path = "../crates/neoteletext-audio-instrument
     "synth53",
     "synth8",
     "synth80",
+    "synth303",
 ] }
 neoteletext-opus = { path = "../crates/neoteletext-opus" }
 neoteletext-input = { path = "../crates/neoteletext-input" }
@@ -235,6 +236,13 @@ bench = false
 [[bin]]
 name = "local_midi"
 path = "fuzz_targets/local_midi.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "synth303"
+path = "fuzz_targets/synth303.rs"
 test = false
 doc = false
 bench = false

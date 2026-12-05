@@ -11,7 +11,8 @@
     feature = "synthd",
     feature = "synth53",
     feature = "synth8",
-    feature = "synth80"
+    feature = "synth80",
+    feature = "synth303"
 ))]
 #![allow(
     clippy::indexing_slicing,

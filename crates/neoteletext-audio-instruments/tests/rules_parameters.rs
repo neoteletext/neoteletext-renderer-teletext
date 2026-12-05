@@ -12,7 +12,8 @@
     feature = "synthd",
     feature = "synth53",
     feature = "synth8",
-    feature = "synth80"
+    feature = "synth80",
+    feature = "synth303"
 ))]
 #![allow(
     clippy::indexing_slicing,
@@ -26,8 +27,9 @@ mod support;
 
 use neoteletext_audio_instruments::midi::{Banks, ChannelMessage, Message, PatchField, class, family, status};
 use neoteletext_audio_instruments::watch::{Watched, fields};
-use neoteletext_audio_instruments::{synth8, synth80};
+use neoteletext_audio_instruments::{synth8, synth80, synth303};
 use support::{KINDS, Kind, Sent, control, note_off, note_on, set_field};
+use synth303::interface::{Patch as Synth303Patch, Waveform, build_bank, patch_messages};
 
 /// The parts a field is set and read on: synth7 has sixteen, synth8 two,
 /// and every other family is one part whatever the channel.
@@ -57,7 +59,7 @@ fn give(watched: &mut Watched, banks: &Banks<'_>, sent: &[Sent]) {
 // greatest, and an enumeration read as its values' ordinals.
 #[test]
 fn each_family_publishes_one_table_of_named_ranges() {
-    let counts = [28, 28, 170, 24, 25, 42, 66, 66, 66, 42, 85];
+    let counts = [28, 28, 170, 24, 25, 42, 66, 66, 66, 42, 85, 8];
     for (kind, count) in KINDS.into_iter().zip(counts) {
         let table = fields(kind.code, kind.variant).unwrap();
         assert_eq!(table.len(), count, "{}", kind.name);
@@ -92,9 +94,16 @@ fn each_family_publishes_one_table_of_named_ranges() {
     assert_eq!(fields(family::SYNTH106, 0).unwrap()[19].values, ["off", "one", "two"]);
     assert_eq!(fields(family::SYNTH106, 1).unwrap()[19].values, ["off", "one", "two", "both"]);
     assert_eq!(fields(family::SYNTH106, 1).unwrap()[24].name, "sub_switch");
-    for (code, variant) in
-        [(11, 0), (19, 0), (family::SYNTH7, 1), (family::SYNTH106, 2), (family::SYNTH53, 3), (family::SYNTH8, 1)]
-    {
+    for (code, variant) in [
+        (11, 0),
+        (19, 0),
+        (21, 0),
+        (family::SYNTH7, 1),
+        (family::SYNTH106, 2),
+        (family::SYNTH53, 3),
+        (family::SYNTH8, 1),
+        (family::SYNTH303, 1),
+    ] {
         assert!(fields(code, variant).is_none() && Watched::new(code, variant, &Banks::none()).is_none());
     }
 }
@@ -209,6 +218,67 @@ fn a_field_not_moved_reads_its_programs_patch_from_the_bank() {
     assert_eq!(watched.read(class::FIELD, 0, 4, &banks), 99);
     give(&mut watched, &banks, &set_field(kind, 0, 4, 12));
     assert_eq!(watched.read(class::FIELD, 0, 4, &banks), 12);
+}
+
+// Verifies S303-24 and RULE-28 (REQ-6527): synth303's eight fields read
+// the patch as it stands: at the start program 0 of the bank, after a
+// program change the program's patch, after an inline patch (its 8 control
+// changes, S303-20) that patch, and after a control change the control's
+// new place, the WAVEFORM switch as the ordinal of its position; on any
+// part, since every channel is the one instrument (S303-2).
+#[test]
+fn synth303s_fields_read_the_patch_as_it_stands() {
+    let kind = KINDS[11];
+    assert_eq!(kind.code, family::SYNTH303);
+    let table = fields(kind.code, kind.variant).unwrap();
+    let names: Vec<&str> = table.iter().map(|field| field.name).collect();
+    assert_eq!(names, ["tuning", "cutoff", "resonance", "env_mod", "decay", "accent", "waveform", "volume"]);
+    assert_eq!(table[6].values, ["sawtooth", "square"]);
+    assert!(table.iter().enumerate().all(|(number, field)| number == 6 || (field.least, field.greatest) == (0, 127)));
+    let reads = |watched: &Watched, banks: &Banks<'_>, part: u8| -> Vec<i32> {
+        (0..8).map(|number| watched.read(class::FIELD, part, number, banks)).collect()
+    };
+    let bytes = |patch: &Synth303Patch| -> Vec<i32> { patch.to_bytes().iter().map(|&byte| i32::from(byte)).collect() };
+    let first = Synth303Patch { cutoff: 11, resonance: 22, waveform: Waveform::Square, ..Synth303Patch::DEFAULT };
+    let second = Synth303Patch {
+        tuning: 1,
+        cutoff: 2,
+        resonance: 3,
+        env_mod: 4,
+        decay: 5,
+        accent: 6,
+        waveform: Waveform::Sawtooth,
+        volume: 7,
+    };
+    let inline = Synth303Patch { tuning: 100, waveform: Waveform::Square, volume: 50, ..second };
+    let mut image = [0; synth303::interface::MOST_BANK_IMAGE_BYTES];
+    let length = build_bank(&[first, second], &mut image).unwrap();
+    let images = [&image[..length]];
+    let banks = Banks::new(&images);
+    let mut watched = Watched::new(kind.code, kind.variant, &banks).unwrap();
+    assert_eq!(reads(&watched, &banks, 0), bytes(&first), "program 0 at the start");
+    give(&mut watched, &banks, &[Sent::Channel(ChannelMessage::new(status::PROGRAM_CHANGE, 4, 1, 0))]);
+    for part in [0, 4, 15] {
+        assert_eq!(reads(&watched, &banks, part), bytes(&second), "program 1, part {part}");
+    }
+    let messages: Vec<Sent> = patch_messages(&inline, 9)
+        .map(|message| match message {
+            Message::Channel(message) => Sent::Channel(message),
+            Message::SystemExclusive(_) => unreachable!(),
+        })
+        .collect();
+    give(&mut watched, &banks, &messages);
+    assert_eq!(reads(&watched, &banks, 0), bytes(&inline), "an inline patch");
+    give(&mut watched, &banks, &set_field(kind, 2, 1, 99));
+    give(&mut watched, &banks, &[control(0, 19, 63)]);
+    let moved = Synth303Patch { cutoff: 99, waveform: Waveform::Sawtooth, ..inline };
+    assert_eq!(reads(&watched, &banks, 0), bytes(&moved), "two controls moved");
+    give(&mut watched, &banks, &[Sent::Channel(ChannelMessage::new(status::PROGRAM_CHANGE, 0, 0, 0))]);
+    assert_eq!(reads(&watched, &banks, 0), bytes(&first), "a program change sets every control again");
+    // A program the bank lacks reads the default patch (S303-10).
+    give(&mut watched, &banks, &[Sent::Channel(ChannelMessage::new(status::PROGRAM_CHANGE, 0, 2, 0))]);
+    assert_eq!(reads(&watched, &banks, 0), bytes(&Synth303Patch::DEFAULT));
+    assert_eq!(watched.field(0, 8, &banks), None);
 }
 
 // Verifies RULE-28 (REQ-6527): program, notes, note, velocity, controller

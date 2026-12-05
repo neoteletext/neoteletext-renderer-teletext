@@ -191,7 +191,7 @@ const WARP_PART_SHIFT: u32 = WARP_DIFFERENCE_SHIFT - 1;
 /// rate) of a cutoff given as a frequency step (Zavalishin, equations
 /// 3.13 and 3.29), within 0.01% of it. The step is held to `limit`.
 #[inline]
-fn warp(step: u32, limit: u32) -> i32 {
+pub(super) fn warp(step: u32, limit: u32) -> i32 {
     let step = step.min(limit);
     let index = (step >> WARP_INDEX_SHIFT) as usize;
     let (Some(&before), Some(&after)) = (WARP.get(index), WARP.get(index.wrapping_add(1))) else {
@@ -246,6 +246,16 @@ impl OnePole {
     pub fn high_pass(&mut self, input: i32) -> i32 {
         let input = limit(input);
         input.wrapping_sub(self.low_pass(input))
+    }
+
+    /// The high-pass output [`OnePole::high_pass`] would give for `input`,
+    /// without moving on: what a loop that has no delay in it asks of a
+    /// coupling capacitor while it is still being solved.
+    #[inline]
+    #[must_use]
+    pub const fn peek_high_pass(&self, input: i32) -> i32 {
+        let difference = limit(input).wrapping_sub(self.state);
+        difference.wrapping_sub(scale(difference, self.gain))
     }
 
     /// Empties the filter.
