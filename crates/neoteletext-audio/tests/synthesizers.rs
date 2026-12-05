@@ -14,7 +14,8 @@
     feature = "synth53",
     feature = "synth8",
     feature = "synth80",
-    feature = "synth303"
+    feature = "synth303",
+    feature = "synth808"
 ))]
 #![allow(
     clippy::indexing_slicing,
@@ -38,7 +39,9 @@ use neoteletext_audio::{
 };
 use neoteletext_audio_instruments::midi::block::BlockFault;
 use neoteletext_audio_instruments::midi::{ChannelMessage, Message, status};
-use neoteletext_audio_instruments::{synth7, synth8, synth53, synth80, synth106, synth303, synth6581, synthd};
+use neoteletext_audio_instruments::{
+    synth7, synth8, synth53, synth80, synth106, synth303, synth808, synth6581, synthd,
+};
 
 /// The samples of a block, as a length.
 const BLOCK: usize = INSTRUMENT_BLOCK_SAMPLES as usize;
@@ -279,6 +282,14 @@ fn families() -> Vec<Family> {
             Codec::Synth303,
             synth303::Patch::DEFAULT.to_bytes().to_vec(),
             synth303::Patch { cutoff: 5, ..synth303::Patch::DEFAULT }.to_bytes().to_vec(),
+        ),
+        // Patches of 22 bytes back to back (TODO-7785); key 57 of
+        // `note_block` strikes the cymbal (DEC-7774 item 6), so the dull
+        // patch turns CY LEVEL nearly down.
+        analogue(
+            Codec::Synth808,
+            synth808::Patch::DEFAULT.to_bytes().to_vec(),
+            synth808::Patch::DEFAULT.with(synth808::patch::byte::CY_LEVEL, 10).to_bytes().to_vec(),
         ),
         Family {
             codec: Codec::Synth53,
@@ -550,6 +561,15 @@ fn a_live_sound_of_each_family_plays_and_a_lost_block_releases_its_notes() {
         assert_eq!(whole.streams[0].pcm.len(), BLOCK * (usize::from(LAST) + 1), "{:?}", family.codec);
         let tail = BLOCK * (usize::from(LAST) - 10);
         assert!(loud(&whole.streams[0].pcm[..BLOCK * 10]), "{:?}: the note sounds", family.codec);
+        if family.codec == Codec::Synth808 {
+            // synth808's drums are struck and die away by themselves, and
+            // a lost block leaves them ringing (TODO-7785): the sound with
+            // the gap is the sound without it.
+            let gapped = live(&family, LAST, &[5]);
+            assert_eq!(gapped.concealed, vec![5], "{:?}", family.codec);
+            assert_eq!(gapped.streams[0].pcm, whole.streams[0].pcm, "a lost block changes no struck drum");
+            continue;
+        }
         if family.codec == Codec::Synth303 {
             // synth303's amplifier falls for as long as the key is held
             // (module `synth303`, "Amplifier"): three seconds on, the held
@@ -1066,6 +1086,56 @@ fn synth303s_wire_vectors_are_codec_20_and_its_bank() {
     assert!(loud(&sink.streams[0].pcm), "synth303 sounded from the vectors");
 }
 
+// Verifies MIDI-107 for codec 21 (TODO-7785): the wire vectors' rows for
+// synth808 read as a bank for family code 21 and a stored, a live and a
+// local sound of codec 21 naming it; and a receiver given them and the
+// stored sound's block plays it as synth808.
+#[test]
+fn synth808s_wire_vectors_are_codec_21_and_its_bank() {
+    let read = |name: &str| {
+        let bytes = object_row(name);
+        let Ok(Record::Object(object)) = parse(&bytes) else { panic!("{name} is an OBJECT") };
+        (object.handle, object.codec, object.family, object.banks().to_vec(), object.blocks, object.local)
+    };
+    assert_eq!(Codec::Synth808.code(), 21);
+    assert_eq!(read("synth808_bank"), (2, Some(Codec::Bank), Some(21), vec![], 1, false));
+    assert_eq!(read("synth808_stored"), (3, Some(Codec::Synth808), None, vec![2], 1, false));
+    assert_eq!(read("synth808_live"), (4, Some(Codec::Synth808), None, vec![2], 0, false));
+    assert_eq!(read("synth808_local"), (5, Some(Codec::Synth808), None, vec![2], 1, true));
+    let bytes = object_row("synth808_bank");
+    let Ok(Record::Object(bank)) = parse(&bytes) else { panic!("an OBJECT") };
+    assert_eq!(bank.samples, 22, "one patch of 22 bytes");
+
+    // The rows are what the encoder writes for these sounds: the bank of
+    // the default panel, and the stored sound's block: the bass drum
+    // accented, then the closed hi-hat plain.
+    let image = synth808::Patch::DEFAULT.to_bytes();
+    let bank_sound = Sound::bank(2, 1, Codec::Synth808, &image).unwrap();
+    assert_eq!(bank_sound.object_record().unwrap(), object_row("synth808_bank"));
+    let note = |key, velocity| Message::Channel(ChannelMessage::new(status::NOTE_ON, 0, key, velocity));
+    let events = [TimedEvent { tick: 0, message: note(36, 100) }, TimedEvent { tick: 100, message: note(42, 64) }];
+    let blocks = event_blocks(&events, 1).unwrap();
+    let mut stored = Sound::events(3, 1, Codec::Synth808, &blocks).unwrap();
+    stored.banks = vec![2];
+    assert_eq!(stored.object_record().unwrap(), object_row("synth808_stored"));
+
+    // Played through a receiver from the rows' OBJECTs, the stored sound
+    // is heard as synth808's.
+    let mut arena = vec![0_u8; 128 * 1024];
+    let mut receiver: Receiver<'_, 8, 2> = Receiver::new(&mut arena);
+    let mut sink = Recorder::default();
+    for record in [object_row("synth808_bank")].into_iter().chain(bank_sound.data_records()) {
+        receiver.push_record(&record, &mut sink);
+    }
+    for record in [object_row("synth808_stored")].into_iter().chain(stored.data_records()) {
+        receiver.push_record(&record, &mut sink);
+    }
+    receiver.push_record(&play(0, 1, &stored), &mut sink);
+    run(&mut receiver, &mut sink, 0, FOREVER_MS);
+    assert_eq!(sink.names(), vec![(0, SoundId { handle: 3, generation: 1 }, INSTRUMENT_RATE)]);
+    assert!(loud(&sink.streams[0].pcm), "synth808 sounded from the vectors");
+}
+
 // Verifies RULE-60 (REQ-6527): what the tag refuses and where it means
 // nothing.
 #[test]
@@ -1087,9 +1157,16 @@ fn the_local_tag_is_one_byte_of_one_on_a_stored_sound_of_one_block() {
         }
     };
     let bad = Err(RecordError::BadValue("local"));
-    for codec in
-        [Codec::Synth7, Codec::Synth106, Codec::SynthD, Codec::Synth53, Codec::Synth8, Codec::Synth80, Codec::Synth303]
-    {
+    for codec in [
+        Codec::Synth7,
+        Codec::Synth106,
+        Codec::SynthD,
+        Codec::Synth53,
+        Codec::Synth8,
+        Codec::Synth80,
+        Codec::Synth303,
+        Codec::Synth808,
+    ] {
         assert_eq!(object(codec, &[4, 1, 9, TAG_LOCAL, 1, 1], 1), Ok(true), "{codec:?}");
         assert_eq!(object(codec, &[4, 1, 9], 1), Ok(false));
         assert_eq!(object(codec, &[4, 1, 9, TAG_LOCAL, 1, 0], 1), bad, "a value other than 1");
