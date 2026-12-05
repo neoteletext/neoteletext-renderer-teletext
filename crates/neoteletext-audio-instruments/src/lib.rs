@@ -26,6 +26,12 @@
 //! Behind the feature `synth80`, not on by default either, is synth80 (module `synth80`).
 //! Behind the feature `synth303`, not on by default either, is synth303 (module `synth303`).
 //!
+//! Behind the feature `effects`, not on by default either, is the effect
+//! path's framework (module `effects`, DEC-7769): what the echo, the reverb
+//! and the vocoder share, and a pass-through kernel for testing it; the
+//! features `tapeecho`, `hallreverb` and `bandvocoder` are the three
+//! effects', each of which reserves its code until its kernel is built.
+//!
 //! Behind the feature `interface`, also not on by default, is what the
 //! server needs of every family without its synthesis (`server.md`,
 //! SRV-87, SRV-88): `synth6581::interface`, `synth7::interface`,
@@ -94,6 +100,8 @@ extern crate std;
 
 #[cfg(feature = "analog")]
 pub mod analog;
+#[cfg(feature = "effects")]
+pub mod effects;
 pub mod midi;
 pub mod output;
 #[cfg(feature = "interface")]
@@ -126,7 +134,8 @@ pub mod synth6581 {
     feature = "synth53",
     feature = "synth8",
     feature = "synth80",
-    feature = "synth303"
+    feature = "synth303",
+    feature = "effects"
 ))]
 pub mod local;
 #[cfg(any(feature = "synth7", feature = "interface"))]

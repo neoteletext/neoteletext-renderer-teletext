@@ -33,6 +33,15 @@ pub mod family {
     pub const SYNTH80: u8 = 18;
     /// synth303: the next code free after the bank codec's 19.
     pub const SYNTH303: u8 = 20;
+    /// The tape echo, `tapeecho` (DEC-7770): an effect, a local sound only
+    /// (`neoteletext-common/docs/audio/effects.md` section 4). Code 21 is
+    /// left to the TR-808's emulation (DEC-7774); the effects take the
+    /// next three, in this order (DEC-7769 item 4).
+    pub const TAPEECHO: u8 = 22;
+    /// The hall reverb, `hallreverb` (DEC-7771): an effect.
+    pub const HALLREVERB: u8 = 23;
+    /// The channel vocoder, `bandvocoder` (DEC-7772): an effect.
+    pub const BANDVOCODER: u8 = 24;
 }
 
 /// The classes of value a rule reads of a synthesizer's state, the low byte
