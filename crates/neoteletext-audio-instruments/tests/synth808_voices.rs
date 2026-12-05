@@ -309,9 +309,14 @@ fn dec_7774_the_hand_claps_three_teeth_and_last_charge() {
 // 125 ms unaccented and 150 ms at full accent (built 125 and 145 ms,
 // within 15 %): the accent lengthens it. Its height is 5.1 V (built
 // 5.6 V; the simulation's noise moves it by 10 %, so within 15 %); the
-// accented 5.9 V is built 7.2 V, 23 % high: a weak fit (TODO-7783) held
-// within 25 %. The maracas, not simulated, are set to the service
-// notes' 3 and 5 V and 25 and 35 ms (within 10 % and one window).
+// accented 5.9 V is built 7.2 V. Both are one draw of noise each, the
+// simulation's and the instrument's, and the largest of a draw is its
+// crest: averaged over twenty claps the instrument's are 5.7 and 6.9 V,
+// 13 and 16 % above the simulation's one draw, and its envelope over the
+// plateau matches (see the next test; TODO-7783 item 4 found the accent
+// no louder than the circuit's). The accented draw is held within 25 %.
+// The maracas, not simulated, are set to the service notes' 3 and 5 V
+// and 25 and 35 ms (within 10 % and one window).
 #[test]
 fn dec_7774_the_hand_clap_and_maracas_heights_and_decays() {
     let clap = hit(&Patch::DEFAULT, key::HAND_CLAP, PLAIN, 0.5);
@@ -320,13 +325,39 @@ fn dec_7774_the_hand_clap_and_maracas_heights_and_decays() {
     within("accented clap decay", decay_to_tenth(&accented), 0.150, 0.15);
     assert!(decay_to_tenth(&accented) > decay_to_tenth(&clap));
     within("clap height", peak_to_peak(&clap), 5.1, 0.15);
-    within("accented clap height (TODO-7783)", peak_to_peak(&accented), 5.9, 0.25);
+    within("accented clap height, one draw", peak_to_peak(&accented), 5.9, 0.25);
     let maracas = hit(&Patch::DEFAULT, key::MARACAS, PLAIN, 0.2);
     let maracas_accented = hit(&Patch::DEFAULT, key::MARACAS, FULL_VELOCITY, 0.2);
     within("maracas", peak_to_peak(&maracas), 3.0, 0.1);
     within("accented maracas", peak_to_peak(&maracas_accented), 5.0, 0.1);
     assert!((decay_to_tenth(&maracas) - 0.025).abs() <= WINDOW + 1e-9);
     assert!((decay_to_tenth(&maracas_accented) - 0.035).abs() <= WINDOW + 1e-9);
+}
+
+/// The clap's 5 ms windows' peak to peak from 25 to 60 ms, averaged over
+/// `claps` struck 0.35 s apart on one instrument at `velocity`.
+fn clap_plateau(velocity: u8, claps: usize) -> f64 {
+    let mut synth808 = instrument(&Patch::DEFAULT);
+    let mut total = 0.0;
+    for _ in 0..claps {
+        synth808.event(NOTE_ON, key::HAND_CLAP, velocity);
+        let clap = circuit(&probes(&mut synth808, 0.35), Circuit::HandClap);
+        let heights = windows(&clap, WINDOW);
+        total += heights[5..13].iter().sum::<f64>() / 8.0;
+    }
+    total / claps as f64
+}
+
+// Verifies DEC-7774 against hand-clap/ (`envelope-c0.027u_v4.3.csv` and
+// `envelope-c0.027u_v13.9.csv`, `output_window_pp_v`): over the clap's
+// plateau, the eight 5 ms windows from 25 to 60 ms, the simulation's
+// output averages 4.09 V peak to peak plain and 5.24 V at full accent;
+// the instrument's, averaged over twenty claps, 4.23 and 5.34 V (within
+// 10 %). The accent raises the plateau by 28 % in both (TODO-7783 item 4).
+#[test]
+fn dec_7774_the_hand_claps_plateau_plain_and_accented() {
+    within("plain plateau", clap_plateau(PLAIN, 20), 4.09, 0.1);
+    within("accented plateau", clap_plateau(FULL_VELOCITY, 20), 5.24, 0.1);
 }
 
 // --- cowbell (validation cowbell/) ----------------------------------------------
@@ -404,12 +435,13 @@ fn dec_7774_the_cymbals_tone_shortens_it_and_raises_it() {
 
 // Verifies DEC-7774 against hi-hats/: the open hat falls to a tenth in
 // 88, 390 and 556 ms at OH DECAY 0, half and full (built 85, 395 and
-// 575 ms, within 10 %) and is 4.2 to 4.3 V peak to peak (built 4.3 to
-// 4.4 V, within 5 %); the closed hat falls in 38 ms (built 35 ms, within
+// 575 ms, within 10 %) and is 4.2 to 4.3 V peak to peak (built 4.17 to
+// 4.25 V, within 5 %); the closed hat falls in 38 ms (built 35 ms, within
 // one window) and is 3.2 V (within 5 %). Accented, the reference's
-// 7.9 V open and 5.1 V closed are built 10.3 and 7.3 V, 30 % and 42 %
-// high: a weak fit (TODO-7783) held within 35 % and 45 %; the closed hat's
-// accented 44 ms is built 40 ms.
+// 7.9 V open and 5.1 V closed are built 7.90 and 5.11 V (within 5 %;
+// TODO-7783 item 3, each hit's swing scaled as the circuit's limits it);
+// the closed hat's accented 44 ms is built 40 ms, and the open hat's
+// accented 416 ms (OH DECAY half) 420 ms.
 #[test]
 fn dec_7774_the_hi_hats_against_the_simulation() {
     for (decay, tenth) in [(0, 0.088), (MIDDLE, 0.390), (127, 0.556)] {
@@ -422,8 +454,9 @@ fn dec_7774_the_hi_hats_against_the_simulation() {
     within("closed hat height", peak_to_peak(&closed), 3.2, 0.05);
     let open_accented = hit(&Patch::DEFAULT, key::OPEN_HAT, FULL_VELOCITY, 1.0);
     let closed_accented = hit(&Patch::DEFAULT, key::CLOSED_HAT, FULL_VELOCITY, 0.3);
-    within("accented open hat (TODO-7783)", peak_to_peak(&open_accented), 7.9, 0.35);
-    within("accented closed hat (TODO-7783)", peak_to_peak(&closed_accented), 5.1, 0.45);
+    within("accented open hat", peak_to_peak(&open_accented), 7.94, 0.05);
+    within("accented open hat's decay", decay_to_tenth(&open_accented), 0.416, 0.1);
+    within("accented closed hat", peak_to_peak(&closed_accented), 5.12, 0.05);
     assert!((decay_to_tenth(&closed_accented) - 0.044).abs() <= WINDOW, "{}", decay_to_tenth(&closed_accented));
 }
 

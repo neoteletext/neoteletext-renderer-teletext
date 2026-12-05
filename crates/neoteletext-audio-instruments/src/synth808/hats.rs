@@ -106,10 +106,42 @@ const CLOSED_COUPLING: (u32, u32) = (33_000, 470);
 /// The buffer's gain from each, Q24.
 ///
 /// Source: own calibration to validation `hi-hats/results/transient-summary.csv`
-/// at 4.3 V: the open hat 4.23 Vpp at OH DECAY 0.5, the closed hat 3.2 Vpp.
-const OPEN_GAIN: i32 = ratio_q24(594, 1_000);
+/// at 4.3 V: the open hat 4.23 Vpp at OH DECAY 0.5, the closed hat 3.2 Vpp,
+/// with each amplifier's swing limited by [`OPEN_SWING`] and
+/// [`CLOSED_SWING`].
+const OPEN_GAIN: i32 = ratio_q24(619, 1_000);
 /// See [`OPEN_GAIN`].
-const CLOSED_GAIN: i32 = ratio_q24(856, 1_000);
+const CLOSED_GAIN: i32 = ratio_q24(968, 1_000);
+/// How far each swing-type amplifier's swing follows its envelope. In
+/// the circuit the swing does not grow in step with the envelope: an
+/// accented hat (C62 at 13.5 V, C63 at 13.4 V) is only 1.88 and 1.60
+/// times as high as an unaccented one (6.25 and 6.18 V), where a swing
+/// equal to the envelope gives 2.44 and 2.29; and through the whole of
+/// an accented closed hat its output stands lower than an unaccented
+/// one's at the same C63 (1.54 against 1.80 V peak to peak at about
+/// 4.1 V), so the limit is not a curve of the envelope alone. The
+/// transistor, a 2SC945 whose collector the envelope feeds through R144
+/// or R142 33 kΩ, is not solved ([`swing`]); each hit's swing is scaled
+/// instead by `L tanh(top ÷ L) ÷ top` of the `top` it is struck to,
+/// which leaves the decay's shape as the envelope gives it.
+///
+/// Source: own calibration to validation `hi-hats/results/transient-summary.csv`:
+/// `L` solves the accented to unaccented ratio of `output_pp_max_v`,
+/// 7.943 ÷ 4.227 for the open hat (OH DECAY 0.5) and 5.118 ÷ 3.205 for
+/// the closed hat, with the envelope peaks above.
+const OPEN_SWING: SoftClip = SoftClip::new(millivolts(10_995));
+/// See [`OPEN_SWING`].
+const CLOSED_SWING: SoftClip = SoftClip::new(millivolts(8_784));
+
+/// A hit's share of its swing (Q30): `curve(top) ÷ top`, one for a top
+/// of nothing.
+fn swing_share(curve: &SoftClip, top: i32) -> i32 {
+    if top <= 0 {
+        return law::ONE_Q30;
+    }
+    let share = (i64::from(curve.apply(top)) << 30).checked_div(i64::from(top)).unwrap_or(0);
+    i32::try_from(share).unwrap_or(law::ONE_Q30).clamp(0, law::ONE_Q30)
+}
 
 /// The buffer's swing.
 const OUTPUT_CLIP: SoftClip = SoftClip::new(RAIL);
@@ -161,6 +193,8 @@ fn turned_on(level: i32) -> i32 {
 #[derive(Clone, Debug)]
 pub struct OpenHat {
     c62: i32,
+    /// The last hit's share of its swing, Q30 ([`OPEN_SWING`]).
+    swing: i32,
     fractions: [u32; 2],
     timer: i32,
     high_pass: StateVariable,
@@ -170,6 +204,8 @@ pub struct OpenHat {
 /// The closed hat.
 #[derive(Clone, Debug)]
 pub struct ClosedHat {
+    /// The last hit's share of its swing, Q30 ([`CLOSED_SWING`]).
+    swing: i32,
     fast: Discharge,
     slow: Discharge,
     high_pass: StateVariable,
@@ -209,13 +245,15 @@ impl OpenHat {
     #[must_use]
     pub fn new() -> Self {
         let (high_pass, coupling) = filters(OPEN_HIGH_PASS, OPEN_COUPLING);
-        Self { c62: 0, fractions: [0; 2], timer: TIMER_CEILING, high_pass, coupling }
+        Self { c62: 0, swing: law::ONE_Q30, fractions: [0; 2], timer: TIMER_CEILING, high_pass, coupling }
     }
 
     /// Struck by a voicing board trigger of `millivolts`: C62 charged, the
     /// timer emptied.
     pub fn strike(&mut self, millivolts_level: i32) {
-        self.c62 = self.c62.max(millivolts(millivolts_level).saturating_sub(OPEN_DROP));
+        let peak = millivolts(millivolts_level).saturating_sub(OPEN_DROP);
+        self.c62 = self.c62.max(peak);
+        self.swing = swing_share(&OPEN_SWING, peak.saturating_sub(OPEN_FEED_DROP));
         self.timer = 0;
     }
 
@@ -235,7 +273,7 @@ impl OpenHat {
             cutting,
         ));
         self.c62 = self.c62.saturating_sub(fallen).max(0);
-        let top = self.c62.saturating_sub(OPEN_FEED_DROP);
+        let top = attenuate(self.c62.saturating_sub(OPEN_FEED_DROP), self.swing);
         let output = self.coupling.high_pass(self.high_pass.tick(swing(metal.band_two, top)).high);
         attenuate(OUTPUT_CLIP.apply(gain(output, OPEN_GAIN)), settings.open_level)
     }
@@ -263,12 +301,13 @@ impl ClosedHat {
     #[must_use]
     pub fn new() -> Self {
         let (high_pass, coupling) = filters(CLOSED_HIGH_PASS, CLOSED_COUPLING);
-        Self { fast: Discharge::new(), slow: Discharge::new(), high_pass, coupling }
+        Self { swing: law::ONE_Q30, fast: Discharge::new(), slow: Discharge::new(), high_pass, coupling }
     }
 
     /// Struck by a voicing board trigger of `millivolts`.
     pub fn strike(&mut self, millivolts_level: i32) {
         let peak = millivolts(millivolts_level).saturating_sub(CLOSED_DROP);
+        self.swing = swing_share(&CLOSED_SWING, peak.saturating_sub(CLOSED_FEED_DROP));
         self.fast.charge(peak.saturating_sub(CLOSED_TAIL));
         self.slow.value = CLOSED_TAIL;
     }
@@ -283,7 +322,7 @@ impl ClosedHat {
     #[inline]
     pub fn tick(&mut self, settings: &Settings, metal: &Metal) -> i32 {
         let c63 = self.fast.tick(CLOSED_FAST).saturating_add(self.slow.tick(CLOSED_SLOW));
-        let top = c63.saturating_sub(CLOSED_FEED_DROP);
+        let top = attenuate(c63.saturating_sub(CLOSED_FEED_DROP), self.swing);
         let output = self.coupling.high_pass(self.high_pass.tick(swing(metal.band_two, top)).high);
         attenuate(OUTPUT_CLIP.apply(gain(output, CLOSED_GAIN)), settings.closed_level)
     }
