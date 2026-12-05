@@ -133,5 +133,13 @@ required-features = ["synth303"]
 name = "effect_render"
 required-features = ["effects"]
 
+[[example]]
+name = "hallreverb_impulse"
+required-features = ["hallreverb"]
+
+[[example]]
+name = "hallreverb_demo"
+required-features = ["hallreverb"]
+
 [lints]
 workspace = true
