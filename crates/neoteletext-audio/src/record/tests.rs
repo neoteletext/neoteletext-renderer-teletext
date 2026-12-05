@@ -373,3 +373,36 @@ fn the_channel_record_types_are_exactly_these() {
     );
     assert_eq!(TYPE_SCRIPT_REF, 37);
 }
+
+/// An effect's OBJECT (effects.md section 4 item 2) of `codec`: handle 3,
+/// one setup block of 8 bytes at 48,000 Hz, rate code 7, with the local tag.
+#[cfg(not(all(feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder")))]
+fn effect_object(codec: u8) -> Vec<u8> {
+    let mut body = std::vec![3, 0, 1, 0, 0, 0, 9, codec, 7, 0, 8];
+    body.extend_from_slice(&960_u32.to_be_bytes());
+    body.extend_from_slice(&1_u16.to_be_bytes());
+    body.extend_from_slice(&[TAG_LOCAL, 1, LOCAL_SOUND]);
+    frame(TYPE_OBJECT, &body)
+}
+
+/// Each effect code with the feature that builds it.
+#[cfg(not(all(feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder")))]
+const EFFECT_CODES: [(u8, bool); 3] =
+    [(22, cfg!(feature = "tapeecho")), (23, cfg!(feature = "hallreverb")), (24, cfg!(feature = "bandvocoder"))];
+
+// Verifies DEC-7769, effects.md section 4 item 5 (TODO-7797 item 10): a
+// build without an effect's feature reads its code as reserved: no codec,
+// and its OBJECT, a valid local sound of the effect, is read with no codec,
+// for the receiver to ignore, so its sources play dry. The desktop audio
+// profile's gate shape (`idl,opus`) runs it.
+#[cfg(not(all(feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder")))]
+#[test]
+fn without_its_feature_an_effects_code_is_reserved() {
+    for (code, built) in EFFECT_CODES.into_iter().filter(|&(_, built)| !built) {
+        assert!(!built);
+        assert_eq!(Codec::from_code(code), None, "{code}");
+        let bytes = effect_object(code);
+        let Record::Object(object) = parse(&bytes).unwrap() else { panic!("not an object") };
+        assert_eq!((object.codec, object.local), (None, false), "{code}");
+    }
+}
