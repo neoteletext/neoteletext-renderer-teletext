@@ -21,6 +21,8 @@
 //!   the fade of controller 120, rendered from taps to samples.
 //! - [`family`]: the families by code and by name, and [`AnyEffect`], an
 //!   effect of any family, which [`crate::local::Local`] holds.
+//! - `hallreverb` (feature `hallreverb`): the hall reverb (DEC-7771),
+//!   code 23.
 //! - [`passthrough`]: a kernel that hands its input on, behind a delay a
 //!   setup controller sizes: never a codec, for testing the path before
 //!   any device exists.
@@ -50,6 +52,8 @@
 pub mod common;
 mod effect;
 pub mod family;
+#[cfg(feature = "hallreverb")]
+pub mod hallreverb;
 pub mod passthrough;
 
 pub use common::Common;
