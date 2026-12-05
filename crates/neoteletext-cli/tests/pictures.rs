@@ -17,6 +17,41 @@ fn png_size(bytes: &[u8]) -> (u32, u32) {
     (field(16), field(20))
 }
 
+/// The width, height and RGB bytes of a binary PPM (`P6`, maxval 255).
+fn ppm_pixels(bytes: &[u8]) -> (usize, usize, &[u8]) {
+    let mut fields = Vec::new();
+    let mut at = 0;
+    while fields.len() < 4 {
+        let start = at;
+        while !bytes[at].is_ascii_whitespace() {
+            at += 1;
+        }
+        fields.push(std::str::from_utf8(&bytes[start..at]).unwrap().to_owned());
+        at += 1;
+    }
+    assert_eq!((fields[0].as_str(), fields[3].as_str()), ("P6", "255"));
+    (fields[1].parse().unwrap(), fields[2].parse().unwrap(), &bytes[at..])
+}
+
+/// The NAPLPS raster's lines, and the lines its picture is drawn on, 20 to
+/// 479, between the page's rows 0 and 24 (PAR-7, RAS-11).
+const NAPLPS_RASTER_LINES: usize = 500;
+const NAPLPS_PICTURE_LINES: std::ops::Range<usize> = 20..480;
+
+/// The bytes of a rendered PPM that are the picture itself: all of a ReGIS
+/// picture, and a NAPLPS picture's lines between its page's rows 0 and 24,
+/// which a sub-page's render frames with that page's rows and a picture
+/// file's does not (DEC-7682 item 5).
+fn picture_part(bytes: &[u8], language: &str) -> Vec<u8> {
+    let (width, height, pixels) = ppm_pixels(bytes);
+    if language == "regis" {
+        return pixels.to_vec();
+    }
+    let line = width * 3;
+    let scale = height / NAPLPS_RASTER_LINES;
+    pixels[NAPLPS_PICTURE_LINES.start * scale * line..NAPLPS_PICTURE_LINES.end * scale * line].to_vec()
+}
+
 // PAR-7: one file of each language renders, at its own size.
 #[test]
 fn a_picture_file_of_each_language_renders_at_its_size() {
@@ -130,13 +165,23 @@ fn a_picture_carried_in_a_channel_reads_back_and_renders_as_its_file() {
         assert_eq!(read_links, [(3, b"300".to_vec())]);
         assert_eq!(cursor, Some(3));
         let (from_channel, from_file) =
-            (folder.join(format!("{flag}-channel.png")), folder.join(format!("{flag}-file.png")));
-        let rendered = neottx(&["render", file.to_str().unwrap(), "200/0001", "-o", from_channel.to_str().unwrap()]);
+            (folder.join(format!("{flag}-channel.ppm")), folder.join(format!("{flag}-file.ppm")));
+        let rendered = neottx(&[
+            "render",
+            file.to_str().unwrap(),
+            "200/0001",
+            "--image",
+            "ppm",
+            "-o",
+            from_channel.to_str().unwrap(),
+        ]);
         assert!(rendered.status.success(), "{flag}: {}", String::from_utf8_lossy(&rendered.stderr));
-        assert!(
-            neottx(&["render", picture.to_str().unwrap(), "100", "-o", from_file.to_str().unwrap()]).status.success()
-        );
-        assert_eq!(fs::read(&from_channel).unwrap(), fs::read(&from_file).unwrap(), "{flag}");
+        let arguments =
+            ["render", picture.to_str().unwrap(), "100", "--image", "ppm", "-o", from_file.to_str().unwrap()];
+        assert!(neottx(&arguments).status.success());
+        let (channel_image, file_image) = (fs::read(&from_channel).unwrap(), fs::read(&from_file).unwrap());
+        assert_eq!(ppm_pixels(&channel_image).0, ppm_pixels(&file_image).0, "{flag}");
+        assert_eq!(picture_part(&channel_image, flag), picture_part(&file_image, flag), "{flag}");
     }
     // A picture larger than MAX_PICTURE_STREAM_BYTES is refused.
     let large = folder.join("large.regis");
@@ -338,11 +383,41 @@ fn check_reports_a_failed_regis_commit() {
     assert!(passed.status.success(), "{}", String::from_utf8_lossy(&passed.stdout));
 }
 
+// PAR-7, DEC-7682 item 5: `render` of a sub-page that carries a NAPLPS
+// picture draws its teletext page's row 24 on the raster's last 20 lines,
+// so a page's prompts there are seen; the picture's own lines are as the
+// picture file draws them.
+#[cfg(feature = "live")]
+#[test]
+fn a_naplps_sub_page_renders_with_its_pages_row_24() {
+    let folder = common::folder("pictures-naplps-row-24");
+    let page = folder.join("page.tti");
+    // Its four coloured links, which the receiver draws as row 24's
+    // prompts in their keys' colours (REQ-NAV-011).
+    let links = "LN,R,101,News\nLN,G,140,Sport\nLN,Y,300,Weather\nLN,C,190,TV\n";
+    fs::write(&page, format!("PN,20000\nSC,0001\nOL,1,Hello\n{links}")).unwrap();
+    let naplps = folder.join("p.nap");
+    fs::write(&naplps, [0x0E, 0x31, 0x50, 0x40, 0x40]).unwrap();
+    let file = convert_picture(&page, &folder.join("channel"), &["--naplps", naplps.to_str().unwrap()]);
+    let output = folder.join("framed.ppm");
+    let ran = neottx(&["render", file.to_str().unwrap(), "200/0001", "--image", "ppm", "-o", output.to_str().unwrap()]);
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    let image = fs::read(&output).unwrap();
+    let (width, height, pixels) = ppm_pixels(&image);
+    let line = width * 3;
+    let scale = height / NAPLPS_RASTER_LINES;
+    let row_24 = &pixels[NAPLPS_PICTURE_LINES.end * scale * line..];
+    let colours: std::collections::BTreeSet<&[u8]> = row_24.chunks(3).collect();
+    for colour in [&[255, 0, 0][..], &[0, 255, 0], &[255, 255, 0], &[0, 255, 255]] {
+        assert!(colours.contains(colour), "row 24 draws {colour:?}: {colours:?}");
+    }
+}
+
 /// Raise when what a picture draws changes on purpose, and regenerate the
 /// golden images with `NEOTELETEXT_UPDATE_GOLDEN=1` (DEVELOPMENT.md
 /// section 8).
 #[cfg(feature = "live")]
-const PICTURE_FORMAT_VERSION: u32 = 4;
+const PICTURE_FORMAT_VERSION: u32 = 5;
 
 // PAR-7: one file of each language, and a `.t42` carrying each record
 // kind, render to the golden images.
@@ -437,11 +512,16 @@ fn write_text_writes_a_picture_into_a_channel() {
         write(&["--to", "channel"], &channel);
         let sub_page = channel.join("200.t42");
         let (from_channel, from_file) =
-            (folder.join(format!("{language}-channel.png")), folder.join(format!("{language}-file.png")));
-        let ran = neottx(&["render", sub_page.to_str().unwrap(), "200/0001", "-o", from_channel.to_str().unwrap()]);
+            (folder.join(format!("{language}-channel.ppm")), folder.join(format!("{language}-file.ppm")));
+        let channel_arguments =
+            ["render", sub_page.to_str().unwrap(), "200/0001", "--image", "ppm", "-o", from_channel.to_str().unwrap()];
+        let ran = neottx(&channel_arguments);
         assert!(ran.status.success(), "{language}: {}", String::from_utf8_lossy(&ran.stderr));
-        assert!(neottx(&["render", file.to_str().unwrap(), "100", "-o", from_file.to_str().unwrap()]).status.success());
-        assert_eq!(fs::read(&from_channel).unwrap(), fs::read(&from_file).unwrap(), "{language}");
+        let file_arguments =
+            ["render", file.to_str().unwrap(), "100", "--image", "ppm", "-o", from_file.to_str().unwrap()];
+        assert!(neottx(&file_arguments).status.success());
+        let (channel_image, file_image) = (fs::read(&from_channel).unwrap(), fs::read(&from_file).unwrap());
+        assert_eq!(picture_part(&channel_image, language), picture_part(&file_image, language), "{language}");
     }
 }
 
