@@ -284,6 +284,12 @@ impl Common {
         self.levels.get(channel).is_none_or(Setting::deaf)
     }
 
+    /// Whether channel `channel`'s level gain stands where its level asks.
+    #[must_use]
+    pub fn level_settled(&self, channel: usize) -> bool {
+        self.levels.get(channel).is_none_or(Setting::settled)
+    }
+
     /// Channel `channel`'s input for one sample of its tap, `signal`: the
     /// tap at the level's gain, which moves on one sample.
     pub fn input(&mut self, channel: usize, signal: i32) -> i32 {

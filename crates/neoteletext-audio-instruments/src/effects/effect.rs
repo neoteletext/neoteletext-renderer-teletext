@@ -60,7 +60,11 @@ impl<K: Kernel> Effect<K> {
             let mut inputs = [[0_i32; PULLED_BLOCK_SAMPLES]; CHANNELS];
             let mut sounded = false;
             for ((channel, input), tap) in inputs.iter_mut().enumerate().zip(taps) {
-                if self.common.deaf_to(channel) {
+                // A channel not heard, or heard at a settled level from
+                // silent taps, is silence: its input stays zero.
+                let first_age = total.saturating_sub(done);
+                let silent = || (0..length).all(|offset| tap_at(tap, first_age.saturating_sub(offset)) == 0);
+                if self.common.deaf_to(channel) || (self.common.level_settled(channel) && silent()) {
                     continue;
                 }
                 for (offset, place) in input.iter_mut().take(length).enumerate() {
@@ -69,9 +73,17 @@ impl<K: Kernel> Effect<K> {
                     sounded |= *place != 0;
                 }
             }
+            let idle = !sounded && self.kernel.is_idle();
+            // Silence in, an idle kernel and settled gains: silence out,
+            // exactly, for a check (effects.md section 9).
+            if idle && self.common.settled() {
+                block.fill(0);
+                done = done.saturating_add(length);
+                continue;
+            }
             let mut wet = [0_i32; PULLED_BLOCK_SAMPLES];
             let wet = wet.get_mut(..length).unwrap_or_default();
-            if sounded || !self.kernel.is_idle() {
+            if !idle {
                 self.kernel.process(&Inputs::new(&inputs, length), wet);
             }
             let take = self.common.take();
