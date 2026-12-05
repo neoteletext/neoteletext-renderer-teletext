@@ -137,5 +137,9 @@ required-features = ["effects"]
 name = "bandvocoder_tables"
 required-features = ["bandvocoder"]
 
+[[example]]
+name = "bandvocoder_demo"
+required-features = ["bandvocoder"]
+
 [lints]
 workspace = true
