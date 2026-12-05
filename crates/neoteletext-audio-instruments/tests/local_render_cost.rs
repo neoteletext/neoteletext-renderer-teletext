@@ -82,7 +82,10 @@ fn cost(local: &mut Local, frames: usize) -> (Duration, Duration) {
 /// release build: a debug build is some tens of times slower and says
 /// nothing of the browser's.
 #[test]
-#[cfg_attr(debug_assertions, ignore = "it measures a release build: run it with --release")]
+#[cfg_attr(
+    any(debug_assertions, all(target_os = "linux", not(target_arch = "x86_64"))),
+    ignore = "it measures a release build run natively: run it with --release on the machine itself; the full gate runs the Arm and RISC-V Linux targets' tests under qemu-user (scripts/build-targets.sh), whose wall time measures the emulator"
+)]
 fn each_family_renders_eight_held_notes_within_the_buffers_time() {
     println!("family     voices  frames  buffer(us)  mean(us)  longest(us)  mean share of the buffer");
     for kind in note_kinds() {

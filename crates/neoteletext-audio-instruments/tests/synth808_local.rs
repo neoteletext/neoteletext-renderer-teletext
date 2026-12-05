@@ -126,7 +126,10 @@ fn the_local_sounds_meter_counts_the_circuits_sounding() {
 /// It measures a release build.
 // synth808.md S808-23.
 #[test]
-#[cfg_attr(debug_assertions, ignore = "it measures a release build: run it with --release")]
+#[cfg_attr(
+    any(debug_assertions, all(target_os = "linux", not(target_arch = "x86_64"))),
+    ignore = "it measures a release build run natively: run it with --release on the machine itself; the full gate runs the Arm and RISC-V Linux targets' tests under qemu-user (scripts/build-targets.sh), whose wall time measures the emulator"
+)]
 fn every_circuit_struck_at_once_renders_within_the_buffers_time() {
     let banks = Banks::none();
     println!("circuits  frames  buffer(us)  mean(us)  longest(us)  mean share of the buffer");
