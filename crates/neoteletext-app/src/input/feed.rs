@@ -139,7 +139,7 @@ fn live_source(_options: &Options) -> Result<Box<dyn Source>, Failure> {
 /// Collects a live source for `--duration` seconds, or until `wanted` is
 /// stored and complete (REQ-CLI-002). On a live channel the page wanted, or
 /// none, is selected on its push connection (DEC-2445).
-pub(super) fn load_live(options: &Options, wanted: Option<PageAddress>) -> Result<Session, Failure> {
+pub(super) fn load_live(options: &Options, wanted: Option<(PageAddress, SubCode)>) -> Result<Session, Failure> {
     let config = config(options)?;
     let mut session = Session::new(config, options.pages);
     let mut source = live_source(options)?;
@@ -150,8 +150,11 @@ pub(super) fn load_live(options: &Options, wanted: Option<PageAddress>) -> Resul
     };
     let start = std::time::Instant::now();
     let limit = std::time::Duration::from_secs(options.duration);
-    if let Some(page) = wanted {
-        source.request(page, SubCode::ANY);
+    // A sub-page named is asked for itself, so that a channel's fetcher
+    // reads its page's list and then its own file, as the browser's agent
+    // does (REQ-1887, REQ-1888; DEC-7682 item 4).
+    if let Some((page, subcode)) = wanted {
+        source.request(page, subcode);
     }
     let mut asked_initial = wanted.is_some();
     while start.elapsed() < limit {
@@ -174,7 +177,7 @@ pub(super) fn load_live(options: &Options, wanted: Option<PageAddress>) -> Resul
         #[cfg(feature = "live")]
         selecting.turn(&mut session, source.as_mut());
         let done = wanted
-            .and_then(|page| session.page(page, SubCode::ANY))
+            .and_then(|(page, subcode)| session.page(page, subcode))
             .is_some_and(|page| page.state == PageState::Complete);
         if done || !alive {
             break;
