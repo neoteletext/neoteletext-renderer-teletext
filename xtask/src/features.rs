@@ -107,6 +107,15 @@ const BUILDS: &[Build] = &[
         package: "neoteletext-audio",
         features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303",
     },
+    // The effects' codecs (DEC-7769), each alone and all three with the
+    // desktop build's instruments.
+    Build { package: "neoteletext-audio", features: "tapeecho" },
+    Build { package: "neoteletext-audio", features: "hallreverb" },
+    Build { package: "neoteletext-audio", features: "bandvocoder" },
+    Build {
+        package: "neoteletext-audio",
+        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,tapeecho,hallreverb,bandvocoder",
+    },
     // What a page's rules read of a sound played from blocks (page-rules.md
     // RULE-30): alone it holds nothing, since no family is built; with one
     // family; and the browser's build, every family watched.
@@ -136,6 +145,12 @@ const BUILDS: &[Build] = &[
     Build { package: "neoteletext-audio-instruments", features: "synth80" },
     // synth303 (TODO-7019).
     Build { package: "neoteletext-audio-instruments", features: "synth303" },
+    // The effect path (DEC-7769): the framework alone, and each effect's
+    // feature, which names it.
+    Build { package: "neoteletext-audio-instruments", features: "effects" },
+    Build { package: "neoteletext-audio-instruments", features: "tapeecho" },
+    Build { package: "neoteletext-audio-instruments", features: "hallreverb" },
+    Build { package: "neoteletext-audio-instruments", features: "bandvocoder" },
     Build { package: "neoteletext-opus", features: "" },
     Build { package: "neoteletext-opus", features: "error-trait" },
     Build { package: "neoteletext-audio-mix", features: "" },
