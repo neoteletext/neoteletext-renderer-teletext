@@ -14,16 +14,25 @@
 //! The server's tracker takes every message of every block the instrument
 //! accepts; its restatement, given to a fresh tracker, leaves the same
 //! patch.
+//!
+//! The same blocks are also played into a local sound of codec 21
+//! (RULE-60), which gives the receiver's instrument's samples, and taken
+//! by the state a page's rules read of a sound of family 21 (RULE-28 to
+//! RULE-30, TODO-7785), every field of which reads within its table's
+//! range and the same on every part; once the instrument has taken every
+//! message, the fields read the patch it plays.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use neoteletext_audio_instruments::BLOCK_SAMPLES;
 use neoteletext_audio_instruments::midi::block::{Events, Read};
-use neoteletext_audio_instruments::midi::{Banks, DATA_MAX, Instrument, MOST_EVENTS, play_block};
+use neoteletext_audio_instruments::local::Local;
+use neoteletext_audio_instruments::midi::{Banks, DATA_MAX, Instrument, MOST_EVENTS, family, play_block};
 use neoteletext_audio_instruments::synth808::interface::{self, BankError, Tracker};
 use neoteletext_audio_instruments::synth808::midi::Midi;
 use neoteletext_audio_instruments::synth808::patch::CIRCUITS;
 use neoteletext_audio_instruments::synth808::{PATCH_BYTES, Patch, PatchFault, Synth808};
+use neoteletext_audio_instruments::watch::Watched;
 
 /// A length's bit that marks the block lost.
 const LOST: u16 = 0x8000;
@@ -60,6 +69,30 @@ fn read_bank(image: &[u8]) {
     }
 }
 
+/// The parts a rule can name: MIDI channels 1 to 16.
+const PARTS: u8 = 16;
+/// Blocks rendered after the last block, longer than all sound off's fade
+/// of 5.3 ms, so that whatever it held back has been taken.
+const SETTLE_BLOCKS: usize = 2;
+
+/// Every field of every part reads within its table's range, and the same
+/// on every part, since every channel is the one instrument.
+fn read_fields(watched: &Watched, banks: &Banks<'_>) -> [i32; PATCH_BYTES] {
+    let mut first = [0; PATCH_BYTES];
+    assert_eq!(watched.fields().len(), PATCH_BYTES);
+    for part in 0..PARTS {
+        for ((number, field), read) in (0_u16..).zip(watched.fields()).zip(&mut first) {
+            let value = watched.field(part, number, banks).expect("a field of the table");
+            assert!((field.least..=field.greatest).contains(&value), "{} reads {value}", field.name);
+            if part == 0 {
+                *read = value;
+            }
+            assert_eq!(value, *read, "part {part} reads as part 1");
+        }
+    }
+    first
+}
+
 /// What must hold of the instrument between blocks.
 fn check(midi: &Midi) {
     let meter = midi.meter(0);
@@ -83,14 +116,20 @@ fuzz_target!(|data: &[u8]| {
     let mut midi = Midi::new(Synth808::new());
     let _ = midi.start(&banks);
     check(&midi);
+    let mut local = Local::new(family::SYNTH808, 0, 0, 0).expect("synth808 has a local sound");
+    let _ = local.start_with(&banks, &[]);
+    let mut watched = Watched::new(family::SYNTH808, 0, &banks).expect("synth808 has fields");
+    read_fields(&watched, &banks);
     let mut tracker = Tracker::new();
-    let mut pcm = [0_i16; BLOCK_SAMPLES];
+    let (mut pcm, mut heard) = ([0_i16; BLOCK_SAMPLES], [0_i16; BLOCK_SAMPLES]);
     while let [high, low, rest @ ..] = blocks {
         let length = u16::from_be_bytes([*high, *low]);
         let (block, after) = rest.split_at(usize::from(length & !LOST).min(rest.len()));
         if length & LOST == 0 {
             let played = play_block(&mut midi, block, &banks, &mut pcm);
             assert!(played.events as usize <= MOST_EVENTS);
+            assert_eq!(play_block(&mut local, block, &banks, &mut heard), played);
+            watched.take_block(block, &banks);
             for read in Events::new(block) {
                 if let Read::Event(event) = read
                     && interface::accepts(&event.message)
@@ -101,10 +140,21 @@ fuzz_target!(|data: &[u8]| {
         } else {
             midi.lost();
             midi.render(&mut pcm);
+            local.lost();
+            local.render(&mut heard);
+            watched.release_all();
         }
+        assert_eq!(pcm, heard, "the local sound plays the receiver's instrument");
         check(&midi);
+        read_fields(&watched, &banks);
         blocks = after;
     }
+    for _ in 0..SETTLE_BLOCKS {
+        midi.render(&mut pcm);
+    }
+    let fields = read_fields(&watched, &banks);
+    let played = midi.synth808().patch().to_bytes().map(i32::from);
+    assert_eq!(fields, played, "the fields read the patch the instrument plays");
     // The restatement leaves a fresh tracker with the same patch.
     let mut restated = Tracker::new();
     tracker.restate(&mut |message| restated.take(&message));
