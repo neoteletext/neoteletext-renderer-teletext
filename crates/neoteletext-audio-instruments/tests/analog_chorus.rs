@@ -313,3 +313,45 @@ fn a_delay_too_long_for_a_word_is_the_longest_delay() {
         }
     }
 }
+
+/// The FNV-1a hash (Fowler, Noll and Vo) of every output of a chorus run
+/// through settings that sweep its delay, depth, rate, shape and
+/// filter, both outputs of each sample, from a fixed sequence of inputs.
+fn chorus_fingerprint() -> u64 {
+    const OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01B3;
+    let mut random = Random(11);
+    let mut chorus = Chorus::new(RATE);
+    let mut hash = OFFSET;
+    for round in 0..96_000u32 {
+        if round % 4_000 == 0 {
+            // Delays of 1 to 9 ms, depths to 3 ms, rates up to 20 Hz: the
+            // range the instruments sweep, read between every pair of
+            // samples by the cubic.
+            chorus.set_delay(1_000 + random.word() % 8_000, random.word() % 3_000);
+            chorus.set_rate(step(0.1 + f64::from(random.word() % 200) / 10.0));
+            chorus.set_shape([Shape::Triangle, Shape::Sine][round as usize / 4_000 % 2]);
+            chorus.set_filter_cutoff(step(4_000.0 + f64::from(random.word() % 16_000)));
+        }
+        let input = (random.word().cast_signed() >> 2) / 3;
+        for output in chorus.process(input) {
+            for byte in output.to_le_bytes() {
+                hash = (hash ^ u64::from(byte)).wrapping_mul(PRIME);
+            }
+        }
+    }
+    hash
+}
+
+// Verifies DEC-7770, design section 3 (the tape echo reads its tape "with
+// the cubic of `analog/chorus.rs`") and the commit that shared it
+// (d5b1b49f, "the chorus's samples are unchanged bit for bit"): the
+// chorus's every output is what it was before its cubic was made the
+// function the echo shares. The fingerprint was taken from the code
+// before that commit (d5b1b49f^, 5 December 2026); a change to the
+// cubic's arithmetic changes it.
+#[test]
+fn the_chorus_is_bit_for_bit_what_it_was_before_its_cubic_was_shared() {
+    let before_the_cubic_was_shared = 0x8823_ba3d_3171_3855;
+    assert_eq!(chorus_fingerprint(), before_the_cubic_was_shared);
+}
