@@ -129,5 +129,9 @@ required-features = ["synth303"]
 name = "synth303_render"
 required-features = ["synth303"]
 
+[[example]]
+name = "effect_render"
+required-features = ["effects"]
+
 [lints]
 workspace = true
