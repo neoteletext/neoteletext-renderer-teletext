@@ -284,3 +284,78 @@ impl Default for RimShot {
         Self::new()
     }
 }
+
+#[cfg(test)]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    reason = "a test, in f64"
+)]
+mod tests {
+    extern crate std;
+    use super::{CLAVES_AT_RIM_LOOP, CLAVES_LOOP, CLAVES_RAIL, Coefficients, RAIL, RIM_LOOP, Resonator, VOLT};
+    use crate::synth808::law::RATE;
+    use std::vec::Vec;
+
+    /// One resonator struck by a one-volt step of one sample, rung for
+    /// `seconds`: its band output, in volts.
+    fn rung(coefficients: &Coefficients, rail: i32, seconds: f64) -> Vec<f64> {
+        let mut resonator = Resonator::new();
+        (0..(seconds * f64::from(RATE)) as usize)
+            .map(|index| {
+                let input = if index == 0 { VOLT } else { 0 };
+                f64::from(resonator.tick(input, coefficients, coefficients.low, rail)) / f64::from(VOLT)
+            })
+            .collect()
+    }
+
+    /// The mean frequency over the rising crossings of zero after the
+    /// first, and the time to the last crossing whose following cycle is
+    /// at least a tenth of the first's height, in seconds.
+    fn measured(signal: &[f64]) -> (f64, f64) {
+        let rising: Vec<f64> = signal
+            .windows(2)
+            .enumerate()
+            .filter(|(_, pair)| pair[0] < 0.0 && pair[1] >= 0.0)
+            .map(|(index, pair)| index as f64 + pair[0] / (pair[0] - pair[1]))
+            .collect();
+        let heights: Vec<f64> = rising
+            .windows(2)
+            .map(|pair| {
+                let span = &signal[pair[0] as usize..pair[1] as usize];
+                span.iter().fold(f64::NEG_INFINITY, |high, &value| high.max(value))
+                    - span.iter().fold(f64::INFINITY, |low, &value| low.min(value))
+            })
+            .collect();
+        let first = heights.first().copied().unwrap_or(0.0);
+        let last = heights.iter().rposition(|&height| height >= first / 10.0).unwrap_or(0);
+        let frequency = (rising.len() - 1) as f64 * f64::from(RATE) / (rising[rising.len() - 1] - rising[0]);
+        (frequency, rising[last + 1] / f64::from(RATE))
+    }
+
+    // Verifies DEC-7774 (the validation's rim-shot/, open question 6 and
+    // its question E): the rim shot's resonator IC21 rings at 450.5 Hz
+    // within 1.5 % (measured 451.5 Hz) and falls to a tenth in about 12 ms
+    // (12.7 ms); the claves' resonator with C118 in parallel with C117 at
+    // 1767.6 Hz within 2 % (measured 1795.6 Hz, 1.6 % sharp) and 6.9 ms
+    // (6.0 ms); the claves' own, held below oscillation by R313, at
+    // 2480 Hz within 2.5 % (measured 2527.2 Hz, 1.9 % sharp) and 149 ms
+    // (149.5 ms). The two sharp figures are the parts' own frequencies,
+    // which the simulation's op-amps pull down; they are listed among
+    // synth808's weak fits (TODO-7783) rather than tuned.
+    #[test]
+    fn the_rim_shot_and_claves_resonators_ring_at_the_validations_frequencies() {
+        let (rim, rim_tenth) = measured(&rung(&RIM_LOOP, RAIL, 0.05));
+        let (high, high_tenth) = measured(&rung(&CLAVES_AT_RIM_LOOP, RAIL, 0.05));
+        let (claves, claves_tenth) = measured(&rung(&CLAVES_LOOP, CLAVES_RAIL, 0.3));
+        assert!((rim / 450.5 - 1.0).abs() < 0.015, "{rim} Hz");
+        assert!((high / 1_767.6 - 1.0).abs() < 0.02, "{high} Hz");
+        assert!((claves / 2_480.0 - 1.0).abs() < 0.025, "{claves} Hz");
+        assert!((0.010..0.014).contains(&rim_tenth), "{rim_tenth} s");
+        assert!((0.005..0.008).contains(&high_tenth), "{high_tenth} s");
+        assert!((0.13..0.17).contains(&claves_tenth), "{claves_tenth} s");
+    }
+}
