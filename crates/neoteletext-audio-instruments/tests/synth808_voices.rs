@@ -362,43 +362,42 @@ fn dec_7774_the_cowbell_against_the_simulation() {
 
 // Verifies DEC-7774 against metal-oscillators-cymbal/ at the unaccented
 // 7 V (6.76 V here): 4.28, 3.95, 3.86 and 4.19 V peak to peak at CY DECAY
-// 0, 0.25, 0.5 and 1 (built 4.0 V throughout, within 10 %); 8.70 V at
-// full accent (built 9.7 V, within 15 %). Decays to a tenth: 265 and
-// 420 ms at CY DECAY 0 and a quarter (built 250 and 455 ms, within 10 %);
-// at half and full the reference's 580 and 820 ms are built 730 and
-// 1,195 ms, 26 % and 46 % long, nearer the service notes' 800 and
-// 1,200 ms than the circuit: a weak fit (TODO-7783 item 2, which also
-// notes that the writer's report gave 525 and 880 ms) held within 30 %
-// and 50 %; accented 990 ms is built 1,315 ms, held within 40 %.
+// 0, 0.25, 0.5 and 1 (built 3.95 V throughout, within 10 %); 8.70 V at
+// full accent (built 9.41 V, within 10 %). Decays to a tenth: 265, 420,
+// 580 and 820 ms at CY DECAY 0, 0.25, 0.5 and 1 (built 250, 375, 595 and
+// 865 ms, within 11 %); accented 990 ms (built 1,055 ms, within 10 %).
+// The decay is the reference's: the end of the last 5 ms window of at
+// least a tenth of the largest. The cymbal's tail stands near a tenth for
+// hundreds of milliseconds, so the first window under a tenth comes far
+// earlier (built 235, 305, 385 and 525 ms), which is the measure the
+// writer's report of 525 and 880 ms used (TODO-7783 item 2).
 #[test]
 fn dec_7774_the_cymbal_against_the_simulation() {
-    for (decay, height, tenth, share) in
-        [(0, 4.28, 0.265, 0.1), (32, 3.95, 0.420, 0.1), (MIDDLE, 3.86, 0.580, 0.3), (127, 4.19, 0.820, 0.5)]
-    {
+    for (decay, height, tenth) in [(0, 4.28, 0.265), (32, 3.95, 0.420), (MIDDLE, 3.86, 0.580), (127, 4.19, 0.820)] {
         let cymbal = hit(&with(byte::CY_DECAY, decay), key::CYMBAL, PLAIN, 1.6);
         within(&format!("height at CY DECAY {decay}"), peak_to_peak(&cymbal), height, 0.1);
-        within(&format!("decay at CY DECAY {decay}"), decay_to_tenth(&cymbal), tenth, share);
+        within(&format!("decay at CY DECAY {decay}"), decay_to_tenth(&cymbal), tenth, 0.11);
     }
     let accented = hit(&Patch::DEFAULT, key::CYMBAL, FULL_VELOCITY, 1.6);
-    within("accented height", peak_to_peak(&accented), 8.70, 0.15);
-    within("accented decay (TODO-7783)", decay_to_tenth(&accented), 0.990, 0.4);
+    within("accented height", peak_to_peak(&accented), 8.70, 0.1);
+    within("accented decay", decay_to_tenth(&accented), 0.990, 0.1);
 }
 
 // Verifies DEC-7774 against metal-oscillators-cymbal/ (CY DECAY 0.25):
-// CY TONE turned towards band 3 shortens the cymbal (635 ms at TONE 0,
-// 185 ms at TONE 1; built 455 and 205 ms) and in the reference raises its
-// height (2.40 V to 4.82 V); the instrument's height falls instead (4.9
-// to 4.0 V). The direction of the decay is held; the balance is a weak
-// fit (TODO-7783), its heights held to the measured miss.
+// CY TONE turned towards band 3 shortens the cymbal and raises its
+// height: 635 ms and 2.40 V at TONE 0, 185 ms and 4.82 V at TONE 1
+// (built 605 ms and 2.43 V, 205 ms and 5.10 V; within 11 %), the tone
+// stage being the netlist's loaded network (TODO-7783 item 1).
 #[test]
-fn dec_7774_the_cymbals_tone_shortens_it_and_its_balance_is_a_weak_fit() {
+fn dec_7774_the_cymbals_tone_shortens_it_and_raises_it() {
     let cymbal = |tone: u8| hit(&with(byte::CY_DECAY, 32).with(byte::CY_TONE, tone), key::CYMBAL, PLAIN, 1.0);
     let (dark, bright) = (cymbal(0), cymbal(127));
     assert!(decay_to_tenth(&dark) > 2.0 * decay_to_tenth(&bright));
-    within("decay at CY TONE full", decay_to_tenth(&bright), 0.185, 0.15);
-    within("decay at CY TONE none (TODO-7783)", decay_to_tenth(&dark), 0.635, 0.35);
-    within("height at CY TONE none (TODO-7783)", peak_to_peak(&dark), 2.40, 1.1);
-    within("height at CY TONE full", peak_to_peak(&bright), 4.82, 0.2);
+    assert!(peak_to_peak(&bright) > 1.5 * peak_to_peak(&dark));
+    within("decay at CY TONE full", decay_to_tenth(&bright), 0.185, 0.11);
+    within("decay at CY TONE none", decay_to_tenth(&dark), 0.635, 0.1);
+    within("height at CY TONE none", peak_to_peak(&dark), 2.40, 0.1);
+    within("height at CY TONE full", peak_to_peak(&bright), 4.82, 0.1);
 }
 
 // --- hi-hats (validation hi-hats/) ---------------------------------------------------
