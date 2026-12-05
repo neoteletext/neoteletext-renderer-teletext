@@ -191,7 +191,8 @@ const WARP_PART_SHIFT: u32 = WARP_DIFFERENCE_SHIFT - 1;
 /// rate) of a cutoff given as a frequency step (Zavalishin, equations
 /// 3.13 and 3.29), within 0.01% of it. The step is held to `limit`.
 #[inline]
-pub(super) fn warp(step: u32, limit: u32) -> i32 {
+#[must_use]
+pub fn warp(step: u32, limit: u32) -> i32 {
     let step = step.min(limit);
     let index = (step >> WARP_INDEX_SHIFT) as usize;
     let (Some(&before), Some(&after)) = (WARP.get(index), WARP.get(index.wrapping_add(1))) else {
