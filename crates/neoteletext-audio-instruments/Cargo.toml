@@ -108,5 +108,13 @@ required-features = ["synth80"]
 name = "synth80_render"
 required-features = ["synth80"]
 
+[[example]]
+name = "synth808_demo"
+required-features = ["synth808"]
+
+[[example]]
+name = "synth808_render"
+required-features = ["synth808"]
+
 [lints]
 workspace = true
