@@ -255,8 +255,8 @@ pub const TAG_BANK_FAMILY: u8 = 6;
 /// has them from the OBJECT.
 pub const TAG_SYNTH8_KEYS: u8 = 7;
 /// Extension tag of the total bytes of a stored sound's blocks, 4 bytes,
-/// big-endian, 0 to [`MOST_EVENT_SOUND_BYTES`], on codecs 12 to 18, 20 and 21
-/// (MIDI-41). Required on a stored sound of those codecs; a live sound's
+/// big-endian, 0 to [`MOST_EVENT_SOUND_BYTES`], on codecs 12 to 18 and 20
+/// to 24, the effects' one setup block among them (MIDI-41). Required on a stored sound of those codecs; a live sound's
 /// OBJECT must not carry it.
 pub const TAG_TOTAL_BYTES: u8 = 8;
 /// Extension tag of a local sound (page-rules.md, RULE-60), one byte,

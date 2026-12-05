@@ -374,7 +374,8 @@ fn animation_record(vector: &Vector<'_>) {
 /// name says, by handle, generation and blocks. A local sound's (RULE-60)
 /// is one block; synth303's (codec 20, the engine's DEC-7154) and
 /// synth808's (codec 21, TODO-7785) are each a bank, a stored sound of one
-/// block, a live sound of none and a local sound.
+/// block, a live sound of none and a local sound; each effect's (codecs 22
+/// to 24, DEC-7769 item 4) a local sound of one block naming no bank.
 /// Their codecs, banks and whether they are local are read only by a
 /// build with their synthesizer family, so the audio crate's own tests of
 /// these rows hold those (`a_local_sounds_object_is_this_wire_vector`,
@@ -387,7 +388,7 @@ fn object_row(vector: &Vector<'_>) {
         "synth303_bank" | "synth808_bank" => (2, 1, 1),
         "synth303_stored" | "synth808_stored" => (3, 1, 1),
         "synth303_live" | "synth808_live" => (4, 1, 0),
-        "synth303_local" | "synth808_local" => (5, 1, 1),
+        "synth303_local" | "synth808_local" | "tapeecho_local" | "hallreverb_local" | "bandvocoder_local" => (5, 1, 1),
         other => panic!("no OBJECT row is named {other}"),
     };
     let record = bytes(vector.value);
