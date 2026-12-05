@@ -58,9 +58,9 @@ fn a_wrong_block_count_is_refused() {
 #[test]
 fn a_reserved_codec_is_read_and_left_for_the_receiver_to_ignore() {
     let mut body = object_body();
-    // Codes 0 to 2 and 12 to 21 are taken: the first reserved one after
-    // them (MIDI-107).
-    body[7] = 22;
+    // Codes 0 to 2 and 12 to 24 are taken (24 the last of the effects',
+    // effects.md section 4): the first reserved one after them (MIDI-107).
+    body[7] = 25;
     let bytes = frame(TYPE_OBJECT, &body);
     let Record::Object(object) = parse(&bytes).unwrap() else { panic!("not an object") };
     assert_eq!(object.codec, None);
