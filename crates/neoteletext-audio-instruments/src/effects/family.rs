@@ -9,6 +9,8 @@
 //! is heard dry (effects.md section 4 item 5). [`Family::PassThrough`] has
 //! no code and is never a codec.
 
+#[cfg(feature = "hallreverb")]
+use super::hallreverb::HallReverb;
 use super::passthrough::PassThrough;
 #[cfg(feature = "tapeecho")]
 use super::tapeecho::TapeEcho;
@@ -26,6 +28,9 @@ pub enum Family {
     /// The tape echo, `tapeecho` (codec 22, DEC-7770).
     #[cfg(feature = "tapeecho")]
     TapeEcho,
+    /// The hall reverb ([`super::hallreverb`], DEC-7771), code 23.
+    #[cfg(feature = "hallreverb")]
+    HallReverb,
 }
 
 /// Every family this build has.
@@ -33,6 +38,8 @@ pub const FAMILIES: &[Family] = &[
     Family::PassThrough,
     #[cfg(feature = "tapeecho")]
     Family::TapeEcho,
+    #[cfg(feature = "hallreverb")]
+    Family::HallReverb,
 ];
 
 impl Family {
@@ -42,6 +49,8 @@ impl Family {
         match code {
             #[cfg(feature = "tapeecho")]
             crate::midi::family::TAPEECHO => Some(Self::TapeEcho),
+            #[cfg(feature = "hallreverb")]
+            crate::midi::family::HALLREVERB => Some(Self::HallReverb),
             _ => None,
         }
     }
@@ -54,6 +63,8 @@ impl Family {
             Self::PassThrough => None,
             #[cfg(feature = "tapeecho")]
             Self::TapeEcho => Some(crate::midi::family::TAPEECHO),
+            #[cfg(feature = "hallreverb")]
+            Self::HallReverb => Some(crate::midi::family::HALLREVERB),
         }
     }
 
@@ -65,6 +76,8 @@ impl Family {
             Self::PassThrough => "passthrough",
             #[cfg(feature = "tapeecho")]
             Self::TapeEcho => "tapeecho",
+            #[cfg(feature = "hallreverb")]
+            Self::HallReverb => "hallreverb",
         }
     }
 
@@ -86,6 +99,10 @@ impl Family {
             }
             #[cfg(feature = "tapeecho")]
             Self::TapeEcho => TapeEcho::<[i16; 0], [i32; 0]>::storage(&setup_of::<TapeEcho<[i16; 0], [i32; 0]>>(setup)),
+            #[cfg(feature = "hallreverb")]
+            Self::HallReverb => {
+                HallReverb::<[i16; 0], [i32; 0]>::storage(&setup_of::<HallReverb<[i16; 0], [i32; 0]>>(setup))
+            }
         }
     }
 }
@@ -110,7 +127,7 @@ fn setup_of<K: Kernel>(setup: &[u8]) -> K::Setup {
 #[derive(Clone, Debug)]
 #[allow(
     clippy::large_enum_variant,
-    reason = "a family's state is inline by design (no_std, no allocation), and an effect is made once per sound"
+    reason = "an effect is held in place, as a local sound's instrument is: the crate has no allocator to box it with"
 )]
 pub enum AnyEffect<C, W> {
     /// The pass-through.
@@ -118,6 +135,9 @@ pub enum AnyEffect<C, W> {
     /// The tape echo.
     #[cfg(feature = "tapeecho")]
     TapeEcho(Effect<TapeEcho<C, W>>),
+    /// The hall reverb.
+    #[cfg(feature = "hallreverb")]
+    HallReverb(Effect<HallReverb<C, W>>),
 }
 
 /// Does `$then` with the [`Effect`] `$value` holds, bound to `$effect`.
@@ -127,6 +147,8 @@ macro_rules! with_effect {
             AnyEffect::PassThrough($effect) => $then,
             #[cfg(feature = "tapeecho")]
             AnyEffect::TapeEcho($effect) => $then,
+            #[cfg(feature = "hallreverb")]
+            AnyEffect::HallReverb($effect) => $then,
         }
     };
 }
@@ -148,6 +170,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
             Family::PassThrough => made::<PassThrough<C, W>>(setup, cells, words).map(Self::PassThrough),
             #[cfg(feature = "tapeecho")]
             Family::TapeEcho => made::<TapeEcho<C, W>>(setup, cells, words).map(Self::TapeEcho),
+            #[cfg(feature = "hallreverb")]
+            Family::HallReverb => made::<HallReverb<C, W>>(setup, cells, words).map(Self::HallReverb),
         }
     }
 
@@ -158,6 +182,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
             Self::PassThrough(_) => Family::PassThrough,
             #[cfg(feature = "tapeecho")]
             Self::TapeEcho(_) => Family::TapeEcho,
+            #[cfg(feature = "hallreverb")]
+            Self::HallReverb(_) => Family::HallReverb,
         }
     }
 
