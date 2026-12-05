@@ -6,6 +6,9 @@
 //! (`examples/bandvocoder_tables.rs`, `tables::FOLLOWER`); the same
 //! measured end to end, a tone burst through the analysis bank; the level
 //! a full-scale sine gives; the gain's bound of +6 dB; the gate; freeze.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 #![cfg(feature = "bandvocoder")]
 #![allow(

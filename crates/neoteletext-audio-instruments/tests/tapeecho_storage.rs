@@ -4,6 +4,9 @@
 //! storage its setup asks for and nothing else, the tape length read from
 //! the setup block alone, and the tape coordinate's wrap on a long tape at
 //! a short time.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 // Without the feature there is no echo.
 #![cfg(feature = "tapeecho")]

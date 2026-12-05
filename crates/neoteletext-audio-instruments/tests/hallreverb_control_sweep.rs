@@ -5,6 +5,9 @@
 //! from end to end, under a held tone and under a dying tail, and the step
 //! each makes in the output (`control_sweep_support.rs` says how it is
 //! measured). The path's common controllers are the effect path's tests'.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 // Without the feature there is no reverb.
 #![cfg(feature = "hallreverb")]

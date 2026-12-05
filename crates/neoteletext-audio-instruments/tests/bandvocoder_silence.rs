@@ -4,6 +4,9 @@
 //! silent modulator gives exact zero within twenty release times; then,
 //! with no carrier note, the kernel is idle; a change of the band count
 //! while it sounds crossfades through silence over 5 ms.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 #![cfg(feature = "bandvocoder")]
 #![allow(

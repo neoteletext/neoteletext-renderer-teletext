@@ -2,6 +2,8 @@
 //! `wire-vectors.tsv`; `docs/audio/effects.md` section 4; rdm DEC-7769
 //! item 4, TODO-7019 step 8): each a local sound of its codec, 22 to 24,
 //! naming no bank, as the encoder writes it.
+//!
+//! These tests verify REQ-7815.
 
 #![cfg(all(feature = "encode", feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder"))]
 

@@ -13,6 +13,9 @@
 //! value measured on 5 December 2026, with the design's figure and the
 //! reason beside it. The kernel's arithmetic is integer, so its samples
 //! are the same on every machine, and so are these measures of them.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 // Without the feature there is no reverb to measure.
 #![cfg(feature = "hallreverb")]

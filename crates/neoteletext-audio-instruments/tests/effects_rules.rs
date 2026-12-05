@@ -3,6 +3,9 @@
 //! rdm DEC-7769 item 4, TODO-7019 step 8): the effects' readable settings
 //! through the watched state, from the setup block and the messages a
 //! page's rules send.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 #![cfg(feature = "interface")]
 

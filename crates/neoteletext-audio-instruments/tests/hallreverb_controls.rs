@@ -8,6 +8,9 @@
 //! silence within the kernel's own tail bound for the longest tails, which
 //! the fuzz target `audio_effects` cannot reach (its renders are shorter
 //! than the reverb's tail).
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 // Without the feature there is no reverb.
 #![cfg(feature = "hallreverb")]

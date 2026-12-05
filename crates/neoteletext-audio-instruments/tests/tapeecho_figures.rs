@@ -8,6 +8,9 @@
 //! to its wet sound, so that a figure measures the echo and not the path;
 //! one test runs it through the path to show the path's one pulled block
 //! added.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 // Without the feature there is no echo.
 #![cfg(feature = "tapeecho")]

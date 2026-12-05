@@ -5,6 +5,9 @@
 //! synthesis bank, which the carrier passes. Each band's response is the
 //! transform of its impulse response, run through the kernel's own band
 //! (`BandVocoder::band_sample`), which gives it exactly at any frequency.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 #![cfg(feature = "bandvocoder")]
 #![allow(

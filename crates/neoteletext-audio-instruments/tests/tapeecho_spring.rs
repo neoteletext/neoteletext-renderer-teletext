@@ -6,6 +6,9 @@
 //!
 //! The spring is heard alone: every head at 0 and the spring at full, so
 //! the echo's output is the spring's.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 // Without the feature there is no spring.
 #![cfg(feature = "spring")]

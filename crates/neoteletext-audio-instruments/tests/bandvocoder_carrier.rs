@@ -3,6 +3,9 @@
 //! sections 2, 7 and 8, section 11 item 7): pitch, detune, bend, eight
 //! voices and which a ninth takes, aliasing at C7, and the carrier
 //! controller naming a channel, the modulator's own or another.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 #![cfg(feature = "bandvocoder")]
 #![allow(

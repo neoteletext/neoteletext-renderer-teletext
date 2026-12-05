@@ -7,6 +7,9 @@
 //! bands' impulse responses, each at its band's gain and sign (stage 10);
 //! those responses are the kernel's own bands' (`BandVocoder::band_sample`),
 //! so the gains are found by least squares.
+//!
+//! Every test here verifies REQ-7815, the effects of the audio profile, as
+//! well as the record or figure its own comment names.
 
 #![cfg(feature = "bandvocoder")]
 #![allow(
