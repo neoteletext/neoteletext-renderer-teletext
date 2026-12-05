@@ -87,8 +87,15 @@ pub const MAX_EVENT_REPORTS_PER_TICK: usize = 32;
 pub const MAX_QUEUED_EVENTS: usize = 64;
 /// Keys tracked as down (RULE-8).
 pub const MAX_KEYS_DOWN: usize = 16;
-/// Objects the pointer is followed inside at once (RULE-12).
-pub const MAX_POINTER_OBJECTS: usize = 16;
+/// Objects the pointer is followed inside at once (RULE-12): a picked
+/// ReGIS drawing and every drawing it is nested in, so as deep as the
+/// renderer nests drawings, `regis::limits::MAX_DRAWING_DEPTH`. REQ-7743
+/// item 2 through the renderer's derivation: the stack its nested drawing
+/// recurses on. This crate has no dependency (RULE-56), so the figure is
+/// held here and asserted equal to the renderer's where both are linked
+/// (`neottx`'s `rules_run`); the arrays it sizes stay on the stack, 2,000
+/// bytes of drawing numbers. It goes with the rule tables (DEC-7644).
+pub const MAX_POINTER_OBJECTS: usize = 1_000;
 /// Distinct values a table reads (RULE-47).
 pub const MAX_TABLE_VALUES: usize = 64;
 /// Distinct controls and objects a table names by a constant (RULE-47).
@@ -106,8 +113,12 @@ pub const MAX_TABLE_BYTES: usize = 32_768;
 pub const MAX_TABLE_FRAGMENT: usize = 8172;
 /// A `PAGE_STATE` payload (RULE-47), asserted from its parts below.
 pub const MAX_STATE_BYTES: usize = 1800;
-/// Ticks a frame of a cycle (ANIM-14).
-pub const MAX_CYCLE_PERIOD: u16 = 3600;
+/// Ticks a frame of a cycle (ANIM-14): every period the ANIMATE record's
+/// 16-bit field carries, 65,535. REQ-7743 item 4, imposed by the format;
+/// the engine core's `MAX_CYCLE_PERIOD` is asserted equal where both are
+/// linked.
+pub const MAX_CYCLE_PERIOD: u16 = 65_535;
+const _: () = assert!(MAX_CYCLE_PERIOD == u16::MAX, "every period the record's 16 bits carry");
 /// The highest frame number (ANIM-14).
 pub const MAX_FRAME: u8 = 15;
 /// Overdue ticks run in one wake (RULE-4).
@@ -342,7 +353,7 @@ mod tests {
             ("MAX_EVENT_REPORTS_PER_TICK", 32),
             ("MAX_QUEUED_EVENTS", 64),
             ("MAX_KEYS_DOWN", 16),
-            ("MAX_POINTER_OBJECTS", 16),
+            ("MAX_POINTER_OBJECTS", 1_000),
             ("MAX_TABLE_VALUES", 64),
             ("MAX_TABLE_TARGETS", 64),
             ("MAX_WATCHED", 32),
@@ -350,7 +361,7 @@ mod tests {
             ("MAX_TABLE_BYTES", 32_768),
             ("MAX_TABLE_FRAGMENT", 8172),
             ("MAX_STATE_BYTES", 1800),
-            ("MAX_CYCLE_PERIOD", 3600),
+            ("MAX_CYCLE_PERIOD", 65_535),
             ("MAX_FRAME", 15),
             ("MAX_CATCH_UP_TICKS", 6),
             ("TICKS_PER_SECOND", 60),

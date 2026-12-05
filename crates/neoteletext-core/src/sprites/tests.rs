@@ -196,13 +196,17 @@ fn operations_on_missing_targets_are_counted_and_others_refused() {
         Operation::Cycle { first: 2, last: 1, period: 1, once: false },
         Operation::Cycle { first: 0, last: 16, period: 1, once: false },
         Operation::Cycle { first: 0, last: 1, period: 0, once: false },
-        Operation::Cycle { first: 0, last: 1, period: 3_601, once: false },
     ] {
         assert_eq!(animation.apply(object(10), operation, 0, &sprites, 2), Applied::Refused, "{operation:?}");
     }
     assert_eq!(Operation::order(4, 0), None);
     assert_eq!(Operation::order(254, 0), None);
     assert_eq!(animation.skipped, 3, "a refused operation is the reader's to refuse, and is not counted");
+    // REQ-7743 item 4: every period the ANIMATE record's 16 bits carry,
+    // the longest 65,535 ticks.
+    assert_eq!(MAX_CYCLE_PERIOD, u16::MAX);
+    let slowest = Operation::Cycle { first: 0, last: 1, period: MAX_CYCLE_PERIOD, once: false };
+    assert_eq!(animation.apply(object(10), slowest, 0, &sprites, 2), Applied::Done);
     assert_eq!(ForcedLook::from_code(4), None);
     for code in 0..=3 {
         assert_eq!(ForcedLook::from_code(code).unwrap().code(), code);

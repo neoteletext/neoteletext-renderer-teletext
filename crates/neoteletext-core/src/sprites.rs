@@ -451,7 +451,7 @@ impl Operation {
             Self::Order { layer: Some(layer), .. } => layer <= LAST_LAYER,
             Self::Frame(frame) => frame <= LAST_FRAME,
             Self::Cycle { first, last, period, .. } => {
-                first <= last && last <= LAST_FRAME && period >= 1 && period <= MAX_CYCLE_PERIOD
+                first <= last && last <= LAST_FRAME && matches!(period, 1..=MAX_CYCLE_PERIOD)
             }
             _ => true,
         }

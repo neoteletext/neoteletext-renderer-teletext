@@ -59,14 +59,14 @@ embedded-io = { version = "0.7.1", default-features = false }
 # The project's own picture renderers, pure Rust and without dependencies,
 # approved by the owner's DEC-6579 (renderer parity, DEC-6760 item 17): the
 # picture text encoder (feature `picture-text` of neoteletext-formats) and
-# the application crates' picture drawing. Pinned at their `parity-2`
-# commits through `file://` sources until those are pushed, then at the
-# same commits on GitHub (TODO-6786).
-regis = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "5cab7d74219f3d6def0d04a929565dcb91356c8b" }
-regis-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "5cab7d74219f3d6def0d04a929565dcb91356c8b" }
-regis-minify = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "5cab7d74219f3d6def0d04a929565dcb91356c8b" }
-naplps = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "60e8816088bb9e1eec21caab7dff23bb6945bbf9" }
-naplps-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "60e8816088bb9e1eec21caab7dff23bb6945bbf9" }
+# the application crates' picture drawing. Pinned at commits of their
+# `livedevelopment` through `file://` sources until those are pushed, then
+# at the same commits on GitHub (TODO-6786).
+regis = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "b67335ee67edcd3a324c91634753a61135c32ca8" }
+regis-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "b67335ee67edcd3a324c91634753a61135c32ca8" }
+regis-minify = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "b67335ee67edcd3a324c91634753a61135c32ca8" }
+naplps = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "80d2d26dcc3867f54286d09d9bc47779c4b41827" }
+naplps-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "80d2d26dcc3867f54286d09d9bc47779c4b41827" }
 
 [workspace.lints.rust]
 # REQ-SEC-015: only the C interface crate (REQ-GEN-018) may contain unsafe
