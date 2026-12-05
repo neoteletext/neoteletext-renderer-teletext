@@ -115,11 +115,14 @@ const RETRIGGER_GAIN: i32 =
 ///
 /// Source: fitted to validation `bass-drum/results/frequency-v*_k0.5_t0.5.csv`
 /// (the half-cycle frequency from 8 to 300 ms, least squares in the
-/// excess over 49.42 Hz): at 4 V it gives 60.7, 56.5 and 49.5 Hz at 10,
-/// 30 and 100 ms against the validation's 59.4, 56.0 and 49.5. The circuit's
-/// own cause, leakage through Q43's base (DAFx-14 section 8.2), is not
-/// modelled.
-const SIGH: [(i32, i32, i32); 3] = [(4_000, 13_670, 107), (8_000, 12_260, 173), (14_000, 11_920, 268)];
+/// excess over 49.42 Hz) at 8 and 14 V. The 4 V row is own calibration
+/// to validation `transient-summary.csv` as its `f_10ms`, `f_30ms` and
+/// `f_100ms` read it, the cycle nearest each time (TODO-7783 item 11):
+/// 59.3, 56.0 and 49.5 Hz against 59.4, 56.0 and 49.5; the least-squares
+/// row (13.67 Hz, 107 ms) gave 60.9 and 57.4 Hz at 10 and 30 ms. The
+/// circuit's own cause, leakage through Q43's base (DAFx-14 section 8.2),
+/// is not modelled.
+const SIGH: [(i32, i32, i32); 3] = [(4_000, 11_800, 100), (8_000, 12_260, 173), (14_000, 11_920, 268)];
 /// The resonator's own frequency, in thousandths of a hertz, against which
 /// the sigh's excess is a share.
 ///
@@ -143,10 +146,16 @@ const TONE_PICOFARADS: u32 = 100_000;
 /// The share of the resonator's output that reaches the output: the
 /// coupling, BD LEVEL at full and the follower Q44.
 ///
-/// Source: validation `bass-drum/results/wave-first15ms-v4_k0.5_t0.5.csv`:
-/// vout is 0.46 of vbt at the peaks after the attack (1.614 V for 3.518 V
-/// at 11.5 ms).
-const OUTPUT_SHARE: i32 = (law::ONE_Q30 as i64 * 46 / 100) as i32;
+/// Source: own calibration to validation `bass-drum/results/transient-summary.csv`,
+/// `vout_pp_max_v`, the largest cycle of the output after the attack:
+/// 3.494 V at a 4 V trigger and 8.804 V at 14 V, BD DECAY and BD TONE at
+/// the middle (TODO-7783 items 6 and 11). The validation's
+/// `wave-first15ms-v4_k0.5_t0.5.csv` gives vout as 0.46 of vbt at the
+/// peaks after the attack (1.614 V for 3.518 V at 11.5 ms); 0.46 left
+/// every cycle 7 % low at every trigger, the resonator's own height
+/// standing that much under the simulation's, which the probe does not
+/// read, so the share carries it.
+const OUTPUT_SHARE: i32 = (law::ONE_Q30 as i64 * 495 / 1_000) as i32;
 
 /// BD DECAY's feedback buffer: its gain is (R169 ‖ VR6·k) ÷ R164, R169 and
 /// R164 47 kΩ, VR6 500 kΩ ("B"); C43's 33 µF in series with VR6 is a

@@ -32,8 +32,9 @@ mod synth808_support;
 use neoteletext_audio_instruments::synth808::patch::byte;
 use neoteletext_audio_instruments::synth808::{Circuit, Patch};
 use synth808_support::{
-    FULL_VELOCITY, NOTE_ON, PLAIN, RATE, WINDOW, circuit, cycle_decay_to_tenth, cycle_frequency_near, decay_to_tenth,
-    decibels, hit, instrument, key, near, peak_to_peak, power_at, probes, samples, spectral_peak, windows, with,
+    FULL_VELOCITY, NOTE_ON, PLAIN, RATE, WINDOW, circuit, cycle_decay_to_tenth, cycle_frequency_near, cycles,
+    decay_to_tenth, decibels, hit, instrument, key, near, peak_to_peak, power_at, probes, samples, spectral_peak,
+    windows, with,
 };
 
 /// The middle of a knob, as the reference's settings of 0.5 (64 of 127:
@@ -49,15 +50,15 @@ fn within(figure: &str, value: f64, expected: f64, share: f64) {
 
 // Verifies DEC-7774 against bass-drum/: the drum settles at 49.4 Hz and
 // sighs from 59.4 Hz at 10 ms and 56.0 Hz at 30 ms to 49.5 Hz at 100 ms
-// (built 60.9, 57.4, 49.5 and 49.4 Hz: 2.5 % sharp at the start,
-// TODO-7783 item 11, within 3 %); it falls to a tenth in 34, 291 and 892 ms at BD DECAY 0, half
-// and full (built 32, 290 and 877 ms, within 10 %).
+// (built 59.3, 56.0, 49.5 and 49.4 Hz, within 1 %; TODO-7783 item 11);
+// it falls to a tenth in 34, 291 and 892 ms at BD DECAY 0, half and full
+// (built 32, 290 and 877 ms, within 10 %).
 #[test]
 fn dec_7774_the_bass_drum_sighs_to_49_4_hz_and_decays_as_simulated() {
     let middle = hit(&Patch::DEFAULT, key::BASS_DRUM, PLAIN, 0.6);
     within("settled", cycle_frequency_near(&middle, 0.3), 49.4, 0.01);
-    within("at 10 ms", cycle_frequency_near(&middle, 0.010), 59.39, 0.03);
-    within("at 30 ms", cycle_frequency_near(&middle, 0.030), 55.98, 0.03);
+    within("at 10 ms", cycle_frequency_near(&middle, 0.010), 59.39, 0.01);
+    within("at 30 ms", cycle_frequency_near(&middle, 0.030), 55.98, 0.01);
     within("at 100 ms", cycle_frequency_near(&middle, 0.100), 49.52, 0.01);
     // The sigh falls all the way.
     assert!(cycle_frequency_near(&middle, 0.010) > cycle_frequency_near(&middle, 0.030));
@@ -68,24 +69,37 @@ fn dec_7774_the_bass_drum_sighs_to_49_4_hz_and_decays_as_simulated() {
     }
 }
 
-// Verifies DEC-7774 against bass-drum/: the unaccented drum is 3.71,
-// 3.49 and 3.38 V peak to peak at TONE 0, 0.5 and 1 of VR5's track at a
-// 4 V trigger; the instrument at 4.28 V gives 3.49, 3.24 and 3.23 V at
-// BD TONE full, middle and none (its C taper puts the middle at 0.85 of
-// VR5), within 8 % (about 6 % low throughout, TODO-7783 item 11). Accented at full ACCENT
-// LEVEL the reference gives 8.8 V (14 V, BD DECAY half); the instrument
-// 10.2 V, 16 % high: one of the weak fits (TODO-7783), held within 20 %.
+/// The largest cycle's peak to peak: the reference's `vout_pp_max_v`,
+/// which leaves out the attack before the first rising crossing.
+fn largest_cycle(signal: &[f64]) -> f64 {
+    cycles(signal).iter().map(|cycle| cycle.height).fold(0.0, f64::max)
+}
+
+// Verifies DEC-7774 against bass-drum/ (`vout_pp_max_v`, the largest
+// cycle after the attack): the unaccented drum is 3.71, 3.49 and 3.38 V
+// at TONE 0, 0.5 and 1 of VR5's track at a 4 V trigger; the instrument at
+// 4.28 V gives 3.55, 3.50 and 3.49 V at BD TONE full, middle and none
+// (its C taper puts the middle at 0.85 of VR5), within 5 %; 2.05 and
+// 3.68 V at BD DECAY 0 and full (built 1.94 and 3.70 V, within 6 %).
+// Accented at full ACCENT LEVEL (14 V) the reference gives 4.16, 8.80 and
+// 9.46 V at BD DECAY 0, half and full; the instrument 4.35, 8.79 and
+// 9.31 V, within 5 % (TODO-7783 items 6 and 11: the whole signal's peak
+// to peak, 11.0 V accented, holds the attack, which the reference's
+// measure leaves out).
 #[test]
 fn dec_7774_the_bass_drums_height_unaccented_and_accented() {
-    for (tone, height) in [(127, 3.71), (0, 3.38)] {
-        let drum = hit(&with(byte::BD_TONE, tone), key::BASS_DRUM, PLAIN, 0.1);
-        within(&format!("height at BD TONE {tone}"), peak_to_peak(&drum), height, 0.08);
+    for (tone, height) in [(127, 3.708), (MIDDLE, 3.494), (0, 3.379)] {
+        let drum = hit(&with(byte::BD_TONE, tone), key::BASS_DRUM, PLAIN, 0.6);
+        within(&format!("height at BD TONE {tone}"), largest_cycle(&drum), height, 0.05);
     }
-    let middle = peak_to_peak(&hit(&Patch::DEFAULT, key::BASS_DRUM, PLAIN, 0.1));
-    assert!((3.38 * 0.92..3.71).contains(&middle), "height at BD TONE's middle {middle}");
-    let accented = hit(&Patch::DEFAULT, key::BASS_DRUM, FULL_VELOCITY, 0.6);
-    within("accented height (TODO-7783)", peak_to_peak(&accented), 8.8, 0.2);
+    for (decay, plain, accented) in [(0, 2.047, 4.163), (MIDDLE, 3.494, 8.804), (127, 3.681, 9.464)] {
+        let drum = hit(&with(byte::BD_DECAY, decay), key::BASS_DRUM, PLAIN, 1.5);
+        within(&format!("height at BD DECAY {decay}"), largest_cycle(&drum), plain, 0.06);
+        let drum = hit(&with(byte::BD_DECAY, decay), key::BASS_DRUM, FULL_VELOCITY, 1.5);
+        within(&format!("accented height at BD DECAY {decay}"), largest_cycle(&drum), accented, 0.05);
+    }
     // The accented drum's decay is the reference's 302 ms.
+    let accented = hit(&Patch::DEFAULT, key::BASS_DRUM, FULL_VELOCITY, 0.6);
     within("accented decay to a tenth", cycle_decay_to_tenth(&accented), 0.302, 0.1);
 }
 
