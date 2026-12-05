@@ -147,21 +147,28 @@ fn tom(key: u8, tuning: u8, velocity: u8) -> Vec<f64> {
 
 // Verifies DEC-7774 against tom/ (germanium diodes): the low tom settles
 // at 80.5, 88.4 and 99.4 Hz and the low conga at 178.1, 195.7 and
-// 219.7 Hz at TUNING none, half and full (TUNING clockwise is higher). The
-// instrument is 1.6 to 2.5 % flat (79.1, 86.9, 96.9; 175.2, 192.0,
-// 214.6 Hz): a weak fit (TODO-7783) held within 3 %. The mid and high
-// circuits, not simulated, give the specification's computed tunings
-// within 1.5 % (MT 122, 134, 150; MC 252, 276, 309; HT 166, 182, 204;
-// HC 369, 404, 452 Hz).
+// 219.7 Hz at TUNING none, half and full (TUNING clockwise is higher);
+// built 80.6, 88.4 and 99.7 Hz and 178.1, 195.7 and 219.7 Hz, within 1 %
+// (TODO-7783 item 5: the diodes' settled rise, 1.7 to 2.6 % over the
+// parts' own frequency). The mid and high circuits, not simulated, take
+// the low pair's rise: they give the specification's computed off-diode
+// tunings (MT 122, 134, 150; MC 252, 276, 309; HT 166, 182, 204; HC 369,
+// 404, 452 Hz) raised by it, within 2 % (the computed figures are
+// rounded to the hertz).
 #[test]
 fn dec_7774_the_toms_and_congas_are_tuned_as_simulated_and_computed() {
+    // The low pair's settled rise over the parts' frequency at TUNING
+    // none, half and full: the tom's and the conga's.
+    let tom_rise = [80.5 / 79.12, 88.4 / 86.94, 99.4 / 96.93];
+    let conga_rise = [178.1 / 175.20, 195.7 / 192.05, 219.7 / 214.57];
+    let raised = |computed: [f64; 3], rise: [f64; 3]| [0, 1, 2].map(|index| computed[index] * rise[index]);
     let cases: [(u8, [f64; 3], f64); 6] = [
-        (key::LOW_TOM, [80.5, 88.4, 99.4], 0.03),
-        (key::LOW_CONGA, [178.1, 195.7, 219.7], 0.03),
-        (key::MID_TOM, [122.0, 134.0, 150.0], 0.015),
-        (key::MID_CONGA, [252.0, 276.0, 309.0], 0.015),
-        (key::HIGH_TOM, [166.0, 182.0, 204.0], 0.015),
-        (key::HIGH_CONGA, [369.0, 404.0, 452.0], 0.015),
+        (key::LOW_TOM, [80.5, 88.4, 99.4], 0.01),
+        (key::LOW_CONGA, [178.1, 195.7, 219.7], 0.01),
+        (key::MID_TOM, raised([122.0, 134.0, 150.0], tom_rise), 0.02),
+        (key::MID_CONGA, raised([252.0, 276.0, 309.0], conga_rise), 0.02),
+        (key::HIGH_TOM, raised([166.0, 182.0, 204.0], tom_rise), 0.02),
+        (key::HIGH_CONGA, raised([369.0, 404.0, 452.0], conga_rise), 0.02),
     ];
     for (key, hertz, share) in cases {
         for (tuning, expected) in [0, MIDDLE, 127].into_iter().zip(hertz) {
@@ -178,7 +185,7 @@ fn dec_7774_the_toms_and_congas_are_tuned_as_simulated_and_computed() {
 // 2 % on a plain note (89.9, 89.1, 88.4 Hz at 10 ms, 50 ms, settled) and
 // by 21 % on an accented one (107.2, 99.1, 88.4 Hz), and the low conga at
 // TUNING full by 12 % accented (245.9, 230.2, 219.8 Hz); the instrument
-// sweeps 1.4 %, 19.8 % and 11.6 %, held within 3 points.
+// sweeps 1.3 %, 19.7 % and 11.3 %, held within 3 points.
 #[test]
 fn dec_7774_the_toms_pitch_sweeps_as_the_germanium_diodes_do() {
     let sweep = |key: u8, tuning: u8, velocity: u8| {
