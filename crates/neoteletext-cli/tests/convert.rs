@@ -338,3 +338,33 @@ fn a_script_line_on_sub_code_3f7f_is_carried_by_no_conversion() {
     assert_eq!(script_records(&t42), []);
     assert_eq!(fs::read(&t42).unwrap().len(), 2 * 42, "the header and the one row");
 }
+
+// DEC-7682 item 3 (Appendix E rule 8, DOC-1864): `convert --to channel`
+// keeps a page's LK, LT and LN lines that no packet carries by writing the
+// page as NNN.tti, with every sub-page, and leaving it out of the bundle;
+// a page whose links all lead to pages of the channel is written as T42,
+// its links in X/27/0, as before.
+#[cfg(feature = "live")]
+#[test]
+fn a_channel_keeps_the_link_lines_packets_cannot_carry() {
+    let folder = folder("convert-channel-links");
+    let input = folder.join("in.tti");
+    let linked = "PN,30000\nSC,0001\nOL,1,See 400 and the news\nLN,R,101,News\nLN,G,web:https://example.com/a,Web\n\
+                  LK,400,news:400\nLT,1,16,8,140\nPN,30000\nSC,0002\nOL,1,Second\n";
+    let plain = "PN,20000\nSC,0000\nOL,1,Plain 101\nLN,R,101,News\n";
+    fs::write(&input, format!("{linked}{plain}")).unwrap();
+    let channel = folder.join("channel");
+    let run = neottx(&["convert", input.to_str().unwrap(), "--to", "channel", "-o", channel.to_str().unwrap()]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(channel.join("200.t42").is_file());
+    assert!(!channel.join("300.t42").exists() && !channel.join("300").exists());
+    let tti = fs::read_to_string(channel.join("300.tti")).unwrap();
+    for line in ["LN,R,101,News", "LN,G,web:https://example.com/a,Web", "LK,400,news:400", "LT,1,16,8,140", "SC,0002"] {
+        assert!(tti.contains(line), "{line}: {tti}");
+    }
+    let bundle = channel.join("index.t42");
+    assert!(text_of(&bundle, "200").contains("Plain 101"));
+    let missing = neottx(&["text", bundle.to_str().unwrap(), "300"]);
+    assert_eq!(missing.status.code(), Some(NOT_FOUND_STATUS), "page 300 is not in the bundle");
+    assert!(text_of(&channel.join("300.tti"), "300/0002").contains("Second"));
+}

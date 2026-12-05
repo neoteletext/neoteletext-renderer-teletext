@@ -393,10 +393,15 @@ impl Source for Live {
             self.last_retry = now;
             self.request(page, subcode);
         }
-        let gone = match &mut self.child {
-            Some(child) => matches!(child.try_wait(), Ok(Some(_))),
-            None => disconnected,
-        };
+        // The fetcher has ended once it has exited and every frame it wrote
+        // has been read: its last frames, such as the message saying why it
+        // stopped, may still be on their way through the pipe's reader when
+        // it exits, and were lost when its exit alone ended the source.
+        let gone = disconnected
+            && match &mut self.child {
+                Some(child) => matches!(child.try_wait(), Ok(Some(_))),
+                None => true,
+            };
         if !self.ended && gone {
             self.ended = true;
             self.notices.push(Notice::Message("the fetcher process ended".into()));

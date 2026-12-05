@@ -6,6 +6,8 @@
     reason = "a test reports a failure by panicking, so it uses `expect` naming what it expected"
 )]
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
@@ -57,10 +59,9 @@ fn answer(mut stream: TcpStream, files: &BTreeMap<String, (&str, Vec<u8>)>, aske
     }
 }
 
-// Verifies REQ-1887, REQ-1888: selecting a sub-page of a page with a folder
-// asks for the first part of its list, then for that sub-page's file alone.
-#[test]
-fn a_sub_page_is_fetched_from_its_pages_folder() {
+/// A channel whose page 302 has its sub-pages in its folder, served on a
+/// local port until the test ends: the port, and each target asked for.
+fn serve_channel() -> (u16, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a local port");
     let port = listener.local_addr().expect("its address").port();
     let files = BTreeMap::from([
@@ -77,6 +78,23 @@ fn a_sub_page_is_fetched_from_its_pages_folder() {
             answer(stream, &files, &served);
         }
     });
+    (port, asked)
+}
+
+/// The list's first part was asked for before the sub-page's own file, and
+/// the page's own file never.
+fn assert_fetched_from_the_folder(asked: &[String]) {
+    let list = asked.iter().position(|target| target == "/ch/302/0.sub").expect("the first part was asked for");
+    let file = asked.iter().position(|target| target == "/ch/302/0002.t42").expect("the sub-page was asked for");
+    assert!(list < file, "{asked:?}");
+    assert!(!asked.iter().any(|target| target.starts_with("/ch/302.")), "not the page's own file: {asked:?}");
+}
+
+// Verifies REQ-1887, REQ-1888: selecting a sub-page of a page with a folder
+// asks for the first part of its list, then for that sub-page's file alone.
+#[test]
+fn a_sub_page_is_fetched_from_its_pages_folder() {
+    let (port, asked) = serve_channel();
     let output = Command::new(env!("CARGO_BIN_EXE_neottx"))
         .args(["probe", &format!("http://127.0.0.1:{port}/ch/"), "--allow-local", "127.0.0.1", "--no-sandbox"])
         .args(["--select", "302/0002"])
@@ -85,8 +103,34 @@ fn a_sub_page_is_fetched_from_its_pages_folder() {
     let said = String::from_utf8_lossy(&output.stdout);
     let asked = asked.lock().expect("the list");
     assert!(said.contains("selection   302/0002: a page in"), "{said} {:?}: {asked:?}", output.stderr);
-    let list = asked.iter().position(|target| target == "/ch/302/0.sub").expect("the first part was asked for");
-    let file = asked.iter().position(|target| target == "/ch/302/0002.t42").expect("the sub-page was asked for");
-    assert!(list < file, "{asked:?}");
-    assert!(!asked.iter().any(|target| target.starts_with("/ch/302.")), "not the page's own file: {asked:?}");
+    assert_fetched_from_the_folder(&asked);
+}
+
+// Verifies REQ-1887, REQ-1888 for the one-shot commands (DEC-7682 item 4):
+// `text` and `render` of a sub-page over HTTP fetch it from its page's
+// folder, as the browser's agent does, and show that sub-page.
+#[test]
+fn text_and_render_fetch_a_sub_page_from_its_pages_folder() {
+    let (port, asked) = serve_channel();
+    let channel = format!("http://127.0.0.1:{port}/ch/");
+    let text = Command::new(env!("CARGO_BIN_EXE_neottx"))
+        .args(["text", &channel, "302/0002", "--allow-local", "127.0.0.1", "--no-sandbox", "--duration", "20"])
+        .output()
+        .expect("run neottx text");
+    let shown = String::from_utf8_lossy(&text.stdout);
+    assert!(text.status.success(), "{}", String::from_utf8_lossy(&text.stderr));
+    assert!(shown.contains("Second") && !shown.contains("First"), "{shown}");
+    assert_fetched_from_the_folder(&asked.lock().expect("the list"));
+    asked.lock().expect("the list").clear();
+
+    let folder = common::folder("sub-page-render");
+    let image = folder.join("302-0002.png");
+    let render = Command::new(env!("CARGO_BIN_EXE_neottx"))
+        .args(["render", &channel, "302/0002", "-o", image.to_str().expect("a path")])
+        .args(["--allow-local", "127.0.0.1", "--no-sandbox", "--duration", "20"])
+        .output()
+        .expect("run neottx render");
+    assert!(render.status.success(), "{}", String::from_utf8_lossy(&render.stderr));
+    assert!(image.is_file());
+    assert_fetched_from_the_folder(&asked.lock().expect("the list"));
 }

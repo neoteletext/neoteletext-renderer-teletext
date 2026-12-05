@@ -15,6 +15,8 @@ use neoteletext_app::{Failure, exit};
 use neoteletext_core::glyphs::conformance::FONT_SET_COUNT;
 use neoteletext_core::glyphs::{GlyphSet, LoadedFont};
 use neoteletext_core::level1::Grid;
+use neoteletext_formats::detect::Format;
+use neoteletext_formats::t42::T42Variant;
 use neoteletext_image::palette::Rgba;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -72,7 +74,19 @@ pub fn render(
     if let Selection::Page(address, subcode) = selection
         && let Some(source) = super::picture::t42_picture(&options.input, address, subcode)?
     {
-        return super::picture::render_source(&source, output, raster_args, image, options.no_sandbox);
+        // The picture is framed by its teletext page's rows (PAR-7), read
+        // from the file as the T42 it was found to be by its name: a page of
+        // a few packets is too short for detection to tell it apart.
+        let fonts = super::picture::read_fonts(raster_args)?;
+        let mut options = options.clone();
+        options.format = options.format.or(Some(Format::T42(T42Variant::Plain)));
+        let options = &options;
+        let folder = super::picture::output_folder(output);
+        let mut session =
+            input::load_sandboxed(options, selection.page(), || sandbox_writable(Some(&folder), options.no_sandbox))?;
+        let key = *selected(&session, selection)?.first().ok_or((exit::NOT_FOUND, "no page found".to_owned()))?;
+        let page = super::picture::page_raster(&mut session, key, raster_args.reveal)?;
+        return super::picture::render_source(&source, &fonts, &page, output, raster_args, image);
     }
     if sequence_args.frames.is_some() && selection == Selection::All {
         return Err((exit::USAGE, "--frames plays one page: name it, not `all`".to_owned()));

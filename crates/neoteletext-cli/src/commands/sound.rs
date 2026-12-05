@@ -17,12 +17,16 @@ use neoteletext_app::Failure;
 use std::path::Path;
 
 #[cfg(feature = "sound")]
+mod events;
+#[cfg(feature = "sound")]
 mod files;
 #[cfg(feature = "sound")]
 mod run;
 #[cfg(feature = "sound")]
 mod wave;
 
+#[cfg(feature = "sound")]
+pub use events::blocks_of as sound_event_blocks;
 #[cfg(feature = "sound")]
 pub use files::{sound_check, sound_pack, sound_stream};
 #[cfg(feature = "sound")]
@@ -85,6 +89,9 @@ pub struct PackOptions {
     pub bank: Vec<String>,
     /// `LABEL=FAMILY,BANK[+BANK...],FILE`, each a local sound's setup.
     pub local: Vec<String>,
+    /// `LABEL=FAMILY,BANK[+BANK...],FILE`, each a stored event sound's JSON
+    /// event list (DEC-7682 item 2).
+    pub events: Vec<String>,
 }
 
 /// `neottx sound pack` in a build without it.
