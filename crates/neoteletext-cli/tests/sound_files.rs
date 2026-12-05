@@ -230,6 +230,58 @@ fn a_synth303_bank_and_local_sound_pack_and_read_back() {
     assert!(listing.contains("line: synth303, local"), "{listing}");
 }
 
+// DEC-7682 item 2: `sound pack --events` writes a stored event sound from
+// a JSON event list in the server protocol's forms, on its family's bank,
+// that the receiver holds whole; and refuses an event it does not read,
+// naming it.
+#[test]
+fn an_event_list_is_packed_as_a_stored_event_sound() {
+    let (folder, [_, _, bank, _]) = inputs("sound-pack-events");
+    let tune = folder.join("tune.json");
+    std::fs::write(
+        &tune,
+        r#"{"length": {"tail_us": 100000}, "music": {"form": "events", "events": [
+            {"event": "program_change", "time_us": 0, "channel": 1, "program": 1},
+            {"event": "note_on", "time_us": 0, "channel": 1, "key": 60, "velocity": 100},
+            {"event": "note_off", "time_us": 500000, "channel": 1, "key": 60, "velocity": 0}
+        ]}}"#,
+    )
+    .unwrap();
+    let output = folder.join("sounds.ttau");
+    let bank_argument = format!("piano=synth7,{}", text(&bank));
+    let events_argument = format!("tune=synth7,piano,{}", text(&tune));
+    let packed = run(&["sound", "pack", text(&output), "--bank", &bank_argument, "--events", &events_argument]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut found = Vec::new();
+    check_sounds(&file, &mut arena, &mut |sound| {
+        found.push((String::from_utf8_lossy(sound.label).into_owned(), sound.codec, sound.blocks, sound.local));
+    })
+    .unwrap();
+    // The bank's image is cut into pieces of BANK_PIECE_BYTES; the last
+    // event at 500 ms rings 100 ms more: 30 blocks of 20 ms.
+    let pieces = u16::try_from(BANK_IMAGE_BYTES.div_ceil(neoteletext_audio::BANK_PIECE_BYTES)).unwrap();
+    assert_eq!(
+        found,
+        [("piano".to_owned(), Codec::Bank, pieces, false), ("tune".to_owned(), Codec::Synth7, 30, false)]
+    );
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    assert!(listing.contains("tune: synth7, 30 blocks"), "{listing}");
+
+    std::fs::write(
+        &tune,
+        r#"{"length": {"length_us": 20000}, "music": {"form": "events", "events": [
+            {"event": "system_exclusive", "time_us": 0, "bytes": "8H8="}]}}"#,
+    )
+    .unwrap();
+    let refused = run(&["sound", "pack", text(&output), "--bank", &bank_argument, "--events", &events_argument]);
+    assert_eq!(refused.status.code(), Some(INPUT), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains("tune: music.events[0]: a system_exclusive event"), "{}", stderr(&refused));
+}
+
 // DEC-7649 item 2: `sound stream` writes a stream file whose OBJECT carries
 // its length, and whose records the receiver reads as a live sound's.
 #[test]

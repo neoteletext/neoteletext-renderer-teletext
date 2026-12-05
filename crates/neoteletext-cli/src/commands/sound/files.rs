@@ -52,8 +52,8 @@ const FAMILIES: [(&str, Codec, Option<u8>); 10] = [
 
 /// `neottx sound pack`.
 pub fn sound_pack(options: &PackOptions, output: &Path, no_sandbox: bool) -> Result<(), Failure> {
-    if options.opus.is_empty() && options.bank.is_empty() && options.local.is_empty() {
-        return Err((exit::USAGE, "nothing to pack: give at least one --opus, --bank or --local".to_owned()));
+    if options.opus.is_empty() && options.bank.is_empty() && options.local.is_empty() && options.events.is_empty() {
+        return Err((exit::USAGE, "nothing to pack: give at least one --opus, --bank, --local or --events".to_owned()));
     }
     let banks: Vec<(String, Codec, Vec<u8>)> = options
         .bank
@@ -66,6 +66,8 @@ pub fn sound_pack(options: &PackOptions, output: &Path, no_sandbox: bool) -> Res
         .collect::<Result<_, Failure>>()?;
     let locals: Vec<Instrumental> =
         options.local.iter().map(|given| instrumental(given)).collect::<Result<_, Failure>>()?;
+    let events: Vec<Instrumental> =
+        options.events.iter().map(|given| instrumental(given)).collect::<Result<_, Failure>>()?;
     let opus: Vec<(String, String, Vec<u8>)> = options
         .opus
         .iter()
@@ -96,6 +98,13 @@ pub fn sound_pack(options: &PackOptions, output: &Path, no_sandbox: bool) -> Res
         let mut sound = Sound::local(next_handle()?, GENERATION, local.kind.codec, &local.bytes)
             .map_err(|error| refused(&local.label, &format!("the setup is refused: {error:?}")))?;
         name_banks(&mut sound, &sounds, &local)?;
+        sounds.push(sound);
+    }
+    for stored in events {
+        let blocks = super::events::blocks_of(&stored.bytes).map_err(|why| refused(&stored.label, &why))?;
+        let mut sound = Sound::events(next_handle()?, GENERATION, stored.kind.codec, &blocks)
+            .map_err(|error| refused(&stored.label, &format!("the events are refused: {error:?}")))?;
+        name_banks(&mut sound, &sounds, &stored)?;
         sounds.push(sound);
     }
     for (label, file, bytes) in opus {
