@@ -32,8 +32,9 @@ mod synth808_support;
 use neoteletext_audio_instruments::synth808::patch::byte;
 use neoteletext_audio_instruments::synth808::{Circuit, Patch};
 use synth808_support::{
-    FULL_VELOCITY, NOTE_ON, PLAIN, RATE, WINDOW, circuit, cycle_decay_to_tenth, cycle_frequency_near, decay_to_tenth,
-    decibels, hit, instrument, key, near, peak_to_peak, power_at, probes, samples, spectral_peak, windows, with,
+    FULL_VELOCITY, NOTE_ON, PLAIN, RATE, WINDOW, circuit, cycle_decay_to_tenth, cycle_frequency_near, cycles,
+    decay_to_tenth, decibels, hit, instrument, key, near, peak_to_peak, power_at, probes, samples, spectral_peak,
+    windows, with,
 };
 
 /// The middle of a knob, as the reference's settings of 0.5 (64 of 127:
@@ -49,15 +50,15 @@ fn within(figure: &str, value: f64, expected: f64, share: f64) {
 
 // Verifies DEC-7774 against bass-drum/: the drum settles at 49.4 Hz and
 // sighs from 59.4 Hz at 10 ms and 56.0 Hz at 30 ms to 49.5 Hz at 100 ms
-// (built 60.9, 57.4, 49.5 and 49.4 Hz: 2.5 % sharp at the start,
-// TODO-7783 item 11, within 3 %); it falls to a tenth in 34, 291 and 892 ms at BD DECAY 0, half
-// and full (built 32, 290 and 877 ms, within 10 %).
+// (built 59.3, 56.0, 49.5 and 49.4 Hz, within 1 %; TODO-7783 item 11);
+// it falls to a tenth in 34, 291 and 892 ms at BD DECAY 0, half and full
+// (built 32, 290 and 877 ms, within 10 %).
 #[test]
 fn dec_7774_the_bass_drum_sighs_to_49_4_hz_and_decays_as_simulated() {
     let middle = hit(&Patch::DEFAULT, key::BASS_DRUM, PLAIN, 0.6);
     within("settled", cycle_frequency_near(&middle, 0.3), 49.4, 0.01);
-    within("at 10 ms", cycle_frequency_near(&middle, 0.010), 59.39, 0.03);
-    within("at 30 ms", cycle_frequency_near(&middle, 0.030), 55.98, 0.03);
+    within("at 10 ms", cycle_frequency_near(&middle, 0.010), 59.39, 0.01);
+    within("at 30 ms", cycle_frequency_near(&middle, 0.030), 55.98, 0.01);
     within("at 100 ms", cycle_frequency_near(&middle, 0.100), 49.52, 0.01);
     // The sigh falls all the way.
     assert!(cycle_frequency_near(&middle, 0.010) > cycle_frequency_near(&middle, 0.030));
@@ -68,24 +69,37 @@ fn dec_7774_the_bass_drum_sighs_to_49_4_hz_and_decays_as_simulated() {
     }
 }
 
-// Verifies DEC-7774 against bass-drum/: the unaccented drum is 3.71,
-// 3.49 and 3.38 V peak to peak at TONE 0, 0.5 and 1 of VR5's track at a
-// 4 V trigger; the instrument at 4.28 V gives 3.49, 3.24 and 3.23 V at
-// BD TONE full, middle and none (its C taper puts the middle at 0.85 of
-// VR5), within 8 % (about 6 % low throughout, TODO-7783 item 11). Accented at full ACCENT
-// LEVEL the reference gives 8.8 V (14 V, BD DECAY half); the instrument
-// 10.2 V, 16 % high: one of the weak fits (TODO-7783), held within 20 %.
+/// The largest cycle's peak to peak: the reference's `vout_pp_max_v`,
+/// which leaves out the attack before the first rising crossing.
+fn largest_cycle(signal: &[f64]) -> f64 {
+    cycles(signal).iter().map(|cycle| cycle.height).fold(0.0, f64::max)
+}
+
+// Verifies DEC-7774 against bass-drum/ (`vout_pp_max_v`, the largest
+// cycle after the attack): the unaccented drum is 3.71, 3.49 and 3.38 V
+// at TONE 0, 0.5 and 1 of VR5's track at a 4 V trigger; the instrument at
+// 4.28 V gives 3.55, 3.50 and 3.49 V at BD TONE full, middle and none
+// (its C taper puts the middle at 0.85 of VR5), within 5 %; 2.05 and
+// 3.68 V at BD DECAY 0 and full (built 1.94 and 3.70 V, within 6 %).
+// Accented at full ACCENT LEVEL (14 V) the reference gives 4.16, 8.80 and
+// 9.46 V at BD DECAY 0, half and full; the instrument 4.35, 8.79 and
+// 9.31 V, within 5 % (TODO-7783 items 6 and 11: the whole signal's peak
+// to peak, 11.0 V accented, holds the attack, which the reference's
+// measure leaves out).
 #[test]
 fn dec_7774_the_bass_drums_height_unaccented_and_accented() {
-    for (tone, height) in [(127, 3.71), (0, 3.38)] {
-        let drum = hit(&with(byte::BD_TONE, tone), key::BASS_DRUM, PLAIN, 0.1);
-        within(&format!("height at BD TONE {tone}"), peak_to_peak(&drum), height, 0.08);
+    for (tone, height) in [(127, 3.708), (MIDDLE, 3.494), (0, 3.379)] {
+        let drum = hit(&with(byte::BD_TONE, tone), key::BASS_DRUM, PLAIN, 0.6);
+        within(&format!("height at BD TONE {tone}"), largest_cycle(&drum), height, 0.05);
     }
-    let middle = peak_to_peak(&hit(&Patch::DEFAULT, key::BASS_DRUM, PLAIN, 0.1));
-    assert!((3.38 * 0.92..3.71).contains(&middle), "height at BD TONE's middle {middle}");
-    let accented = hit(&Patch::DEFAULT, key::BASS_DRUM, FULL_VELOCITY, 0.6);
-    within("accented height (TODO-7783)", peak_to_peak(&accented), 8.8, 0.2);
+    for (decay, plain, accented) in [(0, 2.047, 4.163), (MIDDLE, 3.494, 8.804), (127, 3.681, 9.464)] {
+        let drum = hit(&with(byte::BD_DECAY, decay), key::BASS_DRUM, PLAIN, 1.5);
+        within(&format!("height at BD DECAY {decay}"), largest_cycle(&drum), plain, 0.06);
+        let drum = hit(&with(byte::BD_DECAY, decay), key::BASS_DRUM, FULL_VELOCITY, 1.5);
+        within(&format!("accented height at BD DECAY {decay}"), largest_cycle(&drum), accented, 0.05);
+    }
     // The accented drum's decay is the reference's 302 ms.
+    let accented = hit(&Patch::DEFAULT, key::BASS_DRUM, FULL_VELOCITY, 0.6);
     within("accented decay to a tenth", cycle_decay_to_tenth(&accented), 0.302, 0.1);
 }
 
@@ -104,19 +118,23 @@ fn dec_7774_the_snares_resonators_ring_at_249_and_497_hz() {
     within("decay to a tenth", cycle_decay_to_tenth(&drum), 0.047, 0.15);
 }
 
-// Verifies DEC-7774 against snare/: the resonators alone are 2.61, 1.74
-// and 3.01 V peak to peak at TONE 0, 0.5 and 1; the instrument gives 2.61
-// and 3.03 V at the ends (within 5 %) but 2.27 V at the middle, 30 %
-// high: a weak fit (TODO-7783) held within 35 %. With SNAPPY and TONE at
-// the middle the drum is 2.78 V (built 3.06 V, within 15 %).
+// Verifies DEC-7774 against snare/ (`vout_pp_v`, the largest cycle of
+// the output, which the inverting mixer turns over): the resonators alone
+// are 2.61, 1.74 and 3.01 V at TONE 0, 0.5 and 1; the instrument gives
+// 2.64, 1.60 and 3.04 V (within 10 %; TODO-7783 item 7: the middle's dip
+// is the two resonators partly cancelling within the cycles the measure
+// reads, which needs the mixer's inversion). With SNAPPY and TONE at the
+// middle the drum is 2.78 V over the whole hit (built 3.05 V, within
+// 15 %), and with SNAPPY at nothing 2.31 V (built 2.33 V, within 5 %).
 #[test]
 fn dec_7774_the_snares_heights_by_tone() {
     let height =
-        |tone: u8| peak_to_peak(&hit(&with(byte::SD_SNAPPY, 0).with(byte::SD_TONE, tone), key::SNARE, PLAIN, 0.1));
+        |tone: u8| largest_cycle(&hit(&with(byte::SD_SNAPPY, 0).with(byte::SD_TONE, tone), key::SNARE, PLAIN, 0.1));
     within("TONE 0", height(0), 2.61, 0.05);
     within("TONE full", height(127), 3.01, 0.05);
-    within("TONE's middle (TODO-7783)", height(MIDDLE), 1.74, 0.35);
-    within("with the snappy noise", peak_to_peak(&hit(&Patch::DEFAULT, key::SNARE, PLAIN, 0.1)), 2.78, 0.15);
+    within("TONE's middle", height(MIDDLE), 1.74, 0.1);
+    within("with no snappy noise", peak_to_peak(&hit(&with(byte::SD_SNAPPY, 0), key::SNARE, PLAIN, 0.25)), 2.31, 0.05);
+    within("with the snappy noise", peak_to_peak(&hit(&Patch::DEFAULT, key::SNARE, PLAIN, 0.25)), 2.78, 0.15);
 }
 
 // --- toms and congas (validation tom/; specification section 6) ---------------
@@ -133,21 +151,28 @@ fn tom(key: u8, tuning: u8, velocity: u8) -> Vec<f64> {
 
 // Verifies DEC-7774 against tom/ (germanium diodes): the low tom settles
 // at 80.5, 88.4 and 99.4 Hz and the low conga at 178.1, 195.7 and
-// 219.7 Hz at TUNING none, half and full (TUNING clockwise is higher). The
-// instrument is 1.6 to 2.5 % flat (79.1, 86.9, 96.9; 175.2, 192.0,
-// 214.6 Hz): a weak fit (TODO-7783) held within 3 %. The mid and high
-// circuits, not simulated, give the specification's computed tunings
-// within 1.5 % (MT 122, 134, 150; MC 252, 276, 309; HT 166, 182, 204;
-// HC 369, 404, 452 Hz).
+// 219.7 Hz at TUNING none, half and full (TUNING clockwise is higher);
+// built 80.6, 88.4 and 99.7 Hz and 178.1, 195.7 and 219.7 Hz, within 1 %
+// (TODO-7783 item 5: the diodes' settled rise, 1.7 to 2.6 % over the
+// parts' own frequency). The mid and high circuits, not simulated, take
+// the low pair's rise: they give the specification's computed off-diode
+// tunings (MT 122, 134, 150; MC 252, 276, 309; HT 166, 182, 204; HC 369,
+// 404, 452 Hz) raised by it, within 2 % (the computed figures are
+// rounded to the hertz).
 #[test]
 fn dec_7774_the_toms_and_congas_are_tuned_as_simulated_and_computed() {
+    // The low pair's settled rise over the parts' frequency at TUNING
+    // none, half and full: the tom's and the conga's.
+    let tom_rise = [80.5 / 79.12, 88.4 / 86.94, 99.4 / 96.93];
+    let conga_rise = [178.1 / 175.20, 195.7 / 192.05, 219.7 / 214.57];
+    let raised = |computed: [f64; 3], rise: [f64; 3]| [0, 1, 2].map(|index| computed[index] * rise[index]);
     let cases: [(u8, [f64; 3], f64); 6] = [
-        (key::LOW_TOM, [80.5, 88.4, 99.4], 0.03),
-        (key::LOW_CONGA, [178.1, 195.7, 219.7], 0.03),
-        (key::MID_TOM, [122.0, 134.0, 150.0], 0.015),
-        (key::MID_CONGA, [252.0, 276.0, 309.0], 0.015),
-        (key::HIGH_TOM, [166.0, 182.0, 204.0], 0.015),
-        (key::HIGH_CONGA, [369.0, 404.0, 452.0], 0.015),
+        (key::LOW_TOM, [80.5, 88.4, 99.4], 0.01),
+        (key::LOW_CONGA, [178.1, 195.7, 219.7], 0.01),
+        (key::MID_TOM, raised([122.0, 134.0, 150.0], tom_rise), 0.02),
+        (key::MID_CONGA, raised([252.0, 276.0, 309.0], conga_rise), 0.02),
+        (key::HIGH_TOM, raised([166.0, 182.0, 204.0], tom_rise), 0.02),
+        (key::HIGH_CONGA, raised([369.0, 404.0, 452.0], conga_rise), 0.02),
     ];
     for (key, hertz, share) in cases {
         for (tuning, expected) in [0, MIDDLE, 127].into_iter().zip(hertz) {
@@ -164,7 +189,7 @@ fn dec_7774_the_toms_and_congas_are_tuned_as_simulated_and_computed() {
 // 2 % on a plain note (89.9, 89.1, 88.4 Hz at 10 ms, 50 ms, settled) and
 // by 21 % on an accented one (107.2, 99.1, 88.4 Hz), and the low conga at
 // TUNING full by 12 % accented (245.9, 230.2, 219.8 Hz); the instrument
-// sweeps 1.4 %, 19.8 % and 11.6 %, held within 3 points.
+// sweeps 1.3 %, 19.7 % and 11.3 %, held within 3 points.
 #[test]
 fn dec_7774_the_toms_pitch_sweeps_as_the_germanium_diodes_do() {
     let sweep = |key: u8, tuning: u8, velocity: u8| {
@@ -216,31 +241,38 @@ fn dec_7774_the_toms_decays_and_heights() {
 
 // --- rim shot and claves (validation rim-shot/) ---------------------------------
 
+/// The time to the end of the last window of `width` seconds whose peak
+/// to peak is at least a tenth of the largest window's: the reference's
+/// decay over the windows its own analysis takes for a voice (2 ms for
+/// the cowbell, 2.5 ms for the rim shot), where [`decay_to_tenth`] takes
+/// 5 ms.
+fn decay_to_tenth_over(signal: &[f64], width: f64) -> f64 {
+    let heights = windows(signal, width);
+    let largest = heights.iter().copied().fold(0.0, f64::max);
+    let last = heights.iter().rposition(|&height| height >= largest / 10.0).unwrap_or(0);
+    (last + 1) as f64 * width
+}
+
 // Verifies DEC-7774 against rim-shot/: the rim shot is 3.0 V peak to peak
-// at 4.3 V (R324 calibrated to it) and 11.9 V at 13.9 V (built 2.83 and
-// 11.1 V, within 8 %), and falls to a tenth in 10 ms (built 10 ms); the
-// accented one's 15 ms is built 10 ms, one 5 ms window short, held to
-// one window (TODO-7783). The claves are 6.0 and 10.0 V (built 6.0 and
-// 9.6 V, within 5 %), ring at 2480 Hz (built 2527 Hz, 1.9 % sharp,
-// TODO-7783; the resonators themselves are the rim module's test) and are
-// ended by the mute 31 to 35 ms after the trigger (35 ms to a tenth).
+// at 4.3 V (R324 calibrated to it) and 11.9 V at 13.9 V (built 2.90 and
+// 11.5 V, within 5 %), and falls to a tenth in 10 and 15 ms over the
+// reference's 2.5 ms windows (built 10 and 15 ms; TODO-7783 item 8). The
+// claves are 6.0 and 10.0 V (built 5.9 and 9.6 V, within 5 %), ring at
+// 2480 Hz (built 2490 Hz, within 1 %; TODO-7783 item 9; the resonators
+// themselves are the rim module's test) and are ended by the mute 31 to
+// 35 ms after the trigger (35 ms to a tenth).
 #[test]
 fn dec_7774_the_rim_shot_and_claves_against_the_simulation() {
     let rim = hit(&Patch::DEFAULT, key::RIM_SHOT, PLAIN, 0.1);
     let rim_accented = hit(&Patch::DEFAULT, key::RIM_SHOT, FULL_VELOCITY, 0.1);
-    within("rim shot", peak_to_peak(&rim), 3.0, 0.08);
-    within("accented rim shot", peak_to_peak(&rim_accented), 11.9, 0.08);
-    within("rim shot decay", decay_to_tenth(&rim), 0.010, 0.01);
-    assert!((decay_to_tenth(&rim_accented) - 0.015).abs() <= WINDOW + 1e-9, "accented rim shot decay (TODO-7783)");
+    within("rim shot", peak_to_peak(&rim), 3.0, 0.05);
+    within("accented rim shot", peak_to_peak(&rim_accented), 11.9, 0.05);
+    within("rim shot decay", decay_to_tenth_over(&rim, 0.0025), 0.010, 0.01);
+    within("accented rim shot decay", decay_to_tenth_over(&rim_accented, 0.0025), 0.015, 0.01);
     let claves = hit(&Patch::DEFAULT, key::CLAVES, PLAIN, 0.1);
     within("claves", peak_to_peak(&claves), 6.0, 0.05);
     within("accented claves", peak_to_peak(&hit(&Patch::DEFAULT, key::CLAVES, FULL_VELOCITY, 0.1)), 10.0, 0.05);
-    within(
-        "claves' pitch (TODO-7783)",
-        spectral_peak(&claves[samples(0.002)..samples(0.03)], 2_200.0, 2_800.0),
-        2_480.0,
-        0.025,
-    );
+    within("claves' pitch", spectral_peak(&claves[samples(0.002)..samples(0.03)], 2_200.0, 2_800.0), 2_480.0, 0.01);
     within("claves' end", decay_to_tenth(&claves), 0.035, 0.01);
     // Silent once the mute has shut.
     assert_eq!(peak_to_peak(&claves[samples(0.036)..]), 0.0);
@@ -309,9 +341,14 @@ fn dec_7774_the_hand_claps_three_teeth_and_last_charge() {
 // 125 ms unaccented and 150 ms at full accent (built 125 and 145 ms,
 // within 15 %): the accent lengthens it. Its height is 5.1 V (built
 // 5.6 V; the simulation's noise moves it by 10 %, so within 15 %); the
-// accented 5.9 V is built 7.2 V, 23 % high: a weak fit (TODO-7783) held
-// within 25 %. The maracas, not simulated, are set to the service
-// notes' 3 and 5 V and 25 and 35 ms (within 10 % and one window).
+// accented 5.9 V is built 7.2 V. Both are one draw of noise each, the
+// simulation's and the instrument's, and the largest of a draw is its
+// crest: averaged over twenty claps the instrument's are 5.7 and 6.9 V,
+// 13 and 16 % above the simulation's one draw, and its envelope over the
+// plateau matches (see the next test; TODO-7783 item 4 found the accent
+// no louder than the circuit's). The accented draw is held within 25 %.
+// The maracas, not simulated, are set to the service notes' 3 and 5 V
+// and 25 and 35 ms (within 10 % and one window).
 #[test]
 fn dec_7774_the_hand_clap_and_maracas_heights_and_decays() {
     let clap = hit(&Patch::DEFAULT, key::HAND_CLAP, PLAIN, 0.5);
@@ -320,7 +357,7 @@ fn dec_7774_the_hand_clap_and_maracas_heights_and_decays() {
     within("accented clap decay", decay_to_tenth(&accented), 0.150, 0.15);
     assert!(decay_to_tenth(&accented) > decay_to_tenth(&clap));
     within("clap height", peak_to_peak(&clap), 5.1, 0.15);
-    within("accented clap height (TODO-7783)", peak_to_peak(&accented), 5.9, 0.25);
+    within("accented clap height, one draw", peak_to_peak(&accented), 5.9, 0.25);
     let maracas = hit(&Patch::DEFAULT, key::MARACAS, PLAIN, 0.2);
     let maracas_accented = hit(&Patch::DEFAULT, key::MARACAS, FULL_VELOCITY, 0.2);
     within("maracas", peak_to_peak(&maracas), 3.0, 0.1);
@@ -329,28 +366,56 @@ fn dec_7774_the_hand_clap_and_maracas_heights_and_decays() {
     assert!((decay_to_tenth(&maracas_accented) - 0.035).abs() <= WINDOW + 1e-9);
 }
 
+/// The clap's 5 ms windows' peak to peak from 25 to 60 ms, averaged over
+/// `claps` struck 0.35 s apart on one instrument at `velocity`.
+fn clap_plateau(velocity: u8, claps: usize) -> f64 {
+    let mut synth808 = instrument(&Patch::DEFAULT);
+    let mut total = 0.0;
+    for _ in 0..claps {
+        synth808.event(NOTE_ON, key::HAND_CLAP, velocity);
+        let clap = circuit(&probes(&mut synth808, 0.35), Circuit::HandClap);
+        let heights = windows(&clap, WINDOW);
+        total += heights[5..13].iter().sum::<f64>() / 8.0;
+    }
+    total / claps as f64
+}
+
+// Verifies DEC-7774 against hand-clap/ (`envelope-c0.027u_v4.3.csv` and
+// `envelope-c0.027u_v13.9.csv`, `output_window_pp_v`): over the clap's
+// plateau, the eight 5 ms windows from 25 to 60 ms, the simulation's
+// output averages 4.09 V peak to peak plain and 5.24 V at full accent;
+// the instrument's, averaged over twenty claps, 4.23 and 5.34 V (within
+// 10 %). The accent raises the plateau by 28 % in both (TODO-7783 item 4).
+#[test]
+fn dec_7774_the_hand_claps_plateau_plain_and_accented() {
+    within("plain plateau", clap_plateau(PLAIN, 20), 4.09, 0.1);
+    within("accented plateau", clap_plateau(FULL_VELOCITY, 20), 5.24, 0.1);
+}
+
 // --- cowbell (validation cowbell/) ----------------------------------------------
 
 // Verifies DEC-7774 against cowbell/: the cowbell is 3.2 V peak to peak
-// at 4.3 V and 7.2 V at 13.9 V (built 2.9 and 6.7 V, within 10 %); it is
-// 1.96, 0.89, 0.50 and 0.32 V at 10, 20, 50 and 100 ms (within 20 %), so
-// that it falls fast and then slowly, and to a tenth in 108 ms (built
-// 120 ms, within 15 %); accented the reference's 142 ms is built
-// 190 ms, 34 % long: a weak fit (TODO-7783) held within 40 %. The band-pass
-// at 861 Hz leaves oscillator 6's 540 Hz 15 dB under oscillator 5's
-// 800 Hz (built 12.4 dB, within 3 dB), each at its trimmed frequency.
+// at 4.3 V and 7.2 V at 13.9 V (built 3.19 and 7.25 V, within 5 %); it
+// is 1.96, 0.89, 0.50 and 0.32 V at 10, 20, 50 and 100 ms (within 20 %),
+// so that it falls fast and then slowly, and to a tenth in 108 ms (built
+// 98 ms over the reference's 2 ms windows, within 10 %); accented in
+// 142 ms (built 140 ms, within 10 %;
+// TODO-7783 item 8, the feeds' diodes drawing C9 down harder the higher
+// it stands). The band-pass at 861 Hz leaves oscillator 6's 540 Hz 15 dB
+// under oscillator 5's 800 Hz (built 12.4 dB, within 3 dB), each at its
+// trimmed frequency.
 #[test]
 fn dec_7774_the_cowbell_against_the_simulation() {
     let bell = hit(&Patch::DEFAULT, key::COWBELL, PLAIN, 0.4);
     let accented = hit(&Patch::DEFAULT, key::COWBELL, FULL_VELOCITY, 0.4);
-    within("height", peak_to_peak(&bell), 3.2, 0.1);
-    within("accented height", peak_to_peak(&accented), 7.2, 0.1);
+    within("height", peak_to_peak(&bell), 3.155, 0.05);
+    within("accented height", peak_to_peak(&accented), 7.205, 0.05);
     let fall = windows(&bell, WINDOW);
     for (at, height) in [(0.010, 1.96), (0.020, 0.89), (0.050, 0.50), (0.100, 0.32)] {
         within(&format!("height at {at} s"), fall[(at / WINDOW).round() as usize], height, 0.2);
     }
-    within("decay to a tenth", decay_to_tenth(&bell), 0.108, 0.15);
-    within("accented decay to a tenth (TODO-7783)", decay_to_tenth(&accented), 0.142, 0.4);
+    within("decay to a tenth", decay_to_tenth_over(&bell, 0.002), 0.108, 0.1);
+    within("accented decay to a tenth", decay_to_tenth_over(&accented, 0.002), 0.142, 0.1);
     let start = &bell[..samples(0.1)];
     within("oscillator 5", spectral_peak(start, 750.0, 850.0), 800.0, 0.005);
     within("oscillator 6", spectral_peak(start, 500.0, 580.0), 540.6, 0.005);
@@ -362,55 +427,55 @@ fn dec_7774_the_cowbell_against_the_simulation() {
 
 // Verifies DEC-7774 against metal-oscillators-cymbal/ at the unaccented
 // 7 V (6.76 V here): 4.28, 3.95, 3.86 and 4.19 V peak to peak at CY DECAY
-// 0, 0.25, 0.5 and 1 (built 4.0 V throughout, within 10 %); 8.70 V at
-// full accent (built 9.7 V, within 15 %). Decays to a tenth: 265 and
-// 420 ms at CY DECAY 0 and a quarter (built 250 and 455 ms, within 10 %);
-// at half and full the reference's 580 and 820 ms are built 730 and
-// 1,195 ms, 26 % and 46 % long, nearer the service notes' 800 and
-// 1,200 ms than the circuit: a weak fit (TODO-7783 item 2, which also
-// notes that the writer's report gave 525 and 880 ms) held within 30 %
-// and 50 %; accented 990 ms is built 1,315 ms, held within 40 %.
+// 0, 0.25, 0.5 and 1 (built 3.95 V throughout, within 10 %); 8.70 V at
+// full accent (built 9.41 V, within 10 %). Decays to a tenth: 265, 420,
+// 580 and 820 ms at CY DECAY 0, 0.25, 0.5 and 1 (built 250, 375, 595 and
+// 865 ms, within 11 %); accented 990 ms (built 1,055 ms, within 10 %).
+// The decay is the reference's: the end of the last 5 ms window of at
+// least a tenth of the largest. The cymbal's tail stands near a tenth for
+// hundreds of milliseconds, so the first window under a tenth comes far
+// earlier (built 235, 305, 385 and 525 ms), which is the measure the
+// writer's report of 525 and 880 ms used (TODO-7783 item 2).
 #[test]
 fn dec_7774_the_cymbal_against_the_simulation() {
-    for (decay, height, tenth, share) in
-        [(0, 4.28, 0.265, 0.1), (32, 3.95, 0.420, 0.1), (MIDDLE, 3.86, 0.580, 0.3), (127, 4.19, 0.820, 0.5)]
-    {
+    for (decay, height, tenth) in [(0, 4.28, 0.265), (32, 3.95, 0.420), (MIDDLE, 3.86, 0.580), (127, 4.19, 0.820)] {
         let cymbal = hit(&with(byte::CY_DECAY, decay), key::CYMBAL, PLAIN, 1.6);
         within(&format!("height at CY DECAY {decay}"), peak_to_peak(&cymbal), height, 0.1);
-        within(&format!("decay at CY DECAY {decay}"), decay_to_tenth(&cymbal), tenth, share);
+        within(&format!("decay at CY DECAY {decay}"), decay_to_tenth(&cymbal), tenth, 0.11);
     }
     let accented = hit(&Patch::DEFAULT, key::CYMBAL, FULL_VELOCITY, 1.6);
-    within("accented height", peak_to_peak(&accented), 8.70, 0.15);
-    within("accented decay (TODO-7783)", decay_to_tenth(&accented), 0.990, 0.4);
+    within("accented height", peak_to_peak(&accented), 8.70, 0.1);
+    within("accented decay", decay_to_tenth(&accented), 0.990, 0.1);
 }
 
 // Verifies DEC-7774 against metal-oscillators-cymbal/ (CY DECAY 0.25):
-// CY TONE turned towards band 3 shortens the cymbal (635 ms at TONE 0,
-// 185 ms at TONE 1; built 455 and 205 ms) and in the reference raises its
-// height (2.40 V to 4.82 V); the instrument's height falls instead (4.9
-// to 4.0 V). The direction of the decay is held; the balance is a weak
-// fit (TODO-7783), its heights held to the measured miss.
+// CY TONE turned towards band 3 shortens the cymbal and raises its
+// height: 635 ms and 2.40 V at TONE 0, 185 ms and 4.82 V at TONE 1
+// (built 605 ms and 2.43 V, 205 ms and 5.10 V; within 11 %), the tone
+// stage being the netlist's loaded network (TODO-7783 item 1).
 #[test]
-fn dec_7774_the_cymbals_tone_shortens_it_and_its_balance_is_a_weak_fit() {
+fn dec_7774_the_cymbals_tone_shortens_it_and_raises_it() {
     let cymbal = |tone: u8| hit(&with(byte::CY_DECAY, 32).with(byte::CY_TONE, tone), key::CYMBAL, PLAIN, 1.0);
     let (dark, bright) = (cymbal(0), cymbal(127));
     assert!(decay_to_tenth(&dark) > 2.0 * decay_to_tenth(&bright));
-    within("decay at CY TONE full", decay_to_tenth(&bright), 0.185, 0.15);
-    within("decay at CY TONE none (TODO-7783)", decay_to_tenth(&dark), 0.635, 0.35);
-    within("height at CY TONE none (TODO-7783)", peak_to_peak(&dark), 2.40, 1.1);
-    within("height at CY TONE full", peak_to_peak(&bright), 4.82, 0.2);
+    assert!(peak_to_peak(&bright) > 1.5 * peak_to_peak(&dark));
+    within("decay at CY TONE full", decay_to_tenth(&bright), 0.185, 0.11);
+    within("decay at CY TONE none", decay_to_tenth(&dark), 0.635, 0.1);
+    within("height at CY TONE none", peak_to_peak(&dark), 2.40, 0.1);
+    within("height at CY TONE full", peak_to_peak(&bright), 4.82, 0.1);
 }
 
 // --- hi-hats (validation hi-hats/) ---------------------------------------------------
 
 // Verifies DEC-7774 against hi-hats/: the open hat falls to a tenth in
 // 88, 390 and 556 ms at OH DECAY 0, half and full (built 85, 395 and
-// 575 ms, within 10 %) and is 4.2 to 4.3 V peak to peak (built 4.3 to
-// 4.4 V, within 5 %); the closed hat falls in 38 ms (built 35 ms, within
+// 575 ms, within 10 %) and is 4.2 to 4.3 V peak to peak (built 4.17 to
+// 4.25 V, within 5 %); the closed hat falls in 38 ms (built 35 ms, within
 // one window) and is 3.2 V (within 5 %). Accented, the reference's
-// 7.9 V open and 5.1 V closed are built 10.3 and 7.3 V, 30 % and 42 %
-// high: a weak fit (TODO-7783) held within 35 % and 45 %; the closed hat's
-// accented 44 ms is built 40 ms.
+// 7.9 V open and 5.1 V closed are built 7.90 and 5.11 V (within 5 %;
+// TODO-7783 item 3, each hit's swing scaled as the circuit's limits it);
+// the closed hat's accented 44 ms is built 40 ms, and the open hat's
+// accented 416 ms (OH DECAY half) 420 ms.
 #[test]
 fn dec_7774_the_hi_hats_against_the_simulation() {
     for (decay, tenth) in [(0, 0.088), (MIDDLE, 0.390), (127, 0.556)] {
@@ -423,8 +488,9 @@ fn dec_7774_the_hi_hats_against_the_simulation() {
     within("closed hat height", peak_to_peak(&closed), 3.2, 0.05);
     let open_accented = hit(&Patch::DEFAULT, key::OPEN_HAT, FULL_VELOCITY, 1.0);
     let closed_accented = hit(&Patch::DEFAULT, key::CLOSED_HAT, FULL_VELOCITY, 0.3);
-    within("accented open hat (TODO-7783)", peak_to_peak(&open_accented), 7.9, 0.35);
-    within("accented closed hat (TODO-7783)", peak_to_peak(&closed_accented), 5.1, 0.45);
+    within("accented open hat", peak_to_peak(&open_accented), 7.94, 0.05);
+    within("accented open hat's decay", decay_to_tenth(&open_accented), 0.416, 0.1);
+    within("accented closed hat", peak_to_peak(&closed_accented), 5.12, 0.05);
     assert!((decay_to_tenth(&closed_accented) - 0.044).abs() <= WINDOW, "{}", decay_to_tenth(&closed_accented));
 }
 

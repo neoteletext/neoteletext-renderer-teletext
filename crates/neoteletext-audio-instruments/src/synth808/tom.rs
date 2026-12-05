@@ -129,6 +129,25 @@ const MIXER_GAIN: i32 = ratio_q24(895, 1_000);
 /// their centres swinging as much for their output (Rf ω Ca 24.5 and 25.3
 /// against the low tom's 25.4); the mid and high congas the low conga's.
 const SWEEP: [[i32; 3]; 2] = [[318, 254, 198], [142, 56, 24]];
+/// How far above the parts' own frequency the germanium diodes hold each
+/// circuit once it has settled, as a share in ten-thousandths, at
+/// TUNING's share 0, 0.5 and 1 (from VR11's ground end), at the tom and
+/// at the conga: what the diodes still conduct at a small swing, in
+/// parallel with part of the centre's resistance. With the validation's
+/// silicon diodes the low tom settles at 86.5 Hz, the parts' own
+/// frequency; with its germanium diodes at 88.4 Hz.
+///
+/// Source: own calibration to validation `tom/results/transient-summary.csv`
+/// (`f_late` at 4 V, germanium: the low tom 99.4, 88.4 and 80.5 Hz, the
+/// low conga 219.7, 195.7 and 178.1 Hz, at `tune` 0, 0.5 and 1) against
+/// the parts' frequencies as this build gives them without it (96.93,
+/// 86.94 and 79.12 Hz; 214.57, 192.05 and 175.20 Hz); validation
+/// `tom/README.md` for the silicon diodes' 86.5 Hz (TODO-7783 item 5).
+/// The mid and high circuits take the low pair's, as for [`SWEEP`]: the
+/// same diodes across the same resistors.
+const SETTLED: [[i32; 3]; 2] = [[255, 168, 174], [239, 190, 166]];
+/// Ten-thousandths in one.
+const TEN_THOUSAND: i64 = 10_000;
 /// The trigger the sweep's table is at, in millivolts.
 const SWEEP_TRIGGER: i64 = 14_000;
 /// The sweep's time constant, in microseconds.
@@ -176,6 +195,8 @@ pub struct Settings {
     loops: [Coefficients; 2],
     /// The sweep's share at a 14 V trigger, Q30, at each.
     sweep: [i32; 2],
+    /// The settled rise's share, Q30, at each ([`SETTLED`]).
+    settled: [i32; 2],
     /// LEVEL's gain, Q30.
     level: i32,
 }
@@ -197,8 +218,9 @@ impl Settings {
                 return_gain: RETURN_ONE,
             })
         };
-        let sweep_of = |row: &[i32; 3]| {
-            // On straight lines between TUNING's shares 0, 0.5 and 1.
+        // On straight lines between TUNING's shares 0, 0.5 and 1, a row
+        // in parts of `whole`, as a share in Q30.
+        let along_row = |row: &[i32; 3], whole: i64| {
             let half = law::ONE_Q30 >> 1;
             let &[at_zero, at_half, at_one] = row;
             let (first, second, along) = if share < half {
@@ -206,13 +228,14 @@ impl Settings {
             } else {
                 (at_half, at_one, share.saturating_sub(half).saturating_mul(2))
             };
-            let thousandths = i64::from(first)
+            let parts = i64::from(first)
                 .saturating_add(i64::from(second.saturating_sub(first)).saturating_mul(i64::from(along)) >> 30);
-            i32::try_from((thousandths << 30) / THOUSAND).unwrap_or(0)
+            i32::try_from((parts << 30).checked_div(whole).unwrap_or(0)).unwrap_or(0)
         };
         Self {
             loops: [loop_of(0), loop_of(1)],
-            sweep: [sweep_of(&SWEEP[0]), sweep_of(&SWEEP[1])],
+            sweep: [along_row(&SWEEP[0], THOUSAND), along_row(&SWEEP[1], THOUSAND)],
+            settled: [along_row(&SETTLED[0], TEN_THOUSAND), along_row(&SETTLED[1], TEN_THOUSAND)],
             level: law::level_gain(LEVEL_FIXED, LEVEL_POT, law::share(Taper::A, level)),
         }
     }
@@ -291,7 +314,8 @@ impl Tom {
             EXCITATION_SHARE.get(self.position).copied().unwrap_or(0),
         );
         let coefficients = settings.loops.get(self.position).copied().unwrap_or_default();
-        let ratio = law::ONE_Q30.saturating_add(self.sweep.tick(SWEEP_FALL));
+        let settled = settings.settled.get(self.position).copied().unwrap_or(0);
+        let ratio = law::ONE_Q30.saturating_add(settled).saturating_add(self.sweep.tick(SWEEP_FALL));
         let low = wide(wide(coefficients.low, ratio), ratio);
         let resonator =
             excitation.saturating_add(self.resonator.tick(excitation, &coefficients, low, RAIL)).clamp(-RAIL, RAIL);

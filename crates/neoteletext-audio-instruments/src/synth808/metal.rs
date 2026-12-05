@@ -138,27 +138,42 @@ const COWBELL_SLOPE: i32 = (ONE_Q30 as i64 * 844 / 1_000) as i32;
 /// See [`COWBELL_SLOPE`].
 const COWBELL_OFFSET: i32 = millivolts(-485);
 /// The envelope's network: R82 33 kΩ joining C9 0.47 µF and C34 1 µF,
-/// and the amplifiers' feeds drawing C9 down, 140 kΩ in all.
+/// and C9 drawn down by 500 kΩ throughout and by the amplifiers' feeds
+/// through their diodes D3 and D4, 110 kΩ above 0.35 V
+/// ([`COWBELL_FEED`]). An accented cowbell's envelope falls faster for
+/// its height than a plain one's (at 100 ms 0.135 of its peak against
+/// 0.154), which a leak through a resistor alone cannot give.
 ///
-/// Source: specification section 12 (R82, C9, C34); the leak fitted to
-/// the validation's envelope (`cowbell/results/transient-summary.csv`: C9
-/// at 3.76, 1.62 and 1.03 V at 5, 20 and 50 ms and at a tenth at 213 ms;
-/// the network with 140 kΩ gives 3.6, 1.7, 1.1 V and 0.53 V at 213 ms).
+/// Source: specification section 12 (R82, C9, C34, D3, D4); the leaks
+/// own calibration to validation `cowbell/results/envelope-v4.3_level1.csv`
+/// and `envelope-v13.9_level1.csv` (C9 from 5 to 195 ms at both
+/// triggers, least squares in the logarithm: every point within 6 %; one
+/// leak of 140 kΩ, the earlier fit, left the accented envelope 20 to 30 %
+/// high from 50 ms on; TODO-7783 item 8).
 const COWBELL_NETWORK: law::PairShares = law::PairShares {
     into_first: law::rc_share(33_000, 470_000),
     into_second: law::rc_share(33_000, 1_000_000),
-    first_leak: law::rc_share(140_000, 470_000),
+    first_leak: law::rc_share(500_000, 470_000),
     second_leak: 0,
 };
+/// The feeds' draw on C9 above [`COWBELL_FEED_ON`]: T ÷ (110 kΩ × C9).
+///
+/// Source: see [`COWBELL_NETWORK`].
+const COWBELL_FEED: i32 = law::rc_share(110_000, 470_000);
+/// See [`COWBELL_FEED`].
+const COWBELL_FEED_ON: i32 = millivolts(350);
 
 /// What the amplifiers' gates take off the envelope: the cowbell's output
-/// falls faster than C9, as if 0.3 V less of it passed.
+/// falls faster than C9, as if 0.45 V less of it passed.
 ///
 /// Source: fitted to validation `cowbell/results/transient-summary.csv`:
 /// the output at 20, 50 and 100 ms is 0.28, 0.16 and 0.10 of its peak
 /// where C9 is 0.31, 0.20 and 0.14 of its own; less 0.45 V, which the
 /// output's decay to a tenth (108 ms) fits best, C9 gives 0.25, 0.12
-/// and 0.06.
+/// and 0.06. With the feeds' leak of [`COWBELL_NETWORK`] it still fits
+/// both triggers best: the output's decays to a tenth come to 98 and
+/// 140 ms (2 ms windows) against 108 and 142 ms; at 0.3 V and 0.15 V the
+/// accented decay is 164 and 194 ms.
 const COWBELL_GATE_DROP: i32 = millivolts(450);
 
 /// The cowbell's band-pass `IC2b`: 861 Hz, Q 5.28, from the amplifiers'
@@ -169,8 +184,9 @@ const COWBELL_GATE_DROP: i32 = millivolts(450);
 const COWBELL_BAND: (u32, i64) = (861_000, 528);
 /// The gain from the band output to the voice's output, Q24: the
 /// validation's 1.98 against the filter's Q, and the own calibration to
-/// its 3.2 Vpp at 4.3 V.
-const COWBELL_GAIN: i32 = ratio_q24(198 * 334, 528 * 1_000);
+/// its 3.16 Vpp at 4.3 V (`output_pp_max_v` 3.155; 7.25 Vpp then at
+/// 13.9 V against 7.205).
+const COWBELL_GAIN: i32 = ratio_q24(198 * 375, 528 * 1_000);
 
 /// The output buffer's swing.
 const OUTPUT_CLIP: SoftClip = SoftClip::new(RAIL);
@@ -200,11 +216,10 @@ impl CowbellSettings {
 #[derive(Clone, Debug)]
 pub struct Cowbell {
     envelope: law::Pair,
+    /// The remainder of the feeds' draw ([`COWBELL_FEED`]).
+    feed_fraction: u32,
     band: StateVariable,
 }
-
-/// Below this the voice is at rest.
-const QUIET: i32 = VOLT >> 16;
 
 impl Default for Cowbell {
     fn default() -> Self {
@@ -218,7 +233,7 @@ impl Cowbell {
     pub fn new() -> Self {
         let mut band = StateVariable::new();
         band.set(law::step(COWBELL_BAND.0), law::damping(COWBELL_BAND.1));
-        Self { envelope: law::Pair::new(), band }
+        Self { envelope: law::Pair::new(), feed_fraction: 0, band }
     }
 
     /// Struck by a voicing board trigger of `millivolts`.
@@ -230,6 +245,9 @@ impl Cowbell {
     /// One sample of the voice's output.
     #[inline]
     pub fn tick(&mut self, settings: CowbellSettings, metal: &Metal) -> i32 {
+        let above = self.envelope.first.saturating_sub(COWBELL_FEED_ON).max(0);
+        let drawn = crate::analog::fixed::accumulate(above, COWBELL_FEED, 31, &mut self.feed_fraction);
+        self.envelope.first = self.envelope.first.saturating_sub(drawn);
         let c9 = self.envelope.tick(&COWBELL_NETWORK).saturating_sub(COWBELL_GATE_DROP).max(0);
         // Each amplifier passes the envelope while its oscillator is low.
         let gates = metal.low_five.saturating_add(metal.low_six);
@@ -238,10 +256,13 @@ impl Cowbell {
         attenuate(OUTPUT_CLIP.apply(output), settings.level)
     }
 
-    /// Whether nothing sounds.
+    /// Whether nothing sounds: neither capacitor stands above the gates'
+    /// drop, and since charge only flows down from there, none will again
+    /// until the next hit. (Below it the feeds' leak has stopped and the
+    /// rest falls slowly, (C9 + C34) × 500 kΩ.)
     #[must_use]
     pub fn idle(&self) -> bool {
-        self.envelope.first < QUIET && self.envelope.second < QUIET
+        self.envelope.first.max(self.envelope.second) < COWBELL_GATE_DROP
     }
 
     /// Empties it.
