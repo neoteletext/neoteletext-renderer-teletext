@@ -150,8 +150,10 @@ pub const SILICON_SWEEP: [[i32; 3]; 2] = [[0; 3]; 2];
 ///
 /// Source: own calibration to validation `tom/README.md`: 5 to 8 mV RMS
 /// added to the low tom's output, rising from 20 ms to a peak near 100
-/// ms; the shape 4u(1 - u) of the envelope's share u is own choice.
-const NOISE_GAIN: i32 = ratio_q24(60, 100);
+/// ms; the shape 4u(1 - u) of the envelope's share u is own choice. The
+/// burst comes to 6.5 mV RMS at its height, 50 to 100 ms after a plain
+/// low tom.
+const NOISE_GAIN: i32 = ratio_q24(72, 100);
 
 /// The mixer's swing.
 const OUTPUT_CLIP: SoftClip = SoftClip::new(RAIL);
