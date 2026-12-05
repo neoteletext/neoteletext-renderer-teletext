@@ -2,7 +2,7 @@
 //! RULE-107, RULE-109, RULE-116; DEC-6635).
 
 use super::*;
-use crate::limits::{MAX_KEYS_DOWN, MAX_POINTER_OBJECTS};
+use crate::limits::{MAX_KEYS_DOWN, MAX_POINTER_OBJECTS, MAX_RULE_ROWS};
 use crate::table::{INPUT_PHYSICAL, Rect, RowRun, SOUND_LEVEL};
 
 /// A table with rectangle 0 at (10, 10), 20 by 20, and one group that
@@ -178,8 +178,22 @@ fn any_fires_once_for_each_thing_and_names_it() {
     assert_eq!(targets(press(Target::control(3)), &[], 3), [Target::control(3)]);
     assert_eq!(targets(press(Target::PAGE), &[5], 3), [Target::NONE]);
     assert_eq!(targets(press(Target::rect(0)), &[], 0), [Target::rect(0)]);
-    let many: Vec<u16> = (1..=20).collect();
-    assert_eq!(targets(press(Target::ANY_OBJECT), &many, 0).len(), MAX_POINTER_OBJECTS);
+    // "Any" fires once for each object, as many as one event's firings
+    // hold (MAX_RULE_ROWS, the rest counted as dropped).
+    let past = u16::try_from(MAX_POINTER_OBJECTS + 4).unwrap();
+    let many: Vec<u16> = (1..=past).collect();
+    assert_eq!(targets(press(Target::ANY_OBJECT), &many, 0).len(), MAX_POINTER_OBJECTS.min(MAX_RULE_ROWS));
+    // A press on a ReGIS drawing nested as deep as the renderer nests them
+    // (MAX_DRAWING_DEPTH, 1,000): the pointer is inside the drawing and
+    // every one it is nested in, innermost first, so a rule on the
+    // outermost fires; one more is past what the pointer is followed
+    // inside.
+    assert_eq!(MAX_POINTER_OBJECTS, 1_000);
+    let deepest = u16::try_from(MAX_POINTER_OBJECTS).unwrap();
+    let chain: Vec<u16> = (1..=deepest).rev().collect();
+    assert_eq!(targets(press(Target::object(1)), &chain, 0), [Target::object(1)]);
+    let too_deep: Vec<u16> = (1..=deepest + 1).rev().collect();
+    assert_eq!(targets(press(Target::object(1)), &too_deep, 0), []);
 }
 
 /// RULE-11 (REQ-6526): `becomes` is an edge. A level crossing a

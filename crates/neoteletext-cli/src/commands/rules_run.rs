@@ -69,6 +69,11 @@ use super::MAX_SEQUENCE_TICKS;
 /// page's table names, so that a file of inputs cannot make the run hold
 /// an unbounded list.
 const MAX_RECTANGLES: usize = 4 * neoteletext_rules::limits::MAX_TABLE_TARGETS;
+// RULE-12: the pointer is followed inside a picked drawing and every
+// drawing it is nested in, so the rules crate's figure is the ReGIS
+// renderer's nesting depth. The rules crate links nothing (RULE-56), so the
+// two are held equal here, where both are linked.
+const _: () = assert!(MAX_POINTER_OBJECTS == regis::limits::MAX_DRAWING_DEPTH);
 /// The handle the stand-in local sound of each audio channel answers
 /// with: the first a channel gives a local sound (page-rules.md RULE-90).
 const LOCAL_HANDLE: u8 = 1;
