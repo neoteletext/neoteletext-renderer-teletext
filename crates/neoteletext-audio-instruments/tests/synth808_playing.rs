@@ -67,6 +67,7 @@ const MAP: [(u8, Drum); 25] = [
 // the General MIDI keys; every other key plays nothing; the five switched
 // drums are the congas, the claves and the maracas, each on the circuit
 // of its pair.
+// synth808.md S808-3.
 #[test]
 fn dec_7774_the_drum_map_is_the_briefs_general_midi_table() {
     for key in 0..=127_u8 {
@@ -96,6 +97,7 @@ fn dec_7774_the_drum_map_is_the_briefs_general_midi_table() {
 
 // Verifies DEC-7774 item 6: each mapped key strikes its own circuit and no
 // other; a key of no drum is ignored and counted and sounds nothing.
+// synth808.md S808-1 and S808-3.
 #[test]
 fn dec_7774_each_key_strikes_its_own_circuit_and_an_unmapped_key_is_counted() {
     for (key, drum) in MAP {
@@ -126,6 +128,7 @@ fn dec_7774_each_key_strikes_its_own_circuit_and_an_unmapped_key_is_counted() {
 
 // Verifies DEC-7774 item 6: a note off, and a note on of velocity 0,
 // changes nothing; the voices are one-shot.
+// synth808.md S808-5.
 #[test]
 fn dec_7774_note_off_and_velocity_0_change_nothing() {
     let play = |release: bool| {
@@ -163,6 +166,7 @@ fn tom_circuit(strikes: &[(f64, u8)], seconds: f64) -> Vec<f64> {
 // low tom rings takes the circuit to the conga's pitch at once, and the
 // tom struck after takes it back; the same for the rim shot's claves and
 // the clap's maracas.
+// synth808.md S808-3.
 #[test]
 fn dec_7774_each_hit_sets_its_circuits_switch_even_while_the_other_rings() {
     // At TUNING's middle the low tom rings at 87 Hz and the conga at
@@ -207,6 +211,7 @@ fn everything_at(velocity: u8) -> Vec<i16> {
 
 // Verifies DEC-7774 item 6: a note on of velocity 100 or more is accented
 // and below 100 is not, and velocity gives nothing finer than the two.
+// synth808.md S808-4.
 #[test]
 fn dec_7774_velocity_99_is_plain_and_100_is_accented_and_nothing_finer() {
     let plain = everything_at(PLAIN);
@@ -223,6 +228,7 @@ fn dec_7774_velocity_99_is_plain_and_100_is_accented_and_nothing_finer() {
 // 4.20 V at ACCENT LEVEL 0 to 13.72 V at full on VR3's linear track
 // (trigger-levels.csv, one voice open); the voicing board's trigger is
 // IC2a's mapping of it, 6.8 to 14.07 V (ic2a-transfer.csv).
+// synth808.md S808-4.
 #[test]
 fn dec_7774_the_trigger_levels_follow_accent_level_as_the_validation_simulates() {
     for level in 0..=127_u8 {
@@ -260,6 +266,7 @@ fn dec_7774_the_trigger_levels_follow_accent_level_as_the_validation_simulates()
 // ACCENT LEVEL; at ACCENT LEVEL 0 it is no louder than a plain one (the
 // validation's "with ACCENT LEVEL at its minimum an accented note is no
 // louder than an unaccented one"); a plain note does not hear the knob.
+// synth808.md S808-4.
 #[test]
 fn dec_7774_accent_level_sets_the_accented_hits_height_and_not_the_plain_ones() {
     let height = |accent_level: u8, velocity: u8| {
@@ -280,6 +287,7 @@ fn dec_7774_accent_level_sets_the_accented_hits_height_and_not_the_plain_ones() 
 // DAFx-14 figure 12): a bass drum struck while it rings rings on with the
 // new stroke added; what follows the second stroke is not a fresh
 // stroke's sound but carries the first's ring.
+// synth808.md S808-5.
 #[test]
 fn dec_7774_a_bass_drum_struck_twice_keeps_ringing() {
     let patch = with(byte::BD_DECAY, 127);
@@ -322,6 +330,7 @@ const SILENT_WITHIN: usize = 1_024;
 // off fades every voice out over 5.3 ms and empties it"): the sound fades
 // rather than stops, is silent within 1,024 samples, every voice is
 // emptied, and a drum struck after sounds from rest.
+// synth808.md S808-9.
 #[test]
 fn dec_7774_all_sound_off_fades_empties_and_the_next_hit_sounds_from_rest() {
     let mut synth808 = all_struck();
@@ -352,6 +361,7 @@ fn dec_7774_all_sound_off_fades_empties_and_the_next_hit_sounds_from_rest() {
 // fade are taken, in order, when the sound has gone; a seventeenth ends
 // the fade at once and is taken after the sixteen; with nothing sounding
 // all sound off takes nothing away and defers nothing.
+// synth808.md S808-9.
 #[test]
 fn dec_7774_messages_during_all_sound_off_are_taken_after_it() {
     let mut synth808 = all_struck();
@@ -389,6 +399,7 @@ fn dec_7774_messages_during_all_sound_off_are_taken_after_it() {
 // Verifies DEC-7774 item 6 and MIDI-84 to MIDI-92: the pedal, reset all
 // controllers, all notes off, the mode messages and pitch bend change
 // nothing a drum has.
+// synth808.md S808-6 and S808-9.
 #[test]
 fn dec_7774_the_common_layers_messages_change_nothing_a_drum_has() {
     let play = |messages: &[[u8; 3]]| {
@@ -422,6 +433,7 @@ fn dec_7774_the_common_layers_messages_change_nothing_a_drum_has() {
 
 // Verifies the brief's "every input bounded": data bytes above 127 and
 // statuses synth808 does not take are counted and change nothing.
+// synth808.md S808-1.
 #[test]
 fn dec_7774_messages_out_of_range_and_of_no_kind_it_takes_are_counted_and_change_nothing() {
     let mut synth808 = instrument(&Patch::DEFAULT);
@@ -444,6 +456,7 @@ fn dec_7774_messages_out_of_range_and_of_no_kind_it_takes_are_counted_and_change
 // meter reads the circuit struck last, in its decay, at a level within 0
 // to 255 that an accented hit raises; the count of circuits sounding,
 // 0 to 11; idle when the circuit struck last has died away.
+// synth808.md S808-22.
 #[test]
 fn dec_7774_the_meter_follows_the_circuit_struck_last_within_its_ranges() {
     let synth808 = instrument(&Patch::DEFAULT);
@@ -555,6 +568,7 @@ fn played(cut: usize) -> Vec<i16> {
 // samples"; the Instrument contract, MIDI-5): the phrase gives the same
 // samples in calls of 1, 7, 128 and 960 samples as in one call, and two
 // instruments give the same.
+// synth808.md S808-13.
 #[test]
 fn dec_7774_the_same_samples_come_however_the_render_calls_are_cut() {
     let whole = played(usize::MAX);

@@ -91,6 +91,7 @@ fn loudest(patch: &Patch, keys: &[u8; 11]) -> u16 {
 // at none, the middle or full together, each alone at either end, and in
 // two alternating patterns: no sample reaches the output limiter's knee
 // (24,575; built at most 22,423, 2.8 dB under it).
+// synth808.md S808-15.
 #[test]
 fn dec_7774_nothing_reaches_the_limiter_with_every_voice_struck_at_full_accent() {
     let mut patches = Vec::new();
@@ -156,6 +157,7 @@ fn level_ratio(fixed: u32, pot: u32, knob: u8) -> f64 {
 // circuit's height grows with its LEVEL, is nothing at none, and at
 // every setting stands at its law's share of its height at full within
 // 2 %.
+// synth808.md S808-12.
 #[test]
 fn dec_7774_each_level_knob_turns_its_circuit_up_on_its_a_law() {
     // (key, knob, the fixed resistor in parallel and the pot, in ohms; 0
@@ -208,6 +210,7 @@ fn rising(values: &[f64]) -> bool {
 // on the "B" law the bass drum's decay is linear in VR6's feedback and
 // the open hat's in VR3's resistance (the reference's 0, 0.5 and 1 are
 // the figures test's).
+// synth808.md S808-12.
 #[test]
 fn dec_7774_decay_and_tuning_knobs_go_up_clockwise() {
     let bass = across(|knob| cycle_decay_to_tenth(&hit(&with(byte::BD_DECAY, knob), key::BASS_DRUM, PLAIN, 1.5)));
@@ -249,6 +252,7 @@ fn share_above(signal: &[f64], hertz: f64) -> f64 {
 // resonator to its 499 Hz one; SD SNAPPY clockwise adds the noise, none at
 // all at none; CY TONE clockwise lets band 3 through, which shortens the
 // cymbal (from its middle on: see below).
+// synth808.md S808-12.
 #[test]
 fn dec_7774_tone_and_snappy_knobs_go_their_ways_clockwise() {
     let bright = across(|knob| share_above(&hit(&with(byte::BD_TONE, knob), key::BASS_DRUM, PLAIN, 0.02), 150.0));
@@ -286,6 +290,7 @@ fn dec_7774_tone_and_snappy_knobs_go_their_ways_clockwise() {
 // Verifies DEC-7774 item 6 (controller 7 is MASTER VOLUME, after the mix,
 // at the common layer's law): the output falls with controller 7 and is
 // silent at 0, and the circuits themselves do not hear it.
+// synth808.md S808-8.
 #[test]
 fn dec_7774_controller_7_is_the_master_volume_after_the_mix() {
     let heard = |volume: u8| {

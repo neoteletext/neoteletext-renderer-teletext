@@ -47,6 +47,7 @@ fn distinct() -> Patch {
 // order, each on its controller, and the default patch is the service
 // notes' measuring setting: every LEVEL and ACCENT LEVEL full, every
 // TONE, DECAY, SNAPPY and TUNING at 12 o'clock.
+// synth808.md S808-12 and S808-14.
 #[test]
 fn dec_7774_the_patch_is_the_panels_22_knobs_on_the_briefs_controllers() {
     assert_eq!(CONTROLLERS, BRIEF_CONTROLLERS);
@@ -104,6 +105,7 @@ fn dec_7774_the_patch_is_the_panels_22_knobs_on_the_briefs_controllers() {
 // Verifies DEC-7774 item 6: every patch of 22 bytes of 0 to 127 reads
 // back as its own bytes, through from_bytes and to_bytes and through the
 // server's pack_patch and check_patch.
+// synth808.md S808-16.
 #[test]
 fn dec_7774_every_valid_patch_reads_back_as_its_own_bytes() {
     for value in 0..=127_u8 {
@@ -125,6 +127,7 @@ fn dec_7774_every_valid_patch_reads_back_as_its_own_bytes() {
 
 // Verifies DEC-7774 item 6: bytes of any length but 22 are refused, by
 // their length, without a panic.
+// synth808.md S808-16.
 #[test]
 fn dec_7774_bytes_of_any_other_length_are_no_patch() {
     let long = [0_u8; 3 * PATCH_BYTES];
@@ -137,6 +140,7 @@ fn dec_7774_bytes_of_any_other_length_are_no_patch() {
 // Verifies DEC-7774 item 6: a knob's byte above 127 is refused, the
 // fault naming the first such byte and its value; every value 128 to 255
 // at every place.
+// synth808.md S808-16.
 #[test]
 fn dec_7774_a_knob_above_127_is_no_patch_and_the_fault_names_its_byte_and_value() {
     for place_in_patch in 0..PATCH_BYTES {
@@ -162,6 +166,7 @@ fn dec_7774_a_knob_above_127_is_no_patch_and_the_fault_names_its_byte_and_value(
 // Verifies DEC-7774 item 6: each of the 22 controllers moves its own
 // knob and no other, to the value sent; MASTER VOLUME is controller 7,
 // which moves no knob.
+// synth808.md S808-12.
 #[test]
 fn dec_7774_each_panel_controller_moves_its_own_knob_and_no_other() {
     for (place_in_patch, number) in BRIEF_CONTROLLERS.into_iter().enumerate() {
@@ -183,6 +188,7 @@ fn dec_7774_each_panel_controller_moves_its_own_knob_and_no_other() {
 
 // Verifies DEC-7774 item 6: a controller that is neither a knob nor one
 // the instrument acts on is counted as ignored and changes nothing.
+// synth808.md S808-1.
 #[test]
 fn dec_7774_controllers_that_move_no_control_are_counted_as_ignored() {
     let acted_on = [7_u8, 64, 120, 121, 123, 124, 125, 126, 127];
@@ -226,6 +232,7 @@ fn started(banks: &Banks<'_>) -> (Midi, Outcome) {
 // Verifies DEC-7774 item 6 and MIDI-53, MIDI-56 form 2: banks of 1, 2 and
 // 128 patches are built back to back, checked and read patch by patch by
 // a program change; 0 and 129 patches are refused by their length.
+// synth808.md S808-10 and S808-18.
 #[test]
 fn dec_7774_a_bank_of_1_to_128_patches_is_built_checked_and_read_by_program_change() {
     let mut out = [0; MOST_BANK_IMAGE_BYTES];
@@ -261,6 +268,7 @@ fn dec_7774_a_bank_of_1_to_128_patches_is_built_checked_and_read_by_program_chan
 // Verifies MIDI-53 and MIDI-63 for synth808: an image whose length is not
 // whole patches (a partial patch) is refused by its length; a bad byte is
 // refused by the number of the first faulty patch, with its fault.
+// synth808.md S808-18.
 #[test]
 fn dec_7774_a_partial_patch_and_a_bad_byte_are_refused() {
     let patches = many();
@@ -283,6 +291,7 @@ fn dec_7774_a_partial_patch_and_a_bad_byte_are_refused() {
 // passed over; a program whose bytes are no patch sets the default and is
 // counted as a patch refused; starting with a faulty program 0 gives the default and
 // says so; a sound with no bank starts on the default.
+// synth808.md S808-10.
 #[test]
 fn dec_7774_the_receiver_takes_a_faulty_or_missing_program_as_the_rules_say() {
     let patches = [distinct(), distinct().with(byte::CY_TONE, 1)];
@@ -325,6 +334,7 @@ fn dec_7774_the_receiver_takes_a_faulty_or_missing_program_as_the_rules_say() {
 
 // Verifies DEC-7774 item 6: a patch set by a program change sounds as the
 // same patch set by its 22 controllers.
+// synth808.md S808-10 and S808-17.
 #[test]
 fn dec_7774_a_program_change_sounds_as_its_22_control_changes() {
     let patch = distinct();

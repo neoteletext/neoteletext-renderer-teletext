@@ -501,6 +501,7 @@ fn synth808_reading(field: &str) -> String {
 /// RULE-28 and RULE-29 (TODO-7785): the family `synth808` and each of its
 /// 22 field names resolve, into a table the receiver's decoder takes; a
 /// name synth808 lacks is refused.
+// synth808.md S808-21.
 #[test]
 fn synth808_and_its_field_names_resolve() {
     let fields = [

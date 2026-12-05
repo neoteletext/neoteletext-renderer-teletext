@@ -59,6 +59,7 @@ fn local() -> Local {
 }
 
 /// RULE-60: a local sound of family code 21 is synth808, variant 0 alone.
+// synth808.md S808-23.
 #[test]
 fn a_local_sound_of_family_code_21_is_synth808() {
     assert!(Local::new(family::SYNTH808, 0, 0, 0).is_some());
@@ -73,6 +74,7 @@ fn a_local_sound_of_family_code_21_is_synth808() {
 
 /// RULE-62 (TODO-7785): a hit given before a block is heard within the
 /// block's first 40 samples, on every circuit, wherever the block falls.
+// synth808.md S808-23.
 #[test]
 fn a_hit_sounds_within_the_first_samples_of_its_block() {
     for key in CIRCUIT_KEYS {
@@ -95,6 +97,7 @@ fn a_hit_sounds_within_the_first_samples_of_its_block() {
 /// RULE-31 (TODO-7785): through the local sound the meter reads the
 /// circuit struck last, in its decay, and counts the circuits sounding, 0
 /// to 11; when every drum has died away it is idle.
+// synth808.md S808-22.
 #[test]
 fn the_local_sounds_meter_counts_the_circuits_sounding() {
     let banks = Banks::none();
@@ -121,6 +124,7 @@ fn the_local_sounds_meter_counts_the_circuits_sounding() {
 /// RULE-62 (TODO-7785): every one of the eleven circuits struck at once,
 /// accented, renders a device buffer in less than the buffer's own time.
 /// It measures a release build.
+// synth808.md S808-23.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "it measures a release build: run it with --release")]
 fn every_circuit_struck_at_once_renders_within_the_buffers_time() {
@@ -177,6 +181,7 @@ fn give(watched: &mut Watched, banks: &Banks<'_>, message: ChannelMessage) {
 /// place after its controller moves; on any part, since every channel is
 /// the one instrument; and the default patch for a program the bank
 /// lacks.
+// synth808.md S808-21.
 #[test]
 fn synth808s_fields_read_the_patch_as_it_stands() {
     let table = fields(family::SYNTH808, 0).unwrap();

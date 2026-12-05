@@ -550,6 +550,7 @@ fn live(family: &Family, last: u16, missing: &[u16]) -> Recorder {
 
 // Verifies MIDI-101 and MIDI-102 for each family: a live sound is played as
 // its blocks come, and a block played through as lost releases every note.
+// synth808.md S808-20.
 #[test]
 fn a_live_sound_of_each_family_plays_and_a_lost_block_releases_its_notes() {
     /// Three seconds of blocks: long enough for any default patch's release.
@@ -1090,6 +1091,7 @@ fn synth303s_wire_vectors_are_codec_20_and_its_bank() {
 // synth808 read as a bank for family code 21 and a stored, a live and a
 // local sound of codec 21 naming it; and a receiver given them and the
 // stored sound's block plays it as synth808.
+// synth808.md S808-23.
 #[test]
 fn synth808s_wire_vectors_are_codec_21_and_its_bank() {
     let read = |name: &str| {

@@ -501,6 +501,7 @@ fn dec_7774_the_hi_hats_against_the_simulation() {
 // reference (a time constant of 47 ms); built 50 to 55 ms, held within 47
 // to 60 ms. In the first 10 ms after the cut it still stands above half
 // its level; uncut, it stands above half its level at 200 ms.
+// synth808.md S808-11.
 #[test]
 fn dec_7774_the_closed_hat_cuts_the_open_hat_as_a_47_to_54_ms_fade() {
     let patch = with(byte::OH_DECAY, 127);

@@ -145,6 +145,7 @@ fn ready(banks: &Banks<'_>, before: &[Message<'_>]) -> Midi {
 // it takes the instrument applies. The controllers taken are the 22
 // knobs and those of the common layer, exactly; the keys taken are the
 // drum map's 25, on and off.
+// synth808.md S808-1.
 #[test]
 fn dec_7774_accepts_agrees_with_the_receiver_for_every_status_controller_and_key() {
     let bank = image(&[Patch::DEFAULT; 128]);
@@ -193,6 +194,7 @@ fn dec_7774_accepts_agrees_with_the_receiver_for_every_status_controller_and_key
 // Verifies MIDI-90 as synth808 takes it: a data entry, increment or
 // decrement with no parameter, a non-registered parameter or a registered
 // parameter other than 0 selected is passed over and leaves the range.
+// synth808.md S808-6.
 #[test]
 fn dec_7774_a_data_entry_to_no_bend_range_is_passed_over() {
     let banks = Banks::none();
@@ -251,6 +253,7 @@ fn played(events: &[(usize, Message<'_>)], banks: &Banks<'_>) -> Vec<i16> {
 // Verifies DEC-7774 item 6 ("the family takes notes on its own channel as
 // the other families do"): the same phrase on each of the sixteen
 // channels gives the same samples.
+// synth808.md S808-2.
 #[test]
 fn dec_7774_every_channel_plays_the_one_instrument() {
     let bank = image(&[Patch::DEFAULT, bright()]);
@@ -313,6 +316,7 @@ fn restated(steps: &[Step], banks: &Banks<'_>) -> (Midi, Midi, Vec<ChannelMessag
 // instrument's: after a program change, an inline patch, moved knobs, a
 // bend range, a parameter selection, a bend, controller 7 and the pedal,
 // each alone and all together, sent on any channel.
+// synth808.md S808-19.
 #[test]
 fn dec_7774_the_restatement_brings_a_fresh_instrument_to_where_the_tracker_stands() {
     let bank = image(&[Patch::DEFAULT, bright(), dark()]);
@@ -362,6 +366,7 @@ fn dec_7774_the_restatement_brings_a_fresh_instrument_to_where_the_tracker_stand
 // patch's order, the bend range's sequence, the selection, then the bend,
 // controller 7 and the pedal; a program change forgets the knobs moved
 // before it.
+// synth808.md S808-19.
 #[test]
 fn dec_7774_the_restatement_is_written_in_its_order() {
     let mut tracker = Tracker::new();
@@ -437,6 +442,7 @@ fn dec_7774_the_restatement_is_written_in_its_order() {
 // Verifies MIDI-102 as synth808 takes it: lost input lifts the pedal and
 // clears the parameter selection, and leaves the panel, the bend, its
 // range and controller 7; the voices ring on, as a struck drum does.
+// synth808.md S808-20.
 #[test]
 fn dec_7774_a_lost_block_lifts_the_pedal_and_clears_the_selection_and_the_drums_ring_on() {
     let bank = image(&[Patch::DEFAULT, bright()]);

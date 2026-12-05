@@ -178,6 +178,7 @@ fn a_synth303_bank_and_local_sound_pack_and_read_back() {
 // TODO-7785: `sound pack` writes a bank for synth808, family code 21, from
 // the image its interface builds, and a local sound of codec 21 naming it,
 // and the receiver reads both as synth808's.
+// synth808.md S808-18.
 #[test]
 fn a_synth808_bank_and_local_sound_pack_and_read_back() {
     use neoteletext_audio::Codec;
