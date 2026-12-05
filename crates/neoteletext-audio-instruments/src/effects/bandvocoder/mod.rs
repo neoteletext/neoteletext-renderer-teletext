@@ -239,6 +239,14 @@ const SMOOTH_SHARE: u32 = 3;
 const TIME_CONSTANTS_TO_ZERO: u64 = 20;
 /// Microseconds in a second.
 const MICROSECONDS: u64 = 1_000_000;
+/// The most samples by which the idle test empties the levels after the
+/// modulator's last sound has stayed in them [`TIME_CONSTANTS_TO_ZERO`]
+/// release times: it counts the quiet from the end of the block the
+/// modulator last sounded in, which may be a block's samples less one after
+/// its last sound, and runs at the end of a block, which may end a block's
+/// samples less one after the count passes. Until then a level near zero
+/// may still sound where the gate is off.
+const IDLE_TEST_LATENESS: u32 = 2 * PULLED_BLOCK_SAMPLES as u32;
 
 /// Samples between updates of the unvoiced measure and of the smoothed
 /// controls (section 6: "every 16 samples").
@@ -982,7 +990,7 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for BandVocoder<C, W> {
     fn tail(&self) -> Option<u32> {
         // Frozen, the levels hold whatever the modulator does: the author's
         // choice (section 10).
-        if self.frozen { None } else { Some(self.modulator_longest.saturating_add(1)) }
+        if self.frozen { None } else { Some(self.modulator_longest.saturating_add(IDLE_TEST_LATENESS)) }
     }
 
     fn clear(&mut self) {
