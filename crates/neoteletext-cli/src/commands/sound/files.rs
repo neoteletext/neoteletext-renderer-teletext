@@ -36,8 +36,10 @@ const GENERATION: u16 = 1;
 /// the variant of the family a sound of that name plays (MIDI-48, tag 5):
 /// synth60 is synth106's second variant, and synth52 and synth51 synth53's.
 /// A bank is for its family whatever the variant (MIDI-55: a bank names a
-/// family's codec), so a variant's name gives its family's bank.
-const FAMILIES: [(&str, Codec, Option<u8>); 11] = [
+/// family's codec), so a variant's name gives its family's bank. The
+/// effects follow, which are local sounds only and name no bank
+/// (effects.md section 4, DEC-7769 item 4).
+const FAMILIES: [(&str, Codec, Option<u8>); 14] = [
     ("synth7", Codec::Synth7, None),
     ("synth106", Codec::Synth106, None),
     ("synth60", Codec::Synth106, Some(neoteletext_audio::record::VARIANT_SYNTH60)),
@@ -49,6 +51,9 @@ const FAMILIES: [(&str, Codec, Option<u8>); 11] = [
     ("synth80", Codec::Synth80, None),
     ("synth303", Codec::Synth303, None),
     ("synth808", Codec::Synth808, None),
+    ("tapeecho", Codec::TapeEcho, None),
+    ("hallreverb", Codec::HallReverb, None),
+    ("bandvocoder", Codec::BandVocoder, None),
 ];
 
 /// `neottx sound pack`.
@@ -62,13 +67,20 @@ pub fn sound_pack(options: &PackOptions, output: &Path, no_sandbox: bool) -> Res
         .map(|given| {
             let (label, rest) = labelled(given)?;
             let (family, file) = rest.split_once(',').ok_or_else(|| usage(given, "LABEL=FAMILY,FILE"))?;
-            Ok((label, family_of(family)?.codec, read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?))
+            let codec = family_of(family)?.codec;
+            if codec.is_effect() {
+                return Err(refused(&label, &format!("{family} is an effect, which has no bank")));
+            }
+            Ok((label, codec, read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?))
         })
         .collect::<Result<_, Failure>>()?;
     let locals: Vec<Instrumental> =
         options.local.iter().map(|given| instrumental(given)).collect::<Result<_, Failure>>()?;
     let events: Vec<Instrumental> =
         options.events.iter().map(|given| instrumental(given)).collect::<Result<_, Failure>>()?;
+    if let Some(effect) = events.iter().find(|stored| stored.kind.codec.is_effect()) {
+        return Err(refused(&effect.label, "an effect is a local sound only, never an event sound"));
+    }
     let opus: Vec<(String, String, Vec<u8>)> = options
         .opus
         .iter()
@@ -180,7 +192,8 @@ struct Kind {
 }
 
 /// A sound of a family with banks as the command line gives it:
-/// `LABEL=FAMILY,BANK[+BANK...],FILE`, the file read.
+/// `LABEL=FAMILY,BANK[+BANK...],FILE` or `LABEL=EFFECT,FILE`, the file
+/// read.
 struct Instrumental {
     label: String,
     kind: Kind,
@@ -188,19 +201,20 @@ struct Instrumental {
     bytes: Vec<u8>,
 }
 
-/// Reads `LABEL=FAMILY,BANK[+BANK...],FILE` and its file.
+/// Reads `LABEL=FAMILY,BANK[+BANK...],FILE`, or for an effect, which
+/// names no bank, `LABEL=EFFECT,FILE`, and its file.
 fn instrumental(given: &str) -> Result<Instrumental, Failure> {
     let (label, rest) = labelled(given)?;
-    let form = "LABEL=FAMILY,BANK[+BANK...],FILE";
+    let form = "LABEL=FAMILY,BANK[+BANK...],FILE or LABEL=EFFECT,FILE";
     let (family, rest) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
-    let (named, file) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
-    let banks = named.split('+').map(str::to_owned).collect();
-    Ok(Instrumental {
-        label,
-        kind: family_of(family)?,
-        banks,
-        bytes: read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)?,
-    })
+    let kind = family_of(family)?;
+    let (banks, file) = if kind.codec.is_effect() {
+        (Vec::new(), rest)
+    } else {
+        let (named, file) = rest.split_once(',').ok_or_else(|| usage(given, form))?;
+        (named.split('+').map(str::to_owned).collect(), file)
+    };
+    Ok(Instrumental { label, kind, banks, bytes: read_bounded(Path::new(file), INPUT_MAX_FILE_BYTES)? })
 }
 
 /// Gives `sound` the variant, the banks and the label `given` names: each

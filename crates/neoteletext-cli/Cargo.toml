@@ -110,6 +110,9 @@ sound = [
     "neoteletext-audio/synth80",
     "neoteletext-audio/synth303",
     "neoteletext-audio/synth808",
+    "neoteletext-audio/tapeecho",
+    "neoteletext-audio/hallreverb",
+    "neoteletext-audio/bandvocoder",
 ]
 # `neottx qr` and `neottx keyboard`: qrkeyboard, with its TLS and
 # cryptography (decision E.93).
