@@ -9,6 +9,8 @@
 //! is heard dry (effects.md section 4 item 5). [`Family::PassThrough`] has
 //! no code and is never a codec.
 
+#[cfg(feature = "bandvocoder")]
+use super::bandvocoder::BandVocoder;
 use super::passthrough::PassThrough;
 use super::{CHANNELS, Effect, Kernel, Storage};
 use crate::midi::block::{Events, Read};
@@ -21,17 +23,27 @@ pub enum Family {
     /// alone.
     /// No code names it.
     PassThrough,
+    /// The channel vocoder ([`super::bandvocoder`], DEC-7772), code 24.
+    #[cfg(feature = "bandvocoder")]
+    BandVocoder,
 }
 
 /// Every family this build has.
-pub const FAMILIES: [Family; 1] = [Family::PassThrough];
+pub const FAMILIES: &[Family] = &[
+    Family::PassThrough,
+    #[cfg(feature = "bandvocoder")]
+    Family::BandVocoder,
+];
 
 impl Family {
     /// The family of codec code `code`, where this build has its kernel.
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
-        let _ = code;
-        None
+        match code {
+            #[cfg(feature = "bandvocoder")]
+            crate::midi::family::BANDVOCODER => Some(Self::BandVocoder),
+            _ => None,
+        }
     }
 
     /// The family's codec code; `None` for the pass-through, which has
@@ -40,6 +52,8 @@ impl Family {
     pub const fn code(self) -> Option<u8> {
         match self {
             Self::PassThrough => None,
+            #[cfg(feature = "bandvocoder")]
+            Self::BandVocoder => Some(crate::midi::family::BANDVOCODER),
         }
     }
 
@@ -49,13 +63,15 @@ impl Family {
     pub const fn name(self) -> &'static str {
         match self {
             Self::PassThrough => "passthrough",
+            #[cfg(feature = "bandvocoder")]
+            Self::BandVocoder => "bandvocoder",
         }
     }
 
     /// The family named `name` ([`Family::name`]).
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        FAMILIES.into_iter().find(|family| family.name() == name)
+        FAMILIES.iter().copied().find(|family| family.name() == name)
     }
 
     /// The storage the family's kernel needs for the setup block `setup`
@@ -67,6 +83,10 @@ impl Family {
         match self {
             Self::PassThrough => {
                 PassThrough::<[i16; 0], [i32; 0]>::storage(&setup_of::<PassThrough<[i16; 0], [i32; 0]>>(setup))
+            }
+            #[cfg(feature = "bandvocoder")]
+            Self::BandVocoder => {
+                BandVocoder::<[i16; 0], [i32; 0]>::storage(&setup_of::<BandVocoder<[i16; 0], [i32; 0]>>(setup))
             }
         }
     }
@@ -90,9 +110,16 @@ fn setup_of<K: Kernel>(setup: &[u8]) -> K::Setup {
 /// An effect of any family over storage `C` and `W`, which its caller
 /// allocates to the size [`Family::storage`] gives.
 #[derive(Clone, Debug)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "an effect is held in place in a local sound: the crate has no allocator to box it with"
+)]
 pub enum AnyEffect<C, W> {
     /// The pass-through.
     PassThrough(Effect<PassThrough<C, W>>),
+    /// The channel vocoder.
+    #[cfg(feature = "bandvocoder")]
+    BandVocoder(Effect<BandVocoder<C, W>>),
 }
 
 /// Does `$then` with the [`Effect`] `$value` holds, bound to `$effect`.
@@ -100,6 +127,8 @@ macro_rules! with_effect {
     ($value:expr, $effect:ident => $then:expr) => {
         match $value {
             AnyEffect::PassThrough($effect) => $then,
+            #[cfg(feature = "bandvocoder")]
+            AnyEffect::BandVocoder($effect) => $then,
         }
     };
 }
@@ -119,6 +148,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
     pub fn new(family: Family, setup: &[u8], cells: C, words: W) -> Option<Self> {
         match family {
             Family::PassThrough => made::<PassThrough<C, W>>(setup, cells, words).map(Self::PassThrough),
+            #[cfg(feature = "bandvocoder")]
+            Family::BandVocoder => made::<BandVocoder<C, W>>(setup, cells, words).map(Self::BandVocoder),
         }
     }
 
@@ -127,6 +158,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
     pub const fn family(&self) -> Family {
         match self {
             Self::PassThrough(_) => Family::PassThrough,
+            #[cfg(feature = "bandvocoder")]
+            Self::BandVocoder(_) => Family::BandVocoder,
         }
     }
 
