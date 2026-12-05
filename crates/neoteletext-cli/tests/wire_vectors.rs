@@ -370,15 +370,27 @@ fn animation_record(vector: &Vector<'_>) {
     }
 }
 
-/// A local sound's OBJECT (RULE-60): the audio profile's reader takes it
-/// as a sound of one block. Its banks and that it is local are read only
-/// by a build with its synthesizer family, so the audio crate's own test
-/// of this row holds those (`a_local_sounds_object_is_this_wire_vector`).
-fn local_object(vector: &Vector<'_>) {
+/// An OBJECT row: the audio profile's reader takes it as the sound its
+/// name says, by handle, generation and blocks. A local sound's (RULE-60)
+/// is one block; synth303's (codec 20, the engine's DEC-7154) are a bank,
+/// a stored sound of one block, a live sound of none and a local sound.
+/// Their codecs, banks and whether they are local are read only by a
+/// build with their synthesizer family, so the audio crate's own tests of
+/// these rows hold those (`a_local_sounds_object_is_this_wire_vector`,
+/// `synth303s_wire_vectors_are_codec_20_and_its_bank`).
+fn object_row(vector: &Vector<'_>) {
     use neoteletext_audio::record::{Record, parse};
+    let expected = match vector.name {
+        "local_sound" | "local_sound_as_the_server_writes_it" => (1, 1, 1),
+        "synth303_bank" => (2, 1, 1),
+        "synth303_stored" => (3, 1, 1),
+        "synth303_live" => (4, 1, 0),
+        "synth303_local" => (5, 1, 1),
+        other => panic!("no OBJECT row is named {other}"),
+    };
     let record = bytes(vector.value);
     let Record::Object(object) = parse(&record).unwrap() else { panic!("{}", vector.name) };
-    assert_eq!((object.handle, object.generation, object.blocks), (1, 1, 1), "{}", vector.name);
+    assert_eq!((object.handle, object.generation, object.blocks), expected, "{}", vector.name);
 }
 
 /// DEC-1759 lesson 3: every row of every kind, and every kind is there.
@@ -429,7 +441,7 @@ fn every_row_of_the_wire_vectors_holds() {
             "page_state" => rules_message(&vector, PAGE_STATE),
             "rules_fault" => rules_message(&vector, RULES_FAULT),
             "records" => animation_record(&vector),
-            "object" => local_object(&vector),
+            "object" => object_row(&vector),
             "picture_text" => picture_text(&vector),
             other => panic!("{other}"),
         }
