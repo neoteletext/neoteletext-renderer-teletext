@@ -51,7 +51,7 @@ opus = ["dep:neoteletext-opus"]
 # browser's trusted core).
 midi = ["dep:neoteletext-audio-instruments"]
 # The synthesizers (midi-architecture.md, MIDI-1), each family a codec whose
-# block is an event list (codes 12 to 18 and 20, MIDI-107), its banks the
+# block is an event list (codes 12 to 18, 20 and 21, MIDI-107), its banks the
 # bank codec (19). None is a default: a microcontroller port names one when it has the
 # room for it.
 # The synth6581 family, synth6581 and synth8580 (codec 12).
@@ -73,6 +73,8 @@ synth8 = ["analog", "neoteletext-audio-instruments/synth8"]
 synth80 = ["analog", "neoteletext-audio-instruments/synth80"]
 # synth303 (codec 20).
 synth303 = ["analog", "neoteletext-audio-instruments/synth303"]
+# synth808 (codec 21).
+synth808 = ["analog", "neoteletext-audio-instruments/synth808"]
 # What a page's rules read of a synthesizer sound played from blocks
 # (neoteletext-common page-rules.md RULE-30): `Receiver::watch` and
 # `Receiver::tracked`. Each of the receiver's four lanes then has room for
@@ -99,6 +101,7 @@ neoteletext-audio-instruments = { workspace = true, features = [
     "synth8",
     "synth80",
     "synth303",
+    "synth808",
 ] }
 
 [lints]

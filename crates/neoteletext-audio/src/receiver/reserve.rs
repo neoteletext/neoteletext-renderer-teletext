@@ -124,7 +124,8 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         ))]
         self.instruments.release(sound);
     }

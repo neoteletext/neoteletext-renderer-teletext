@@ -33,7 +33,7 @@ const GENERATION: u16 = 1;
 
 /// The families a bank and a local sound may be of: those with banks
 /// (MIDI-55, RULE-60), by the names their documents give them.
-const FAMILIES: [(&str, Codec); 7] = [
+const FAMILIES: [(&str, Codec); 8] = [
     ("synth7", Codec::Synth7),
     ("synth106", Codec::Synth106),
     ("synthd", Codec::SynthD),
@@ -41,6 +41,7 @@ const FAMILIES: [(&str, Codec); 7] = [
     ("synth8", Codec::Synth8),
     ("synth80", Codec::Synth80),
     ("synth303", Codec::Synth303),
+    ("synth808", Codec::Synth808),
 ];
 
 /// `neottx sound pack`.
@@ -248,6 +249,7 @@ fn codec_name(codec: Codec) -> &'static str {
         Codec::Synth8 => "synth8",
         Codec::Synth80 => "synth80",
         Codec::Synth303 => "synth303",
+        Codec::Synth808 => "synth808",
         Codec::Bank => "bank",
     }
 }
