@@ -255,6 +255,13 @@ impl<'a> EnhancementStore<'a> {
         }
     }
 
+    /// The directory of sub-pages and the pool of packets, given back to
+    /// the caller, who may lend them to a new store (REQ-GEN-003).
+    #[must_use]
+    pub fn into_parts(self) -> (&'a mut [EnhancementSubPage], &'a mut [EnhancementPacket]) {
+        (self.sub_pages, self.packets)
+    }
+
     /// Counts `count` entries or slots as visited by a pass (REQ-425); does
     /// nothing outside test builds.
     #[cfg_attr(not(test), allow(clippy::unused_self, reason = "it counts only in test builds"))]

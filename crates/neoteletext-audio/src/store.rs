@@ -299,6 +299,16 @@ impl<'a, const OBJECTS: usize> Store<'a, OBJECTS> {
         Self { arena, entries: [None; OBJECTS], clock: 0 }
     }
 
+    /// The arena, given back to the caller, who may lend it to a new
+    /// store; its bytes are as the sounds left them. Every sound is
+    /// forgotten and the store is left with no room, so one defined after
+    /// is refused.
+    #[must_use]
+    pub fn take_arena(&mut self) -> &'a mut [u8] {
+        self.clear();
+        core::mem::take(&mut self.arena)
+    }
+
     /// The arena's size in bytes.
     #[must_use]
     pub fn capacity(&self) -> usize {

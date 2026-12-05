@@ -199,6 +199,16 @@ impl<'a> Decoder<'a> {
         }
     }
 
+    /// The page slots and the enhancement store the decoder was made with,
+    /// given back to the caller (REQ-GEN-003): the inverse of
+    /// [`Decoder::with_enhancement_store`]. A caller that made the storage
+    /// once for a process can lend it to the next decoder, which empties
+    /// it again, instead of making more.
+    #[must_use]
+    pub fn into_storage(self) -> (&'a mut [StoredPage], EnhancementStore<'a>) {
+        (self.store.into_slots(), self.enhancement)
+    }
+
     /// The page store.
     #[must_use]
     pub fn store(&self) -> &PageStore<'a> {
