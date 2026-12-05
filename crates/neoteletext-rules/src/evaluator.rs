@@ -1124,13 +1124,13 @@ impl Evaluator {
             Input::Pointer { action: PointerAction::Gone, .. } => self.input.gone(),
             Input::Pointer { action, button, x, y, control } => {
                 let now = at(control, x, y, &self.table.rects);
-                self.input.pointer(action, button, now, (x, y))
+                self.input.pointer(action, button, &now, (x, y))
             }
             Input::Wheel { x, y, control } => {
                 let now = at(control, x, y, &self.table.rects);
                 // A wheel event moves nothing and presses nothing, but it
                 // says where the pointer is.
-                self.input.pointer(PointerAction::Gone, ANY_BUTTON, now, (x, y))
+                self.input.pointer(PointerAction::Gone, ANY_BUTTON, &now, (x, y))
             }
             Input::Text | Input::Focus | Input::Blur => Transition::NONE,
         }

@@ -355,7 +355,7 @@ fn each_bound_field_takes_the_sum_held_to_its_range() {
             12,
             2,
             1,
-            3600,
+            i32::from(MAX_CYCLE_PERIOD),
             30,
         ),
         (

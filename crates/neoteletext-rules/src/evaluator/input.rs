@@ -296,24 +296,30 @@ impl InputState {
     /// Follows a pointer event at a position: what the pointer entered
     /// and left, whether it moved, and for a release what the press was
     /// inside.
-    pub(super) fn pointer(&mut self, action: PointerAction, button: u8, now: Inside, (x, y): (u16, u16)) -> Transition {
+    pub(super) fn pointer(
+        &mut self,
+        action: PointerAction,
+        button: u8,
+        now: &Inside,
+        (x, y): (u16, u16),
+    ) -> Transition {
         let was = self.seen.inside;
         let moved = action == PointerAction::Move && (!self.seen.over || (self.seen.x, self.seen.y) != (x, y));
-        (self.seen.over, self.seen.x, self.seen.y, self.seen.inside) = (true, x, y, now);
+        (self.seen.over, self.seen.x, self.seen.y, self.seen.inside) = (true, x, y, *now);
         let mut released = Inside::NOTHING;
         if button <= MAX_BUTTON && matches!(action, PointerAction::Press | PointerAction::Release) {
             let bit = 1_u8.checked_shl(u32::from(button)).unwrap_or(0);
             if let Some(slot) = self.pressed.get_mut(usize::from(button)) {
                 if action == PointerAction::Press {
                     self.seen.buttons |= bit;
-                    *slot = ButtonDown { down: true, inside: now };
+                    *slot = ButtonDown { down: true, inside: *now };
                 } else {
                     self.seen.buttons &= !bit;
                     released = core::mem::replace(slot, NO_BUTTON).inside;
                 }
             }
         }
-        Transition { entered: now.minus(&was), left: was.minus(&now), moved, released }
+        Transition { entered: now.minus(&was), left: was.minus(now), moved, released }
     }
 
     /// The pointer left the page: it is inside nothing.

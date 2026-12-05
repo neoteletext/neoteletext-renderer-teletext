@@ -1053,14 +1053,36 @@ mod tests {
         assert!(!findings.refused);
     }
 
-    // PAR-7: `check` sees a NAPLPS stream past MAX_PROCESSED_BYTES as a
-    // refusal.
+    // PAR-7: `check` sees a NAPLPS stream past its work allowance
+    // (naplps::limits::WORK_CAP, which every byte a macro expands to is
+    // paid from) as a refusal.
     #[test]
-    fn a_naplps_stream_past_the_processing_limit_is_refused() {
-        // NUL is passed over (ANSI X3.110-1983 section 6.1), the cheapest byte to process.
-        let bytes = vec![0; naplps::limits::MAX_PROCESSED_BYTES + 1];
+    fn a_naplps_stream_past_the_work_allowance_is_refused() {
+        // The macro set into G2 as a 96-character set (ANSI X3.110-1983
+        // Table 1), so that SS2 and a code call the macro.
+        const MACROS_INTO_G2: [u8; 4] = [0x1B, 0x2E, 0x20, 0x7A];
+        const SS2: u8 = 0x19;
+        const DEF_MACRO: u8 = 0x80;
+        const END: u8 = 0x85;
+        // Sixteen macros, each calling the next sixty times: 60^16 bytes of
+        // expansion, far past what the allowance pays for.
+        const LEVELS: u8 = 16;
+        const CALLS: usize = 60;
+        const FIRST: u8 = 0x21;
+        let mut bytes = MACROS_INTO_G2.to_vec();
+        for number in FIRST..FIRST + LEVELS {
+            bytes.extend_from_slice(&[DEF_MACRO, number]);
+            for _ in 0..CALLS {
+                bytes.extend_from_slice(&[SS2, number + 1]);
+            }
+        }
+        bytes.extend_from_slice(&[DEF_MACRO, FIRST + LEVELS, b'x', END, SS2, FIRST, b'a']);
         let (_, findings) = draw(Language::Naplps, &bytes, &Fonts::default()).unwrap();
         assert!(findings.refused, "{findings:?}");
+        assert!(
+            findings.lines.iter().any(|line| line.contains(naplps::Refusal::WorkLimit.name())),
+            "the refusal is the work allowance's: {findings:?}"
+        );
     }
 
     // PAR-10: a line longer than 40 cells wraps; each row is a text part
