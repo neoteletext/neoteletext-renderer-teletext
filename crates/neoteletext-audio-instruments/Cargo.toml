@@ -137,5 +137,9 @@ required-features = ["effects"]
 name = "tapeecho_tables"
 required-features = ["tapeecho"]
 
+[[example]]
+name = "tapeecho_demo"
+required-features = ["tapeecho"]
+
 [lints]
 workspace = true
