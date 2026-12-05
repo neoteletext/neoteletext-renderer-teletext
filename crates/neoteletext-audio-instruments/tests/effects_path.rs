@@ -488,6 +488,68 @@ fn at_mix_0_the_output_is_the_taken_input() {
     assert_eq!(out, taken);
 }
 
+// Verifies DEC-7769, effects.md section 9 (TODO-7797 item 5): renders of 1,
+// 127, 128, 129 and 1,000 samples give the same samples as one render of the
+// whole length, each given its own part of the taps: the cut into pulled
+// blocks is invisible, slews and fades included.
+#[test]
+fn the_cut_into_renders_is_invisible() {
+    let input = signal(20_000, 31);
+    let make = || {
+        let mut effect = pass_through(3);
+        set(&mut effect, &[(LEVEL_0, 100), (TAKE, 1), (MIX, 64)]);
+        effect
+    };
+    // Settings that move part of the way, so slews and a fade are cut too.
+    let changes = [(2_000, (MIX, 20)), (5_000, (RETURN, 50)), (9_000, (ALL_SOUND_OFF, 0)), (14_000, (LEVEL_0, 0))];
+    let render = |cuts: &[usize]| {
+        let mut effect = make();
+        let mut out = Vec::new();
+        let mut start = 0;
+        let mut next_change = 0;
+        let mut cut = 0;
+        while start < input.len() {
+            let length = cuts[cut % cuts.len()].min(input.len() - start);
+            cut += 1;
+            while next_change < changes.len() && changes[next_change].0 <= start {
+                let (controller, value) = changes[next_change].1;
+                effect.midi(&control(controller, value));
+                next_change += 1;
+            }
+            let mut block = vec![0_i16; length];
+            effect.render(&on_channel_0(&input[start..start + length]), &mut block);
+            out.extend_from_slice(&block);
+            start += length;
+        }
+        out
+    };
+    // The changes fall on multiples of 1,000, where every cutting below
+    // also has a render's start.
+    let whole = render(&[1_000]);
+    assert!(whole.iter().any(|&sample| sample != 0));
+    for cuts in [&[1][..], &[127], &[128], &[129], &[1, 127, 128, 129, 615]] {
+        // Each cutting is aligned to the changes by a render of the rest
+        // of each thousand.
+        let mut aligned = Vec::new();
+        let mut total = 0;
+        while total < input.len() {
+            let mut thousand = 0;
+            let mut index = 0;
+            while thousand < 1_000 {
+                let length = cuts[index % cuts.len()].min(1_000 - thousand);
+                aligned.push(length);
+                thousand += length;
+                index += 1;
+            }
+            total += 1_000;
+        }
+        let got = render(&aligned);
+        let first = got.iter().zip(&whole).position(|(a, b)| a != b);
+        let last = got.iter().zip(&whole).rposition(|(a, b)| a != b);
+        assert!(first.is_none(), "{cuts:?}: differ from {first:?} to {last:?}");
+    }
+}
+
 // Verifies DEC-7769, effects.md section 7 item 2 (TODO-7797 item 6):
 // `reads` names the channels whose input level is set or whose gain is
 // still slewing down to nothing, and only those the kernel reads; `take` is

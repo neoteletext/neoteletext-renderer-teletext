@@ -10,6 +10,11 @@ use crate::midi::{DATA_MAX, Message, Meter, Outcome, status};
 pub struct Effect<K> {
     kernel: K,
     common: Common,
+    /// Samples rendered since the last pulled block's boundary, counted
+    /// from the effect's start: the blocks lie on one grid however the
+    /// calls to render are cut, so the memory an all sound off empties is
+    /// emptied at the same sample whatever the cut.
+    phase: usize,
 }
 
 /// The tap sample of `tap` that stands `age` samples before the end of
@@ -25,7 +30,7 @@ impl<K: Kernel> Effect<K> {
     /// ([`Common::new`]).
     #[must_use]
     pub fn new(kernel: K) -> Self {
-        Self { kernel, common: Common::new() }
+        Self { kernel, common: Common::new(), phase: 0 }
     }
 
     /// The kernel.
@@ -52,11 +57,17 @@ impl<K: Kernel> Effect<K> {
     /// kernel's wet sound at the mix's gains, then at the return level and
     /// the fade of an all sound off. The kernel is not run while its inputs
     /// are silent and it is idle.
+    ///
+    /// The samples are processed in pulled blocks on one grid from the
+    /// effect's start, a call that ends inside a block leaving the rest of
+    /// it to the next, so that the same taps give the same samples however
+    /// the calls are cut.
     pub fn render(&mut self, taps: &[&[i16]; CHANNELS], out: &mut [i16]) {
         let total = out.len();
         let mut done: usize = 0;
-        for block in out.chunks_mut(PULLED_BLOCK_SAMPLES) {
-            let length = block.len();
+        while done < total {
+            let length = PULLED_BLOCK_SAMPLES.saturating_sub(self.phase).min(total.saturating_sub(done));
+            let Some(block) = out.get_mut(done..done.saturating_add(length)) else { break };
             let mut inputs = [[0_i32; PULLED_BLOCK_SAMPLES]; CHANNELS];
             let mut sounded = false;
             for ((channel, input), tap) in inputs.iter_mut().enumerate().zip(taps) {
@@ -78,6 +89,7 @@ impl<K: Kernel> Effect<K> {
             // exactly, for a check (effects.md section 9).
             if idle && self.common.settled() {
                 block.fill(0);
+                self.advance(length);
                 done = done.saturating_add(length);
                 continue;
             }
@@ -97,13 +109,20 @@ impl<K: Kernel> Effect<K> {
                 });
                 *place = sample_of(self.common.output(dry, wet));
             }
-            // At the fade's foot the memory is emptied, unheard.
-            if self.common.faded_out() {
+            self.advance(length);
+            // At the fade's foot the memory is emptied, unheard, at the end
+            // of the block on the grid in which the foot was reached.
+            if self.phase == 0 && self.common.faded_out() {
                 self.kernel.clear();
                 self.common.faded_in();
             }
             done = done.saturating_add(length);
         }
+    }
+
+    /// Moves the grid on by `length` samples of the block being rendered.
+    fn advance(&mut self, length: usize) {
+        self.phase = self.phase.saturating_add(length) % PULLED_BLOCK_SAMPLES;
     }
 
     /// Takes one message (MIDI-9, effects.md section 3): a control change
