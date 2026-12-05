@@ -235,6 +235,12 @@ pub const TAG_BANKS: u8 = 4;
 /// synth60; for codec 16, 0 synth53, 1 synth52 and 2 synth51. Without the
 /// tag: 0.
 pub const TAG_VARIANT: u8 = 5;
+/// [`TAG_VARIANT`] on codec 14: synth60.
+pub const VARIANT_SYNTH60: u8 = 1;
+/// [`TAG_VARIANT`] on codec 16: synth52.
+pub const VARIANT_SYNTH52: u8 = 1;
+/// [`TAG_VARIANT`] on codec 16: synth51.
+pub const VARIANT_SYNTH51: u8 = 2;
 /// Extension tag of the family a bank is for, one byte, on codec 19
 /// (MIDI-48): the code of that family's codec, 13 to 18, 20 or 21
 /// ([`Codec::is_family_code`]). Required on that codec.
@@ -243,9 +249,10 @@ pub const TAG_BANK_FAMILY: u8 = 6;
 /// key mode ([`SYNTH8_KEYS_WHOLE`], [`SYNTH8_KEYS_DUAL`] or
 /// [`SYNTH8_KEYS_SPLIT`]) and the split point, a MIDI key of 0 to
 /// [`MIDI_DATA_MAX`], from which up a split keyboard plays the upper patch.
-/// Without the tag: the whole keyboard plays the upper patch. The adopted
-/// interface has no message for either (`synth8.md`, S8-18), so a receiver
-/// that joins a live sound has them from the OBJECT.
+/// Without the tag: the whole keyboard plays the upper patch, and the split
+/// point is [`SYNTH8_SPLIT_DEFAULT`]. The adopted interface has no message
+/// for either (`synth8.md`, S8-18), so a receiver that joins a live sound
+/// has them from the OBJECT.
 pub const TAG_SYNTH8_KEYS: u8 = 7;
 /// Extension tag of the total bytes of a stored sound's blocks, 4 bytes,
 /// big-endian, 0 to [`MOST_EVENT_SOUND_BYTES`], on codecs 12 to 18, 20 and 21
@@ -281,6 +288,11 @@ pub const SYNTH8_KEYS_DUAL: u8 = 1;
 /// [`TAG_SYNTH8_KEYS`]: keys below the split point play the lower patch,
 /// the others the upper, four voices each.
 pub const SYNTH8_KEYS_SPLIT: u8 = 2;
+/// A synth8 sound's split point without [`TAG_SYNTH8_KEYS`]: key 60
+/// (`synth8.md`, S8-18: "Without the tag the key mode is whole and the
+/// split point key 60"), the instrument's own split two octaves above its
+/// lowest C on key 36 (owner's manual, printed page 11).
+pub const SYNTH8_SPLIT_DEFAULT: u8 = 60;
 /// The largest value of a MIDI data byte (MIDI 1.0: seven bits).
 pub const MIDI_DATA_MAX: u8 = 0x7F;
 // The record module states the MIDI layer's highest data byte for builds

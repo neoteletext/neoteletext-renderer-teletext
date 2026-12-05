@@ -386,3 +386,34 @@ fn a_held_sub_page_whose_validator_stands_is_not_asked_for_again() {
     live.request_held(page, second);
     assert_eq!(kept.requests(), 3, "its file changed: asked for");
 }
+
+// A fetcher that exits while its last frame is still in the pipe's reader
+// is not ended until that frame is read: the message saying why it stopped
+// reaches the user (the push gate saw it lost on 5 December 2026, in
+// `a_broken_channel_address_names_its_rule_and_fetches_nothing`).
+#[test]
+fn a_fetchers_last_frame_is_read_after_it_exits() {
+    let child = std::process::Command::new("true").spawn().unwrap();
+    let (sender, frames) = mpsc::channel();
+    let mut live = Live::new(Some(child), Box::new(std::io::sink()), frames, false);
+    let mut session = Session::new(neoteletext_core::config::Config::default(), 8);
+    // The child has exited; its reader has not yet passed on its last frame.
+    let mut waited = 0;
+    while live.child.as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(None))) && waited < 1_000 {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        waited += 1;
+    }
+    assert!(live.poll(&mut session, Instant(0)), "not ended while its reader still holds frames");
+    sender.send(Frame::Notice(Notice::Message("why it stopped".into()))).unwrap();
+    drop(sender);
+    assert!(!live.poll(&mut session, Instant(1)), "ended once every frame is read");
+    let said: Vec<String> = live
+        .notices()
+        .into_iter()
+        .filter_map(|notice| match notice {
+            Notice::Message(text) => Some(text),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(said, ["why it stopped", "the fetcher process ended"]);
+}

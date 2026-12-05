@@ -121,8 +121,8 @@ pub fn run() -> ExitCode {
 /// DEC-7649).
 fn sound_file(action: SoundFileCommand) -> Result<(), neoteletext_app::Failure> {
     match action {
-        SoundFileCommand::Pack { output, opus, bank, local, no_sandbox } => {
-            commands::sound_pack(&commands::PackOptions { opus, bank, local }, &output, no_sandbox)
+        SoundFileCommand::Pack { output, opus, bank, local, events, no_sandbox } => {
+            commands::sound_pack(&commands::PackOptions { opus, bank, local, events }, &output, no_sandbox)
         }
         SoundFileCommand::Stream { output, label, input, no_sandbox } => {
             commands::sound_stream(&label, &input, &output, no_sandbox)

@@ -44,6 +44,19 @@ mod view;
 
 pub use run::run;
 
+/// The blocks of a stored event sound from `neottx sound pack --events`'
+/// JSON event list (DEC-7682 item 2), or why it is refused. For the fuzz
+/// target of the reader (REQ-TST-040), which reads the file as untrusted
+/// input.
+///
+/// # Errors
+/// What is wrong with the file, in words.
+#[cfg(feature = "sound")]
+#[doc(hidden)]
+pub fn sound_event_blocks(bytes: &[u8]) -> Result<Vec<Vec<u8>>, String> {
+    commands::sound_event_blocks(bytes)
+}
+
 /// Reads `arguments` as neottx's command line, without running anything:
 /// the text to print instead of running, if any, and whether it is a
 /// usage error. For the fuzz target of the parser (REQ-TST-040), which

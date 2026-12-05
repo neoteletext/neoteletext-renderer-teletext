@@ -61,6 +61,8 @@ pub use service_info::service_info;
 pub use services::services;
 pub use show::show;
 pub use slice::{SliceGeometry, first_lines, slice, used_lines};
+#[cfg(feature = "sound")]
+pub use sound::sound_event_blocks;
 pub use sound::{PLAYER_PACKETS_PER_SECOND, PackOptions, SoundOptions, sound, sound_check, sound_pack, sound_stream};
 pub use text::text;
 pub use view::view;
@@ -138,12 +140,14 @@ pub enum Selection {
 }
 
 impl Selection {
-    /// The page to ask a live source for.
+    /// The page, and the sub-page when one is named, to ask a live source
+    /// for (DEC-7682 item 4): a sub-page named is fetched as the browser's
+    /// agent fetches it, from its own file where its page has a folder.
     #[must_use]
-    pub const fn page(self) -> Option<PageAddress> {
+    pub const fn page(self) -> Option<(PageAddress, SubCode)> {
         match self {
             Self::All => None,
-            Self::Page(address, _) => Some(address),
+            Self::Page(address, subcode) => Some((address, subcode)),
         }
     }
 }

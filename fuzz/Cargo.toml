@@ -583,3 +583,10 @@ path = "fuzz_targets/local_access_differential.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "sound_event_list"
+path = "fuzz_targets/sound_event_list.rs"
+test = false
+doc = false
+bench = false

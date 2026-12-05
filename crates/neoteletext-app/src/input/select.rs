@@ -10,7 +10,7 @@ use crate::pipe::Notice;
 use crate::session::Session;
 use crate::source::Source;
 use neoteletext_core::limits::SUBCODE_ANY;
-use neoteletext_core::types::PageAddress;
+use neoteletext_core::types::{PageAddress, SubCode};
 use neoteletext_input::caps::SELECT_CAP;
 use neoteletext_input::control::{FRAGMENT_DATA, from_packet};
 use neoteletext_input::event::{Event, Item, Select};
@@ -31,13 +31,13 @@ pub(super) struct Selecting {
 }
 
 impl Selecting {
-    /// The session for a command that wants `wanted`, any sub-page, or the
-    /// channel's initial page.
-    pub(super) fn new(wanted: Option<PageAddress>) -> Self {
-        let page = wanted.map_or(NO_PAGE, PageAddress::mpp);
+    /// The session for a command that wants `wanted`, a page and its
+    /// sub-page or any sub-page, or the channel's initial page.
+    pub(super) fn new(wanted: Option<(PageAddress, SubCode)>) -> Self {
+        let (page, subcode) = wanted.map_or((NO_PAGE, SUBCODE_ANY), |(page, subcode)| (page.mpp(), subcode.value()));
         Self {
             input: InputSession::new(SELECT_CAP),
-            select: Select::new(page, SUBCODE_ANY),
+            select: Select::new(page, subcode),
             sent: false,
             start: Instant::now(),
         }

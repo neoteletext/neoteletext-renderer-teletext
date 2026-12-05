@@ -7,8 +7,8 @@ use crate::{Failure, exit};
 use neoteletext_core::colour::ColourMap;
 use neoteletext_core::config::{Config, ParityPolicy, PresentationLevel, RomVariant};
 use neoteletext_core::consts::COLOUR_MAP_ENTRIES;
-use neoteletext_core::types::PageAddress;
 use neoteletext_core::types::Rgb12;
+use neoteletext_core::types::{PageAddress, SubCode};
 use neoteletext_formats::Item;
 use neoteletext_formats::detect::{AutoConfig, AutoReader, Format};
 use neoteletext_formats::item::Reader;
@@ -188,7 +188,7 @@ pub fn load(options: &Options) -> Result<Session, Failure> {
 /// A [`Failure`]: the exit status and the message for the user (DEC-2451),
 /// when the input cannot be opened or read, the sandbox cannot be applied,
 /// the input holds no teletext, or nothing arrives from a live feed.
-pub fn load_for(options: &Options, wanted: Option<PageAddress>) -> Result<Session, Failure> {
+pub fn load_for(options: &Options, wanted: Option<(PageAddress, SubCode)>) -> Result<Session, Failure> {
     if is_live(&options.input) {
         return feed::load_live(options, wanted);
     }
@@ -206,7 +206,7 @@ pub fn load_for(options: &Options, wanted: Option<PageAddress>) -> Result<Sessio
 /// An input that cannot be opened or read, or a sandbox that cannot be applied.
 pub fn load_sandboxed(
     options: &Options,
-    wanted: Option<PageAddress>,
+    wanted: Option<(PageAddress, SubCode)>,
     sandbox: impl FnOnce() -> Result<(), Failure>,
 ) -> Result<Session, Failure> {
     if is_live(&options.input) {

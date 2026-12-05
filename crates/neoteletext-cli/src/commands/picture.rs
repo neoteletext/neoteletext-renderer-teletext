@@ -109,23 +109,55 @@ pub fn picture_of(
     }
 }
 
-/// `neottx render` of a sub-page's picture: one image of it, its NAPLPS
-/// objects composed.
+/// `neottx render` of a sub-page's picture, under the sandbox: one image of
+/// it, its NAPLPS objects composed, with `fonts` read before the sandbox.
+/// A NAPLPS picture is drawn on the 480 by 500 teletext raster with rows 0
+/// and 24 of the sub-page's teletext page, `page`, on its lines 0 to 19 and
+/// 480 to 499 (PAR-7: "rows 0 and 24 the teletext page's own"; DEC-7682
+/// item 5); a ReGIS picture alone, at 800 by 480.
 pub fn render_source(
     source: &PictureSource,
+    fonts: &Fonts,
+    page: &Raster,
     output: &Path,
     raster_args: &RasterArgs,
     image: ImageFormat,
-    no_sandbox: bool,
 ) -> Result<(), Failure> {
-    let fonts = read_fonts(raster_args)?;
-    sandbox_writable(Some(&output_folder(output)), no_sandbox)?;
-    let (raster, _, _) = draw_source(source, &fonts).map_err(|why| (exit::INPUT, why))?;
-    write_raster(&raster, output, raster_args, image)
+    write_raster(&rendered(source, fonts, page)?.0, output, raster_args, image)
+}
+
+/// A sub-page's picture as `neottx render` and `html` draw it: a NAPLPS
+/// picture framed by its page's rows 0 and 24, a ReGIS picture alone
+/// (PAR-7, PAR-8), with the picture's title where it has one.
+///
+/// # Errors
+/// A picture that does not draw.
+pub fn rendered(source: &PictureSource, fonts: &Fonts, page: &Raster) -> Result<(Raster, Option<String>), Failure> {
+    let (raster, _, title) = draw_source(source, fonts).map_err(|why| (exit::INPUT, why))?;
+    let raster = match source.language {
+        Some(Language::Naplps) => framed(Language::Naplps, &raster, page),
+        _ => raster,
+    };
+    Ok((raster, title))
+}
+
+/// The teletext page `key` of `session` as one dot a pixel, the page that
+/// frames a picture (PAR-31).
+///
+/// # Errors
+/// A page the session does not hold.
+pub fn page_raster(
+    session: &mut neoteletext_app::session::Session,
+    key: neoteletext_core::fsm::PageKey,
+    reveal: bool,
+) -> Result<Raster, Failure> {
+    let frame = crate::frame::Frame::still(session.decoder().config(), reveal);
+    let grid = super::grid_of(session, key)?;
+    Ok(crate::image::raster(&grid, frame, Scale { x: 1, y: 1, aspect: false }, Rgba::opaque(0, 0, 0)))
 }
 
 /// The folder an output file is written in.
-fn output_folder(output: &Path) -> PathBuf {
+pub(super) fn output_folder(output: &Path) -> PathBuf {
     output
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())

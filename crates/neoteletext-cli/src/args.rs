@@ -481,9 +481,24 @@ pub(crate) enum Command {
 /// DEC-7649 items 1 and 2).
 #[derive(Debug)]
 pub(crate) enum SoundFileCommand {
-    Pack { output: PathBuf, opus: Vec<String>, bank: Vec<String>, local: Vec<String>, no_sandbox: bool },
-    Stream { output: PathBuf, label: String, input: PathBuf, no_sandbox: bool },
-    Check { file: PathBuf, no_sandbox: bool },
+    Pack {
+        output: PathBuf,
+        opus: Vec<String>,
+        bank: Vec<String>,
+        local: Vec<String>,
+        events: Vec<String>,
+        no_sandbox: bool,
+    },
+    Stream {
+        output: PathBuf,
+        label: String,
+        input: PathBuf,
+        no_sandbox: bool,
+    },
+    Check {
+        file: PathBuf,
+        no_sandbox: bool,
+    },
 }
 
 /// The font commands (REQ-FNT-010).
@@ -608,6 +623,7 @@ impl Command {
                     opus: m.texts("opus"),
                     bank: m.texts("bank"),
                     local: m.texts("local"),
+                    events: m.texts("events"),
                     no_sandbox: no_sandbox(),
                 },
             },
@@ -1294,7 +1310,7 @@ const SOUND: Spec = Spec::new(
 const SOUND_PACK: Spec = Spec::new(
     "pack",
     "Write a sound file, the `.ttau` file of labelled sounds a JavaScript page loads by its name \
-    (neoteletext-common's DEC-7649 item 1): banks first, then local sounds, then Opus sounds, each \
+    (neoteletext-common's DEC-7649 item 1): banks first, then local sounds, then event sounds, then Opus sounds, each \
     checked as a browser reads it",
     &[&[
         Arg::positional("output", "OUTPUT", "The sound file to write, NAME.ttau").value(Value::Path),
@@ -1310,16 +1326,28 @@ const SOUND_PACK: Spec = Spec::new(
             "bank",
             "bank",
             "LABEL=FAMILY,FILE",
-            "A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8, synth80, synth303 or \
-            synth808), its image in the family's form from FILE (MIDI-55, MIDI-56)",
+            "A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8, synth80, synth303 or synth808; \
+            a variant's name, synth60, synth52 or synth51, gives its family's), its image in the family's \
+            form from FILE (MIDI-55, MIDI-56)",
         )
         .many(),
         Arg::option(
             "local",
             "local",
             "LABEL=FAMILY,BANK[+BANK...],FILE",
-            "A local sound named LABEL of FAMILY (RULE-60), naming the banks labelled BANK, its setup an \
-            event list from FILE with every event at tick 0",
+            "A local sound named LABEL of FAMILY (RULE-60), or of the variant synth60, synth52 or synth51 \
+            (MIDI-48), naming the banks labelled BANK, its setup an event list from FILE with every event \
+            at tick 0",
+        )
+        .many(),
+        Arg::option(
+            "events",
+            "events",
+            "LABEL=FAMILY,BANK[+BANK...],FILE",
+            "A stored event sound named LABEL of FAMILY or a variant, naming the banks labelled BANK, from \
+            FILE: a JSON object of the server protocol's `length` and `music` (`{\"form\": \"events\", \
+            \"events\": [...]}`), its channel events, not system exclusive, raw, patch or parameter events \
+            or a MIDI file (DEC-7682 item 2)",
         )
         .many(),
         NO_SANDBOX,

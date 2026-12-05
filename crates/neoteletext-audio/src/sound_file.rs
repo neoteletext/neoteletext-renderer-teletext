@@ -102,6 +102,9 @@ pub struct Found<'a> {
     pub bytes: usize,
     /// A local sound (RULE-60).
     pub local: bool,
+    /// The variant of its family it plays ([`crate::record::TAG_VARIANT`]),
+    /// 0 where the OBJECT carries no tag.
+    pub variant: u8,
 }
 
 /// Checks `file` as a sound file, reading its records with the receiver's
@@ -194,6 +197,7 @@ pub fn check_sounds<'a>(file: &'a [u8], arena: &mut [u8], found: &mut dyn FnMut(
             blocks: object.blocks,
             bytes: *bytes,
             local: object.local,
+            variant: object.variant.unwrap_or(0),
         });
     }
     Ok(count)
