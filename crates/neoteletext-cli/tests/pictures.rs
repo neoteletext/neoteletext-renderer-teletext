@@ -8,6 +8,7 @@ mod common;
 
 use common::neottx;
 use neoteletext_app::exit::CHECK_ERRORS;
+use neoteletext_formats::picture_text::MAX_PICTURE_STREAM_BYTES;
 use std::fs;
 
 /// The PNG signature and the width and height of its IHDR chunk.
@@ -69,16 +70,15 @@ fn a_picture_file_of_each_language_renders_at_its_size() {
 }
 
 // PAR-7: `check` exits non-zero on a NAPLPS stream past
-// MAX_PROCESSED_BYTES and zero on a clean one. A file that long is past
-// MAX_PICTURE_STREAM_BYTES too, so it is refused as it is read; the
-// renderer's own refusal of the processed bytes is the picture module's
-// unit test.
+// MAX_PICTURE_STREAM_BYTES, refused as it is read, and zero on a clean
+// one; the renderer's own refusal of a stream past its work allowance is
+// the picture module's unit test.
 #[test]
-fn check_refuses_a_naplps_stream_past_the_processing_limit() {
+fn check_refuses_a_naplps_stream_past_the_stream_bound() {
     let folder = common::folder("pictures-check");
     let (clean, long) = (folder.join("clean.nap"), folder.join("long.nap"));
     fs::write(&clean, [0x0E, 0x31, 0x50, 0x40, 0x40]).unwrap();
-    fs::write(&long, vec![0_u8; naplps::limits::MAX_PROCESSED_BYTES + 1]).unwrap();
+    fs::write(&long, vec![0_u8; MAX_PICTURE_STREAM_BYTES + 1]).unwrap();
     assert!(neottx(&["check", clean.to_str().unwrap()]).status.success());
     let refused = neottx(&["check", long.to_str().unwrap()]);
     assert!(!refused.status.success());
@@ -185,7 +185,7 @@ fn a_picture_carried_in_a_channel_reads_back_and_renders_as_its_file() {
     }
     // A picture larger than MAX_PICTURE_STREAM_BYTES is refused.
     let large = folder.join("large.regis");
-    fs::write(&large, vec![b' '; neoteletext_formats::picture_text::MAX_PICTURE_STREAM_BYTES + 1]).unwrap();
+    fs::write(&large, vec![b' '; MAX_PICTURE_STREAM_BYTES + 1]).unwrap();
     let out = folder.join("channel-large");
     let refused = neottx(&[
         "convert",
