@@ -166,6 +166,27 @@ impl ThirdOrder {
     }
 }
 
+/// The value between `from` and `to` at `fraction` of the way, Q31 from
+/// 0 to just below one, read by the cubic through four samples that has,
+/// at each of the middle two, the slope of the line between its
+/// neighbours (Catmull and Rom, "A class of local interpolating splines",
+/// 1974): `before` comes before `from`, and `after` after `to`. Each
+/// sample is at most a few times [`LEVEL`], as a line holds them, so that
+/// the sums inside it stay inside 32 bits.
+///
+/// The chorus reads its lines by it, and the tape echo its tape
+/// (`effects::tapeecho`, DEC-7770 section 3).
+#[inline]
+#[must_use]
+pub fn catmull_rom(before: i32, from: i32, to: i32, after: i32, fraction: i32) -> i32 {
+    let third = from.wrapping_sub(to).wrapping_mul(3).wrapping_add(after).wrapping_sub(before) >> 1;
+    let second =
+        before.wrapping_sub(from.wrapping_mul(5) >> 1).wrapping_add(to.wrapping_mul(2)).wrapping_sub(after >> 1);
+    let first = to.wrapping_sub(before) >> 1;
+    let curve = scale(scale(third, fraction).wrapping_add(second), fraction).wrapping_add(first);
+    from.wrapping_add(scale(curve, fraction))
+}
+
 /// One delay line with what follows it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 struct Line {
@@ -195,17 +216,7 @@ impl Line {
         let (after, newer, older, before) =
             (at(whole.wrapping_sub(1)), at(whole), at(whole.wrapping_add(1)), at(whole.wrapping_add(2)));
         self.next = self.next.wrapping_add(1) & RING_MASK;
-        // The cubic through four samples that has, at each of the middle
-        // two, the slope of the line between its neighbours (Catmull and
-        // Rom, "A class of local interpolating splines", 1974).
-        let third = newer.wrapping_sub(older).wrapping_mul(3).wrapping_add(before).wrapping_sub(after) >> 1;
-        let second = after
-            .wrapping_sub(newer.wrapping_mul(5) >> 1)
-            .wrapping_add(older.wrapping_mul(2))
-            .wrapping_sub(before >> 1);
-        let first = older.wrapping_sub(after) >> 1;
-        let curve = scale(scale(third, fraction).wrapping_add(second), fraction).wrapping_add(first);
-        let read = newer.wrapping_add(scale(curve, fraction));
+        let read = catmull_rom(after, newer, older, before, fraction);
         self.reconstruction.tick(self.insertion.low_pass(read))
     }
 }
