@@ -133,5 +133,9 @@ required-features = ["synth303"]
 name = "effect_render"
 required-features = ["effects"]
 
+[[example]]
+name = "bandvocoder_tables"
+required-features = ["bandvocoder"]
+
 [lints]
 workspace = true
