@@ -239,6 +239,14 @@ const SMOOTH_SHARE: u32 = 3;
 const TIME_CONSTANTS_TO_ZERO: u64 = 20;
 /// Microseconds in a second.
 const MICROSECONDS: u64 = 1_000_000;
+/// The most samples by which the idle test empties the levels after the
+/// modulator's last sound has stayed in them [`TIME_CONSTANTS_TO_ZERO`]
+/// release times: it counts the quiet from the end of the block the
+/// modulator last sounded in, which may be a block's samples less one after
+/// its last sound, and runs at the end of a block, which may end a block's
+/// samples less one after the count passes. Until then a level near zero
+/// may still sound where the gate is off.
+const IDLE_TEST_LATENESS: u32 = 2 * PULLED_BLOCK_SAMPLES as u32;
 
 /// Samples between updates of the unvoiced measure and of the smoothed
 /// controls (section 6: "every 16 samples").
@@ -456,6 +464,48 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> BandVocoder<C, W> {
     #[must_use]
     pub const fn carrier(&self) -> &Carrier {
         &self.carrier
+    }
+
+    /// One sample of `input` through band `band` of the analysis bank
+    /// (`synthesis` false) or of the synthesis bank (true), as the kernel
+    /// runs it; zero past the bands in use.
+    ///
+    /// For the tests of design section 11 items 1 and 2 alone: a band's
+    /// output is heard in no other way apart from the other bands, so its
+    /// response cannot be measured through [`Kernel::process`]. It moves
+    /// the band's state, so a test calls it only on a vocoder it does not
+    /// also process.
+    #[doc(hidden)]
+    pub fn band_sample(&mut self, synthesis: bool, band: usize, input: i32) -> i32 {
+        if band >= self.bands() {
+            return 0;
+        }
+        let filters = if synthesis { &mut self.synthesis } else { &mut self.analysis };
+        filters.get_mut(band).map_or(0, |filter| {
+            let middle = filter.first(held(input));
+            filter.second(middle)
+        })
+    }
+
+    /// One sample of a band's output `band_output` through band `band`'s
+    /// rectifier and two-stage follower, at the follower times the
+    /// controls set: the level before the gate, Q28; zero past the bands in
+    /// use.
+    ///
+    /// For the tests of design section 11 item 3 and the follower's
+    /// calibration alone: through [`Kernel::process`] the follower is
+    /// heard only behind its band's filter, whose own rise adds to the
+    /// follower's. It moves the follower's state, so a test calls it only
+    /// on a vocoder it does not also process.
+    #[doc(hidden)]
+    pub fn follower_sample(&mut self, band: usize, band_output: i32) -> i32 {
+        if band >= self.bands() {
+            return 0;
+        }
+        match (self.followers.get_mut(band), self.keeps.get(band)) {
+            (Some(follower), Some(keeps)) => follower.tick(rectified(band_output, keeps.rectifier), keeps),
+            _ => 0,
+        }
     }
 
     /// Brings layout `layout` in: every band set and emptied.
@@ -940,7 +990,7 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for BandVocoder<C, W> {
     fn tail(&self) -> Option<u32> {
         // Frozen, the levels hold whatever the modulator does: the author's
         // choice (section 10).
-        if self.frozen { None } else { Some(self.modulator_longest.saturating_add(1)) }
+        if self.frozen { None } else { Some(self.modulator_longest.saturating_add(IDLE_TEST_LATENESS)) }
     }
 
     fn clear(&mut self) {
