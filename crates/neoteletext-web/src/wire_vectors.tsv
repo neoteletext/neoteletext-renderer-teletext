@@ -71,6 +71,12 @@
 # a bank for family code 20 of one patch, the default panel, and a stored,
 # a live and a local sound of codec 20, each naming that bank. The stored
 # sound's one block plays key 36 accented and slides to key 48.
+# The `object` rows `synth808_bank`, `synth808_stored`, `synth808_live` and
+# `synth808_local` are synth808's, codec 21 (the engine's TODO-7785,
+# synth808.md): a bank for family code 21 of one patch of 22 bytes, the
+# default panel, and a stored, a live and a local sound of codec 21, each
+# naming that bank. The stored sound's one block strikes the bass drum
+# (key 36) accented, then the closed hi-hat (key 42) plain.
 #
 # Renderer parity (docs/renderer-parity.md PAR-44) adds rows the engine
 # writes with the same command, for page 101, sub-code 0001:
@@ -255,6 +261,10 @@ object	synth303_bank	0201001402000100000002130700080000000800010601144147e185	a 
 object	synth303_stored	0201001a0300010000000314070010000003c000010401020804000000107bc50649	a stored sound of synth303, codec 20: handle=3 generation=1 banks=[2], one block: key 36 accented, sliding to key 48
 object	synth303_live	0201001404000100000004140703ed000000000000040102ab4315bd	a live sound of synth303, codec 20: handle=4 generation=1 banks=[2]
 object	synth303_local	0201001d0500010000000514070003000003c0000104010208040000000309010167a28ace	a local sound of synth303, codec 20: handle=5 generation=1 banks=[2], the setup of RULE-61's example
+object	synth808_bank	02010014020001000000021307001600000016000106011536fb03a3	a bank for synth808, family code 21: handle=2 generation=1, one patch of 22 bytes, the default panel
+object	synth808_stored	0201001a0300010000000315070008000003c000010401020804000000082a7fbf96	a stored sound of synth808, codec 21: handle=3 generation=1 banks=[2], one block: the bass drum (key 36) accented, then the closed hi-hat (key 42) plain
+object	synth808_live	0201001404000100000004150703ed00000000000004010276d5cc38	a live sound of synth808, codec 21: handle=4 generation=1 banks=[2]
+object	synth808_local	0201001d0500010000000515070003000003c00001040102080400000003090101708aee0e	a local sound of synth808, codec 21: handle=5 generation=1 banks=[2], the setup of RULE-61's example
 picture_text	regis_greek	54284131313729224a616b676c5d7161225428413029	{"text":"Καλημέρα","language":"el","outside":false} as ReGIS
 picture_text	regis_arabic	542841313531292246474c505e225428413029	{"text":"مرحبا","language":"ar","outside":false} as ReGIS
 picture_text	naplps_greek	1b2821310f4a616b676c5d71611b2842	{"text":"Καλημέρα","language":"el","outside":false} as NAPLPS

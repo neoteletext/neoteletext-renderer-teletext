@@ -33,6 +33,8 @@ pub mod family {
     pub const SYNTH80: u8 = 18;
     /// synth303: the next code free after the bank codec's 19.
     pub const SYNTH303: u8 = 20;
+    /// synth808: the next code free after synth303's.
+    pub const SYNTH808: u8 = 21;
 }
 
 /// The classes of value a rule reads of a synthesizer's state, the low byte

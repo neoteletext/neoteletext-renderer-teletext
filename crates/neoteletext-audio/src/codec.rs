@@ -36,6 +36,9 @@ pub enum Codec {
     /// synth303 (code 20, the next free after the bank codec's): a block is
     /// an event list.
     Synth303,
+    /// synth808 (code 21, the next free after synth303's): a block is an
+    /// event list.
+    Synth808,
     /// A bank of any family with banks, which its OBJECT names
     /// ([`crate::record::TAG_BANK_FAMILY`]) (code 19, MIDI-55): its blocks
     /// are the pieces of one bank image, stored as a sound and never played.
@@ -83,12 +86,14 @@ impl Codec {
                 feature = "synth53",
                 feature = "synth8",
                 feature = "synth80",
-                feature = "synth303"
+                feature = "synth303",
+                feature = "synth808"
             )) =>
             {
                 Some(Self::Bank)
             }
             20 if cfg!(feature = "synth303") => Some(Self::Synth303),
+            21 if cfg!(feature = "synth808") => Some(Self::Synth808),
             _ => None,
         }
     }
@@ -109,6 +114,7 @@ impl Codec {
             Self::Synth80 => 18,
             Self::Bank => 19,
             Self::Synth303 => 20,
+            Self::Synth808 => 21,
         }
     }
 
@@ -116,7 +122,9 @@ impl Codec {
     /// receiver or not: the codes a bank may be for (MIDI-48, tag 6).
     #[must_use]
     pub const fn is_family_code(code: u8) -> bool {
-        (code >= Self::Synth7.code() && code <= Self::Synth80.code()) || code == Self::Synth303.code()
+        (code >= Self::Synth7.code() && code <= Self::Synth80.code())
+            || code == Self::Synth303.code()
+            || code == Self::Synth808.code()
     }
 
     /// How many variants of its family a codec plays, which
@@ -145,6 +153,7 @@ impl Codec {
                 | Self::Synth8
                 | Self::Synth80
                 | Self::Synth303
+                | Self::Synth808
         )
     }
 
@@ -155,8 +164,8 @@ impl Codec {
         matches!(self, Self::Bank)
     }
 
-    /// Whether a block of the codec is an event list (MIDI-23): the eight
-    /// synthesizer codecs, 12 to 18 and 20.
+    /// Whether a block of the codec is an event list (MIDI-23): the nine
+    /// synthesizer codecs, 12 to 18, 20 and 21.
     #[must_use]
     pub const fn is_event(self) -> bool {
         self.has_banks() || matches!(self, Self::Synth6581)
@@ -191,7 +200,8 @@ impl Codec {
             | Self::Synth53
             | Self::Synth8
             | Self::Synth80
-            | Self::Synth303 => bytes as usize <= MOST_EVENT_BLOCK_BYTES,
+            | Self::Synth303
+            | Self::Synth808 => bytes as usize <= MOST_EVENT_BLOCK_BYTES,
             // A piece of a bank image: at most what a DATA record carries
             // (MIDI-55).
             Self::Bank => bytes >= 1 && bytes as usize <= BANK_PIECE_BYTES,
@@ -315,6 +325,7 @@ const _: () = {
     assert!(Codec::Synth8.code() == family::SYNTH8);
     assert!(Codec::Synth80.code() == family::SYNTH80);
     assert!(Codec::Synth303.code() == family::SYNTH303);
+    assert!(Codec::Synth808.code() == family::SYNTH808);
 };
 // The variants tag 5 names are the instruments' own (S53-1).
 #[cfg(feature = "synth53")]

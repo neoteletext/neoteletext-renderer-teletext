@@ -13,7 +13,8 @@
     feature = "synth53",
     feature = "synth8",
     feature = "synth80",
-    feature = "synth303"
+    feature = "synth303",
+    feature = "synth808"
 ))]
 #![allow(
     clippy::indexing_slicing,
@@ -57,9 +58,10 @@ fn give(watched: &mut Watched, banks: &Banks<'_>, sent: &[Sent]) {
 // Verifies RULE-29 (REQ-6527): each family publishes one table, of the
 // counts appendix A has, every name once, every range a least and a
 // greatest, and an enumeration read as its values' ordinals.
+// synth808.md S808-21.
 #[test]
 fn each_family_publishes_one_table_of_named_ranges() {
-    let counts = [28, 28, 170, 24, 25, 42, 66, 66, 66, 42, 85, 8];
+    let counts = [28, 28, 170, 24, 25, 42, 66, 66, 66, 42, 85, 8, 22];
     for (kind, count) in KINDS.into_iter().zip(counts) {
         let table = fields(kind.code, kind.variant).unwrap();
         assert_eq!(table.len(), count, "{}", kind.name);
@@ -97,12 +99,13 @@ fn each_family_publishes_one_table_of_named_ranges() {
     for (code, variant) in [
         (11, 0),
         (19, 0),
-        (21, 0),
+        (22, 0),
         (family::SYNTH7, 1),
         (family::SYNTH106, 2),
         (family::SYNTH53, 3),
         (family::SYNTH8, 1),
         (family::SYNTH303, 1),
+        (family::SYNTH808, 1),
     ] {
         assert!(fields(code, variant).is_none() && Watched::new(code, variant, &Banks::none()).is_none());
     }
@@ -110,6 +113,7 @@ fn each_family_publishes_one_table_of_named_ranges() {
 
 // Verifies RULE-28 (REQ-6527): for each family, every field of appendix A
 // reads the value its own control message set, on the part it was set on.
+// synth808.md S808-21.
 #[test]
 fn every_field_reads_what_its_control_message_set() {
     let banks = Banks::none();

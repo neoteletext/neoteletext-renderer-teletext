@@ -230,6 +230,45 @@ fn a_synth303_bank_and_local_sound_pack_and_read_back() {
     assert!(listing.contains("line: synth303, local"), "{listing}");
 }
 
+// TODO-7785: `sound pack` writes a bank for synth808, family code 21, from
+// the image its interface builds, and a local sound of codec 21 naming it,
+// and the receiver reads both as synth808's.
+// synth808.md S808-18.
+#[test]
+fn a_synth808_bank_and_local_sound_pack_and_read_back() {
+    use neoteletext_audio::Codec;
+    use neoteletext_audio_instruments::synth808::Patch;
+    use neoteletext_audio_instruments::synth808::interface::{MOST_BANK_IMAGE_BYTES, build_bank};
+    use neoteletext_audio_instruments::synth808::patch::byte;
+
+    let (folder, [_, _, bank, setup]) = inputs("sound-pack-synth808");
+    let long_cymbal = Patch::DEFAULT.with(byte::CY_DECAY, 127);
+    let mut image = [0; MOST_BANK_IMAGE_BYTES];
+    let length = build_bank(&[Patch::DEFAULT, long_cymbal], &mut image).unwrap();
+    std::fs::write(&bank, &image[..length]).unwrap();
+    let output = folder.join("sounds.ttau");
+    let bank_argument = format!("kit=synth808,{}", text(&bank));
+    let local_argument = format!("drums=synth808,kit,{}", text(&setup));
+    let packed = run(&["sound", "pack", text(&output), "--bank", &bank_argument, "--local", &local_argument]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut receiver = Receiver::<8, 1>::new(&mut arena);
+    assert_eq!(receiver.push_file(&file, &mut Silent), End::Complete);
+    let codecs: Vec<(u8, Codec, bool, Vec<u8>)> = receiver
+        .store()
+        .entries()
+        .map(|entry| (entry.sound.handle, entry.codec, entry.local, entry.banks().to_vec()))
+        .collect();
+    assert_eq!(codecs, [(1, Codec::Bank, false, vec![]), (2, Codec::Synth808, true, vec![1])]);
+
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    assert!(listing.contains("drums: synth808, local"), "{listing}");
+}
+
 // DEC-7682 item 2: `sound pack --events` writes a stored event sound from
 // a JSON event list in the server protocol's forms, on its family's bank,
 // that the receiver holds whole; and refuses an event it does not read,

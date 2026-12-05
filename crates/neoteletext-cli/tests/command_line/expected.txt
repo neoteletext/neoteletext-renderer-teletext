@@ -3801,7 +3801,7 @@ Arguments:
 
 Options:
       --opus <LABEL=FILE>                          An Opus sound named LABEL from an encoder's Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
-      --bank <LABEL=FAMILY,FILE>                   A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8, synth80 or synth303; a variant's name, synth60, synth52 or synth51, gives its family's), its image in the family's form from FILE (MIDI-55, MIDI-56)
+      --bank <LABEL=FAMILY,FILE>                   A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8, synth80, synth303 or synth808; a variant's name, synth60, synth52 or synth51, gives its family's), its image in the family's form from FILE (MIDI-55, MIDI-56)
       --local <LABEL=FAMILY,BANK[+BANK...],FILE>   A local sound named LABEL of FAMILY (RULE-60), or of the variant synth60, synth52 or synth51 (MIDI-48), naming the banks labelled BANK, its setup an event list from FILE with every event at tick 0
       --events <LABEL=FAMILY,BANK[+BANK...],FILE>  A stored event sound named LABEL of FAMILY or a variant, naming the banks labelled BANK, from FILE: a JSON object of the server protocol's `length` and `music` (`{"form": "events", "events": [...]}`), its channel events, not system exclusive, raw, patch or parameter events or a MIDI file (DEC-7682 item 2)
       --no-sandbox                                 Run without the operating-system sandbox (REQ-SEC-017)
@@ -3849,7 +3849,7 @@ Arguments:
 
 Options:
       --opus <LABEL=FILE>                          An Opus sound named LABEL from an encoder's Ogg Opus file of the profile: mono, 20 ms constant-rate packets of 1 to 160 bytes
-      --bank <LABEL=FAMILY,FILE>                   A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8, synth80 or synth303; a variant's name, synth60, synth52 or synth51, gives its family's), its image in the family's form from FILE (MIDI-55, MIDI-56)
+      --bank <LABEL=FAMILY,FILE>                   A bank named LABEL for FAMILY (synth7, synth106, synthd, synth53, synth8, synth80, synth303 or synth808; a variant's name, synth60, synth52 or synth51, gives its family's), its image in the family's form from FILE (MIDI-55, MIDI-56)
       --local <LABEL=FAMILY,BANK[+BANK...],FILE>   A local sound named LABEL of FAMILY (RULE-60), or of the variant synth60, synth52 or synth51 (MIDI-48), naming the banks labelled BANK, its setup an event list from FILE with every event at tick 0
       --events <LABEL=FAMILY,BANK[+BANK...],FILE>  A stored event sound named LABEL of FAMILY or a variant, naming the banks labelled BANK, from FILE: a JSON object of the server protocol's `length` and `music` (`{"form": "events", "events": [...]}`), its channel events, not system exclusive, raw, patch or parameter events or a MIDI file (DEC-7682 item 2)
       --no-sandbox                                 Run without the operating-system sandbox (REQ-SEC-017)

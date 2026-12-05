@@ -248,8 +248,8 @@ pub const KEEP_LAYER: u8 = 255;
 /// The first family code a synthesizer value names (RULE-28): the
 /// synth6581 family's codec code.
 pub const FIRST_FAMILY: u8 = 12;
-/// The last family code (RULE-28): synth303's.
-pub const LAST_FAMILY: u8 = 20;
+/// The last family code (RULE-28): synth808's.
+pub const LAST_FAMILY: u8 = 21;
 /// The one code between [`FIRST_FAMILY`] and [`LAST_FAMILY`] that names no
 /// family (RULE-28): the bank codec's, whose sounds are bank images and
 /// are never played.

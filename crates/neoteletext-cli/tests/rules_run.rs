@@ -489,3 +489,51 @@ fn synth303_and_its_field_names_resolve() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("synth303 has no field `brilliance`"), "{stderr}");
 }
+
+/// A `rules` message of one rule that reads synth808's `field` on part 1
+/// of channel 0 (RULE-28, RULE-35).
+fn synth808_reading(field: &str) -> String {
+    format!(
+        r#"{{"type":"rules","connections":"all","page":"122","sub":"0000","table":{{"rules":[{{"name":"r","on":{{"event":"becomes"}},"when":{{"read":{{"of":"synth","channel":0,"family":"synth808","part":1,"property":"field","field":"{field}"}},"op":">","value":0}},"do":[{{"type":"report"}}]}}]}}}}"#
+    )
+}
+
+/// RULE-28 and RULE-29 (TODO-7785): the family `synth808` and each of its
+/// 22 field names resolve, into a table the receiver's decoder takes; a
+/// name synth808 lacks is refused.
+// synth808.md S808-21.
+#[test]
+fn synth808_and_its_field_names_resolve() {
+    let fields = [
+        "bd_level",
+        "bd_tone",
+        "bd_decay",
+        "sd_level",
+        "sd_tone",
+        "sd_snappy",
+        "lt_level",
+        "lt_tuning",
+        "mt_level",
+        "mt_tuning",
+        "ht_level",
+        "ht_tuning",
+        "rs_level",
+        "cp_level",
+        "cb_level",
+        "cy_level",
+        "cy_tone",
+        "cy_decay",
+        "oh_level",
+        "oh_decay",
+        "ch_level",
+        "accent",
+    ];
+    for field in fields {
+        let output = run_json(&format!("rules_run_json_synth808_{field}"), &synth808_reading(field), "");
+        assert!(output.status.success(), "{field}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+    let output = run_json("rules_run_json_synth808_cutoff", &synth808_reading("cutoff"), "");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("synth808 has no field `cutoff`"), "{stderr}");
+}

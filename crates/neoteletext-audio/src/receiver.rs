@@ -27,7 +27,8 @@ mod file;
     feature = "synth53",
     feature = "synth8",
     feature = "synth80",
-    feature = "synth303"
+    feature = "synth303",
+    feature = "synth808"
 ))]
 mod instruments;
 mod loss;
@@ -138,7 +139,8 @@ pub struct Receiver<'a, const OBJECTS: usize, const SLOTS: usize> {
         feature = "synth53",
         feature = "synth8",
         feature = "synth80",
-        feature = "synth303"
+        feature = "synth303",
+        feature = "synth808"
     ))]
     instruments: instruments::Lanes,
     /// When each channel's latest play is heard to its end, by the
@@ -182,7 +184,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
                 feature = "synth53",
                 feature = "synth8",
                 feature = "synth80",
-                feature = "synth303"
+                feature = "synth303",
+                feature = "synth808"
             ))]
             instruments: instruments::Lanes::new(),
             heard: [play::Heard::Idle; CHANNELS as usize],
@@ -231,7 +234,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
                 feature = "synth53",
                 feature = "synth8",
                 feature = "synth80",
-                feature = "synth303"
+                feature = "synth303",
+                feature = "synth808"
             ))]
             self.instruments.release(entry.sound);
         }
@@ -254,7 +258,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         )),
         expect(clippy::unused_self, reason = "a build without the MIDI layer has no lanes")
     )]
@@ -267,7 +272,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         ))]
         self.instruments.render(&self.store, self.now_ms, &mut self.statistics, sink);
         #[cfg(not(any(
@@ -278,7 +284,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         )))]
         let _ = sink;
     }
@@ -308,7 +315,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         ))]
         let rendering = self.instruments.next_tick_ms(&self.store, self.now_ms);
         #[cfg(not(any(
@@ -319,7 +327,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         )))]
         let rendering = None;
         [stall, self.next_due_ms(), rendering, self.music_due_ms()].into_iter().flatten().min()
@@ -341,7 +350,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
         feature = "synth53",
         feature = "synth8",
         feature = "synth80",
-        feature = "synth303"
+        feature = "synth303",
+        feature = "synth808"
     ))]
     #[must_use]
     pub fn meter(&self, channel: u8, part: u8) -> Option<crate::midi::Meter> {
@@ -367,7 +377,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         )
     ))]
     pub fn watch(&mut self, channel: u8, on: bool) {
@@ -385,7 +396,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         )
     ))]
     #[must_use]
@@ -416,7 +428,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         )
     ))]
     #[must_use]
@@ -480,7 +493,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         ))]
         self.instruments.clear();
         self.channels = [Channel::default(); CHANNELS as usize];
@@ -504,7 +518,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         ))]
         self.instruments.clear();
         for channel in &mut self.channels {
@@ -603,7 +618,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         ))]
         let following = self.instruments.following();
         #[cfg(not(any(
@@ -614,7 +630,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             feature = "synth53",
             feature = "synth8",
             feature = "synth80",
-            feature = "synth303"
+            feature = "synth303",
+            feature = "synth808"
         )))]
         let following: [Option<SoundId>; 0] = [];
         // A sound a channel needs is kept, and so is every bank a
@@ -654,7 +671,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
                         feature = "synth53",
                         feature = "synth8",
                         feature = "synth80",
-                        feature = "synth303"
+                        feature = "synth303",
+                        feature = "synth808"
                     ))]
                     self.instruments.release(sound);
                 }
