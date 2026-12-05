@@ -76,7 +76,6 @@ fn operations_are_bounded() {
         OperationKind::Cycle { first: 2, last: 1, period: 1, once: false },
         OperationKind::Cycle { first: 0, last: 16, period: 1, once: false },
         OperationKind::Cycle { first: 0, last: 1, period: 0, once: false },
-        OperationKind::Cycle { first: 0, last: 1, period: 3601, once: false },
     ] {
         let operation = Operation { target: OBJECT, kind: bad };
         assert_eq!(operation.check(), Err(Fault::Range("operation's field")), "{bad:?}");
@@ -84,6 +83,17 @@ fn operations_are_bounded() {
         assert!(write(&operation, &mut out).is_err());
     }
     assert_eq!(write(&reset, &mut [0_u8; 3]), Err(Fault::Full));
+    // REQ-7743 item 4: every period the record's 16 bits carry is taken,
+    // the longest 65,535 ticks, and written and read back whole.
+    assert_eq!(MAX_CYCLE_PERIOD, u16::MAX);
+    let slowest = Operation {
+        target: OBJECT,
+        kind: OperationKind::Cycle { first: 0, last: 1, period: MAX_CYCLE_PERIOD, once: false },
+    };
+    assert_eq!(slowest.check(), Ok(()));
+    let mut out = [0_u8; MAX_OPERATION_BYTES];
+    let length = write(&slowest, &mut out).unwrap();
+    assert_eq!(read(&out[..length]).map(|read| read.0), Ok(slowest));
 }
 
 /// ANIM-6 (REQ-6529): each operation's effect on the state, and the fold
@@ -159,6 +169,12 @@ fn the_frame_formulas_hold_at_their_edges() {
     assert_eq!(Cycle { once: true, ..single }.frame_at(0), (15, true));
     let slow = Cycle { first: 0, last: 15, period: 3600, once: false, start: 1 };
     assert_eq!((slow.frame_at(3600).0, slow.frame_at(3601).0, slow.frame_at(1 + 16 * 3600).0), (0, 1, 0));
+    let slowest = Cycle { period: MAX_CYCLE_PERIOD, ..slow };
+    let period = u32::from(MAX_CYCLE_PERIOD);
+    assert_eq!(
+        (slowest.frame_at(period).0, slowest.frame_at(period + 1).0, slowest.frame_at(1 + 16 * period).0),
+        (0, 1, 0)
+    );
     // Advancing a state follows the cycle, and a cycle run once ends.
     let mut state = AnimationState::default();
     state.apply(OperationKind::Cycle { first: 0, last: 2, period: 2, once: true }, (0, 0), 9);

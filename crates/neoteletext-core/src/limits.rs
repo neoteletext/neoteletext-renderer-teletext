@@ -572,8 +572,14 @@ pub const MAX_CYCLING_OBJECTS: usize = 16;
 pub const MAX_OBJECT_FRAMES: usize = 16;
 /// The highest frame number an operation names (ANIM-6).
 pub const LAST_FRAME: u8 = MAX_OBJECT_FRAMES as u8 - 1;
-/// The longest period of a cycle, in ticks: one minute (ANIM-6).
-pub const MAX_CYCLE_PERIOD: u16 = 3_600;
+/// The longest period of a cycle, in ticks (ANIM-6): every period the
+/// ANIMATE record's 16-bit field carries, 65,535 ticks, about 18 minutes.
+/// REQ-7743 item 4, imposed by the format: the record bounds it, and the
+/// ReGIS and NAPLPS renderers' picture tools take the same range
+/// (`regis-render` and `naplps-render`, `MAX_PERIOD`). The rules crate's
+/// `MAX_CYCLE_PERIOD` is asserted equal where both are linked.
+pub const MAX_CYCLE_PERIOD: u16 = 65_535;
+const _: () = assert!(MAX_CYCLE_PERIOD == u16::MAX, "every period the record's 16 bits carry");
 /// The dots repainted for animation in one tick (ANIM-16): half a page of
 /// 480 by 500 dots. The receiver holds a page to it; over it, painting
 /// waits for the next tick and nothing else is delayed.

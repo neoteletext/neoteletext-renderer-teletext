@@ -106,8 +106,12 @@ pub const MAX_TABLE_BYTES: usize = 32_768;
 pub const MAX_TABLE_FRAGMENT: usize = 8172;
 /// A `PAGE_STATE` payload (RULE-47), asserted from its parts below.
 pub const MAX_STATE_BYTES: usize = 1800;
-/// Ticks a frame of a cycle (ANIM-14).
-pub const MAX_CYCLE_PERIOD: u16 = 3600;
+/// Ticks a frame of a cycle (ANIM-14): every period the ANIMATE record's
+/// 16-bit field carries, 65,535. REQ-7743 item 4, imposed by the format;
+/// the engine core's `MAX_CYCLE_PERIOD` is asserted equal where both are
+/// linked.
+pub const MAX_CYCLE_PERIOD: u16 = 65_535;
+const _: () = assert!(MAX_CYCLE_PERIOD == u16::MAX, "every period the record's 16 bits carry");
 /// The highest frame number (ANIM-14).
 pub const MAX_FRAME: u8 = 15;
 /// Overdue ticks run in one wake (RULE-4).
@@ -348,7 +352,7 @@ mod tests {
             ("MAX_TABLE_BYTES", 32_768),
             ("MAX_TABLE_FRAGMENT", 8172),
             ("MAX_STATE_BYTES", 1800),
-            ("MAX_CYCLE_PERIOD", 3600),
+            ("MAX_CYCLE_PERIOD", 65_535),
             ("MAX_FRAME", 15),
             ("MAX_CATCH_UP_TICKS", 6),
             ("TICKS_PER_SECOND", 60),
