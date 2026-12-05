@@ -150,7 +150,7 @@ const PERCENT: usize = 100;
 /// start: a start that would pass it is refused, and its sources play dry
 /// (effects.md section 10).
 ///
-/// REQ-7743 item 2, memory: [`EFFECT_MEMORY_PERCENT`] of oldvga's 3,290
+/// REQ-7743 item 2, memory: one per cent of oldvga's 3,290
 /// MiB, 32.9 MiB, rounded down to a power of two, 32 MiB. It is the one
 /// bound on effect memory: no count of effects and no per-family cap
 /// (DEC-7022's `MOST_EFFECTS`, `MOST_EFFECT_VIEWS`, `MOST_ECHO_SAMPLES`

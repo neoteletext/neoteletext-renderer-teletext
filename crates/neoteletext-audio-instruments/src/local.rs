@@ -12,9 +12,9 @@
 //! Nothing here allocates, waits or computes in floating point.
 //!
 //! An effect is a local sound too (`neoteletext-common/docs/audio/effects.md`
-//! section 2 item 1), behind the feature `effects`: [`Local::effect`] makes
+//! section 2 item 1), behind the feature `effects`: `Local::effect` makes
 //! one over the storage its caller allocates, which is why [`Local`] is
-//! generic over storage, and [`Local::render_effect`] renders it from the
+//! generic over storage, and `Local::render_effect` renders it from the
 //! taps of the channels below its own. An instrument needs no storage, and
 //! [`Local::new`] makes one with none.
 
@@ -123,7 +123,7 @@ impl<C, W> Local<C, W> {
     /// (`synth8::interface::KEY_MODE_WHOLE` and the others) and
     /// its split point `split`, a MIDI key. `None` for the synth6581
     /// family, which has no notes and so no local sound; for a code that
-    /// is no family's or an effect's ([`Local::effect`] makes those); for a
+    /// is no family's or an effect's (`Local::effect` makes those); for a
     /// variant or an option the family does not have; and for a family
     /// this build leaves out.
     #[must_use]
@@ -234,9 +234,7 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
     /// Releases every note, lifts the sustain pedal on every part and
     /// clears every parameter selection: a local sound ends "with all notes
     /// released" (RULE-60). It is [`Instrument::lost`]; an effect's memory
-    /// is emptied besides, behind its fade ([`effects::Effect::release`]).
-    ///
-    /// [`effects::Effect::release`]: crate::effects::Effect::release
+    /// is emptied besides, behind its fade (`effects::Effect::release`).
     pub fn release_all(&mut self) {
         self.lost();
     }
@@ -264,7 +262,7 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Instrument for Local<C, W> {
     }
 
     /// An effect renders here with silent taps: what it makes from no
-    /// input ([`Local::render_effect`] gives it its taps).
+    /// input (`Local::render_effect` gives it its taps).
     fn render(&mut self, out: &mut [i16]) {
         with_instrument!(self, instrument => instrument.render(out), effect => effect.render(&[&[]; NO_TAPS], out));
     }
