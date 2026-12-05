@@ -18,6 +18,7 @@ fn png_size(bytes: &[u8]) -> (u32, u32) {
 }
 
 /// The width, height and RGB bytes of a binary PPM (`P6`, maxval 255).
+#[cfg(feature = "live")]
 fn ppm_pixels(bytes: &[u8]) -> (usize, usize, &[u8]) {
     let mut fields = Vec::new();
     let mut at = 0;
@@ -35,13 +36,16 @@ fn ppm_pixels(bytes: &[u8]) -> (usize, usize, &[u8]) {
 
 /// The NAPLPS raster's lines, and the lines its picture is drawn on, 20 to
 /// 479, between the page's rows 0 and 24 (PAR-7, RAS-11).
+#[cfg(feature = "live")]
 const NAPLPS_RASTER_LINES: usize = 500;
+#[cfg(feature = "live")]
 const NAPLPS_PICTURE_LINES: std::ops::Range<usize> = 20..480;
 
 /// The bytes of a rendered PPM that are the picture itself: all of a ReGIS
 /// picture, and a NAPLPS picture's lines between its page's rows 0 and 24,
 /// which a sub-page's render frames with that page's rows and a picture
 /// file's does not (DEC-7682 item 5).
+#[cfg(feature = "live")]
 fn picture_part(bytes: &[u8], language: &str) -> Vec<u8> {
     let (width, height, pixels) = ppm_pixels(bytes);
     if language == "regis" {
