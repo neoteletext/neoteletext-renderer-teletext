@@ -45,6 +45,9 @@ neoteletext-audio-instruments = { path = "../crates/neoteletext-audio-instrument
     "synth303",
     "effects",
     "synth808",
+    # The tape echo's optional spring (DEC-7770), so that audio_effects
+    # fuzzes the echo with it, as the browser will build it.
+    "spring",
 ] }
 neoteletext-opus = { path = "../crates/neoteletext-opus" }
 neoteletext-input = { path = "../crates/neoteletext-input" }
