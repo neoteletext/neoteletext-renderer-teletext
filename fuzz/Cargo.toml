@@ -44,6 +44,7 @@ neoteletext-audio-instruments = { path = "../crates/neoteletext-audio-instrument
     "synth80",
     "synth303",
     "effects",
+    "synth808",
 ] }
 neoteletext-opus = { path = "../crates/neoteletext-opus" }
 neoteletext-input = { path = "../crates/neoteletext-input" }
@@ -259,6 +260,13 @@ bench = false
 [[bin]]
 name = "audio_effects"
 path = "fuzz_targets/audio_effects.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "synth808"
+path = "fuzz_targets/synth808.rs"
 test = false
 doc = false
 bench = false
@@ -588,6 +596,13 @@ bench = false
 [[bin]]
 name = "local_access_differential"
 path = "fuzz_targets/local_access_differential.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sound_event_list"
+path = "fuzz_targets/sound_event_list.rs"
 test = false
 doc = false
 bench = false

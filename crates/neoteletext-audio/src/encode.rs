@@ -311,7 +311,7 @@ impl Sound {
     }
 
     /// A local sound (page-rules.md, RULE-60) of `codec`, a family that
-    /// plays notes (codes 13 to 18 and 20) or an effect (codes 22 to 24,
+    /// plays notes (codes 13 to 18, 20 and 21) or an effect (codes 22 to 24,
     /// which name no banks; `neoteletext-common/docs/audio/effects.md`
     /// section 4 item 2): a stored sound of one block, its
     /// `setup`, an event list of at most [`MOST_EVENT_BLOCK_BYTES`] bytes

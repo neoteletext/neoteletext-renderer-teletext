@@ -36,6 +36,9 @@ pub enum Codec {
     /// synth303 (code 20, the next free after the bank codec's): a block is
     /// an event list.
     Synth303,
+    /// synth808 (code 21, the next free after synth303's): a block is an
+    /// event list.
+    Synth808,
     /// A bank of any family with banks, which its OBJECT names
     /// ([`crate::record::TAG_BANK_FAMILY`]) (code 19, MIDI-55): its blocks
     /// are the pieces of one bank image, stored as a sound and never played.
@@ -91,13 +94,15 @@ impl Codec {
                 feature = "synth53",
                 feature = "synth8",
                 feature = "synth80",
-                feature = "synth303"
+                feature = "synth303",
+                feature = "synth808"
             )) =>
             {
                 Some(Self::Bank)
             }
             20 if cfg!(feature = "synth303") => Some(Self::Synth303),
-            // Code 21 is left to the TR-808's emulation (DEC-7774). A
+            21 if cfg!(feature = "synth808") => Some(Self::Synth808),
+            // A
             // receiver built without an effect reads its code as reserved,
             // starts nothing, and so takes no source's direct sound: every
             // source is heard dry (effects.md section 4 item 5).
@@ -124,6 +129,7 @@ impl Codec {
             Self::Synth80 => 18,
             Self::Bank => 19,
             Self::Synth303 => 20,
+            Self::Synth808 => 21,
             Self::TapeEcho => 22,
             Self::HallReverb => 23,
             Self::BandVocoder => 24,
@@ -143,7 +149,9 @@ impl Codec {
     /// receiver or not: the codes a bank may be for (MIDI-48, tag 6).
     #[must_use]
     pub const fn is_family_code(code: u8) -> bool {
-        (code >= Self::Synth7.code() && code <= Self::Synth80.code()) || code == Self::Synth303.code()
+        (code >= Self::Synth7.code() && code <= Self::Synth80.code())
+            || code == Self::Synth303.code()
+            || code == Self::Synth808.code()
     }
 
     /// How many variants of its family a codec plays, which
@@ -172,6 +180,7 @@ impl Codec {
                 | Self::Synth8
                 | Self::Synth80
                 | Self::Synth303
+                | Self::Synth808
         )
     }
 
@@ -182,8 +191,8 @@ impl Codec {
         matches!(self, Self::Bank)
     }
 
-    /// Whether a block of the codec is an event list (MIDI-23): the eight
-    /// synthesizer codecs, 12 to 18 and 20, and the effects', 22 to 24,
+    /// Whether a block of the codec is an event list (MIDI-23): the nine
+    /// synthesizer codecs, 12 to 18, 20 and 21, and the effects', 22 to 24,
     /// whose one block is the setup (effects.md section 4 item 2).
     #[must_use]
     pub const fn is_event(self) -> bool {
@@ -220,6 +229,7 @@ impl Codec {
             | Self::Synth8
             | Self::Synth80
             | Self::Synth303
+            | Self::Synth808
             | Self::TapeEcho
             | Self::HallReverb
             | Self::BandVocoder => bytes as usize <= MOST_EVENT_BLOCK_BYTES,
@@ -347,6 +357,7 @@ const _: () = {
     assert!(Codec::Synth8.code() == family::SYNTH8);
     assert!(Codec::Synth80.code() == family::SYNTH80);
     assert!(Codec::Synth303.code() == family::SYNTH303);
+    assert!(Codec::Synth808.code() == family::SYNTH808);
     assert!(Codec::TapeEcho.code() == family::TAPEECHO);
     assert!(Codec::HallReverb.code() == family::HALLREVERB);
     assert!(Codec::BandVocoder.code() == family::BANDVOCODER);
@@ -355,6 +366,15 @@ const _: () = {
 // a channel mask holds one bit for each.
 #[cfg(any(feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder"))]
 const _: () = assert!(neoteletext_audio_instruments::effects::CHANNELS == crate::CHANNELS as usize);
+// The variants tag 5 names are the instruments' own (S53-1).
+#[cfg(feature = "synth53")]
+const _: () = {
+    use neoteletext_audio_instruments::synth53::interface::Variant;
+    assert!(crate::record::VARIANT_SYNTH52 == Variant::Synth52.tag());
+    assert!(crate::record::VARIANT_SYNTH51 == Variant::Synth51.tag());
+    assert!(crate::record::VARIANT_SYNTH51 < Codec::Synth53.variants());
+};
+const _: () = assert!(crate::record::VARIANT_SYNTH60 < Codec::Synth106.variants());
 // A local sound's option byte is synth8's key mode as tag 7 carries it
 // (RULE-60), which the instruments crate reads.
 #[cfg(feature = "synth8")]
@@ -363,6 +383,8 @@ const _: () = {
     assert!(crate::record::SYNTH8_KEYS_WHOLE == KEY_MODE_WHOLE);
     assert!(crate::record::SYNTH8_KEYS_DUAL == KEY_MODE_DUAL);
     assert!(crate::record::SYNTH8_KEYS_SPLIT == KEY_MODE_SPLIT);
+    // S8-18's split point without the tag is the instrument's own default.
+    assert!(crate::record::SYNTH8_SPLIT_DEFAULT == neoteletext_audio_instruments::synth8::SPLIT_DEFAULT);
 };
 // An instrument's block fits the buffer every block is decoded into.
 const _: () = assert!(INSTRUMENT_BLOCK_SAMPLES as usize <= MAX_BLOCK_SAMPLES);

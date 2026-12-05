@@ -49,6 +49,8 @@ use neoteletext_audio_instruments::synth80;
 use neoteletext_audio_instruments::synth106;
 #[cfg(feature = "synth303")]
 use neoteletext_audio_instruments::synth303;
+#[cfg(feature = "synth808")]
+use neoteletext_audio_instruments::synth808;
 #[cfg(feature = "synth6581")]
 use neoteletext_audio_instruments::synth6581;
 #[cfg(feature = "synthd")]
@@ -102,6 +104,9 @@ enum Synthesizer {
     /// synth303.
     #[cfg(feature = "synth303")]
     Synth303(synth303::midi::Midi),
+    /// synth808.
+    #[cfg(feature = "synth808")]
+    Synth808(synth808::midi::Midi),
 }
 
 /// Does `$then` with the [`Instrument`] `$value` holds, whichever it is,
@@ -125,6 +130,8 @@ macro_rules! with_instrument {
             Synthesizer::Synth80($instrument) => $then,
             #[cfg(feature = "synth303")]
             Synthesizer::Synth303($instrument) => $then,
+            #[cfg(feature = "synth808")]
+            Synthesizer::Synth808($instrument) => $then,
             Synthesizer::None => $otherwise,
         }
     };
@@ -154,7 +161,11 @@ impl Synthesizer {
             #[cfg(feature = "synth106")]
             Codec::Synth106 => {
                 // `record::TAG_VARIANT`: 0 synth106, 1 synth60.
-                let model = if entry.setting == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
+                let model = if entry.setting == crate::record::VARIANT_SYNTH60 {
+                    synth106::Model::Synth60
+                } else {
+                    synth106::Model::Synth106
+                };
                 Self::Synth106(synth106::midi::Midi::new(synth106::Synth106::new(model)))
             }
             #[cfg(feature = "synthd")]
@@ -185,6 +196,8 @@ impl Synthesizer {
             Codec::Synth80 => Self::Synth80(synth80::midi::Midi::new(synth80::Synth80::new())),
             #[cfg(feature = "synth303")]
             Codec::Synth303 => Self::Synth303(synth303::midi::Midi::new(synth303::Synth303::new())),
+            #[cfg(feature = "synth808")]
+            Codec::Synth808 => Self::Synth808(synth808::midi::Midi::new(synth808::Synth808::new())),
             // No other codec has a synthesizer, and none of a family left
             // out of the build is stored (`Codec::from_code`).
             _ => Self::None,

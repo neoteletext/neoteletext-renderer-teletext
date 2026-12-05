@@ -25,6 +25,7 @@
 //! Behind the feature `synth8`, not on by default either, is synth8 (module `synth8`).
 //! Behind the feature `synth80`, not on by default either, is synth80 (module `synth80`).
 //! Behind the feature `synth303`, not on by default either, is synth303 (module `synth303`).
+//! Behind the feature `synth808`, not on by default either, is synth808 (module `synth808`).
 //!
 //! Behind the feature `effects`, not on by default either, is the effect
 //! path's framework (module `effects`, DEC-7769): what the echo, the reverb
@@ -36,7 +37,8 @@
 //! server needs of every family without its synthesis (`server.md`,
 //! SRV-87, SRV-88): `synth6581::interface`, `synth7::interface`,
 //! `synth106::interface`, `synthd::interface`, `synth53::interface`,
-//! `synth8::interface`, `synth80::interface` and `synth303::interface`,
+//! `synth8::interface`, `synth80::interface`, `synth303::interface` and
+//! `synth808::interface`,
 //! with the patches, banks and tables they rest on. Each family's own feature builds its
 //! interface module too.
 //!
@@ -135,6 +137,7 @@ pub mod synth6581 {
     feature = "synth8",
     feature = "synth80",
     feature = "synth303",
+    feature = "synth808",
     feature = "effects"
 ))]
 pub mod local;
@@ -144,6 +147,8 @@ pub mod synth7;
 pub mod synth8;
 #[cfg(any(feature = "synth80", feature = "interface"))]
 pub mod synth80;
+#[cfg(any(feature = "synth808", feature = "interface"))]
+pub mod synth808;
 #[cfg(feature = "interface")]
 pub mod synthd;
 #[cfg(feature = "interface")]

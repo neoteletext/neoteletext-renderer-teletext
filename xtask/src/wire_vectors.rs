@@ -94,6 +94,24 @@ const SYNTH303_SLIDE_TICK: u64 = 100;
 const SYNTH303_END_TICK: u64 = 190;
 /// The velocity of a plain note, an example value below the accent's.
 const SYNTH303_PLAIN_VELOCITY: u8 = 64;
+/// The handles of synth808's sound vectors (TODO-7785), example values as
+/// synth303's are: a stored, a live and a local sound of codec 21, each
+/// naming the bank [`BANK`] of family 21.
+const SYNTH808_STORED: u8 = 3;
+/// See [`SYNTH808_STORED`].
+const SYNTH808_LIVE: u8 = 4;
+/// See [`SYNTH808_STORED`].
+const SYNTH808_LOCAL: u8 = 5;
+/// The bass drum's key of synth808's stored vector, on the General MIDI
+/// percussion map (DEC-7774 item 6).
+const SYNTH808_BASS_DRUM_KEY: u8 = 36;
+/// The closed hi-hat's key, on the same map.
+const SYNTH808_CLOSED_HAT_KEY: u8 = 42;
+/// The tick the closed hi-hat is struck at, an example value: halfway
+/// through the block.
+const SYNTH808_HAT_TICK: u64 = 100;
+/// The velocity of a plain hit, an example value below the accent's.
+const SYNTH808_PLAIN_VELOCITY: u8 = 64;
 
 /// One row of the table.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -511,7 +529,8 @@ fn object(rows: &mut Vec<Row>) -> Result<(), String> {
         value: hexadecimal(&sound.object_record().map_err(refused)?),
         meaning: "the OBJECT of RULE-61's example as the server writes it: synth106_local handle=1 generation=1 variant=0 banks=[2], a setup block of 3 bytes",
     });
-    synth303(rows)
+    synth303(rows)?;
+    synth808(rows)
 }
 
 /// The OBJECTs of synth303, codec 20 (DEC-7154 item 1): its bank, a stored
@@ -570,6 +589,61 @@ fn synth303(rows: &mut Vec<Row>) -> Result<(), String> {
         name: "synth303_local",
         value: hexadecimal(&local.object_record().map_err(refused)?),
         meaning: "a local sound of synth303, codec 20: handle=5 generation=1 banks=[2], the setup of RULE-61's example",
+    });
+    Ok(())
+}
+
+/// The OBJECTs of synth808, codec 21 (TODO-7785): its bank, a stored sound
+/// of one block that strikes an accented bass drum and a plain closed
+/// hi-hat (synth808.md: the drum map and accent by velocity), a live sound
+/// and a local sound, each of the last three naming the bank.
+fn synth808(rows: &mut Vec<Row>) -> Result<(), String> {
+    use neoteletext_audio::encode::{TimedEvent, event_blocks};
+    use neoteletext_audio_instruments::midi::{ChannelMessage, Message, status};
+    use neoteletext_audio_instruments::synth808::Patch;
+    use neoteletext_audio_instruments::synth808::interface::{MOST_BANK_IMAGE_BYTES, build_bank};
+    use neoteletext_audio_instruments::synth808::patch::ACCENT_VELOCITY;
+
+    let refused = |error| format!("a synth808 vector does not encode: {error:?}");
+    let mut image = [0_u8; MOST_BANK_IMAGE_BYTES];
+    let length = build_bank(&[Patch::DEFAULT], &mut image).map_err(|error| format!("{error:?}"))?;
+    let bank = Sound::bank(BANK, 1, Codec::Synth808, image.get(..length).ok_or("the bank overran its image")?)
+        .map_err(refused)?;
+    rows.push(Row {
+        kind: "object",
+        name: "synth808_bank",
+        value: hexadecimal(&bank.object_record().map_err(refused)?),
+        meaning: "a bank for synth808, family code 21: handle=2 generation=1, one patch of 22 bytes, the default panel",
+    });
+    let note = |key, velocity| Message::Channel(ChannelMessage::new(status::NOTE_ON, 0, key, velocity));
+    let events = [
+        TimedEvent { tick: 0, message: note(SYNTH808_BASS_DRUM_KEY, ACCENT_VELOCITY) },
+        TimedEvent { tick: SYNTH808_HAT_TICK, message: note(SYNTH808_CLOSED_HAT_KEY, SYNTH808_PLAIN_VELOCITY) },
+    ];
+    let blocks = event_blocks(&events, 1).map_err(|error| format!("{error:?}"))?;
+    let mut stored = Sound::events(SYNTH808_STORED, 1, Codec::Synth808, &blocks).map_err(refused)?;
+    stored.banks = vec![BANK];
+    rows.push(Row {
+        kind: "object",
+        name: "synth808_stored",
+        value: hexadecimal(&stored.object_record().map_err(refused)?),
+        meaning: "a stored sound of synth808, codec 21: handle=3 generation=1 banks=[2], one block: the bass drum (key 36) accented, then the closed hi-hat (key 42) plain",
+    });
+    let mut live = Sound::live_events(SYNTH808_LIVE, 1, Codec::Synth808).map_err(refused)?;
+    live.banks = vec![BANK];
+    rows.push(Row {
+        kind: "object",
+        name: "synth808_live",
+        value: hexadecimal(&live.object_record().map_err(refused)?),
+        meaning: "a live sound of synth808, codec 21: handle=4 generation=1 banks=[2]",
+    });
+    let mut local = Sound::local(SYNTH808_LOCAL, 1, Codec::Synth808, &SETUP).map_err(refused)?;
+    local.banks = vec![BANK];
+    rows.push(Row {
+        kind: "object",
+        name: "synth808_local",
+        value: hexadecimal(&local.object_record().map_err(refused)?),
+        meaning: "a local sound of synth808, codec 21: handle=5 generation=1 banks=[2], the setup of RULE-61's example",
     });
     Ok(())
 }

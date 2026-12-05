@@ -45,7 +45,8 @@ pub struct Entry {
     /// every other.
     pub setting: u8,
     /// A synth8 sound's key mode and split point
-    /// ([`crate::record::TAG_SYNTH8_KEYS`]), whole keyboard where absent.
+    /// ([`crate::record::TAG_SYNTH8_KEYS`]); where absent, the whole
+    /// keyboard and [`crate::record::SYNTH8_SPLIT_DEFAULT`] (S8-18).
     pub keys: [u8; 2],
     /// The handles of the banks a sound names, bank index 0 first
     /// ([`crate::record::TAG_BANKS`]); [`Entry::banks`] gives them.

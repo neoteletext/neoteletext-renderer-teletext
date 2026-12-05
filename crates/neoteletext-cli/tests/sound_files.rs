@@ -8,6 +8,7 @@ mod common;
 
 use common::{folder, neottx};
 
+use neoteletext_audio::Codec;
 use neoteletext_audio::ogg::write_ogg_opus;
 use neoteletext_audio::port::{SoundFormat, SoundId, Start, VoiceSink};
 use neoteletext_audio::receiver::Receiver;
@@ -138,12 +139,66 @@ fn a_packed_sound_file_reads_back_whole() {
     assert!(listing.contains("a sound file of 4 sounds"), "{listing}");
 }
 
+// DEC-7649 item 1, DEC-7682 item 1: a local sound of a family's second or third
+// variant, synth60 of synth106's and synth52 of synth53's, is packed with
+// tag 5 naming it, on its family's bank, and `sound check` names it.
+#[test]
+fn a_local_sound_plays_the_variant_it_is_named_for() {
+    let (folder, [_, _, bank, setup]) = inputs("sound-pack-variants");
+    let output = folder.join("sounds.ttau");
+    let arguments = [
+        format!("strings=synth106,{}", text(&bank)),
+        format!("brass=synth53,{}", text(&bank)),
+        format!("pad=synth60,strings,{}", text(&setup)),
+        format!("horn=synth52,brass,{}", text(&setup)),
+        format!("lead=synth53,brass,{}", text(&setup)),
+    ];
+    let packed = run(&[
+        "sound",
+        "pack",
+        text(&output),
+        "--bank",
+        &arguments[0],
+        "--bank",
+        &arguments[1],
+        "--local",
+        &arguments[2],
+        "--local",
+        &arguments[3],
+        "--local",
+        &arguments[4],
+    ]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut found = Vec::new();
+    check_sounds(&file, &mut arena, &mut |sound| {
+        found.push((String::from_utf8_lossy(sound.label).into_owned(), sound.codec, sound.variant));
+    })
+    .unwrap();
+    let expected = [
+        ("strings", Codec::Bank, 0),
+        ("brass", Codec::Bank, 0),
+        ("pad", Codec::Synth106, neoteletext_audio::record::VARIANT_SYNTH60),
+        ("horn", Codec::Synth53, neoteletext_audio::record::VARIANT_SYNTH52),
+        ("lead", Codec::Synth53, 0),
+    ];
+    let expected: Vec<(String, Codec, u8)> =
+        expected.iter().map(|&(label, codec, variant)| (label.to_owned(), codec, variant)).collect();
+    assert_eq!(found, expected);
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    for line in ["pad: synth60, local", "horn: synth52, local", "lead: synth53, local"] {
+        assert!(listing.contains(line), "{line}: {listing}");
+    }
+}
+
 // DEC-7154 item 1 (TODO-7155): `sound pack` writes a bank for synth303,
 // family code 20, from the image its interface builds, and a local sound of
 // codec 20 naming it, and the receiver reads both as synth303's.
 #[test]
 fn a_synth303_bank_and_local_sound_pack_and_read_back() {
-    use neoteletext_audio::Codec;
     use neoteletext_audio_instruments::synth303::interface::{MOST_BANK_IMAGE_BYTES, build_bank};
     use neoteletext_audio_instruments::synth303::{Patch, Waveform};
 
@@ -173,6 +228,97 @@ fn a_synth303_bank_and_local_sound_pack_and_read_back() {
     assert!(checked.status.success(), "{}", stderr(&checked));
     let listing = String::from_utf8_lossy(&checked.stdout);
     assert!(listing.contains("line: synth303, local"), "{listing}");
+}
+
+// TODO-7785: `sound pack` writes a bank for synth808, family code 21, from
+// the image its interface builds, and a local sound of codec 21 naming it,
+// and the receiver reads both as synth808's.
+// synth808.md S808-18.
+#[test]
+fn a_synth808_bank_and_local_sound_pack_and_read_back() {
+    use neoteletext_audio::Codec;
+    use neoteletext_audio_instruments::synth808::Patch;
+    use neoteletext_audio_instruments::synth808::interface::{MOST_BANK_IMAGE_BYTES, build_bank};
+    use neoteletext_audio_instruments::synth808::patch::byte;
+
+    let (folder, [_, _, bank, setup]) = inputs("sound-pack-synth808");
+    let long_cymbal = Patch::DEFAULT.with(byte::CY_DECAY, 127);
+    let mut image = [0; MOST_BANK_IMAGE_BYTES];
+    let length = build_bank(&[Patch::DEFAULT, long_cymbal], &mut image).unwrap();
+    std::fs::write(&bank, &image[..length]).unwrap();
+    let output = folder.join("sounds.ttau");
+    let bank_argument = format!("kit=synth808,{}", text(&bank));
+    let local_argument = format!("drums=synth808,kit,{}", text(&setup));
+    let packed = run(&["sound", "pack", text(&output), "--bank", &bank_argument, "--local", &local_argument]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut receiver = Receiver::<8, 1>::new(&mut arena);
+    assert_eq!(receiver.push_file(&file, &mut Silent), End::Complete);
+    let codecs: Vec<(u8, Codec, bool, Vec<u8>)> = receiver
+        .store()
+        .entries()
+        .map(|entry| (entry.sound.handle, entry.codec, entry.local, entry.banks().to_vec()))
+        .collect();
+    assert_eq!(codecs, [(1, Codec::Bank, false, vec![]), (2, Codec::Synth808, true, vec![1])]);
+
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    assert!(listing.contains("drums: synth808, local"), "{listing}");
+}
+
+// DEC-7682 item 2: `sound pack --events` writes a stored event sound from
+// a JSON event list in the server protocol's forms, on its family's bank,
+// that the receiver holds whole; and refuses an event it does not read,
+// naming it.
+#[test]
+fn an_event_list_is_packed_as_a_stored_event_sound() {
+    let (folder, [_, _, bank, _]) = inputs("sound-pack-events");
+    let tune = folder.join("tune.json");
+    std::fs::write(
+        &tune,
+        r#"{"length": {"tail_us": 100000}, "music": {"form": "events", "events": [
+            {"event": "program_change", "time_us": 0, "channel": 1, "program": 1},
+            {"event": "note_on", "time_us": 0, "channel": 1, "key": 60, "velocity": 100},
+            {"event": "note_off", "time_us": 500000, "channel": 1, "key": 60, "velocity": 0}
+        ]}}"#,
+    )
+    .unwrap();
+    let output = folder.join("sounds.ttau");
+    let bank_argument = format!("piano=synth7,{}", text(&bank));
+    let events_argument = format!("tune=synth7,piano,{}", text(&tune));
+    let packed = run(&["sound", "pack", text(&output), "--bank", &bank_argument, "--events", &events_argument]);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut found = Vec::new();
+    check_sounds(&file, &mut arena, &mut |sound| {
+        found.push((String::from_utf8_lossy(sound.label).into_owned(), sound.codec, sound.blocks, sound.local));
+    })
+    .unwrap();
+    // The bank's image is cut into pieces of BANK_PIECE_BYTES; the last
+    // event at 500 ms rings 100 ms more: 30 blocks of 20 ms.
+    let pieces = u16::try_from(BANK_IMAGE_BYTES.div_ceil(neoteletext_audio::BANK_PIECE_BYTES)).unwrap();
+    assert_eq!(
+        found,
+        [("piano".to_owned(), Codec::Bank, pieces, false), ("tune".to_owned(), Codec::Synth7, 30, false)]
+    );
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    assert!(listing.contains("tune: synth7, 30 blocks"), "{listing}");
+
+    std::fs::write(
+        &tune,
+        r#"{"length": {"length_us": 20000}, "music": {"form": "events", "events": [
+            {"event": "system_exclusive", "time_us": 0, "bytes": "8H8="}]}}"#,
+    )
+    .unwrap();
+    let refused = run(&["sound", "pack", text(&output), "--bank", &bank_argument, "--events", &events_argument]);
+    assert_eq!(refused.status.code(), Some(INPUT), "{}", stderr(&refused));
+    assert!(stderr(&refused).contains("tune: music.events[0]: a system_exclusive event"), "{}", stderr(&refused));
 }
 
 // DEC-7649 item 2: `sound stream` writes a stream file whose OBJECT carries

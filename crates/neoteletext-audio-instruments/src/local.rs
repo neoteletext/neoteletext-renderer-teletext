@@ -33,6 +33,8 @@ use crate::synth80;
 use crate::synth106;
 #[cfg(feature = "synth303")]
 use crate::synth303;
+#[cfg(feature = "synth808")]
+use crate::synth808;
 #[cfg(feature = "synthd")]
 use crate::synthd;
 
@@ -70,6 +72,9 @@ pub enum Local<C = NoCells, W = NoWords> {
     /// synth303.
     #[cfg(feature = "synth303")]
     Synth303(synth303::midi::Midi),
+    /// synth808.
+    #[cfg(feature = "synth808")]
+    Synth808(synth808::midi::Midi),
     /// An effect (effects.md).
     #[cfg(feature = "effects")]
     Effect(effects::AnyEffect<C, W>),
@@ -99,6 +104,8 @@ macro_rules! with_instrument {
             Local::Synth80($instrument) => $then,
             #[cfg(feature = "synth303")]
             Local::Synth303($instrument) => $then,
+            #[cfg(feature = "synth808")]
+            Local::Synth808($instrument) => $then,
             #[cfg(feature = "effects")]
             Local::Effect($effect) => $otherwise,
             #[cfg(not(feature = "effects"))]
@@ -118,7 +125,7 @@ impl Local {
 
 impl<C, W> Local<C, W> {
     /// The instrument a local sound's start names, new (MIDI-3): the family
-    /// of codec code `code`, 13 to 18 or 20; its `variant` (0, or 1 for synth60
+    /// of codec code `code`, 13 to 18, 20 or 21; its `variant` (0, or 1 for synth60
     /// and synth52, 2 for synth51); and for synth8 its key mode `option`
     /// (`synth8::interface::KEY_MODE_WHOLE` and the others) and
     /// its split point `split`, a MIDI key. `None` for the synth6581
@@ -157,6 +164,10 @@ impl<C, W> Local<C, W> {
             #[cfg(feature = "synth303")]
             (crate::midi::family::SYNTH303, 0) => {
                 Some(Self::Synth303(synth303::midi::Midi::new(synth303::Synth303::new())))
+            }
+            #[cfg(feature = "synth808")]
+            (crate::midi::family::SYNTH808, 0) => {
+                Some(Self::Synth808(synth808::midi::Midi::new(synth808::Synth808::new())))
             }
             _ => None,
         }
