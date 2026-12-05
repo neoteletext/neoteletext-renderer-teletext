@@ -47,6 +47,9 @@ synth8 = ["analog", "interface"]
 # synth80, made from the analogue building blocks (TODO-6434), codec 18. Not
 # on by default.
 synth80 = ["analog"]
+# synth808, made from the analogue building blocks (TODO-7019), codec 21.
+# Not on by default.
+synth808 = ["analog"]
 
 # Each example plays or builds one instrument, so it is built only with it.
 [[example]]

@@ -24,13 +24,14 @@
 //! Behind the feature `synth53`, also not on by default, is synth53 (module `synth53`).
 //! Behind the feature `synth8`, not on by default either, is synth8 (module `synth8`).
 //! Behind the feature `synth80`, not on by default either, is synth80 (module `synth80`).
+//! Behind the feature `synth808`, not on by default either, is synth808 (module `synth808`).
 //!
 //! Behind the feature `interface`, also not on by default, is what the
 //! server needs of every family without its synthesis (`server.md`,
 //! SRV-87, SRV-88): `synth6581::interface`, `synth7::interface`,
 //! `synth106::interface`, `synthd::interface`, `synth53::interface`,
-//! `synth8::interface` and `synth80::interface`, with the patches, banks
-//! and tables they rest on. Each family's own feature builds its
+//! `synth8::interface`, `synth80::interface` and `synth808::interface`,
+//! with the patches, banks and tables they rest on. Each family's own feature builds its
 //! interface module too.
 //!
 //! # Whose code this is
@@ -131,6 +132,8 @@ pub mod synth7;
 pub mod synth8;
 #[cfg(any(feature = "synth80", feature = "interface"))]
 pub mod synth80;
+#[cfg(any(feature = "synth808", feature = "interface"))]
+pub mod synth808;
 #[cfg(feature = "interface")]
 pub mod synthd;
 #[cfg(feature = "interface")]
