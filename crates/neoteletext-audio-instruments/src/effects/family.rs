@@ -3,11 +3,11 @@
 //!
 //! The codes 22 `tapeecho`, 23 `hallreverb` and 24 `bandvocoder` are the
 //! effects' (`neoteletext-common/docs/audio/effects.md` section 4 item 1;
-//! [`crate::midi::family`]). Each family joins [`Family`] and [`AnyEffect`]
-//! with its kernel, behind the feature of its name; until then its code
-//! names no family here, and a port starts nothing for it, so every source
-//! is heard dry (effects.md section 4 item 5). [`Family::PassThrough`] has
-//! no code and is never a codec.
+//! [`crate::midi::family`]). Each family is in [`Family`] and [`AnyEffect`]
+//! with its kernel behind the feature of its name; in a build without that
+//! feature its code names no family here, and a port starts nothing for it,
+//! so every source is heard dry (effects.md section 4 item 5).
+//! [`Family::PassThrough`] has no code and is never a codec.
 
 #[cfg(feature = "bandvocoder")]
 use super::bandvocoder::BandVocoder;

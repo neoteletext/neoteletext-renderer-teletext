@@ -56,10 +56,9 @@ synth303 = ["analog"]
 # codec. Not on by default.
 effects = ["analog"]
 # The three effects, codes 22, 23 and 24 (DEC-7769 item 4), each a local
-# sound only. Each names the framework; its kernel is built by its own
-# writer (DEC-7770 the tape echo, DEC-7771 the hall reverb, DEC-7772 the
-# channel vocoder) and joins `effects::Family` behind its feature. Until
-# then the feature makes no family. Not on by default.
+# sound only. Each names the framework and builds its kernel
+# (DEC-7770 the tape echo, DEC-7771 the hall reverb, DEC-7772 the channel
+# vocoder), which is then a row of `effects::Family`. Not on by default.
 tapeecho = ["effects"]
 # The tape echo's optional spring (DEC-7770 section 8): one dispersive
 # all-pass loop, its storage taken with the echo's. Not on by default.

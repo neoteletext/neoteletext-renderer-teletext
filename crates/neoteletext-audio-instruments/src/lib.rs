@@ -30,8 +30,8 @@
 //! Behind the feature `effects`, not on by default either, is the effect
 //! path's framework (module `effects`, DEC-7769): what the echo, the reverb
 //! and the vocoder share, and a pass-through kernel for testing it; the
-//! features `tapeecho`, `hallreverb` and `bandvocoder` are the three
-//! effects', each of which reserves its code until its kernel is built.
+//! features `tapeecho` (with `spring`, its optional spring), `hallreverb`
+//! and `bandvocoder` build the three effects, codes 22 to 24.
 //!
 //! Behind the feature `interface`, also not on by default, is what the
 //! server needs of every family without its synthesis (`server.md`,
