@@ -47,6 +47,9 @@ synth8 = ["analog", "interface"]
 # synth80, made from the analogue building blocks (TODO-6434), codec 18. Not
 # on by default.
 synth80 = ["analog"]
+# synth303, made from the analogue building blocks and the diode ladder
+# (TODO-7019), codec 20. Not on by default.
+synth303 = ["analog"]
 # synth808, made from the analogue building blocks (TODO-7019), codec 21.
 # Not on by default.
 synth808 = ["analog"]
@@ -107,6 +110,14 @@ required-features = ["synth80"]
 [[example]]
 name = "synth80_render"
 required-features = ["synth80"]
+
+[[example]]
+name = "synth303_demo"
+required-features = ["synth303"]
+
+[[example]]
+name = "synth303_render"
+required-features = ["synth303"]
 
 [[example]]
 name = "synth808_demo"

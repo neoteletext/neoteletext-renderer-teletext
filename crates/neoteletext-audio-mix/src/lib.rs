@@ -10,6 +10,16 @@
 //! calls [`Mixer::render`] from its audio callback, which never allocates
 //! or frees; everything that allocates is a call the port makes elsewhere.
 //!
+//! A voice may be pulled (page-rules.md RULE-62): its samples are asked of
+//! the port's [`Pull`] source a block at a time as the mixer mixes, which
+//! is how a local sound answers a key at once. A pulled voice is also where
+//! an effect runs (DEC-7022 item 1). The mixer keeps each voice's last
+//! [`TAP_SAMPLES`] output samples and hands them to the source as [`Taps`],
+//! which let a pulled voice read only the voices numbered below its own;
+//! and a source's take mask ([`Pull::take_mask`]) names the lower voices
+//! whose direct path its voice replaces, crossfaded by that voice's gain.
+//! The taps are 1,024 bytes inside the [`Mixer`], allocated with it.
+//!
 //! # Threads and shared state
 //!
 //! The crate holds no global or static mutable state, and no type in it
@@ -62,6 +72,6 @@ mod sound;
 
 pub use mixer::{
     HeardCue, LOCAL_BLOCK_SAMPLES, MAX_PENDING_CUE_MARKS, Mixer, PEAK_FULL_SCALE, PEAK_PER_LEVEL,
-    PULLED_LOOKAHEAD_SAMPLES, PULLED_RATE_HZ, Pull, Start, VOICES, meter_level,
+    PULLED_LOOKAHEAD_SAMPLES, PULLED_RATE_HZ, Pull, Start, TAKE_MASK_ALL, TAP_SAMPLES, Taps, VOICES, meter_level,
 };
 pub use sound::{STREAM_RING_MS, STREAM_TARGET_MS, STREAM_TRIM_PPM, SoundKey};

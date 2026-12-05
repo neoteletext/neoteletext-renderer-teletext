@@ -102,9 +102,10 @@ const BUILDS: &[Build] = &[
     Build { package: "neoteletext-audio", features: "synth53" },
     Build { package: "neoteletext-audio", features: "synth8" },
     Build { package: "neoteletext-audio", features: "synth80" },
+    Build { package: "neoteletext-audio", features: "synth303" },
     Build {
         package: "neoteletext-audio",
-        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80",
+        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303",
     },
     // What a page's rules read of a sound played from blocks (page-rules.md
     // RULE-30): alone it holds nothing, since no family is built; with one
@@ -113,7 +114,7 @@ const BUILDS: &[Build] = &[
     Build { package: "neoteletext-audio", features: "synth7,watch" },
     Build {
         package: "neoteletext-audio",
-        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,watch",
+        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,watch",
     },
     Build { package: "neoteletext-audio-instruments", features: "" },
     Build { package: "neoteletext-audio-instruments", features: "synth6581" },
@@ -133,6 +134,8 @@ const BUILDS: &[Build] = &[
     Build { package: "neoteletext-audio-instruments", features: "synth8" },
     // synth80 (TODO-6434).
     Build { package: "neoteletext-audio-instruments", features: "synth80" },
+    // synth303 (TODO-7019).
+    Build { package: "neoteletext-audio-instruments", features: "synth303" },
     // synth808 (TODO-7019).
     Build { package: "neoteletext-audio-instruments", features: "synth808" },
     Build { package: "neoteletext-opus", features: "" },

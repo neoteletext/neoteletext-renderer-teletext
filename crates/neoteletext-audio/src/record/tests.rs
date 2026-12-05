@@ -58,9 +58,9 @@ fn a_wrong_block_count_is_refused() {
 #[test]
 fn a_reserved_codec_is_read_and_left_for_the_receiver_to_ignore() {
     let mut body = object_body();
-    // Codes 0 to 2 and 12 to 19 are taken: the first reserved one after
+    // Codes 0 to 2 and 12 to 20 are taken: the first reserved one after
     // them (MIDI-107).
-    body[7] = 20;
+    body[7] = 21;
     let bytes = frame(TYPE_OBJECT, &body);
     let Record::Object(object) = parse(&bytes).unwrap() else { panic!("not an object") };
     assert_eq!(object.codec, None);
@@ -124,7 +124,7 @@ fn stored_tags(total: u32) -> Vec<u8> {
     tags
 }
 
-/// MIDI-107, MIDI-108: codes 12 to 18 are the synthesizers and 19 the bank,
+/// MIDI-107, MIDI-108: codes 12 to 18 and 20 are the synthesizers and 19 the bank,
 /// each read only with its family built in; codes 3 to 11 are reserved.
 #[test]
 fn the_synthesizer_codes_and_the_retired_ones() {
@@ -136,6 +136,7 @@ fn the_synthesizer_codes_and_the_retired_ones() {
         (Codec::Synth53, cfg!(feature = "synth53")),
         (Codec::Synth8, cfg!(feature = "synth8")),
         (Codec::Synth80, cfg!(feature = "synth80")),
+        (Codec::Synth303, cfg!(feature = "synth303")),
     ] {
         assert_eq!(Codec::from_code(codec.code()), built.then_some(codec));
         let tags = if codec.has_banks() { stored_tags(10) } else { stored_tags(10)[3..].to_vec() };

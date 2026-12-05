@@ -12,7 +12,8 @@
     feature = "synthd",
     feature = "synth53",
     feature = "synth8",
-    feature = "synth80"
+    feature = "synth80",
+    feature = "synth303"
 ))]
 #![allow(
     dead_code,
@@ -26,7 +27,7 @@
 )]
 
 use neoteletext_audio_instruments::midi::{ChannelMessage, Message, controller, family, status};
-use neoteletext_audio_instruments::{synth7, synth8, synth53, synth80, synth106, synth6581, synthd};
+use neoteletext_audio_instruments::{synth7, synth8, synth53, synth80, synth106, synth303, synth6581, synthd};
 
 /// A family and variant a rule can name (RULE-28), with its name.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -40,7 +41,7 @@ pub struct Kind {
 }
 
 /// Every family and variant with readable fields, in appendix A's order.
-pub const KINDS: [Kind; 11] = [
+pub const KINDS: [Kind; 12] = [
     Kind { name: "synth6581", code: family::SYNTH6581, variant: 0 },
     Kind { name: "synth8580", code: family::SYNTH6581, variant: 1 },
     Kind { name: "synth7", code: family::SYNTH7, variant: 0 },
@@ -52,6 +53,7 @@ pub const KINDS: [Kind; 11] = [
     Kind { name: "synth51", code: family::SYNTH53, variant: 2 },
     Kind { name: "synth8", code: family::SYNTH8, variant: 0 },
     Kind { name: "synth80", code: family::SYNTH80, variant: 0 },
+    Kind { name: "synth303", code: family::SYNTH303, variant: 0 },
 ];
 
 /// The families that play notes, which alone have a local sound (RULE-60).
@@ -205,6 +207,14 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
         family::SYNTH80 => {
             let place = synth80::interface::place_of_parameter(number).unwrap();
             vec![control(part, synth80::interface::controller_of(place).unwrap(), byte)]
+        }
+        // S303-15 and S303-17: the control's controller; the WAVEFORM
+        // switch at the lowest value of its position's band, 0 or 64.
+        family::SYNTH303 => {
+            use synth303::interface::{CONTROLLERS, SWITCH_ON};
+            let place = usize::from(number);
+            let value = if place == synth303::patch::byte::WAVEFORM { byte * SWITCH_ON } else { byte };
+            vec![control(part, CONTROLLERS[place], value)]
         }
         other => panic!("family {other} has no fields"),
     }

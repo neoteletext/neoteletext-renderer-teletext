@@ -311,7 +311,7 @@ impl Sound {
     }
 
     /// A local sound (page-rules.md, RULE-60) of `codec`, a family that
-    /// plays notes (codes 13 to 18): a stored sound of one block, its
+    /// plays notes (codes 13 to 18 and 20): a stored sound of one block, its
     /// `setup`, an event list of at most [`MOST_EVENT_BLOCK_BYTES`] bytes
     /// with every event at tick 0, announced with
     /// [`crate::record::TAG_LOCAL`]. Its banks, variant and keyboard are set

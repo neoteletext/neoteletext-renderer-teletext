@@ -47,6 +47,8 @@ use neoteletext_audio_instruments::synth53;
 use neoteletext_audio_instruments::synth80;
 #[cfg(feature = "synth106")]
 use neoteletext_audio_instruments::synth106;
+#[cfg(feature = "synth303")]
+use neoteletext_audio_instruments::synth303;
 #[cfg(feature = "synth6581")]
 use neoteletext_audio_instruments::synth6581;
 #[cfg(feature = "synthd")]
@@ -97,6 +99,9 @@ enum Synthesizer {
     /// synth80.
     #[cfg(feature = "synth80")]
     Synth80(synth80::midi::Midi),
+    /// synth303.
+    #[cfg(feature = "synth303")]
+    Synth303(synth303::midi::Midi),
 }
 
 /// Does `$then` with the [`Instrument`] `$value` holds, whichever it is,
@@ -118,6 +123,8 @@ macro_rules! with_instrument {
             Synthesizer::Synth8($instrument) => $then,
             #[cfg(feature = "synth80")]
             Synthesizer::Synth80($instrument) => $then,
+            #[cfg(feature = "synth303")]
+            Synthesizer::Synth303($instrument) => $then,
             Synthesizer::None => $otherwise,
         }
     };
@@ -176,6 +183,8 @@ impl Synthesizer {
             }
             #[cfg(feature = "synth80")]
             Codec::Synth80 => Self::Synth80(synth80::midi::Midi::new(synth80::Synth80::new())),
+            #[cfg(feature = "synth303")]
+            Codec::Synth303 => Self::Synth303(synth303::midi::Midi::new(synth303::Synth303::new())),
             // No other codec has a synthesizer, and none of a family left
             // out of the build is stored (`Codec::from_code`).
             _ => Self::None,
