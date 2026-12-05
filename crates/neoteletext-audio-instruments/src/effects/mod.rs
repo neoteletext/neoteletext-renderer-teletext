@@ -23,6 +23,8 @@
 //!   effect of any family, which [`crate::local::Local`] holds.
 //! - `hallreverb` (feature `hallreverb`): the hall reverb (DEC-7771),
 //!   code 23.
+//! - `bandvocoder` (feature `bandvocoder`): the channel vocoder, code 24
+//!   (DEC-7772).
 //! - [`passthrough`]: a kernel that hands its input on, behind a delay a
 //!   setup controller sizes: never a codec, for testing the path before
 //!   any device exists.
@@ -51,6 +53,8 @@
 //! section 9). An effect whose inputs are silent and whose kernel is idle
 //! costs its input stage and a check, and its kernel nothing.
 
+#[cfg(feature = "bandvocoder")]
+pub mod bandvocoder;
 pub mod common;
 mod effect;
 pub mod family;

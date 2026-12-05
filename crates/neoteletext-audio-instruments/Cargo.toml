@@ -163,5 +163,13 @@ required-features = ["hallreverb"]
 name = "hallreverb_demo"
 required-features = ["hallreverb"]
 
+[[example]]
+name = "bandvocoder_tables"
+required-features = ["bandvocoder"]
+
+[[example]]
+name = "bandvocoder_demo"
+required-features = ["bandvocoder"]
+
 [lints]
 workspace = true

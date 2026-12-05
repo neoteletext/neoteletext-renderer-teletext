@@ -9,6 +9,8 @@
 //! is heard dry (effects.md section 4 item 5). [`Family::PassThrough`] has
 //! no code and is never a codec.
 
+#[cfg(feature = "bandvocoder")]
+use super::bandvocoder::BandVocoder;
 #[cfg(feature = "hallreverb")]
 use super::hallreverb::HallReverb;
 use super::passthrough::PassThrough;
@@ -31,6 +33,9 @@ pub enum Family {
     /// The hall reverb ([`super::hallreverb`], DEC-7771), code 23.
     #[cfg(feature = "hallreverb")]
     HallReverb,
+    /// The channel vocoder ([`super::bandvocoder`], DEC-7772), code 24.
+    #[cfg(feature = "bandvocoder")]
+    BandVocoder,
 }
 
 /// Every family this build has.
@@ -40,6 +45,8 @@ pub const FAMILIES: &[Family] = &[
     Family::TapeEcho,
     #[cfg(feature = "hallreverb")]
     Family::HallReverb,
+    #[cfg(feature = "bandvocoder")]
+    Family::BandVocoder,
 ];
 
 impl Family {
@@ -51,6 +58,8 @@ impl Family {
             crate::midi::family::TAPEECHO => Some(Self::TapeEcho),
             #[cfg(feature = "hallreverb")]
             crate::midi::family::HALLREVERB => Some(Self::HallReverb),
+            #[cfg(feature = "bandvocoder")]
+            crate::midi::family::BANDVOCODER => Some(Self::BandVocoder),
             _ => None,
         }
     }
@@ -65,6 +74,8 @@ impl Family {
             Self::TapeEcho => Some(crate::midi::family::TAPEECHO),
             #[cfg(feature = "hallreverb")]
             Self::HallReverb => Some(crate::midi::family::HALLREVERB),
+            #[cfg(feature = "bandvocoder")]
+            Self::BandVocoder => Some(crate::midi::family::BANDVOCODER),
         }
     }
 
@@ -78,6 +89,8 @@ impl Family {
             Self::TapeEcho => "tapeecho",
             #[cfg(feature = "hallreverb")]
             Self::HallReverb => "hallreverb",
+            #[cfg(feature = "bandvocoder")]
+            Self::BandVocoder => "bandvocoder",
         }
     }
 
@@ -102,6 +115,10 @@ impl Family {
             #[cfg(feature = "hallreverb")]
             Self::HallReverb => {
                 HallReverb::<[i16; 0], [i32; 0]>::storage(&setup_of::<HallReverb<[i16; 0], [i32; 0]>>(setup))
+            }
+            #[cfg(feature = "bandvocoder")]
+            Self::BandVocoder => {
+                BandVocoder::<[i16; 0], [i32; 0]>::storage(&setup_of::<BandVocoder<[i16; 0], [i32; 0]>>(setup))
             }
         }
     }
@@ -138,6 +155,9 @@ pub enum AnyEffect<C, W> {
     /// The hall reverb.
     #[cfg(feature = "hallreverb")]
     HallReverb(Effect<HallReverb<C, W>>),
+    /// The channel vocoder.
+    #[cfg(feature = "bandvocoder")]
+    BandVocoder(Effect<BandVocoder<C, W>>),
 }
 
 /// Does `$then` with the [`Effect`] `$value` holds, bound to `$effect`.
@@ -149,6 +169,8 @@ macro_rules! with_effect {
             AnyEffect::TapeEcho($effect) => $then,
             #[cfg(feature = "hallreverb")]
             AnyEffect::HallReverb($effect) => $then,
+            #[cfg(feature = "bandvocoder")]
+            AnyEffect::BandVocoder($effect) => $then,
         }
     };
 }
@@ -172,6 +194,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
             Family::TapeEcho => made::<TapeEcho<C, W>>(setup, cells, words).map(Self::TapeEcho),
             #[cfg(feature = "hallreverb")]
             Family::HallReverb => made::<HallReverb<C, W>>(setup, cells, words).map(Self::HallReverb),
+            #[cfg(feature = "bandvocoder")]
+            Family::BandVocoder => made::<BandVocoder<C, W>>(setup, cells, words).map(Self::BandVocoder),
         }
     }
 
@@ -184,6 +208,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
             Self::TapeEcho(_) => Family::TapeEcho,
             #[cfg(feature = "hallreverb")]
             Self::HallReverb(_) => Family::HallReverb,
+            #[cfg(feature = "bandvocoder")]
+            Self::BandVocoder(_) => Family::BandVocoder,
         }
     }
 
