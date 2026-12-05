@@ -458,6 +458,48 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> BandVocoder<C, W> {
         &self.carrier
     }
 
+    /// One sample of `input` through band `band` of the analysis bank
+    /// (`synthesis` false) or of the synthesis bank (true), as the kernel
+    /// runs it; zero past the bands in use.
+    ///
+    /// For the tests of design section 11 items 1 and 2 alone: a band's
+    /// output is heard in no other way apart from the other bands, so its
+    /// response cannot be measured through [`Kernel::process`]. It moves
+    /// the band's state, so a test calls it only on a vocoder it does not
+    /// also process.
+    #[doc(hidden)]
+    pub fn band_sample(&mut self, synthesis: bool, band: usize, input: i32) -> i32 {
+        if band >= self.bands() {
+            return 0;
+        }
+        let filters = if synthesis { &mut self.synthesis } else { &mut self.analysis };
+        filters.get_mut(band).map_or(0, |filter| {
+            let middle = filter.first(held(input));
+            filter.second(middle)
+        })
+    }
+
+    /// One sample of a band's output `band_output` through band `band`'s
+    /// rectifier and two-stage follower, at the follower times the
+    /// controls set: the level before the gate, Q28; zero past the bands in
+    /// use.
+    ///
+    /// For the tests of design section 11 item 3 and the follower's
+    /// calibration alone: through [`Kernel::process`] the follower is
+    /// heard only behind its band's filter, whose own rise adds to the
+    /// follower's. It moves the follower's state, so a test calls it only
+    /// on a vocoder it does not also process.
+    #[doc(hidden)]
+    pub fn follower_sample(&mut self, band: usize, band_output: i32) -> i32 {
+        if band >= self.bands() {
+            return 0;
+        }
+        match (self.followers.get_mut(band), self.keeps.get(band)) {
+            (Some(follower), Some(keeps)) => follower.tick(rectified(band_output, keeps.rectifier), keeps),
+            _ => 0,
+        }
+    }
+
     /// Brings layout `layout` in: every band set and emptied.
     fn set_layout(&mut self, layout: usize) {
         let Some(chosen) = LAYOUTS.get(layout) else { return };
