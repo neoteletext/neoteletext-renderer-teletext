@@ -241,31 +241,38 @@ fn dec_7774_the_toms_decays_and_heights() {
 
 // --- rim shot and claves (validation rim-shot/) ---------------------------------
 
+/// The time to the end of the last window of `width` seconds whose peak
+/// to peak is at least a tenth of the largest window's: the reference's
+/// decay over the windows its own analysis takes for a voice (2 ms for
+/// the cowbell, 2.5 ms for the rim shot), where [`decay_to_tenth`] takes
+/// 5 ms.
+fn decay_to_tenth_over(signal: &[f64], width: f64) -> f64 {
+    let heights = windows(signal, width);
+    let largest = heights.iter().copied().fold(0.0, f64::max);
+    let last = heights.iter().rposition(|&height| height >= largest / 10.0).unwrap_or(0);
+    (last + 1) as f64 * width
+}
+
 // Verifies DEC-7774 against rim-shot/: the rim shot is 3.0 V peak to peak
-// at 4.3 V (R324 calibrated to it) and 11.9 V at 13.9 V (built 2.83 and
-// 11.1 V, within 8 %), and falls to a tenth in 10 ms (built 10 ms); the
-// accented one's 15 ms is built 10 ms, one 5 ms window short, held to
-// one window (TODO-7783). The claves are 6.0 and 10.0 V (built 6.0 and
-// 9.6 V, within 5 %), ring at 2480 Hz (built 2527 Hz, 1.9 % sharp,
-// TODO-7783; the resonators themselves are the rim module's test) and are
-// ended by the mute 31 to 35 ms after the trigger (35 ms to a tenth).
+// at 4.3 V (R324 calibrated to it) and 11.9 V at 13.9 V (built 2.90 and
+// 11.5 V, within 5 %), and falls to a tenth in 10 and 15 ms over the
+// reference's 2.5 ms windows (built 10 and 15 ms; TODO-7783 item 8). The
+// claves are 6.0 and 10.0 V (built 5.9 and 9.6 V, within 5 %), ring at
+// 2480 Hz (built 2490 Hz, within 1 %; TODO-7783 item 9; the resonators
+// themselves are the rim module's test) and are ended by the mute 31 to
+// 35 ms after the trigger (35 ms to a tenth).
 #[test]
 fn dec_7774_the_rim_shot_and_claves_against_the_simulation() {
     let rim = hit(&Patch::DEFAULT, key::RIM_SHOT, PLAIN, 0.1);
     let rim_accented = hit(&Patch::DEFAULT, key::RIM_SHOT, FULL_VELOCITY, 0.1);
-    within("rim shot", peak_to_peak(&rim), 3.0, 0.08);
-    within("accented rim shot", peak_to_peak(&rim_accented), 11.9, 0.08);
-    within("rim shot decay", decay_to_tenth(&rim), 0.010, 0.01);
-    assert!((decay_to_tenth(&rim_accented) - 0.015).abs() <= WINDOW + 1e-9, "accented rim shot decay (TODO-7783)");
+    within("rim shot", peak_to_peak(&rim), 3.0, 0.05);
+    within("accented rim shot", peak_to_peak(&rim_accented), 11.9, 0.05);
+    within("rim shot decay", decay_to_tenth_over(&rim, 0.0025), 0.010, 0.01);
+    within("accented rim shot decay", decay_to_tenth_over(&rim_accented, 0.0025), 0.015, 0.01);
     let claves = hit(&Patch::DEFAULT, key::CLAVES, PLAIN, 0.1);
     within("claves", peak_to_peak(&claves), 6.0, 0.05);
     within("accented claves", peak_to_peak(&hit(&Patch::DEFAULT, key::CLAVES, FULL_VELOCITY, 0.1)), 10.0, 0.05);
-    within(
-        "claves' pitch (TODO-7783)",
-        spectral_peak(&claves[samples(0.002)..samples(0.03)], 2_200.0, 2_800.0),
-        2_480.0,
-        0.025,
-    );
+    within("claves' pitch", spectral_peak(&claves[samples(0.002)..samples(0.03)], 2_200.0, 2_800.0), 2_480.0, 0.01);
     within("claves' end", decay_to_tenth(&claves), 0.035, 0.01);
     // Silent once the mute has shut.
     assert_eq!(peak_to_peak(&claves[samples(0.036)..]), 0.0);
@@ -388,25 +395,27 @@ fn dec_7774_the_hand_claps_plateau_plain_and_accented() {
 // --- cowbell (validation cowbell/) ----------------------------------------------
 
 // Verifies DEC-7774 against cowbell/: the cowbell is 3.2 V peak to peak
-// at 4.3 V and 7.2 V at 13.9 V (built 2.9 and 6.7 V, within 10 %); it is
-// 1.96, 0.89, 0.50 and 0.32 V at 10, 20, 50 and 100 ms (within 20 %), so
-// that it falls fast and then slowly, and to a tenth in 108 ms (built
-// 120 ms, within 15 %); accented the reference's 142 ms is built
-// 190 ms, 34 % long: a weak fit (TODO-7783) held within 40 %. The band-pass
-// at 861 Hz leaves oscillator 6's 540 Hz 15 dB under oscillator 5's
-// 800 Hz (built 12.4 dB, within 3 dB), each at its trimmed frequency.
+// at 4.3 V and 7.2 V at 13.9 V (built 3.19 and 7.25 V, within 5 %); it
+// is 1.96, 0.89, 0.50 and 0.32 V at 10, 20, 50 and 100 ms (within 20 %),
+// so that it falls fast and then slowly, and to a tenth in 108 ms (built
+// 98 ms over the reference's 2 ms windows, within 10 %); accented in
+// 142 ms (built 140 ms, within 10 %;
+// TODO-7783 item 8, the feeds' diodes drawing C9 down harder the higher
+// it stands). The band-pass at 861 Hz leaves oscillator 6's 540 Hz 15 dB
+// under oscillator 5's 800 Hz (built 12.4 dB, within 3 dB), each at its
+// trimmed frequency.
 #[test]
 fn dec_7774_the_cowbell_against_the_simulation() {
     let bell = hit(&Patch::DEFAULT, key::COWBELL, PLAIN, 0.4);
     let accented = hit(&Patch::DEFAULT, key::COWBELL, FULL_VELOCITY, 0.4);
-    within("height", peak_to_peak(&bell), 3.2, 0.1);
-    within("accented height", peak_to_peak(&accented), 7.2, 0.1);
+    within("height", peak_to_peak(&bell), 3.155, 0.05);
+    within("accented height", peak_to_peak(&accented), 7.205, 0.05);
     let fall = windows(&bell, WINDOW);
     for (at, height) in [(0.010, 1.96), (0.020, 0.89), (0.050, 0.50), (0.100, 0.32)] {
         within(&format!("height at {at} s"), fall[(at / WINDOW).round() as usize], height, 0.2);
     }
-    within("decay to a tenth", decay_to_tenth(&bell), 0.108, 0.15);
-    within("accented decay to a tenth (TODO-7783)", decay_to_tenth(&accented), 0.142, 0.4);
+    within("decay to a tenth", decay_to_tenth_over(&bell, 0.002), 0.108, 0.1);
+    within("accented decay to a tenth", decay_to_tenth_over(&accented, 0.002), 0.142, 0.1);
     let start = &bell[..samples(0.1)];
     within("oscillator 5", spectral_peak(start, 750.0, 850.0), 800.0, 0.005);
     within("oscillator 6", spectral_peak(start, 500.0, 580.0), 540.6, 0.005);
