@@ -3,11 +3,14 @@
 //! two-byte length, read in order, with page changes between them. Some
 //! records reserve handles for the port's own sounds, some are read as the
 //! port's own, and some end a live sound (neoteletext-common's DEC-7649
-//! items 2 and 5).
+//! items 2 and 5). The sink plays local sounds, and the effects' codecs 22
+//! to 24 are built (DEC-7769), so an effect's OBJECT rule is read and its
+//! play reaches the sink's local start.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use neoteletext_audio::port::{Music, SoundFormat, SoundId, Start, VoiceSink};
+use neoteletext_audio::Codec;
+use neoteletext_audio::port::{LocalStart, Music, SoundFormat, SoundId, Start, VoiceSink};
 use neoteletext_audio::receiver::{Receiver, Sounding};
 
 /// A small store, so that sounds are evicted.
@@ -61,6 +64,22 @@ impl VoiceSink for Checker {
     }
     fn gain(&mut self, channel: u8, gain: u8, _: u16) {
         assert!(channel < neoteletext_audio::CHANNELS && gain <= 100);
+    }
+    fn plays_local(&self) -> bool {
+        true
+    }
+    fn local_bank(&mut self, channel: u8, _: SoundId, index: u8, image: &[u8]) {
+        assert!(channel < neoteletext_audio::CHANNELS && usize::from(index) < neoteletext_audio::MOST_BANKS);
+        assert!(image.len() <= neoteletext_audio::MOST_BANK_BYTES as usize);
+    }
+    fn local(&mut self, channel: u8, start: LocalStart<'_>) {
+        assert!(channel < neoteletext_audio::CHANNELS && start.gain <= 100);
+        assert!(start.setup.len() <= neoteletext_audio::MOST_EVENT_BLOCK_BYTES);
+        // RULE-60 and effects.md section 4 item 2: a family that plays
+        // notes, or an effect, which has no variant and no option.
+        let codec = Codec::from_code(start.family).expect("a codec this build reads");
+        assert!(codec.has_banks() || codec.is_effect(), "{codec:?} has no local sound");
+        assert!(!codec.is_effect() || (start.variant, start.option, start.split) == (0, 0, 0));
     }
 }
 
