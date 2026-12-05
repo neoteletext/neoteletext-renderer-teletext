@@ -22,8 +22,8 @@ neoteletext-input = { workspace = true }
 # (page-rules.md RULE-85).
 neoteletext-rules = { workspace = true }
 # They use the audio encoder, for the audio records and their carriage, and
-# synth303's codec for its OBJECTs (DEC-7154).
-neoteletext-audio = { workspace = true, features = ["default", "encode", "pcm16", "synth303"] }
+# synth303's and synth808's codecs for their OBJECTs (DEC-7154, TODO-7785).
+neoteletext-audio = { workspace = true, features = ["default", "encode", "pcm16", "synth303", "synth808"] }
 # Appendix A of page-rules.md is printed from every family's table of
 # readable patch fields (RULE-29). Every family is named, and not the
 # interface feature alone, which holds the tables: the workspace's
@@ -38,6 +38,7 @@ neoteletext-audio-instruments = { workspace = true, features = [
     "synth8",
     "synth80",
     "synth303",
+    "synth808",
 ] }
 
 [lints]

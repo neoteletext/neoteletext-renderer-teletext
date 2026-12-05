@@ -12,7 +12,8 @@
     feature = "synth53",
     feature = "synth8",
     feature = "synth80",
-    feature = "synth303"
+    feature = "synth303",
+    feature = "synth808"
 ))]
 #![allow(
     clippy::indexing_slicing,
@@ -336,7 +337,8 @@ fn a_local_sounds_instrument_is_made_set_up_and_played() {
         (family::SYNTH8, 0, 3),
         (family::SYNTH80, 1, 0),
         (family::SYNTH303, 1, 0),
-        (21, 0, 0),
+        (family::SYNTH808, 1, 0),
+        (22, 0, 0),
     ] {
         assert!(Local::new(code, variant, option, 0).is_none(), "{code} {variant} {option}");
     }

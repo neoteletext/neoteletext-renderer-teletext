@@ -4,9 +4,10 @@
 //! Which instrument it models is said in
 //! `neoteletext-common/docs/audio/synthesizers.md`. It is codec 21 of the
 //! audio profile, the next code free after synth303's 20 (DEC-7774 item 6;
-//! the effects' proposal DEC-7769 takes 22 to 24). The audio crate's codec
-//! entry, the page rules' family code, the server's calls and the kits are
-//! the integration step's (TODO-7019 step 8) and are not yet made.
+//! the effects' proposal DEC-7769 takes 22 to 24), and family code 21 of a
+//! page's rules, which read its 22 knobs (`interface::PARAMETERS`); a page
+//! plays it as a local sound (`crate::local`), and its interface, drum map
+//! and messages are `neoteletext-common/docs/audio/synth808.md` (TODO-7785).
 //!
 //! # The instrument
 //!

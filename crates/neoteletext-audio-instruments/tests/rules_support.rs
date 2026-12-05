@@ -13,7 +13,8 @@
     feature = "synth53",
     feature = "synth8",
     feature = "synth80",
-    feature = "synth303"
+    feature = "synth303",
+    feature = "synth808"
 ))]
 #![allow(
     dead_code,
@@ -27,7 +28,9 @@
 )]
 
 use neoteletext_audio_instruments::midi::{ChannelMessage, Message, controller, family, status};
-use neoteletext_audio_instruments::{synth7, synth8, synth53, synth80, synth106, synth303, synth6581, synthd};
+use neoteletext_audio_instruments::{
+    synth7, synth8, synth53, synth80, synth106, synth303, synth808, synth6581, synthd,
+};
 
 /// A family and variant a rule can name (RULE-28), with its name.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -41,7 +44,7 @@ pub struct Kind {
 }
 
 /// Every family and variant with readable fields, in appendix A's order.
-pub const KINDS: [Kind; 12] = [
+pub const KINDS: [Kind; 13] = [
     Kind { name: "synth6581", code: family::SYNTH6581, variant: 0 },
     Kind { name: "synth8580", code: family::SYNTH6581, variant: 1 },
     Kind { name: "synth7", code: family::SYNTH7, variant: 0 },
@@ -54,11 +57,17 @@ pub const KINDS: [Kind; 12] = [
     Kind { name: "synth8", code: family::SYNTH8, variant: 0 },
     Kind { name: "synth80", code: family::SYNTH80, variant: 0 },
     Kind { name: "synth303", code: family::SYNTH303, variant: 0 },
+    Kind { name: "synth808", code: family::SYNTH808, variant: 0 },
 ];
 
-/// The families that play notes, which alone have a local sound (RULE-60).
+/// The families that play notes on a keyboard and hold them, which alone
+/// have a local sound (RULE-60), but synth808: its notes strike drums on
+/// the General MIDI percussion keys, and a struck drum has no sustain and
+/// dies away by itself whatever the key does (DEC-7774 item 6), so the
+/// tests that hold chords of keys 48 to 76 cannot play it. Its local sound
+/// is tested in `synth808_local.rs`.
 pub fn note_kinds() -> impl Iterator<Item = Kind> {
-    KINDS.into_iter().filter(|kind| kind.code != family::SYNTH6581)
+    KINDS.into_iter().filter(|kind| kind.code != family::SYNTH6581 && kind.code != family::SYNTH808)
 }
 
 /// One message as a test holds it.
@@ -215,6 +224,11 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
             let place = usize::from(number);
             let value = if place == synth303::patch::byte::WAVEFORM { byte * SWITCH_ON } else { byte };
             vec![control(part, CONTROLLERS[place], value)]
+        }
+        // synth808's 22 knobs, each its controller and its byte (DEC-7774
+        // item 6).
+        family::SYNTH808 => {
+            vec![control(part, synth808::patch::CONTROLLERS[usize::from(number)], byte)]
         }
         other => panic!("family {other} has no fields"),
     }

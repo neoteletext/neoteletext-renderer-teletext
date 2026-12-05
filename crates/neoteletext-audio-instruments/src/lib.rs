@@ -128,7 +128,8 @@ pub mod synth6581 {
     feature = "synth53",
     feature = "synth8",
     feature = "synth80",
-    feature = "synth303"
+    feature = "synth303",
+    feature = "synth808"
 ))]
 pub mod local;
 #[cfg(any(feature = "synth7", feature = "interface"))]
