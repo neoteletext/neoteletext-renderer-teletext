@@ -140,6 +140,42 @@ fn a_sound_file_round_trips_through_the_receiver() {
     assert_eq!(receiver.statistics().records_refused, 0);
 }
 
+// DEC-7830 gaps N1 and N6 (TODO-7831): a sound file's check reports each
+// sound's codec, variant and whether it is local, which name its kind
+// (script-api.md section 3.5.3); for the synth6581 family the variant is
+// its chip, 0 synth6581 and 1 synth8580, from the OBJECT's tag 3
+// (S6581-39), whose clock bit is no variant. A synth6581-family local
+// sound is held, played by register writes.
+#[cfg(feature = "synth6581")]
+#[test]
+fn a_sound_files_sounds_report_their_codec_variant_and_locality() {
+    use neoteletext_audio::record::{SYNTH6581_CHIP_8580, SYNTH6581_CLOCK_NTSC};
+    let chip = |handle: u8, label: &str, chip: Option<u8>| {
+        let mut sound = Sound::local(handle, 1, Codec::Synth6581, &[]).unwrap();
+        sound.chip = chip;
+        sound.label = Some(label.as_bytes().to_vec());
+        sound
+    };
+    let sounds = [
+        chip(1, "sid", None),
+        chip(2, "sid ntsc", Some(SYNTH6581_CLOCK_NTSC)),
+        chip(3, "eighty-five eighty", Some(SYNTH6581_CHIP_8580 | SYNTH6581_CLOCK_NTSC)),
+        opus(4, "click", 3),
+    ];
+    let file = sound_file(&sounds).unwrap();
+    let found = check(&file).unwrap();
+    let kinds: Vec<(Codec, u8, bool)> = found.iter().map(|sound| (sound.codec, sound.variant, sound.local)).collect();
+    assert_eq!(
+        kinds,
+        [
+            (Codec::Synth6581, 0, true),
+            (Codec::Synth6581, 0, true),
+            (Codec::Synth6581, 1, true),
+            (Codec::Opus, 0, false)
+        ]
+    );
+}
+
 // DEC-7649 item 1: each rule of a sound file refuses a file that breaks it.
 #[test]
 fn a_sound_file_that_breaks_a_rule_is_refused() {

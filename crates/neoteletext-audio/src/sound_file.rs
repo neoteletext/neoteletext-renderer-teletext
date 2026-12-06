@@ -102,8 +102,12 @@ pub struct Found<'a> {
     pub bytes: usize,
     /// A local sound (RULE-60).
     pub local: bool,
-    /// The variant of its family it plays ([`crate::record::TAG_VARIANT`]),
-    /// 0 where the OBJECT carries no tag.
+    /// The variant of its family it plays, as a page's rules and a local
+    /// start number it ([`crate::store::Entry::variant`]): the value of
+    /// [`crate::record::TAG_VARIANT`], 0 where the OBJECT carries no tag;
+    /// for the synth6581 family its chip, 0 for synth6581 and 1 for
+    /// synth8580. With [`Found::codec`] it names the sound's kind
+    /// (`neoteletext-common/docs/script-api.md` section 3.5.3).
     pub variant: u8,
 }
 
@@ -197,7 +201,7 @@ pub fn check_sounds<'a>(file: &'a [u8], arena: &mut [u8], found: &mut dyn FnMut(
             blocks: object.blocks,
             bytes: *bytes,
             local: object.local,
-            variant: object.variant.unwrap_or(0),
+            variant: entry.variant(),
         });
     }
     Ok(count)
