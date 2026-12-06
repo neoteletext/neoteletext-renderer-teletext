@@ -18,8 +18,8 @@
 use libfuzzer_sys::fuzz_target;
 use neoteletext_audio_instruments::local::Local;
 use neoteletext_audio_instruments::midi::{
-    Banks, DATA_MAX, Instrument, LAST_TICK, MOST_BANK_BYTES, MOST_BLOCK_BYTES, PlayedCue, class, family, meta,
-    play_block, sample_of_tick, status,
+    Banks, DATA_MAX, Instrument, LAST_TICK, MOST_BANK_BYTES, MOST_BLOCK_BYTES, PlayedCue, StageCode, class, family,
+    meta, play_block, sample_of_tick, status,
 };
 use neoteletext_audio_instruments::watch::Watched;
 

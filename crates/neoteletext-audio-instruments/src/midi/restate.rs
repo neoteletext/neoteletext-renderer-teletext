@@ -403,6 +403,8 @@ impl Parts {
                     part.system_exclusive(bytes, kind);
                 }
             }
+            // A system real-time message changes no part's state (MIDI-8).
+            Message::RealTime(_) => {}
         }
     }
 }

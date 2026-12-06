@@ -27,7 +27,9 @@
     reason = "a test reports a failure by panicking, on data it built to a known size"
 )]
 
-use neoteletext_audio_instruments::effects::interface::{ECHO_TIME_COARSE, ECHO_TIME_FINE, accepts as effect_accepts};
+use neoteletext_audio_instruments::effects::interface::{
+    ECHO_TIME_COARSE, ECHO_TIME_FINE, accepts_of_code as effect_accepts,
+};
 use neoteletext_audio_instruments::local::Local;
 use neoteletext_audio_instruments::midi::{
     Banks, ChannelMessage, Instrument, MOST_SYSTEM_EXCLUSIVE_BYTES, Message, Outcome, class, family, status,

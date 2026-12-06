@@ -1,6 +1,7 @@
 //! synth808's interface module as the server uses it, held against the
 //! instrument the receiver plays (DEC-7774 item 6; DEC-7154 item 4, the
 //! pattern synth303 set; `server.md` SRV-24, SRV-68, SRV-69, SRV-87;
+
 //! `midi-architecture.md` MIDI-9, MIDI-84 to MIDI-102): which messages it
 //! takes, every channel alike, a patch as its control changes, the
 //! tracker's restatement and a lost block.
@@ -16,23 +17,22 @@
 )]
 
 use neoteletext_audio_instruments::midi::common::Selected;
-use neoteletext_audio_instruments::midi::{
-    Banks, ChannelMessage, Instrument, Message, Outcome, RPN_PITCH_BEND_SENSITIVITY, controller, status,
-};
+
+use neoteletext_audio_instruments::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, controller, status};
+
 use neoteletext_audio_instruments::synth808::Synth808;
+
 use neoteletext_audio_instruments::synth808::interface::{
     Base, CONTROLLERS, MOST_BANK_IMAGE_BYTES, PATCH_BYTES, Patch, RESTATEMENT_CHANNEL, Tracker, accepts, build_bank,
     drum_of_key, patch_messages,
 };
+
 use neoteletext_audio_instruments::synth808::midi::Midi;
 
-/// The samples rendered after a message to hear what it changed: 20 ms.
-const HEARD: usize = 960;
 /// The samples rendered after a refused message: 5 ms, in which a drum
 /// it struck would be heard.
 const SHORT: usize = 240;
-/// The samples of a phrase: half a second.
-const PHRASE: usize = 24_000;
+
 /// The keys of the drum map (DEC-7774 item 6).
 const MAPPED: [u8; 25] =
     [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 56, 57, 59, 62, 63, 64, 70, 75];
@@ -191,80 +191,6 @@ fn dec_7774_accepts_agrees_with_the_receiver_for_every_status_controller_and_key
     }
 }
 
-// Verifies MIDI-90 as synth808 takes it: a data entry, increment or
-// decrement with no parameter, a non-registered parameter or a registered
-// parameter other than 0 selected is passed over and leaves the range.
-// synth808.md S808-6.
-#[test]
-fn dec_7774_a_data_entry_to_no_bend_range_is_passed_over() {
-    let banks = Banks::none();
-    let selections: [&[Message<'_>]; 3] = [
-        &[],
-        &[cc(controller::NRPN_COARSE, 0), cc(controller::NRPN_FINE, 0)],
-        &[cc(controller::RPN_COARSE, 0), cc(controller::RPN_FINE, 1)],
-    ];
-    for selection in selections {
-        for number in [
-            controller::DATA_ENTRY,
-            controller::DATA_ENTRY_FINE,
-            controller::DATA_INCREMENT,
-            controller::DATA_DECREMENT,
-        ] {
-            let mut midi = ready(&banks, selection);
-            let before = stands(&midi);
-            assert_eq!(midi.midi(&cc(number, 5), &banks), Outcome::PassedOver, "{selection:?} then {number}");
-            assert_eq!(stands(&midi), before);
-        }
-    }
-}
-
-// --- every channel is the one instrument -----------------------------------
-
-fn phrase(channel: u8) -> Vec<(usize, Message<'static>)> {
-    let at = |kind, data1, data2| on(channel, kind, data1, data2);
-    let control = |number, value| at(status::CONTROL_CHANGE, number, value);
-    vec![
-        (0, at(status::PROGRAM_CHANGE, 1, 0)),
-        (0, at(status::NOTE_ON, 36, 90)),
-        (900, control(CONTROLLERS[1], 30)),
-        (1_500, at(status::NOTE_ON, 38, 120)),
-        (2_400, at(status::NOTE_OFF, 36, 0)),
-        (2_600, at(status::PITCH_BEND, 0, 80)),
-        (3_500, control(controller::VOLUME, 90)),
-        (3_600, at(status::NOTE_ON, 46, 100)),
-        (4_800, at(status::NOTE_ON, 42, 30)),
-        (6_000, control(CONTROLLERS[19], 127)),
-        (7_500, at(status::NOTE_ON, 64, 1)),
-        (9_000, at(status::NOTE_ON, 41, 127)),
-    ]
-}
-
-fn played(events: &[(usize, Message<'_>)], banks: &Banks<'_>) -> Vec<i16> {
-    let mut midi = started(banks);
-    let mut out = Vec::new();
-    for (at, message) in events {
-        out.extend(render(&mut midi, at - out.len()));
-        midi.midi(message, banks);
-    }
-    out.extend(render(&mut midi, PHRASE - out.len()));
-    out
-}
-
-// Verifies DEC-7774 item 6 ("the family takes notes on its own channel as
-// the other families do"): the same phrase on each of the sixteen
-// channels gives the same samples.
-// synth808.md S808-2.
-#[test]
-fn dec_7774_every_channel_plays_the_one_instrument() {
-    let bank = image(&[Patch::DEFAULT, bright()]);
-    let banks = Banks::new(&[&bank]);
-    let heard = played(&phrase(0), &banks);
-    assert!(heard.iter().any(|&sample| sample != 0));
-    for channel in 1..16 {
-        assert_eq!(played(&phrase(channel), &banks), heard, "channel {}", channel + 1);
-    }
-}
-
 // --- the restatement --------------------------------------------------------
 
 #[derive(Clone, Copy, Debug)]
@@ -278,6 +204,7 @@ fn restatement(tracker: &Tracker) -> Vec<ChannelMessage> {
     tracker.restate(&mut |message| match message {
         Message::Channel(message) => out.push(message),
         Message::SystemExclusive(_) => panic!("synth808 restates no system exclusive message"),
+        Message::RealTime(byte) => panic!("no real-time message here: {byte:#04x}"),
     });
     out
 }
@@ -412,6 +339,7 @@ fn dec_7774_the_restatement_is_written_in_its_order() {
     .map(|message| match message {
         Message::Channel(message) => *message,
         Message::SystemExclusive(_) => unreachable!(),
+        Message::RealTime(byte) => panic!("no real-time message here: {byte:#04x}"),
     })
     .collect();
     assert_eq!(restatement(&tracker), expected);
@@ -430,49 +358,10 @@ fn dec_7774_the_restatement_is_written_in_its_order() {
         .map(|message| match message {
             Message::Channel(message) => message,
             Message::SystemExclusive(_) => unreachable!(),
+            Message::RealTime(byte) => panic!("no real-time message here: {byte:#04x}"),
         })
         .collect();
     expected.push(ChannelMessage::new(status::CONTROL_CHANGE, 0, CONTROLLERS[16], 5));
     assert_eq!(restatement(&tracker), expected);
     assert_eq!(tracker.base(), Base::Inline(dark()));
-}
-
-// --- a lost block -----------------------------------------------------------
-
-// Verifies MIDI-102 as synth808 takes it: lost input lifts the pedal and
-// clears the parameter selection, and leaves the panel, the bend, its
-// range and controller 7; the voices ring on, as a struck drum does.
-// synth808.md S808-20.
-#[test]
-fn dec_7774_a_lost_block_lifts_the_pedal_and_clears_the_selection_and_the_drums_ring_on() {
-    let bank = image(&[Patch::DEFAULT, bright()]);
-    let banks = Banks::new(&[&bank]);
-    let mut midi = ready(
-        &banks,
-        &[
-            first(status::PROGRAM_CHANGE, 1, 0),
-            cc(CONTROLLERS[1], 40),
-            cc(7, 60),
-            cc(101, 0),
-            cc(100, 0),
-            cc(6, 5),
-            first(status::PITCH_BEND, 0, 90),
-            cc(64, 127),
-            first(status::NOTE_ON, 46, 127),
-        ],
-    );
-    render(&mut midi, HEARD);
-    let before = stands(&midi);
-    let mut uninterrupted = midi.clone();
-    assert!(before.5 && midi.synth808().sounding() > 0);
-    assert_eq!(before.6, Selected::Registered(RPN_PITCH_BEND_SENSITIVITY));
-    midi.lost();
-    let after = stands(&midi);
-    assert!(!after.5, "the pedal is lifted");
-    assert_eq!(after.6, Selected::None, "no parameter is selected");
-    assert_eq!((after.0, after.1, after.2, after.3, after.4), (before.0, before.1, before.2, before.3, before.4));
-    assert_eq!(after.3, 500);
-    // The open hat rings on exactly as it would have.
-    assert_eq!(render(&mut midi, HEARD), render(&mut uninterrupted, HEARD));
-    assert_eq!(midi.midi(&cc(6, 2), &banks), Outcome::PassedOver);
 }

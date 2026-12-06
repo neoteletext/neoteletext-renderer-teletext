@@ -7,7 +7,7 @@ use super::super::{ChannelMessage, Message, status};
 use super::{Parts, SysexKind};
 
 /// A message as its bytes: a channel message's status and data, or a
-/// system exclusive message's `F0` and bytes.
+/// system exclusive message's `F0` and bytes, or a real-time byte.
 fn bytes(message: Message<'_>) -> Vec<u8> {
     match message {
         Message::Channel(channel) => {
@@ -15,6 +15,7 @@ fn bytes(message: Message<'_>) -> Vec<u8> {
             [channel.status, channel.data1, channel.data2][..=count].to_vec()
         }
         Message::SystemExclusive(bytes) => [&[0xF0], bytes].concat(),
+        Message::RealTime(byte) => std::vec![byte],
     }
 }
 

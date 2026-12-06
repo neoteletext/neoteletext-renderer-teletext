@@ -38,6 +38,7 @@ fn owned(message: &Message<'_>) -> Vec<u8> {
     match message {
         Message::Channel(channel) => vec![channel.status, channel.data1, channel.data2],
         Message::SystemExclusive(bytes) => [&[status::SYSTEM_EXCLUSIVE][..], bytes].concat(),
+        Message::RealTime(byte) => panic!("no real-time message here: {byte:#04x}"),
     }
 }
 

@@ -11,7 +11,9 @@ members = [
     "crates/neoteletext-picture-cli",
     "crates/neoteletext-audio",
     "crates/neoteletext-audio-mix",
+    "crates/neoteletext-audio-devices",
     "crates/neoteletext-audio-instruments",
+    "crates/neoteletext-audio-cli",
     "crates/neoteletext-opus",
     "crates/neoteletext-input",
     "crates/neoteletext-rules",
@@ -45,6 +47,11 @@ neoteletext-image = { path = "crates/neoteletext-image" }
 neoteletext-picture = { path = "crates/neoteletext-picture" }
 neoteletext-audio = { path = "crates/neoteletext-audio", default-features = false }
 neoteletext-audio-mix = { path = "crates/neoteletext-audio-mix" }
+# The audio devices' core (REQ-6412): the synthesizers, the drum machine
+# and the effects, rendered in integers, `no_std`, without allocation or
+# dependencies; `neoteletext-audio-instruments` is the profile's layer over
+# it.
+neoteletext-audio-devices = { path = "crates/neoteletext-audio-devices", default-features = false }
 neoteletext-audio-instruments = { path = "crates/neoteletext-audio-instruments", default-features = false }
 neoteletext-opus = { path = "crates/neoteletext-opus" }
 neoteletext-input = { path = "crates/neoteletext-input" }
@@ -107,6 +114,11 @@ panic = "abort"
 # The picture encoder's dynamic programmes run about twenty times slower
 # unoptimised: its tests took 201 seconds and 11 optimised on 3 November 2026.
 [profile.dev.package.neoteletext-picture]
+opt-level = 3
+
+# The synthesis runs many times slower unoptimised, and the devices' tests
+# render seconds of sound: they build the devices optimised.
+[profile.dev.package.neoteletext-audio-devices]
 opt-level = 3
 
 # Fast rebuilds while behaviour is being shaped (README.md): release

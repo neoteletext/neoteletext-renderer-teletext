@@ -1,26 +1,22 @@
-//! synth6581's and synth8580's front end to the receiver
-//! ([`crate::midi::Instrument`]): ASID's register data message writes the
-//! chip's registers, its start and stop messages are accepted with no
-//! effect, and everything else is passed over and counted
-//! (`synth6581-synth8580.md`, S6581-2, S6581-9, S6581-26).
-//!
-//! There is no bank (S6581-51) and no note layer (S6581-52, DEC-6465 answer
-//! 8): a channel message, a meta event or a system exclusive message that
-//! is not ASID changes nothing. The chip is made new for each sound from
-//! the OBJECT record's chip and clock (S6581-1, S6581-36, S6581-39), sounds
-//! on unchanged through a lost block (S6581-48) and runs on across a loop's
-//! join (S6581-49).
+//! synth6581 and synth8580 as the receiver plays them: the devices' core's
+//! instrument ([`neoteletext_audio_devices::synth6581::midi::Midi`]), which takes
+//! every ASID message it is given, held to a block's budget
+//! (`synth6581-synth8580.md`, S6581-42): at most
+//! [`MOST_REGISTER_DATA_A_BLOCK`](super::interface::MOST_REGISTER_DATA_A_BLOCK)
+//! register data messages and one start and one stop message a block, the
+//! rest passed over and counted. A block is NeoTeletext's, so the budget is
+//! the engine's and not the core's.
 
 use crate::BLOCK_SAMPLES;
-use crate::midi::{Banks, Instrument, Message, Outcome};
+use crate::midi::{Banks, Instrument, Message, Meter, Outcome};
 
-use super::interface::{self, Asid, BlockBudget};
+use super::interface::{self, BlockBudget};
 use super::{ChipClock, Synth6581, Variant};
 
 /// synth6581 or synth8580 as the receiver plays it.
 #[derive(Clone, Debug)]
 pub struct Midi {
-    chip: Synth6581,
+    core: neoteletext_audio_devices::synth6581::midi::Midi,
     /// What the block being played may still hold (S6581-42).
     budget: BlockBudget,
     /// Samples rendered of the block being played. The receiver renders
@@ -35,45 +31,43 @@ impl Midi {
     /// A chip of `model` on `clock`, reset (S6581-36).
     #[must_use]
     pub const fn new(model: Variant, clock: ChipClock) -> Self {
-        Self { chip: Synth6581::new(model, clock), budget: BlockBudget::new(), rendered: 0 }
+        Self {
+            core: neoteletext_audio_devices::synth6581::midi::Midi::new(model, clock),
+            budget: BlockBudget::new(),
+            rendered: 0,
+        }
     }
 
     /// The chip.
     #[must_use]
     pub const fn chip(&self) -> &Synth6581 {
-        &self.chip
+        self.core.chip()
     }
 }
 
 impl Instrument for Midi {
-    /// Nothing to ready: no bank, and the chip is new (S6581-36, S6581-51).
-    fn start(&mut self, _banks: &Banks<'_>) -> Outcome {
-        Outcome::Applied
+    fn start(&mut self, banks: &Banks<'_>) -> Outcome {
+        self.core.start(banks)
     }
 
-    fn midi(&mut self, message: &Message<'_>, _banks: &Banks<'_>) -> Outcome {
-        // S6581-7, S6581-26: only an ASID system exclusive message is
-        // taken; S6581-8: a malformed one is dropped whole.
-        let Message::SystemExclusive(after_start) = message else { return Outcome::PassedOver };
-        let Ok(asid) = interface::read(after_start) else { return Outcome::PassedOver };
-        if !self.budget.admit(&asid) {
+    fn midi(&mut self, message: &Message<'_>, banks: &Banks<'_>) -> Outcome {
+        // S6581-8: a malformed message is the core's to pass over whole;
+        // a well-formed one is counted against the block (S6581-42).
+        if let Message::SystemExclusive(after_start) = message
+            && let Ok(asid) = interface::read(after_start)
+            && !self.budget.admit(&asid)
+        {
             return Outcome::PassedOver;
         }
-        // S6581-15: every write at this instant, in ascending ID, with no
-        // chip time between; both writes of a control register made.
-        if let Asid::RegisterData(data) = asid {
-            for (address, value) in data.writes() {
-                self.chip.write(address, value);
-            }
-        }
-        Outcome::Applied
+        self.core.midi(message, banks)
     }
 
-    /// The registers sound on (S6581-48).
-    fn lost(&mut self) {}
+    fn lost(&mut self) {
+        self.core.lost();
+    }
 
     fn render(&mut self, out: &mut [i16]) {
-        self.chip.render(out);
+        self.core.render(out);
         self.rendered = self.rendered.saturating_add(out.len());
         if self.rendered >= BLOCK_SAMPLES {
             self.rendered %= BLOCK_SAMPLES;
@@ -81,8 +75,15 @@ impl Instrument for Midi {
         }
     }
 
-    /// The part is the voice, 0 to 2 (page-rules.md, RULE-28).
-    fn meter(&self, part: u8) -> crate::midi::Meter {
-        self.chip.meter(usize::from(part))
+    fn meter(&self, part: u8) -> Meter {
+        self.core.meter(part)
+    }
+
+    fn polyphony(&self) -> u8 {
+        self.core.polyphony()
+    }
+
+    fn set_most_voices(&mut self, most: u8) {
+        self.core.set_most_voices(most);
     }
 }

@@ -660,6 +660,12 @@ impl Names<'_> {
                 (data("controller", field::MIDI_DATA1, binder)?, data("value", field::MIDI_DATA2, binder)?)
             }
             midi_status::PROGRAM_CHANGE => (data("program", field::MIDI_DATA1, binder)?, 0),
+            // SRV-10's shapes: key pressure's key and pressure, channel
+            // pressure's pressure alone (RULE-21).
+            midi_status::KEY_PRESSURE => {
+                (data("key", field::MIDI_DATA1, binder)?, data("pressure", field::MIDI_DATA2, binder)?)
+            }
+            midi_status::CHANNEL_PRESSURE => (data("pressure", field::MIDI_DATA1, binder)?, 0),
             _ => {
                 let (bend, source) =
                     amount(message.get("value"), 0, i64::from(MAX_PITCH_BEND), &format!("{path}.message.value"))?;

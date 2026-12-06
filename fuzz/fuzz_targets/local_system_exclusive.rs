@@ -14,10 +14,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use neoteletext_audio_instruments::effects::interface::{MOST_SET_MESSAGES, parameters, set_messages};
+use neoteletext_audio_instruments::effects::interface::{
+    MOST_SET_MESSAGES, parameters_of_code as parameters, set_messages_of_code as set_messages,
+};
 use neoteletext_audio_instruments::local::Local;
 use neoteletext_audio_instruments::midi::block::whole_system_exclusive;
-use neoteletext_audio_instruments::midi::{Banks, Instrument, Message, Outcome, class, family};
+use neoteletext_audio_instruments::midi::{Banks, Instrument, Message, Outcome, StageCode, class, family};
 use neoteletext_audio_instruments::watch::{Watched, accepts};
 
 /// The synthesizer families, each of which has a local sound (RULE-60 as

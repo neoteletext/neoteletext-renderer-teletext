@@ -267,7 +267,7 @@ mod tests {
             .filter_map(|read| match read {
                 Read::Event(event) => match event.message {
                     Message::Channel(message) => Some((event.time, [message.status, message.data1, message.data2])),
-                    Message::SystemExclusive(_) => None,
+                    Message::SystemExclusive(_) | Message::RealTime(_) => None,
                 },
                 _ => None,
             })

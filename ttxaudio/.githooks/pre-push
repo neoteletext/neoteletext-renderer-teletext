@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# The push gate: the full gate for a push to main, the push gate otherwise.
-# Git gives each ref pushed on standard input: local ref, local sha,
-# remote ref, remote sha.
-tier=push
-while read -r _local_ref _local_sha remote_ref _remote_sha; do
-    [[ "$remote_ref" == refs/heads/main ]] && tier=full
-done
-exec nice -n 10 "$(git rev-parse --show-toplevel)/scripts/check.sh" "$tier"

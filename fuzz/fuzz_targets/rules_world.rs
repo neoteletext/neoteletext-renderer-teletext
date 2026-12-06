@@ -16,10 +16,8 @@ use neoteletext_web::records::naplps_objects::{RASTER_HEIGHT, RASTER_WIDTH};
 
 /// A teletext page's width and height in dots (RULE-13).
 #[allow(clippy::cast_possible_truncation, reason = "480 and 500, which the assertion below shows fit")]
-const TELETEXT_PAGE: (u16, u16) = (
-    neoteletext_core::consts::PAGE_WIDTH as u16,
-    neoteletext_core::consts::PAGE_HEIGHT as u16,
-);
+const TELETEXT_PAGE: (u16, u16) =
+    (neoteletext_core::consts::PAGE_WIDTH as u16, neoteletext_core::consts::PAGE_HEIGHT as u16);
 
 const _: () = assert!(
     TELETEXT_PAGE.0 as usize == neoteletext_core::consts::PAGE_WIDTH

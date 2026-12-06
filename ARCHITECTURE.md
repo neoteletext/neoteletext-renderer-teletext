@@ -476,13 +476,15 @@ Each boundary is one narrow type. Nothing reaches past its neighbour.
 | `neoteletext-image` | L5 | Helpers `no_std`; writers `std` |
 | `neoteletext-audio` | Audio (area AUD, section 3, "Audio"): carriage, records, store, control, PCM16, IMA ADPCM and Opus | `no_std`, no allocation; the `encode` feature allocates |
 | `neoteletext-audio-mix` | Audio: the software mixer for ports with an operating system's audio output | `no_std` with `alloc` |
-| `neoteletext-audio-instruments` | Audio: the profile's instruments (REQ-6412), synth6581, synth7 and seven analogue synthesizers (synth106, synthD, synth53, synth8, synth80, synth303 and the drum machine synth808), each rendered from its own input to samples; `neoteletext-audio` plays them behind its `synth6581` and `synth7` features and the feature of each synthesizer | `no_std`, no allocation, integer only |
+| `neoteletext-audio-devices` | Audio: the devices (REQ-6412): synth6581, synth7, the seven analogue synthesizers (synth106, synthD, synth53, synth8, synth80, synth303 and the drum machine synth808) and the effects, each rendered from its own input to samples, with its patches, banks, settings and MIDI interface | `no_std`, no allocation, integer only, no dependency |
+| `neoteletext-audio-instruments` | Audio: the profile's layer over `neoteletext-audio-devices`: the codec codes, blocks, restatement, what a page's rules read, local sounds and patches both ways; `neoteletext-audio` plays them behind its `synth6581` and `synth7` features and the feature of each synthesizer | `no_std`, no allocation, integer only |
 | `neoteletext-opus` | Audio: the Opus decoder of the audio profile (decision E.123) | `no_std`, no allocation, integer only |
 | `neoteletext-rules` | Page rules (section 3, "Page rules"): the rule table's codec, checks and evaluator, and the animation operations | `no_std`, no allocation, integer only, no dependency |
 | `neoteletext-http3` | HTTP/3 without input or output (REQ-6986): QUIC's variable-length integers, RFC 9114's frames, stream types and SETTINGS, RFC 9204's QPACK with no dynamic table, and the extended CONNECT of RFC 9220 at either end; it reads byte slices and writes byte vectors, so `neoteletext-transport` and the NeoTeletext server read a peer's bytes with the same code | `no_std` with `alloc`, no dependency |
 | `neoteletext-local-access` | The one local access rule (REQ-7487, the browser's DEC-7466, DEC-7467 and DEC-7470): the address spaces with embedded IPv4 unwrapped, the local names refused before lookup, the `--allow-local-ips` list and the decision, shared by the engine's agent and connector and by the browser's gateway and broker | `no_std`, no allocation, no dependency |
 | `neoteletext-picture` | Pictures (section 3, "Pictures"): pictures to pages, and to ReGIS and NAPLPS (`picture-languages`, linking `regis`, `regis-minify` and `naplps`) | `std`, sans-IO |
 | `neoteletext-picture-cli` | L9: the program `neottx-picture` | `std` |
+| `neoteletext-audio-cli` | L9: the program `neottx-audio`, the devices on the command line: MIDI files rendered and WAV files put through an effect, to WAV files, and patches written; kept so that the devices' renders are checked against the engine's references (`tests/engine_equality.rs`) | `std` |
 | `neoteletext-transport` | L9: a client's sockets: the reader thread, the TLS pump, the blocking writes and the connection through a proxy, shared by `neoteletext-app`, `neoteletext-qrkeyboard` and the browser's fetcher (DEC-1905); and a client's HTTP/3 connection over QUIC, on which each WebSocket is a stream (REQ-6985, DEC-6988: `quinn-proto` driven by this crate's threads, with `neoteletext-http3`) | `std` |
 | `neoteletext-app` | L9: the application layer of `neottx` and any other viewer program: sessions, inputs, live mode's two processes, sandboxing | `std` |
 | `neoteletext-cli` | L9 (and text output of L5) | `std` |
@@ -557,7 +559,7 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `receiver/instruments` (features `synth6581` and `synth7`): the instruments that follow instrument sounds in order, as the Opus decoders follow Opus sounds, a budget of blocks a call (REQ-6411).
 - `receiver/instruments/analogue` (features `synth106`, `synthd`, `synth53`, `synth8`, `synth80`, `synth303` and `synth808`): the analogue synthesizers, played as synth7 is, from its block of slots under a codec each and a patch bank of the instrument's family (DEC-6429).
 
-**`neoteletext-audio-instruments`**
+**`neoteletext-audio-devices`**
 - `synth6581/`: synth6581 and synth8580, written from the chip's public documentation (DEC-6418): oscillators and envelopes each chip cycle, the filter and output stage every fourth, and a decimating filter to 48,000 Hz.
 - `synth7/`: the patch and bank readers, the sound kernel built as the instrument's chip is, and the rack of sixteen parts and sixteen notes; all the crate's own.
 - `synth7/msfa/`: the instrument's envelopes, pitch envelope, LFO, scaling and frequency tables, translated from Google's music-synthesizer-for-android and kept under Apache-2.0, each file with its notice (DEC-6420).
@@ -567,6 +569,14 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `effects/tapeecho/` (feature `tapeecho`; codec 22): the tape echo, NeoTeletext's own design (DEC-7770): `tape` the ring of 16-bit cells with a 32-bit tape coordinate every 64 cells and the four playback heads that follow it by the tape equation; `record` the record path (half-band interpolator, the `tanh` curve, half-band decimator, hiss, tone, low cut, the write rounded toward zero); `motion` the time's inertia, the speed and its wow and flutter; `spring` (feature `spring`) the optional spring, one dispersive all-pass loop; `tables` the curve and the control laws, written by `examples/tapeecho_tables.rs`.
 - `effects/hallreverb/` (feature `hallreverb`; codec 23): the hall reverb, NeoTeletext's own design (DEC-7771): `design` the line, all-pass, diffuser and early-tap lengths worked out once at the fixed size 0.80, with no early tap sooner than 16 ms after the input; `laws` the controllers' laws and the decay formula; `parts` the products rounding toward zero, the one-pole of the input cuts and the shelves, the Schroeder all-passes, the cubic read and the 5 ms ramps; `mod` the kernel and its Hadamard transform, mono, every loop product rounding toward zero so a tail ends at exact zero.
 - `effects/bandvocoder/` (feature `bandvocoder`; codec 24): the channel vocoder, NeoTeletext's own design (DEC-7772): `bank` the fourth-order band-passes of two state-variable sections and the two-stage followers; `carrier` the own eight-voice carrier of band-limited oscillators; `tables` the band and follower coefficients for every band count, written by `examples/bandvocoder_tables.rs`; `mod` the kernel: the unvoiced measure with its sibilance and air, formant shift, the level law, freeze and the gate.
+
+**`neoteletext-audio-instruments`**
+- The audio devices themselves, every instrument and effect with its synthesis, patches, banks, settings tables, common MIDI behaviours and per-family interface, are `neoteletext-audio-devices`, this crate's one dependency, which has none of its own. Each module of this crate (`analog`, `effects`, `midi` and one a family, `synth6581/` to `synth808/`) re-exports the devices' module of the same name whole, and adds beside it only what is NeoTeletext's own, so a caller names one path.
+- `midi/`: the audio profile's codec codes (`family`), a block's event list read and written (`block`: MIDI-23 to MIDI-38, with the real-time escape `F7 01` of MIDI-23 as amended), `play_block`, the rules' channel messages and the performance they read (`state`), and each part's state as the sender keeps it and restates it (`restate`, MIDI-93 to MIDI-99).
+- each family's `interface`: the restatement's tracker for the server, over the core's own (synth106 and synth60, synth8 add their live settings and the transport's stop, MIDI-93, S8-29, S106-40); `synth6581/midi` adds the block budget of S6581-42 to the core's instrument.
+- `watch`: what a page's rules read of a sound (RULE-28 to RULE-33): appendix A's fields (`fields`), the core's whole table (`settings`), the family's message bound (`most_message_bytes`, gap M7) and the trackers a watched sound keeps.
+- `local`: a local sound, a script's instrument or effect (RULE-60), with real-time messages, the most voices of DEC-7888 and its polyphony.
+- `inline`: a family's patch as the messages it stands for (MIDI-54, MIDI-60).
 
 **`neoteletext-opus`**
 - `packet`: the profile's packets (RFC 6716 §3.1), refused before anything changes.
@@ -716,6 +726,7 @@ What each library crate may use of `neoteletext-core`, which `cargo xtask check-
 | `neoteletext-audio` | Foundation, `packet` |
 | `neoteletext-input` | Foundation, `packet` |
 | `neoteletext-audio-mix` | — |
+| `neoteletext-audio-devices` | — |
 | `neoteletext-audio-instruments` | — |
 | `neoteletext-opus` | — |
 | `neoteletext-rules` | — |

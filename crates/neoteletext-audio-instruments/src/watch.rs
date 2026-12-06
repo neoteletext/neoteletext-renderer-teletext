@@ -14,7 +14,7 @@
 //! [`fields`].
 
 use crate::midi::block::{Events, Read, whole_system_exclusive};
-use crate::midi::{Banks, Message, PatchField, Performance, class, family, rule_message};
+use crate::midi::{Banks, MOST_SYSTEM_EXCLUSIVE_BYTES, Message, PatchField, Performance, class, family, rule_message};
 
 use crate::effects::interface as effect;
 use crate::synth7::interface as synth7;
@@ -47,7 +47,7 @@ enum Tracker {
     /// synthD: one panel.
     SynthD(synthd::Tracker),
     /// The synth53 family: one part.
-    Synth53(synth53::Part),
+    Synth53(synth53::Tracker),
     /// synth8: two halves.
     Synth8(synth8::Tracker),
     /// synth80: one patch.
@@ -64,8 +64,39 @@ enum Tracker {
 /// `variant` (RULE-29; appendix A of page-rules.md), a field's number being
 /// its place; `None` for a code that is no family's, a variant the family
 /// does not have, or a family this build leaves out.
+///
+/// These are the patch's fields alone: the leading part of [`settings`],
+/// without the settings no patch holds that the devices' core appends to
+/// synth106's, synth60's and synth8's tables for a script (portamento, the
+/// arpeggio and its clock, the halves' live controls; `script-api.md`
+/// section 3.5.7, DEC-7904), which appendix A, the server's schema at
+/// version 13, does not have.
 #[must_use]
 pub fn fields(code: u8, variant: u8) -> Option<&'static [PatchField]> {
+    match (code, variant) {
+        (family::SYNTH106, 0) => Some(synth106_patch_fields(synth106::Model::Synth106)),
+        (family::SYNTH106, SECOND_VARIANT) => Some(synth106_patch_fields(synth106::Model::Synth60)),
+        (family::SYNTH8, 0) => synth8::PARAMETERS.get(..synth8::PATCH_BYTES),
+        _ => settings(code, variant),
+    }
+}
+
+/// The leading fields of `model`'s table that a patch holds: every one
+/// before the first live setting, which the core places last.
+fn synth106_patch_fields(model: synth106::Model) -> &'static [PatchField] {
+    let table = synth106::parameters(model);
+    let patch = (0..table.len())
+        .take_while(|&number| u16::try_from(number).is_ok_and(|number| !synth106::is_live(model, number)))
+        .count();
+    table.get(..patch).unwrap_or(table)
+}
+
+/// Every setting of the family of codec code `code` and variant `variant`
+/// as a page's script names it (`script-api.md` section 3.5.7): the
+/// devices' core's table, [`fields`] followed by the settings no patch
+/// holds; `None` as for [`fields`].
+#[must_use]
+pub fn settings(code: u8, variant: u8) -> Option<&'static [PatchField]> {
     match (code, variant) {
         (family::SYNTH6581, 0 | SECOND_VARIANT) => Some(&synth6581::PARAMETERS),
         (family::SYNTH7, 0) => Some(&synth7::PARAMETERS),
@@ -77,9 +108,37 @@ pub fn fields(code: u8, variant: u8) -> Option<&'static [PatchField]> {
         (family::SYNTH80, 0) => Some(&synth80::PARAMETERS),
         (family::SYNTH303, 0) => Some(&synth303::PARAMETERS),
         (family::SYNTH808, 0) => Some(&synth808::PARAMETERS),
-        (code, 0) => effect::parameters(code),
+        (code, 0) => effect::parameters_of_code(code),
         _ => None,
     }
+}
+
+/// The most bytes of one system exclusive message of the family of codec
+/// code `code`, from its `0xF0` to its `0xF7` (`script-api.md`,
+/// `MOST_MESSAGE_BYTES`; DEC-7904 item 13, gap M7): the largest its own
+/// interface defines, 4,104 for synth7's 32-voice dump (`synth7.md`
+/// S7-41), and for every other family a block's bound, 256.
+#[must_use]
+pub const fn most_message_bytes(code: u8) -> usize {
+    match code {
+        family::SYNTH7 => crate::synth7::patch::SYSEX_BYTES,
+        _ => MOST_SYSTEM_EXCLUSIVE_BYTES,
+    }
+}
+const _: () = assert!(most_message_bytes(family::SYNTH7) == 4_104 && most_message_bytes(family::SYNTH8) == 256);
+
+/// Whether `message`, a whole system exclusive message from its `0xF0` to
+/// its `0xF7`, is one the family of codec code `code` takes as the bank
+/// its programs choose among rather than as a message (`script-api.md`
+/// section 3.5.7, `Dx7.bank`; DEC-7904 item 13, gap M7): synth7's 32-voice
+/// dump whose frame its check passes (S7-41, S7-45). A page's sound helper
+/// holds such a message as the local sound's bank and gives it with every
+/// message after; no other family has one.
+#[must_use]
+pub fn bank_message(code: u8, message: &[u8]) -> bool {
+    code == family::SYNTH7
+        && message.len() <= most_message_bytes(code)
+        && crate::synth7::sysex::check_bank_dump(message).is_ok()
 }
 
 /// Whether the family of codec code `code` and variant `variant` acts on
@@ -108,7 +167,7 @@ pub fn accepts(code: u8, variant: u8, message: &Message<'_>) -> bool {
         family::SYNTH80 => synth80::accepts(message),
         family::SYNTH303 => synth303::accepts(message),
         family::SYNTH808 => synth808::accepts(message),
-        code => effect::accepts(code, message),
+        code => effect::accepts_of_code(code, message),
     }
 }
 
@@ -139,7 +198,7 @@ impl Watched {
             }
             family::SYNTHD => Tracker::SynthD(synthd::Tracker::new(banks)),
             family::SYNTH53 => {
-                let mut part = synth53::Part::new(synth53::Variant::from_tag(variant)?);
+                let mut part = synth53::Tracker::new(synth53::Variant::from_tag(variant)?);
                 part.start(banks);
                 Tracker::Synth53(part)
             }
@@ -265,6 +324,19 @@ impl Watched {
     /// synth8's part 0 is the upper patch and 1 the lower.
     #[must_use]
     pub fn field(&self, part: u8, number: u16, banks: &Banks<'_>) -> Option<i32> {
+        if usize::from(number) >= self.fields().len() {
+            return None;
+        }
+        self.setting(part, number, banks)
+    }
+
+    /// The present value of setting `number` on part `part` as a page's
+    /// script reads it (`script-api.md` section 3.5.7): [`Self::field`] for
+    /// a patch's field, and beyond the fields the settings no patch holds
+    /// ([`settings`]); `None` past the family's settings or for a part the
+    /// family does not have.
+    #[must_use]
+    pub fn setting(&self, part: u8, number: u16, banks: &Banks<'_>) -> Option<i32> {
         match &self.tracker {
             Tracker::Synth6581(tracker) => synth6581::read_parameter(tracker, number),
             Tracker::Synth7(tracker) => synth7::read_parameter(tracker, part, number),

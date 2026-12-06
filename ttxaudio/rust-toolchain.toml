@@ -1,7 +1,0 @@
-[toolchain]
-# The same release as the engine that depends on this repository's core, so
-# that both are checked by the same compiler and Clippy.
-channel = "1.99.0"
-components = ["clippy", "rustfmt"]
-targets = ["x86_64-unknown-linux-gnu", "x86_64-unknown-none"]
-profile = "minimal"

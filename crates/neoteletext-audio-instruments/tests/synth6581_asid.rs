@@ -15,25 +15,28 @@
 )]
 
 use neoteletext_audio_instruments::BLOCK_SAMPLES;
+
 use neoteletext_audio_instruments::midi::block::{BlockWriter, check};
-use neoteletext_audio_instruments::midi::{
-    Banks, ChannelMessage, Instrument, MOST_BLOCK_BYTES, Message, Played, play_block, sample_of_tick, status,
-};
+
+use neoteletext_audio_instruments::midi::{Banks, Instrument, MOST_BLOCK_BYTES, Message, Played, play_block};
+
 use neoteletext_audio_instruments::synth6581::interface::{
     self, Asid, FULL_UPDATE_IDS, MOST_MESSAGE_BYTES, MOST_REGISTER_DATA_A_BLOCK, RegisterData, Tracker,
 };
+
 use neoteletext_audio_instruments::synth6581::midi::Midi;
-use neoteletext_audio_instruments::synth6581::{ChipClock, ENVELOPE_3, Synth6581, Variant};
+
+use neoteletext_audio_instruments::synth6581::{ChipClock, Variant};
 
 /// The ASID ID of the mode and volume register (S6581-11).
 const MODE_VOLUME_ID: u8 = 21;
-/// The address of the mode and volume register (S6581-27).
-const MODE_VOLUME: u8 = 0x18;
+
 /// The ASID IDs of voice 3's control register, its first and second write.
 const VOICE_3_CONTROL: u8 = 24;
-const VOICE_3_CONTROL_SECOND: u8 = 27;
+
 /// Control bits (S6581-30).
 const GATE: u8 = 0x01;
+
 const SAWTOOTH: u8 = 0x20;
 
 /// A sounding chip's opening update: voice 3 a gated sawtooth near 440 Hz
@@ -97,14 +100,6 @@ fn play_pal(blocks: &[Vec<u8>]) -> (Vec<i16>, Vec<Played>) {
     play(Variant::Synth6581, ChipClock::Pal, blocks)
 }
 
-/// The opening block, and `rest` silent blocks after it.
-fn opened(rest: usize) -> Vec<Vec<u8>> {
-    let opening = sysex(&opening());
-    let mut blocks = vec![block(&[(0, Message::SystemExclusive(&opening))])];
-    blocks.extend(core::iter::repeat_n(Vec::new(), rest));
-    blocks
-}
-
 /// Whether `samples` are not one constant level: the chip is sounding.
 fn sounding(samples: &[i16]) -> bool {
     samples.iter().any(|&sample| sample != samples[0])
@@ -112,6 +107,7 @@ fn sounding(samples: &[i16]) -> bool {
 
 /// xorshift64 (Marsaglia, "Xorshift RNGs", 2003, the triple 13, 7, 17).
 struct Random(u64);
+
 impl Random {
     fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
@@ -122,203 +118,6 @@ impl Random {
     fn byte(&mut self) -> u8 {
         (self.next() >> 32) as u8
     }
-}
-
-// Verifies S6581-2, S6581-7 and S6581-26: no event but a register data
-// message writes a register. A block of every other event (channel
-// messages, meta and escape events, real-time messages, a system exclusive
-// message that is not ASID and every ASID command not taken) plays exactly
-// as an empty block, and each is passed over and counted.
-#[test]
-fn s6581_2_only_register_data_writes_a_register() {
-    let mut others: Vec<Vec<u8>> = Vec::new();
-    for command in (0..=0x7F_u8).filter(|&command| !matches!(command, 0x4C..=0x4E)) {
-        others.push(vec![0x2D, command, 0xF7]);
-    }
-    // A further chip's register update in 0x4E's own form (S6581-20).
-    let mut further = sysex(&RegisterData::full(&[0xFF; FULL_UPDATE_IDS]));
-    further[1] = 0x50;
-    others.push(further);
-    // Not ASID: a manufacturer's message (S6581-7).
-    others.push(vec![0x43, 0x10, 0x01, 0xF7]);
-    let mut events: Vec<(u8, Message<'_>)> = others.iter().map(|bytes| (0, Message::SystemExclusive(bytes))).collect();
-    for kind in [
-        status::NOTE_OFF,
-        status::NOTE_ON,
-        status::KEY_PRESSURE,
-        status::CONTROL_CHANGE,
-        status::PROGRAM_CHANGE,
-        status::CHANNEL_PRESSURE,
-        status::PITCH_BEND,
-    ] {
-        let one_byte = matches!(kind, status::PROGRAM_CHANGE | status::CHANNEL_PRESSURE);
-        events.push((5, Message::Channel(ChannelMessage::new(kind, 0, 0x7F, if one_byte { 0 } else { 0x7F }))));
-    }
-    let mut busy = block(&events);
-    // A meta event, an escape and a timing clock, which the writer never
-    // writes (MIDI-8), appended by hand at a delta of 0.
-    busy.extend_from_slice(&[0, 0xFF, 0x01, 0x02, b'h', b'i', 0, 0xF7, 0x01, 0x4E, 0, 0xF8]);
-    let mut with = opened(0);
-    with.push(busy);
-    let (heard, found) = play_pal(&with);
-    let (plain, _) = play_pal(&opened(1));
-    assert!(sounding(&plain[BLOCK_SAMPLES..]));
-    assert_eq!(heard, plain);
-    assert_eq!(found[1].passed_over as usize, events.len() + 3);
-    assert!(!found[1].malformed);
-}
-
-// Verifies S6581-9: of a message of every command 0x00 to 0x7F, only 0x4E
-// changes a register; 0x4C and 0x4D are not counted; every other is counted
-// once.
-#[test]
-fn s6581_9_every_command_value() {
-    let mut volume = RegisterData::empty();
-    volume.set(MODE_VOLUME_ID, 0x0F);
-    let register_data = sysex(&volume);
-    let others: Vec<Vec<u8>> = (0..=0x7F_u8).map(|command| vec![0x2D, command, 0xF7]).collect();
-    let events: Vec<(u8, Message<'_>)> = (0..=0x7F_u8)
-        .map(|command| {
-            let bytes: &[u8] = if command == interface::command::REGISTER_DATA {
-                &register_data
-            } else {
-                &others[usize::from(command)]
-            };
-            (0, Message::SystemExclusive(bytes))
-        })
-        .collect();
-    let (heard, found) = play_pal(&[block(&events)]);
-    assert_eq!(found[0].passed_over, 125);
-    // The one register data message set the volume: a silent synth6581
-    // steps when its volume moves (S6581-34, S6581-38).
-    let (silent, _) = play_pal(&[Vec::new()]);
-    assert_ne!(heard, silent);
-}
-
-// Verifies S6581-8 and S6581-14: a malformed register data message is
-// dropped whole and counted, writing none of its registers; a block of
-// random bytes never panics and renders 960 samples.
-#[test]
-fn s6581_8_malformed_messages_write_nothing() {
-    let good = sysex(&opening());
-    // One data byte short: the count no longer matches the mask.
-    let mut short = good.clone();
-    short.remove(short.len() - 2);
-    let mut high = good.clone();
-    high[12] = 0x80;
-    let mut blocks = vec![block(&[(0, Message::SystemExclusive(&short))])];
-    blocks[0].extend_from_slice(&[0, 0xF0, u8::try_from(high.len()).unwrap()]);
-    blocks[0].extend_from_slice(&high);
-    let (heard, found) = play_pal(&blocks);
-    assert_eq!(found[0].passed_over, 2);
-    assert!(!sounding(&heard));
-    // The same message whole sounds: what was dropped would have.
-    assert!(sounding(&play_pal(&opened(0)).0));
-    let mut random = Random(0x6581_8580);
-    for _ in 0..500 {
-        let length = (random.next() % 1_005) as usize;
-        let mut bytes: Vec<u8> = (0..length).map(|_| random.byte()).collect();
-        // Half the blocks begin with a well-formed ASID head, so the
-        // decoder itself is reached.
-        if random.next().is_multiple_of(2) && bytes.len() > 4 {
-            let length = bytes[2] & 0x3F;
-            bytes[..4].copy_from_slice(&[0, 0xF0, length, 0x2D]);
-        }
-        let (samples, _) = play_pal(&[bytes]);
-        assert_eq!(samples.len(), BLOCK_SAMPLES);
-    }
-}
-
-// Verifies S6581-15: one message clearing voice 3's gate by ID 24 and
-// setting it by ID 27 makes both writes, so the sustaining envelope begins
-// a new attack; the two exchanged release it.
-#[test]
-fn s6581_15_both_control_writes_are_made() {
-    let sustain = 136; // sustain 8 × 17 (S6581-31)
-    let mut retrigger = RegisterData::empty();
-    retrigger.set(VOICE_3_CONTROL, SAWTOOTH);
-    retrigger.set(VOICE_3_CONTROL_SECOND, SAWTOOTH | GATE);
-    let mut release = RegisterData::empty();
-    release.set(VOICE_3_CONTROL, SAWTOOTH | GATE);
-    release.set(VOICE_3_CONTROL_SECOND, SAWTOOTH);
-    for (message, rises) in [(retrigger, true), (release, false)] {
-        let mut midi = Midi::new(Variant::Synth6581, ChipClock::Pal);
-        let banks = Banks::none();
-        let mut out = [0_i16; BLOCK_SAMPLES];
-        let _ = play_block(&mut midi, &opened(0)[0], &banks, &mut out);
-        assert_eq!(midi.chip().read(ENVELOPE_3), sustain);
-        let bytes = sysex(&message);
-        let _ = midi.midi(&Message::SystemExclusive(&bytes), &banks);
-        midi.render(&mut out[..24]);
-        let level = midi.chip().read(ENVELOPE_3);
-        assert_eq!(level > sustain, rises, "level {level}");
-        assert_eq!(level < sustain, !rises, "level {level}");
-    }
-}
-
-// Verifies S6581-18: a sounding chip plays sample for sample the same with
-// and without start and stop messages in its blocks, and neither is
-// counted.
-#[test]
-fn s6581_18_start_and_stop_change_nothing() {
-    let start = [0x2D, 0x4C, 0xF7];
-    let stop = [0x2D, 0x4D, 0xF7];
-    let mut with = opened(0);
-    with.push(block(&[(0, Message::SystemExclusive(&start)), (100, Message::SystemExclusive(&stop))]));
-    let (heard, found) = play_pal(&with);
-    let (plain, _) = play_pal(&opened(1));
-    assert_eq!(heard, plain);
-    assert_eq!(found[1].passed_over, 0);
-    // A start or stop with a payload is malformed (S6581-18).
-    let long = [0x2D, 0x4C, 0x00, 0xF7];
-    let (_, found) = play_pal(&[block(&[(0, Message::SystemExclusive(&long))])]);
-    assert_eq!(found[0].passed_over, 1);
-}
-
-// Verifies S6581-38: the same block played as each kind differs where it
-// uses the filter.
-#[test]
-fn s6581_38_the_two_kinds_differ() {
-    let (synth6581, _) = play(Variant::Synth6581, ChipClock::Pal, &opened(2));
-    let (synth8580, _) = play(Variant::Synth8580, ChipClock::Pal, &opened(2));
-    assert_ne!(synth6581, synth8580);
-}
-
-// Verifies S6581-39: the same blocks play otherwise on the NTSC clock.
-#[test]
-fn s6581_39_the_clock_changes_the_sound() {
-    let (pal, _) = play(Variant::Synth6581, ChipClock::Pal, &opened(2));
-    let (ntsc, _) = play(Variant::Synth6581, ChipClock::Ntsc, &opened(2));
-    assert_ne!(pal, ntsc);
-}
-
-// Verifies S6581-40: a register data message at each tick 0 to 199 takes
-// effect immediately before sample floor(time × 24 ÷ 5): the samples equal
-// those of the chip written by hand there.
-#[test]
-fn s6581_40_a_message_lands_on_its_sample() {
-    let mut volume = RegisterData::empty();
-    volume.set(MODE_VOLUME_ID, 0x0F);
-    let bytes = sysex(&volume);
-    for tick in 0..=199_u8 {
-        let (heard, _) = play_pal(&[block(&[(tick, Message::SystemExclusive(&bytes))])]);
-        let at = sample_of_tick(tick);
-        assert_eq!(at, usize::from(tick) * 24 / 5);
-        let mut chip = Synth6581::new(Variant::Synth6581, ChipClock::Pal);
-        let mut expected = [0_i16; BLOCK_SAMPLES];
-        chip.render(&mut expected[..at]);
-        chip.write(MODE_VOLUME, 0x0F);
-        chip.render(&mut expected[at..]);
-        assert_eq!(heard, expected, "tick {tick}");
-    }
-    // Two messages at one tick writing one register: the later wins.
-    let mut quiet = RegisterData::empty();
-    quiet.set(MODE_VOLUME_ID, 0x03);
-    let first = sysex(&quiet);
-    let (both, _) =
-        play_pal(&[block(&[(50, Message::SystemExclusive(&first)), (50, Message::SystemExclusive(&bytes))])]);
-    let (later, _) = play_pal(&[block(&[(50, Message::SystemExclusive(&bytes))])]);
-    assert_eq!(both, later);
 }
 
 // Verifies S6581-42: a block's 21st register data message changes nothing
@@ -418,36 +217,4 @@ fn s6581_47_a_restatement_is_inaudible() {
         assert!(sounding(&heard));
         assert_eq!(heard, play(model, ChipClock::Pal, &restated).0);
     }
-}
-
-// Verifies S6581-48: a lost block leaves the registers sounding: the chip
-// told input was lost renders as one given an empty block.
-#[test]
-fn s6581_48_a_lost_block_sounds_on() {
-    let banks = Banks::none();
-    let mut lost = Midi::new(Variant::Synth6581, ChipClock::Pal);
-    let mut kept = Midi::new(Variant::Synth6581, ChipClock::Pal);
-    let mut out = [0_i16; BLOCK_SAMPLES];
-    let _ = play_block(&mut lost, &opened(0)[0], &banks, &mut out);
-    let _ = play_block(&mut kept, &opened(0)[0], &banks, &mut out);
-    lost.lost();
-    let mut concealed = [0_i16; BLOCK_SAMPLES];
-    lost.render(&mut concealed);
-    let _ = play_block(&mut kept, &[], &banks, &mut out);
-    assert_eq!(concealed, out);
-    assert!(concealed.iter().any(|&sample| sample != concealed[0]));
-}
-
-// Verifies S6581-50 through the front end: a patch, packed, plays as the
-// full register update it is.
-#[test]
-fn s6581_50_a_patch_plays_as_its_update() {
-    let mut patch = interface::Patch::default();
-    for (id, value) in (0_u8..).zip(&mut patch.values) {
-        *value = opening().get(id).unwrap();
-    }
-    let packed = interface::pack_patch(&patch);
-    let (heard, _) = play_pal(&[block(&[(0, Message::SystemExclusive(&packed[1..]))])]);
-    assert!(sounding(&heard));
-    assert_eq!(heard, play_pal(&opened(0)).0);
 }

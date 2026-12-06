@@ -23,7 +23,7 @@
 
 #[cfg(feature = "effects")]
 use crate::effects;
-use crate::midi::block::whole_system_exclusive;
+use crate::midi::block::{carried_real_time, whole_system_exclusive};
 use crate::midi::{Banks, Instrument, Message, Meter, Outcome, Played, play_block, rule_message};
 #[cfg(feature = "synth7")]
 use crate::synth7;
@@ -196,11 +196,12 @@ impl<C, W> Local<C, W> {
 impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
     /// The effect of `family` for its setup block `setup`, over `cells`
     /// and `words`, each the size [`effects::Family::storage`] gives for
-    /// that setup; `None` where either is not. Its setup is then applied
-    /// by [`Local::start_with`], as any local sound's is.
+    /// that setup's messages ([`effects::SetupMessages`]); `None` where
+    /// either is not. Its setup is then applied by [`Local::start_with`],
+    /// as any local sound's is.
     #[must_use]
     pub fn effect(family: effects::Family, setup: &[u8], cells: C, words: W) -> Option<Self> {
-        effects::AnyEffect::new(family, setup, cells, words).map(Self::Effect)
+        effects::AnyEffect::new(family, effects::SetupMessages::read(setup).as_slice(), cells, words).map(Self::Effect)
     }
 
     /// Renders the next `out.len()` samples from `taps`, each channel's
@@ -249,10 +250,12 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
     }
 
     /// Gives the instrument the channel message of a rule's `midi` action
-    /// (RULE-21): note off, note on, control change, program change (its
-    /// second data byte is not given) or pitch bend, each data byte 0 to
-    /// 127 ([`rule_message`]). Any other status, and a data byte above 127,
-    /// is passed over and changes nothing.
+    /// (RULE-21): note off, note on, polyphonic key pressure, control
+    /// change, program change, channel pressure (the last two without
+    /// their second data byte) or pitch bend, each data byte 0 to 127
+    /// ([`rule_message`]). Any other status, and a data byte above 127, is
+    /// passed over and changes nothing; a family that does not act on a
+    /// pressure counts it as ignored (MIDI-34).
     pub fn channel_message(&mut self, status: u8, data1: u8, data2: u8, banks: &Banks<'_>) -> Outcome {
         match rule_message(status, data1, data2) {
             Some(message) => self.midi(&Message::Channel(message), banks),
@@ -277,6 +280,20 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
             return Outcome::PassedOver;
         }
         self.midi(&Message::SystemExclusive(bytes), banks)
+    }
+
+    /// Gives the instrument one system real-time message from a page's
+    /// script (`script-api.md` section 3.5.7, gap M5): the timing clock,
+    /// start, continue or stop, which synth8's and synth60's arpeggiators
+    /// follow (`synth8.md` S8-33, `synth106-synth60.md` S106-42), the same
+    /// four a block carries (MIDI-8, MIDI-23). Any other byte is passed
+    /// over and changes nothing; a family that does not take them counts
+    /// each as ignored.
+    pub fn real_time(&mut self, byte: u8, banks: &Banks<'_>) -> Outcome {
+        if !carried_real_time(byte) {
+            return Outcome::PassedOver;
+        }
+        self.midi(&Message::RealTime(byte), banks)
     }
 
     /// Releases every note, lifts the sustain pedal on every part and
@@ -321,6 +338,19 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Instrument for Local<C, W> {
             let _ = part;
             effect.meter()
         })
+    }
+
+    /// The family's voices (DEC-7888); an effect is one.
+    fn polyphony(&self) -> u8 {
+        with_instrument!(self, instrument => instrument.polyphony(), _effect => 1)
+    }
+
+    /// The family's own limit on the voices sounding at once (DEC-7888's
+    /// step (a)); an effect has no voices to limit.
+    fn set_most_voices(&mut self, most: u8) {
+        with_instrument!(self, instrument => instrument.set_most_voices(most), _effect => {
+            let _ = most;
+        });
     }
 }
 

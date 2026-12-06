@@ -625,8 +625,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "neoteletext-audio-cli"
+version = "0.1.0"
+dependencies = [
+ "neoteletext-audio-devices",
+]
+
+[[package]]
+name = "neoteletext-audio-devices"
+version = "0.1.0"
+
+[[package]]
 name = "neoteletext-audio-instruments"
 version = "0.1.0"
+dependencies = [
+ "neoteletext-audio-devices",
+]
 
 [[package]]
 name = "neoteletext-audio-mix"

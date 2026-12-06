@@ -1,174 +1,62 @@
 [package]
 name = "neoteletext-audio-instruments"
-description = "The audio profile's instruments (area AUD): synth6581 and synth7, rendered to samples in integers, no_std, no allocation"
+description = "The audio profile's layer over the audio devices (area AUD): codec codes, blocks, restatement, page rules and local sounds, no_std, no allocation"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# The crate is MIT, as the workspace is, except the files under
-# `src/synth7/msfa/`, which are translated from Google's
-# music-synthesizer-for-android and stay under Apache-2.0 (DEC-6420).
-license = "MIT AND Apache-2.0"
+license.workspace = true
 publish.workspace = true
 
-# REQ-GEN-017 and REQ-6412 item 1: no dependencies, inside the workspace or
-# outside it.
+# REQ-GEN-017 and REQ-6412 item 1: the one dependency is the devices' own
+# core, the workspace's `neoteletext-audio-devices`, which has none.
 [dependencies]
+neoteletext-audio-devices.workspace = true
 
 [features]
-# Decision E.61: each optional area is a feature, all on by default.
+# Decision E.61: each optional area is a feature, all on by default. Each
+# names the same feature of the devices' core.
 default = ["synth6581", "synth7"]
 # synth6581 and synth8580 (codec 12, MIDI-107; REQ-6412 item 4).
-synth6581 = []
+synth6581 = ["neoteletext-audio-devices/synth6581"]
 # Every family's interface alone, for the server (`server.md`, SRV-87,
 # SRV-88): which messages it takes, its patch's packer and check, its bank
 # image's builder and reader, and its restatement's tracker. No synthesis
 # code, no allocation, no floating point. Every family's module builds
 # under it; synth106, synthD and synth8, whose synthesis is built on their
 # interface modules, turn it on.
-interface = []
+interface = ["neoteletext-audio-devices/interface"]
 # synth7 (codec 13, its banks codec 19, MIDI-107; REQ-6412 items 5 and 6).
-synth7 = []
+synth7 = ["neoteletext-audio-devices/synth7"]
 # The building blocks of the analogue synthesizers (DEC-6429): oscillators,
 # filters, envelopes, the chorus and the voice allocator. Not a codec by
 # itself, so it is not on by default.
-analog = []
-# synth106 and synth60, made from the analogue building blocks
-# (TODO-6431), codec 14. Not on by default.
-synth106 = ["analog", "interface"]
-# synthD, made from the analogue building blocks
-# (TODO-6432), codec 15. Not on by default.
-synthd = ["analog", "interface"]
-# synth53, synth52 and synth51, made
-# from the analogue building blocks (TODO-6433), codec 16. Not on by default.
-synth53 = ["analog"]
-# synth8, made from the analogue building blocks (TODO-6435), codec 17. Not
-# on by default.
-synth8 = ["analog", "interface"]
-# synth80, made from the analogue building blocks (TODO-6434), codec 18. Not
-# on by default.
-synth80 = ["analog"]
-# synth303, made from the analogue building blocks and the diode ladder
-# (TODO-7019), codec 20. Not on by default.
-synth303 = ["analog"]
+analog = ["neoteletext-audio-devices/analog"]
+# synth106 and synth60 (TODO-6431), codec 14. Not on by default.
+synth106 = ["analog", "interface", "neoteletext-audio-devices/synth106"]
+# synthD (TODO-6432), codec 15. Not on by default.
+synthd = ["analog", "interface", "neoteletext-audio-devices/synthd"]
+# synth53, synth52 and synth51 (TODO-6433), codec 16. Not on by default.
+synth53 = ["analog", "neoteletext-audio-devices/synth53"]
+# synth8 (TODO-6435), codec 17. Not on by default.
+synth8 = ["analog", "interface", "neoteletext-audio-devices/synth8"]
+# synth80 (TODO-6434), codec 18. Not on by default.
+synth80 = ["analog", "neoteletext-audio-devices/synth80"]
+# synth303 (TODO-7019), codec 20. Not on by default.
+synth303 = ["analog", "neoteletext-audio-devices/synth303"]
 # The effect path (DEC-7769, `neoteletext-common/docs/audio/effects.md`):
-# what every effect shares, made from the analogue building blocks'
-# arithmetic, with a pass-through kernel for testing it, which is never a
-# codec. Not on by default.
-effects = ["analog"]
+# what every effect shares, with a pass-through kernel for testing it,
+# which is never a codec. Not on by default.
+effects = ["analog", "neoteletext-audio-devices/effects"]
 # The three effects, codes 22, 23 and 24 (DEC-7769 item 4), each a local
-# sound only. Each names the framework and builds its kernel
-# (DEC-7770 the tape echo, DEC-7771 the hall reverb, DEC-7772 the channel
-# vocoder), which is then a row of `effects::Family`. Not on by default.
-tapeecho = ["effects"]
-# The tape echo's optional spring (DEC-7770 section 8): one dispersive
-# all-pass loop, its storage taken with the echo's. Not on by default.
-spring = ["tapeecho"]
-hallreverb = ["effects"]
-bandvocoder = ["effects"]
-# synth808, made from the analogue building blocks (TODO-7019), codec 21.
-# Not on by default.
-synth808 = ["analog"]
-
-# Each example plays or builds one instrument, so it is built only with it.
-[[example]]
-name = "synth6581_demo"
-required-features = ["synth6581"]
-
-[[example]]
-name = "synth6581_fir_table"
-required-features = ["synth6581"]
-
-[[example]]
-name = "synth7_demo"
-required-features = ["synth7"]
-
-[[example]]
-name = "analog_tables"
-required-features = ["analog"]
-
-[[example]]
-name = "synth106_demo"
-required-features = ["synth106"]
-
-[[example]]
-name = "synth106_render"
-required-features = ["synth106"]
-
-[[example]]
-name = "synthd_demo"
-required-features = ["synthd"]
-
-[[example]]
-name = "synthd_render"
-required-features = ["synthd"]
-
-[[example]]
-name = "synth53_demo"
-required-features = ["synth53"]
-
-[[example]]
-name = "synth53_render"
-required-features = ["synth53"]
-
-[[example]]
-name = "synth8_demo"
-required-features = ["synth8"]
-
-[[example]]
-name = "synth8_render"
-required-features = ["synth8"]
-
-[[example]]
-name = "synth80_demo"
-required-features = ["synth80"]
-
-[[example]]
-name = "synth80_render"
-required-features = ["synth80"]
-
-[[example]]
-name = "synth303_demo"
-required-features = ["synth303"]
-
-[[example]]
-name = "synth303_render"
-required-features = ["synth303"]
-
-[[example]]
-name = "effect_render"
-required-features = ["effects"]
-
-[[example]]
-name = "tapeecho_tables"
-required-features = ["tapeecho"]
-
-[[example]]
-name = "tapeecho_demo"
-required-features = ["tapeecho"]
-
-[[example]]
-name = "synth808_demo"
-required-features = ["synth808"]
-
-[[example]]
-name = "synth808_render"
-required-features = ["synth808"]
-
-[[example]]
-name = "hallreverb_impulse"
-required-features = ["hallreverb"]
-
-[[example]]
-name = "hallreverb_demo"
-required-features = ["hallreverb"]
-
-[[example]]
-name = "bandvocoder_tables"
-required-features = ["bandvocoder"]
-
-[[example]]
-name = "bandvocoder_demo"
-required-features = ["bandvocoder"]
+# sound only (DEC-7770 the tape echo, DEC-7771 the hall reverb, DEC-7772
+# the channel vocoder). Not on by default.
+tapeecho = ["effects", "neoteletext-audio-devices/tapeecho"]
+# The tape echo's optional spring (DEC-7770 section 8). Not on by default.
+spring = ["tapeecho", "neoteletext-audio-devices/spring"]
+hallreverb = ["effects", "neoteletext-audio-devices/hallreverb"]
+bandvocoder = ["effects", "neoteletext-audio-devices/bandvocoder"]
+# synth808 (TODO-7019), codec 21. Not on by default.
+synth808 = ["analog", "neoteletext-audio-devices/synth808"]
 
 [lints]
 workspace = true

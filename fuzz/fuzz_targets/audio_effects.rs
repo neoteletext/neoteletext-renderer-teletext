@@ -17,7 +17,9 @@
 
 use libfuzzer_sys::fuzz_target;
 use neoteletext_audio_instruments::effects::family::FAMILIES;
-use neoteletext_audio_instruments::effects::{AnyEffect, CHANNEL_MASK, CHANNELS, MOST_EFFECT_BYTES, PULLED_BLOCK_SAMPLES};
+use neoteletext_audio_instruments::effects::{
+    AnyEffect, CHANNEL_MASK, CHANNELS, MOST_EFFECT_BYTES, PULLED_BLOCK_SAMPLES, SetupMessages,
+};
 use neoteletext_audio_instruments::local::Local;
 use neoteletext_audio_instruments::midi::{Banks, MOST_BLOCK_BYTES, MOST_EVENTS};
 
@@ -61,11 +63,14 @@ fuzz_target!(|data: &[u8]| {
     let (setup, steps) = rest.split_at(setup_length.min(rest.len()));
 
     // The memory is what the family asks of its setup, and nothing else.
-    let storage = family.storage(setup);
+    let messages = SetupMessages::read(setup);
+    let storage = family.storage(messages.as_slice());
     let bytes = storage.bytes().expect("a family's storage is counted in a usize");
     assert!(bytes <= MOST_EFFECT_BYTES, "{} asks {bytes} bytes", family.name());
-    let wrong_cells = AnyEffect::new(family, setup, vec![0_i16; storage.cells + 1], vec![0_i32; storage.words]);
-    let wrong_words = AnyEffect::new(family, setup, vec![0_i16; storage.cells], vec![0_i32; storage.words + 1]);
+    let wrong_cells =
+        AnyEffect::new(family, messages.as_slice(), vec![0_i16; storage.cells + 1], vec![0_i32; storage.words]);
+    let wrong_words =
+        AnyEffect::new(family, messages.as_slice(), vec![0_i16; storage.cells], vec![0_i32; storage.words + 1]);
     assert!(wrong_cells.is_none() && wrong_words.is_none(), "storage of the wrong size is refused");
     let mut effect = Local::effect(family, setup, vec![0_i16; storage.cells], vec![0_i32; storage.words])
         .expect("the storage the family asked for is taken");

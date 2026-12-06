@@ -22,7 +22,7 @@
 use libfuzzer_sys::fuzz_target;
 use neoteletext_audio_instruments::BLOCK_SAMPLES;
 use neoteletext_audio_instruments::local::Local;
-use neoteletext_audio_instruments::midi::{Banks, DATA_MAX, Instrument, MOST_EVENTS, family, play_block};
+use neoteletext_audio_instruments::midi::{Banks, DATA_MAX, Instrument, MOST_EVENTS, StageCode, family, play_block};
 use neoteletext_audio_instruments::synth303::patch::byte;
 use neoteletext_audio_instruments::synth303::{PATCH_BYTES, Patch, PatchFault, Synth303, midi::Midi};
 use neoteletext_audio_instruments::watch::Watched;

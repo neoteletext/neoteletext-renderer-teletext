@@ -97,10 +97,15 @@ pub mod midi_status {
     pub const NOTE_OFF: u8 = 0x80;
     /// Note on, `0x9n`.
     pub const NOTE_ON: u8 = 0x90;
+    /// Polyphonic key pressure, `0xAn` (RULE-21 as amended by DEC-7904
+    /// item 8).
+    pub const KEY_PRESSURE: u8 = 0xA0;
     /// Control change, `0xBn`.
     pub const CONTROL_CHANGE: u8 = 0xB0;
     /// Program change, `0xCn`.
     pub const PROGRAM_CHANGE: u8 = 0xC0;
+    /// Channel pressure, `0xDn` (RULE-21 as amended by DEC-7904 item 8).
+    pub const CHANNEL_PRESSURE: u8 = 0xD0;
     /// Pitch bend, `0xEn`.
     pub const PITCH_BEND: u8 = 0xE0;
     /// The bits of a status byte that say which message it is.
@@ -445,8 +450,10 @@ fn check_midi(status: u8, data1: u8, data2: u8) -> Result<(), Fault> {
         kind,
         midi_status::NOTE_OFF
             | midi_status::NOTE_ON
+            | midi_status::KEY_PRESSURE
             | midi_status::CONTROL_CHANGE
             | midi_status::PROGRAM_CHANGE
+            | midi_status::CHANNEL_PRESSURE
             | midi_status::PITCH_BEND
     );
     if !allowed {
@@ -457,6 +464,11 @@ fn check_midi(status: u8, data1: u8, data2: u8) -> Result<(), Fault> {
     }
     if kind == midi_status::PROGRAM_CHANGE && data2 != 0 {
         return Err(Fault::Range("program change's second byte"));
+    }
+    // RULE-21: channel pressure's second data byte is 0, as a program
+    // change's is.
+    if kind == midi_status::CHANNEL_PRESSURE && data2 != 0 {
+        return Err(Fault::Range("channel pressure's second byte"));
     }
     Ok(())
 }
@@ -838,7 +850,12 @@ fn place_of(kind: u8, body: &[u8], binding: Binding) -> Result<Place, Fault> {
             let first = LOCAL_MIDI_STATUS_AT.saturating_add(1);
             match bound {
                 field::MIDI_DATA1 if status != midi_status::PITCH_BEND => place(first, Form::U8, 0, data),
-                field::MIDI_DATA2 if status != midi_status::PITCH_BEND && status != midi_status::PROGRAM_CHANGE => {
+                field::MIDI_DATA2
+                    if !matches!(
+                        status,
+                        midi_status::PITCH_BEND | midi_status::PROGRAM_CHANGE | midi_status::CHANNEL_PRESSURE
+                    ) =>
+                {
                     place(first.saturating_add(1), Form::U8, 0, data)
                 }
                 field::MIDI_BEND if status == midi_status::PITCH_BEND => {

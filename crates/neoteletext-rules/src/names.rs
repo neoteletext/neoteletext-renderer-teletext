@@ -63,11 +63,15 @@ pub const VARIABLE_OPERATIONS: [(&str, u8); 10] = [
 
 /// A `local_midi` message's `event` (RULE-114) and its status byte's
 /// kind (RULE-21).
-pub const MIDI_EVENTS: [(&str, u8); 5] = [
+/// The pressures' names are the server schema's event shapes
+/// (`server.md`, SRV-10), which RULE-114's messages are.
+pub const MIDI_EVENTS: [(&str, u8); 7] = [
     ("note_off", midi_status::NOTE_OFF),
     ("note_on", midi_status::NOTE_ON),
+    ("key_pressure", midi_status::KEY_PRESSURE),
     ("control_change", midi_status::CONTROL_CHANGE),
     ("program_change", midi_status::PROGRAM_CHANGE),
+    ("channel_pressure", midi_status::CHANNEL_PRESSURE),
     ("pitch_bend", midi_status::PITCH_BEND),
 ];
 

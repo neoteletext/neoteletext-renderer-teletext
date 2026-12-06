@@ -71,8 +71,9 @@ fn each_record_is_its_bytes() {
 /// may not.
 #[test]
 fn local_midi_carries_channel_voice_messages_only() {
-    for status in [0x80, 0x9F, 0xB3, 0xC0, 0xE1] {
-        let data2 = if status & 0xF0 == 0xC0 { 0 } else { 127 };
+    // RULE-21 as amended by DEC-7904 item 8: the pressures too.
+    for status in [0x80, 0x9F, 0xA2, 0xB3, 0xC0, 0xD5, 0xE1] {
+        let data2 = if matches!(status & 0xF0, 0xC0 | 0xD0) { 0 } else { 127 };
         let command = Command::LocalMidi { channel: 3, status, data1: 127, data2 };
         assert_eq!(decode(TYPE_LOCAL_MIDI, &bytes(&command)), Ok((PAGE, SUB, command)), "{status:#x}");
     }
@@ -80,14 +81,15 @@ fn local_midi_carries_channel_voice_messages_only() {
         let mut out = [0_u8; LOCAL_MIDI_BYTES];
         encode(&Command::LocalMidi { channel, status, data1, data2 }, PAGE, SUB, &mut out)
     };
-    // Polyphonic and channel pressure, system exclusive, real time.
-    for status in [0xA0, 0xD0, 0xF0, 0xF8, 0x7F] {
+    // System exclusive, system common, real time and a data byte.
+    for status in [0xF0, 0xF2, 0xF8, 0x7F] {
         assert_eq!(refused(0, status, 0, 0), Err(Fault::Range("midi status")), "{status:#x}");
     }
     assert_eq!(refused(4, 0x90, 0, 0), Err(Fault::Range("audio channel")));
     assert_eq!(refused(0, 0x90, 128, 0), Err(Fault::Range("midi data")));
     assert_eq!(refused(0, 0x90, 0, 128), Err(Fault::Range("midi data")));
     assert_eq!(refused(0, 0xC0, 5, 1), Err(Fault::Range("program change's second byte")));
+    assert_eq!(refused(0, 0xD0, 5, 1), Err(Fault::Range("channel pressure's second byte")));
 }
 
 /// RULE-99 (REQ-6612): each operation with each operand kind its table

@@ -50,6 +50,9 @@ neoteletext-audio-instruments = { path = "../crates/neoteletext-audio-instrument
     "spring",
 ] }
 neoteletext-opus = { path = "../crates/neoteletext-opus" }
+# `neottx-audio`'s readers of the files it is given: MIDI files, system
+# exclusive files, WAV files, and each device's patch and bank files.
+neoteletext-audio-cli = { path = "../crates/neoteletext-audio-cli" }
 neoteletext-input = { path = "../crates/neoteletext-input" }
 # The page rule table (page-rules.md, RULE-83).
 neoteletext-rules = { path = "../crates/neoteletext-rules" }
@@ -613,6 +616,34 @@ bench = false
 [[bin]]
 name = "sound_event_list"
 path = "fuzz_targets/sound_event_list.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audio_cli_smf"
+path = "fuzz_targets/audio_cli_smf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audio_cli_syx"
+path = "fuzz_targets/audio_cli_syx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audio_cli_wav"
+path = "fuzz_targets/audio_cli_wav.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audio_cli_patch_files"
+path = "fuzz_targets/audio_cli_patch_files.rs"
 test = false
 doc = false
 bench = false

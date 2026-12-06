@@ -25,9 +25,9 @@
 
 use libfuzzer_sys::fuzz_target;
 use neoteletext_audio_instruments::BLOCK_SAMPLES;
-use neoteletext_audio_instruments::midi::block::{Events, Read};
 use neoteletext_audio_instruments::local::Local;
-use neoteletext_audio_instruments::midi::{Banks, DATA_MAX, Instrument, MOST_EVENTS, family, play_block};
+use neoteletext_audio_instruments::midi::block::{Events, Read};
+use neoteletext_audio_instruments::midi::{Banks, DATA_MAX, Instrument, MOST_EVENTS, StageCode, family, play_block};
 use neoteletext_audio_instruments::synth808::interface::{self, BankError, Tracker};
 use neoteletext_audio_instruments::synth808::midi::Midi;
 use neoteletext_audio_instruments::synth808::patch::CIRCUITS;

@@ -37,7 +37,12 @@ That is the one document of how we work, for every NeoTeletext repository, with 
   - Plain HTTP is allowed by the owner's decision (E.32), with the safeguards of REQ-SEC-008.
 
 - **No copyrighted source material in this repository.** Do not copy standards PDFs or datasheets here. Link to them or cite them by clause.
-- **No GPL code.** vbit2 and QTeletextMaker may be run as external programs, or used as test oracles at test time. Their code and test files must never be copied into this repository.
+- **No GPL code.** vbit2 and QTeletextMaker may be run as external programs, or used as test oracles at test time. Their code and test files must never be copied into this repository. The same holds for the audio devices: nothing from Dexed, DawDreamer or any other GPL synthesizer.
+- **The audio devices** (`neoteletext-audio-devices`, the layer `neoteletext-audio-instruments`, the program `neottx-audio` in `neoteletext-audio-cli`).
+  - Each device cites neoteletext-common's `docs/audio/` document by its path and clause (`S7-28`, `MIDI-9`, `EFX-3`); the instruments' manuals and measurements in `synthesizer-reference/` are cited by their path there.
+  - A setting is named, `name=value`, never positional: its name is its identity, and a controller number only one way of sending it.
+  - `neottx-audio` reads local files and standard input only, never an address, and every reader of it has a fuzz target (`fuzz/fuzz_targets/audio_cli_*.rs`).
+  - `crates/neoteletext-audio-cli/tests/engine_equality.rs` holds each family's render as a hash of its samples. A change of sound changes the reference on purpose, with its reason in the commit.
 - **One compiled font: Noto Teletext** (DEC-1761, REQ-FNT-001).
   - `third_party/noto/*.bdf` hold it; `cargo xtask glyphs` compiles them into `crates/neoteletext-core/src/glyphs/noto.rs`. Its licence (SIL OFL 1.1) and provenance are in `third_party/noto/`, with the converter that makes it.
   - It is the only compiled glyph data. Mosaics and G3 characters are drawn by rule.

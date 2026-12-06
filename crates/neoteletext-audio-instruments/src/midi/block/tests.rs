@@ -202,6 +202,11 @@ fn the_writer_refuses_what_a_block_never_carries() {
     assert_eq!(writer.push(10, &channel(status::TIMING_CLOCK, 0, 0)), Err(WriteError::Message));
     assert_eq!(writer.push(10, &channel(0xB0, 122, 0)), Err(WriteError::Message));
     assert_eq!(writer.push(10, &Message::SystemExclusive(&[0x43, 0x10])), Err(WriteError::Message));
+    // MIDI-8: of the real-time messages a block carries only the clock,
+    // start, continue and stop.
+    for byte in [0xF9, 0xFD, 0xFE, 0xFF] {
+        assert_eq!(writer.push(10, &Message::RealTime(byte)), Err(WriteError::Message), "{byte:#04x}");
+    }
     assert_eq!(writer.bytes(), [10, 0xD0, 1]);
     for _ in 1..MOST_EVENTS {
         writer.push(10, &channel(0xD0, 1, 0)).unwrap();
@@ -374,4 +379,53 @@ fn the_writer_refuses_a_cue_a_block_cannot_hold() {
         writer.push(0, &channel(0xD0, 1, 0)).unwrap();
     }
     assert_eq!(writer.push_cue(0, 1), Err(WriteError::TooManyEvents));
+}
+
+/// MIDI-23 as amended by DEC-7910 (TODO-7932): `F7 01` and a clock, start,
+/// continue or stop is `real-time`, given to the instrument at its time;
+/// every other `0xF7` event, `F7 01 FE` and `F7 02 F8 F8` among them, and
+/// the bare bytes, are skipped and counted.
+#[test]
+fn midi_23_the_real_time_escape_is_read_and_others_skipped() {
+    let block = [
+        0, 0xF7, 1, 0xF8, 3, 0xF7, 1, 0xFA, 0, 0xF7, 1, 0xFB, 5, 0xF7, 1, 0xFC, 0, 0xF7, 1, 0xFE, 0, 0xF7, 2, 0xF8,
+        0xF8, 0, 0xF8, 0, 0xF7, 0,
+    ];
+    assert_eq!(
+        reads(&block),
+        [
+            event(0, Message::RealTime(0xF8)),
+            event(3, Message::RealTime(0xFA)),
+            event(3, Message::RealTime(0xFB)),
+            event(8, Message::RealTime(0xFC)),
+            Read::PassedOver,
+            Read::PassedOver,
+            Read::PassedOver,
+            Read::PassedOver,
+        ]
+    );
+    assert_eq!(check(&block[..16]), Ok(4));
+    assert_eq!(check(&block), Err(BlockFault::PassedOver(4)));
+}
+
+/// MIDI-23, MIDI-50 as amended by DEC-7910: the writer writes the four as
+/// `F7 01` and the byte, and the reader reads back what was written.
+#[test]
+fn midi_23_the_writer_writes_the_real_time_escape() {
+    let mut buffer = [0_u8; MOST_BLOCK_BYTES];
+    let mut writer = BlockWriter::new(&mut buffer);
+    for (time, byte) in [(0, 0xFA), (1, 0xF8), (130, 0xFB), (199, 0xFC)] {
+        assert_eq!(BlockWriter::encoded_length(1, &Message::RealTime(byte)), Some(4));
+        writer.push(time, &Message::RealTime(byte)).unwrap();
+    }
+    assert_eq!(writer.bytes(), [0, 0xF7, 1, 0xFA, 1, 0xF7, 1, 0xF8, 0x81, 0x01, 0xF7, 1, 0xFB, 69, 0xF7, 1, 0xFC]);
+    assert_eq!(
+        reads(writer.bytes()),
+        [
+            event(0, Message::RealTime(0xFA)),
+            event(1, Message::RealTime(0xF8)),
+            event(130, Message::RealTime(0xFB)),
+            event(199, Message::RealTime(0xFC)),
+        ]
+    );
 }

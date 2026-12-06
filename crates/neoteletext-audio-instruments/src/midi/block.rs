@@ -8,20 +8,34 @@
 //! ```text
 //! block           = { event }
 //! event           = delta message                       ; time 0 to 199
-//! message         = channel-message | sysex | cue | skipped
+//! message         = channel-message | sysex | real-time | cue | skipped
 //! channel-message = status data data | status data      ; MIDI-26, no running status (MIDI-12)
 //! sysex           = 0xF0 length { data } 0xF7           ; length 1 to 256 (MIDI-27, MIDI-28)
+//! real-time       = 0xF7 0x01 clock-byte                ; an escape of one byte (MIDI-23)
+//! clock-byte      = 0xF8 | 0xFA | 0xFB | 0xFC           ; timing clock, start, continue, stop
+//! cue             = 0xFF 0x07 0x01 number               ; number 0x00 to 0x7F (RULE-109)
 //! skipped         = 0xF7 length { any }                 ; continuation or escape
 //!                 | 0xFF type length { any }            ; meta event, type 0x00 to 0x7F
-//! cue             = 0xFF 0x07 0x01 number               ; number 0x00 to 0x7F (RULE-109)
 //!                 | 0xF1 data | 0xF2 data data | 0xF3 data | 0xF6
 //!                 | 0xF8 | 0xFA | 0xFB | 0xFC | 0xFE
 //! ```
 //!
 //! The reader ([`Events`]) reads every alternative; the writer
 //! ([`BlockWriter`]) writes only channel messages, system exclusive
-//! events and cues, and refuses every message a block never carries
-//! (MIDI-8).
+//! events, real-time events and cues, and refuses every message a block
+//! never carries (MIDI-8).
+//!
+//! A real-time event (MIDI-23 as amended on 6 December 2026 by DEC-7910)
+//! is the Standard MIDI Files escape event of length 1 holding the timing
+//! clock, start, continue or stop: the form a file carries a real-time
+//! message in (Standard MIDI Files 1.0, printed page 6, PDF 135), so a
+//! sound's blocks stay a file's track (MIDI-38), and a reader built before
+//! it passes the event over as skipped. The reader gives it to the
+//! instrument, which takes it where its family document does (synth8,
+//! S8-33; synth60, S106-42) and otherwise counts it as ignored. The writer
+//! writes it for any sound; that only a synth8 or synth60 sound is given
+//! one is the server's check of the family (MIDI-8, MIDI-16), which
+//! `watch::accepts` makes.
 //!
 //! A cue (page-rules.md RULE-109; REQ-6614) is the Standard MIDI Files Cue
 //! Point meta event with one byte of data, the cue's number (Standard MIDI
@@ -152,8 +166,12 @@ impl<'a> Events<'a> {
             }
             status::END_OF_EXCLUSIVE => {
                 let length = usize::from(self.quantity()?);
-                self.take(length)?;
-                Some(Found::Skipped)
+                // MIDI-23: the escape of one clock byte is `real-time`;
+                // every other `0xF7` event is skipped.
+                Some(match self.take(length)? {
+                    &[byte] if carried_real_time(byte) => Found::Message(Message::RealTime(byte)),
+                    _ => Found::Skipped,
+                })
             }
             status::META => {
                 let kind = self.take(1)?;
@@ -196,6 +214,20 @@ impl<'a> Events<'a> {
         Some(Found::Skipped)
     }
 }
+
+/// Whether `byte` is one of the system real-time messages a block carries
+/// as a `real-time` event: the timing clock, start, continue or stop
+/// (MIDI-8, MIDI-23 as amended by DEC-7910).
+#[must_use]
+pub const fn carried_real_time(byte: u8) -> bool {
+    matches!(byte, status::TIMING_CLOCK | status::START | status::CONTINUE | status::STOP)
+}
+
+/// The bytes of a `real-time` event after its delta time: `0xF7`, the
+/// length 1 and the byte (MIDI-23).
+pub const REAL_TIME_EVENT_BYTES: usize = [status::END_OF_EXCLUSIVE, REAL_TIME_LENGTH, status::STOP].len();
+/// The length of a `real-time` event's escape: its one byte (MIDI-23).
+const REAL_TIME_LENGTH: u8 = 1;
 
 /// Whether the bytes of a system exclusive event after its length are a
 /// whole message (MIDI-27, MIDI-28): 1 to 256 bytes, the last `0xF7` and
@@ -293,14 +325,17 @@ pub enum WriteError {
     CueNumber,
     /// Not a message a block carries: a status that is not a channel
     /// message's, a data byte with its top bit set (MIDI-11), local control
-    /// (MIDI-8), or a system exclusive message that is not whole or longer
-    /// than [`MOST_SYSTEM_EXCLUSIVE_BYTES`] (MIDI-27, MIDI-28).
+    /// (MIDI-8), a system real-time message other than the timing clock,
+    /// start, continue and stop (MIDI-8, MIDI-23), or a system
+    /// exclusive message that is not whole or longer than
+    /// [`MOST_SYSTEM_EXCLUSIVE_BYTES`] (MIDI-27, MIDI-28).
     Message,
 }
 
 /// Writes one block's event list into a buffer, the server's writer
 /// (MIDI-23): only channel messages, each with its status byte (MIDI-12),
-/// whole system exclusive messages and cues (RULE-109), at nondecreasing
+/// whole system exclusive messages, the timing clock, start, continue and
+/// stop as `real-time` events, and cues (RULE-109), at nondecreasing
 /// times, every number in its minimal form so that one list has one
 /// encoding (MIDI-24, MIDI-44).
 #[derive(Debug)]
@@ -352,6 +387,12 @@ impl<'b> BlockWriter<'b> {
                 whole_system_exclusive(bytes).then_some(())?;
                 let length = u16::try_from(bytes.len()).ok()?;
                 1_usize.saturating_add(quantity_length(length)).saturating_add(bytes.len())
+            }
+            // MIDI-8, MIDI-23: the four a block carries, as `F7 01` and
+            // the byte; no other real-time message.
+            Message::RealTime(byte) => {
+                carried_real_time(*byte).then_some(())?;
+                REAL_TIME_EVENT_BYTES
             }
         };
         Some(quantity_length(u16::from(delta)).saturating_add(body))
@@ -433,6 +474,11 @@ impl<'b> BlockWriter<'b> {
                 put(place, &mut at, status::SYSTEM_EXCLUSIVE);
                 at = write_quantity(place, at, u16::try_from(bytes.len()).unwrap_or(0));
                 for &byte in *bytes {
+                    put(place, &mut at, byte);
+                }
+            }
+            Message::RealTime(byte) => {
+                for byte in [status::END_OF_EXCLUSIVE, REAL_TIME_LENGTH, *byte] {
                     put(place, &mut at, byte);
                 }
             }

@@ -1,14 +1,15 @@
 //! What a page's rules read of a synthesizer sound
 //! (`neoteletext-common/docs/page-rules.md`, RULE-28 to RULE-31): the
-//! classes of value, the entry of a family's table of readable patch fields
-//! ([`PatchField`], RULE-29), and the performance state every family that
+//! classes of value, the audio profile's codec codes, and the performance
+//! state every family that
 //! plays notes shares ([`Performance`]): each part's program, its keys and
 //! their velocities, its controllers and its pitch bend, kept from the
 //! channel messages given to the sound.
 //!
-//! A family's patch fields are read from its own tracker, by the function
-//! beside its table in its interface module; `watch::Watched`
-//! holds both for one sound.
+//! A family's patch fields (RULE-29) are the devices' core's settings
+//! table ([`super::PatchField`]), read from the family's own tracker by the
+//! function beside it in its interface module; `watch::Watched` holds both
+//! for one sound.
 
 use super::{CHANNEL_MASK, CHANNELS, ChannelMessage, DATA_MAX, PITCH_BEND_CENTRE, controller, status};
 use crate::midi::common::EXPRESSION_FULL;
@@ -60,7 +61,7 @@ pub mod class {
     /// Patch field `index` of the family's table, on the field's own scale.
     pub const FIELD: u8 = 4;
     /// The stage of the amplitude envelope of the part's newest voice
-    /// ([`crate::midi::MeterStage::code`]).
+    /// ([`crate::midi::StageCode::code`]).
     pub const ENVELOPE_STAGE: u8 = 5;
     /// That envelope's level, 0 to 255.
     pub const ENVELOPE_LEVEL: u8 = 6;
@@ -74,76 +75,33 @@ pub mod class {
 
 /// The channel message of a rule's `midi` action (RULE-21), from the three
 /// bytes a table and a receiver's pipes carry it as: a note off, a note on,
-/// a control change, a program change (whose second data byte is not given
-/// to the instrument, and is 0 here) or a pitch bend, each data byte 0 to
-/// 127. `None` for any other status (polyphonic key pressure, channel
-/// pressure, every system message, a data byte where a status belongs) and
-/// for a data byte above 127: a table's decoder refuses them, and neither
-/// an instrument nor a tracker is trusted to it.
+/// a polyphonic key pressure, a control change, a program change, a channel
+/// pressure (whose second data bytes, like a program change's, are not
+/// given to the instrument, and are 0 here) or a pitch bend, each data
+/// byte 0 to 127 (RULE-21 as amended on 6 December 2026 by DEC-7904 item
+/// 8). `None` for any other status (every system message, a data byte where
+/// a status belongs) and for a data byte above 127: a table's decoder
+/// refuses them, and neither an instrument nor a tracker is trusted to it.
 #[must_use]
 pub const fn rule_message(status_byte: u8, data1: u8, data2: u8) -> Option<ChannelMessage> {
     let kind = status_byte & super::KIND_MASK;
     let taken = matches!(
         kind,
-        status::NOTE_OFF | status::NOTE_ON | status::CONTROL_CHANGE | status::PROGRAM_CHANGE | status::PITCH_BEND
+        status::NOTE_OFF
+            | status::NOTE_ON
+            | status::KEY_PRESSURE
+            | status::CONTROL_CHANGE
+            | status::PROGRAM_CHANGE
+            | status::CHANNEL_PRESSURE
+            | status::PITCH_BEND
     );
     if !taken || data1 > DATA_MAX || data2 > DATA_MAX {
         return None;
     }
-    let data2 = if kind == status::PROGRAM_CHANGE { 0 } else { data2 };
+    // A program change's and channel pressure's second data byte is not
+    // given to the instrument (RULE-21).
+    let data2 = if kind == status::PROGRAM_CHANGE || kind == status::CHANNEL_PRESSURE { 0 } else { data2 };
     Some(ChannelMessage { status: status_byte, data1, data2 })
-}
-
-/// One readable patch field of a family (RULE-29): its name, as the program
-/// protocol's parameter type of the family names it, and the least and the
-/// greatest value it reads. A field that is an enumeration there reads as
-/// the ordinal of its value, from 0, and names its values in order; a
-/// boolean is the enumeration `false`, `true`. A field's number is its
-/// place in its family's table, from 0, and is never reused or reordered.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct PatchField {
-    /// The field's name.
-    pub name: &'static str,
-    /// The least value it reads.
-    pub least: i32,
-    /// The greatest value it reads.
-    pub greatest: i32,
-    /// An enumeration's values in order, the first reading as 0; empty for
-    /// a number.
-    pub values: &'static [&'static str],
-}
-
-impl PatchField {
-    /// A number from `least` to `greatest`.
-    #[must_use]
-    pub const fn range(name: &'static str, least: i32, greatest: i32) -> Self {
-        Self { name, least, greatest, values: &[] }
-    }
-
-    /// An enumeration of `values`, read as 0 to one less than their count.
-    #[must_use]
-    pub const fn choice(name: &'static str, values: &'static [&'static str]) -> Self {
-        let mut greatest: i32 = 0;
-        let mut counted: usize = 1;
-        while counted < values.len() {
-            greatest = greatest.saturating_add(1);
-            counted = counted.saturating_add(1);
-        }
-        Self { name, least: 0, greatest, values }
-    }
-
-    /// `value` held to the field's range: what a read function answers for
-    /// a stored byte beyond it.
-    #[must_use]
-    pub const fn hold(&self, value: i32) -> i32 {
-        if value < self.least {
-            self.least
-        } else if value > self.greatest {
-            self.greatest
-        } else {
-            value
-        }
-    }
 }
 
 /// MIDI keys, 0 to 127.

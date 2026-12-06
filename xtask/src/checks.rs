@@ -44,6 +44,8 @@ const APPLICATION_CRATES: &[(&str, &[&str])] = &[
     ("neoteletext-qrkeyboard", &["neoteletext-web", "neoteletext-transport"]),
     // The program `neottx-picture` (DEC-2325 item 2): the converter alone.
     ("neoteletext-picture-cli", &["neoteletext-picture"]),
+    // The program `neottx-audio`: the audio devices on the command line.
+    ("neoteletext-audio-cli", &["neoteletext-audio-devices"]),
     (
         "neoteletext-app",
         &[
@@ -96,7 +98,8 @@ const LIBRARY_CRATES: &[&str] = &[
     "neoteletext-image",
     "neoteletext-audio",
     "neoteletext-audio-mix",
-    // The audio profile's instruments (REQ-6412).
+    // The audio devices and the profile's instruments over them (REQ-6412).
+    "neoteletext-audio-devices",
     "neoteletext-audio-instruments",
     "neoteletext-opus",
     "neoteletext-input",

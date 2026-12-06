@@ -273,6 +273,7 @@ fn synth303s_fields_read_the_patch_as_it_stands() {
         .map(|message| match message {
             Message::Channel(message) => Sent::Channel(message),
             Message::SystemExclusive(_) => unreachable!(),
+            Message::RealTime(byte) => panic!("no real-time message here: {byte:#04x}"),
         })
         .collect();
     give(&mut watched, &banks, &messages);
