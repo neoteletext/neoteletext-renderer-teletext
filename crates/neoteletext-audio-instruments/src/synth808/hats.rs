@@ -452,7 +452,7 @@ fn attenuate_long(value: i32, share: i32) -> i32 {
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, reason = "a test, in f64")]
 mod tests {
-    use super::{OPEN_FEED_BEND, OPEN_FEED_DROP, OPEN_FEED_SILENT, QUIET, VOLT, feed};
+    use super::{OPEN_FEED_BEND, OPEN_FEED_DROP, OPEN_FEED_SILENT, QUIET, VOLT, feed, millivolts};
 
     // Verifies that the feed is `w ln(1 + e^((C62 - d) / w))` to within a
     // tenth of a millivolt, or a thousandth of itself, from silence to
@@ -461,13 +461,15 @@ mod tests {
     fn the_feed_is_the_soft_drop_it_is_fitted_as() {
         let volts = |value: i32| f64::from(value) / f64::from(VOLT);
         let (drop, bend) = (volts(OPEN_FEED_DROP), volts(OPEN_FEED_BEND));
-        for millivolts in 0..3_000 {
-            let c62 = millivolts * VOLT / 1_000;
+        // The level in millivolts times VOLT passes i32 above 512 mV, so the
+        // level is made by the law's own conversion, which works in i64.
+        for level in 0..3_000 {
+            let c62 = millivolts(level);
             let exact = bend * ((volts(c62) - drop) / bend).exp().ln_1p();
             let built = volts(feed(c62));
             assert!(
                 (built - exact).abs() <= (exact / 1_000.0).max(1e-4),
-                "at {millivolts} mV: built {built}, exact {exact}"
+                "at {level} mV: built {built}, exact {exact}"
             );
         }
         assert!(feed(OPEN_FEED_SILENT) < QUIET, "silent below {}", volts(OPEN_FEED_SILENT));
