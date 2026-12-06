@@ -831,3 +831,28 @@ fn s8_the_arpeggio_off_changes_nothing() {
         assert!(accepts(&Message::RealTime(byte)).is_err());
     }
 }
+
+// Verifies S8-33 item 6: on the arpeggio's own clock start, continue and
+// stop change nothing that is heard, wherever they fall in a step, and
+// the timing clock steps nothing there.
+#[test]
+fn s8_33_start_continue_and_stop_on_its_own_clock_change_nothing() {
+    let run = |transport: Option<u8>| {
+        let (mut midi, image) =
+            arpeggio(KeyMode::Whole, &[(ARPEGGIO_MODE, band_of_four(2)), (ARPEGGIO_RATE, 127)], &[60, 64, 67]);
+        let mut out = Vec::new();
+        for seconds in [0.013, 0.03, 0.021, 0.05, 0.1] {
+            out.extend(play(&mut midi, seconds));
+            if let Some(byte) = transport {
+                assert_eq!(send(&mut midi, &image, &Message::RealTime(byte)), Outcome::Applied);
+                assert_eq!(send(&mut midi, &image, &Message::RealTime(status::TIMING_CLOCK)), Outcome::Applied);
+            }
+        }
+        out.extend(play(&mut midi, 0.2));
+        out
+    };
+    let plain = run(None);
+    for transport in [status::START, status::CONTINUE, status::STOP] {
+        assert!(run(Some(transport)) == plain, "{transport:#04x}");
+    }
+}

@@ -544,3 +544,25 @@ fn the_portamento_off_changes_nothing() {
         }
     }
 }
+
+// Verifies S106-42's last item, as `synth8.md` S8-33 item 6 has it: on
+// the arpeggio's own clock start, continue (which synth60 takes as start)
+// and stop change nothing that is heard, wherever they fall in a step,
+// and the timing clock steps nothing there.
+#[test]
+fn synth60_start_continue_and_stop_on_its_own_clock_change_nothing() {
+    let model = Model::Synth60;
+    let patch = flat(model, square());
+    // 50 steps a second at the RATE knob's top: 960 samples a step.
+    let setup = vec![cc(arp::RANGE, band(1, 3)), cc(arp::MODE, band(1, 3)), cc(arp::RATE, 127), cc(arp::ON, 127)];
+    let chord = vec![note_on(60, 100), note_on(64, 100), note_on(67, 100)];
+    let plain = play(model, &patch, &[(0, setup.clone()), (1, chord.clone())], 4 * TENTH);
+    let real = Message::RealTime;
+    for transport in [status::START, status::CONTINUE, status::STOP] {
+        let mut score = vec![(0, setup.clone()), (1, chord.clone())];
+        for at in [700, 1_500, 2_250, 4_000, 9_999] {
+            score.push((at, vec![real(transport), real(status::TIMING_CLOCK)]));
+        }
+        assert_eq!(play(model, &patch, &score, 4 * TENTH), plain, "{transport:#04x}");
+    }
+}
