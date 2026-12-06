@@ -102,4 +102,12 @@ impl Instrument for Midi {
     fn meter(&self, _part: u8) -> Meter {
         self.engine.meter()
     }
+
+    fn polyphony(&self) -> u8 {
+        super::engine::POLYPHONY
+    }
+
+    fn set_most_voices(&mut self, most: u8) {
+        self.engine.set_most_voices(usize::from(most));
+    }
 }

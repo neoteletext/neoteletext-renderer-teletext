@@ -194,4 +194,12 @@ impl Instrument for Midi {
     fn meter(&self, part: u8) -> crate::midi::Meter {
         self.rack.meter(part)
     }
+
+    fn polyphony(&self) -> u8 {
+        super::rack::POLYPHONY
+    }
+
+    fn set_most_voices(&mut self, most: u8) {
+        self.rack.set_most_notes(usize::from(most));
+    }
 }

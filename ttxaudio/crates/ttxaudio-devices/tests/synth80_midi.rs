@@ -80,7 +80,7 @@ const fn bend(value: u16) -> Message<'static> {
 
 /// The controllers S80-1 does not name: counted and changing nothing.
 fn not_taken(number: u8) -> bool {
-    matches!(number, 2 | 4 | 9..=19 | 32..=37 | 39 | 74 | 122)
+    matches!(number, 2 | 4 | 10..=13 | 15..=19 | 32..=37 | 39 | 74 | 122)
 }
 
 #[test]
@@ -204,6 +204,128 @@ fn s80_7_registered_parameter_0_sets_the_bend_range_and_nothing_else_does() {
     assert_eq!(outcomes[5], Outcome::PassedOver);
     assert_eq!(synth80.ignored_events(), before + 2);
     assert_eq!(synth80.common().channel(0).bend_range_cents, 300);
+}
+
+/// The ribbon at a 14-bit position: its coarse controller, then its
+/// fine (DEC-7904 item 2).
+fn ribbon(position: u16) -> [Message<'static>; 2] {
+    [cc(interface::RIBBON, (position >> 7) as u8), cc(interface::RIBBON_FINE, (position & 0x7F) as u8)]
+}
+
+/// The ratio of two frequencies in cents.
+fn ratio_cents(ratio: f64) -> f64 {
+    1_200.0 * ratio.log2()
+}
+
+// Verifies DEC-7904 item 2's law, from the CS-80 owner's manual, page 14,
+// item [19]: the ribbon is linear in frequency, a position p making every
+// frequency p ÷ 8,192 of itself: its top an octave up (8,191 ÷ 8,192 of
+// it), its centre nothing, a quarter of the way from the foot an octave
+// down where a bend linear in pitch would be half an octave; the foot is
+// held eight octaves down. Its coarse controller alone sets the fine bits
+// to 0 (MIDI 1.0 4.2, printed page 11).
+#[test]
+fn the_ribbon_is_linear_in_frequency_an_octave_up_and_far_down() {
+    let rest = pitch_after(&[]);
+    for (position, ratio) in
+        [(0x3FFF_u16, 16_383.0 / 8_192.0), (0x3000, 1.5), (0x2001, 8_193.0 / 8_192.0), (0x1000, 0.5)]
+    {
+        let found = cents(rest, pitch_after(&ribbon(position)));
+        let wanted = ratio_cents(ratio);
+        println!("ribbon at {position}: {found:.3} cents for {wanted:.3}");
+        assert!((found - wanted).abs() < 0.1, "position {position}: {found} cents for {wanted}");
+    }
+    // The centre moves nothing: the samples are those of no ribbon.
+    let still = |messages: &[Message<'_>]| {
+        let mut synth80 = Synth80::new();
+        synth80.set_patch(&panel(&SINE));
+        give(&mut synth80, messages, &Banks::none());
+        synth80.event(NOTE_ON, 69, 100);
+        raw(&mut synth80, 0.2)
+    };
+    assert_eq!(still(&ribbon(interface::RIBBON_CENTRE)), still(&[]));
+    // Coarse alone: the fine bits go to 0.
+    let mut synth80 = Synth80::new();
+    give(&mut synth80, &[cc(interface::RIBBON_FINE, 100), cc(interface::RIBBON, 96)], &Banks::none());
+    assert_eq!(synth80.ribbon(), 96 << 7);
+    // The foot: eight octaves down, for key 81 (880 Hz) 3.4 Hz.
+    let mut synth80 = Synth80::new();
+    synth80.set_patch(&panel(&SINE));
+    give(&mut synth80, &ribbon(0), &Banks::none());
+    synth80.event(NOTE_ON, 81, 100);
+    let found = pitch(&render(&mut synth80, 3.0)[24_000..]);
+    println!("the foot: key 81 at {found:.3} Hz");
+    assert!((ratio_cents(found / 880.0) + 9_600.0).abs() < 1.0, "{found} Hz");
+}
+
+// Verifies DEC-7904 item 2's SUSTAIN behaviour, from the CS-80 owner's
+// manual, page 14, item [19]: "When the CS-80 is in SUSTAIN I mode, the
+// ribbon only changes the pitch while you are holding down a key. In
+// SUSTAIN II mode, the ribbon will also change the pitch during the
+// sustain (after you let go of the keys)." A key the pedal holds is held.
+#[test]
+fn the_ribbon_moves_a_released_note_in_sustain_ii_alone() {
+    // A note held, or released and sustained by the SUSTAIN lever at its
+    // longest, then the ribbon moved half an octave's frequency up: the
+    // pitch it then sounds at.
+    let after = |mode: u8, release: bool, pedal: bool| {
+        let mut patch = panel(&SINE);
+        patch.set(Global::Sustain, 127);
+        patch.set(Global::SustainMode, mode * ON);
+        let mut synth80 = Synth80::new();
+        synth80.set_patch(&patch);
+        if pedal {
+            synth80.event(CONTROL, 64, 127);
+        }
+        synth80.event(NOTE_ON, 69, 100);
+        render(&mut synth80, 0.2);
+        if release {
+            synth80.event(NOTE_OFF, 69, 0);
+        }
+        give(&mut synth80, &ribbon(0x3000), &Banks::none());
+        pitch(&render(&mut synth80, 0.5)[2_400..])
+    };
+    let rest = pitch_after(&[]);
+    let fifth = ratio_cents(1.5);
+    for (mode, release, pedal, moved) in [
+        (0, false, false, true),
+        (0, true, false, false),
+        (0, true, true, true),
+        (1, false, false, true),
+        (1, true, false, true),
+    ] {
+        let found = cents(rest, after(mode, release, pedal));
+        let wanted = if moved { fifth } else { 0.0 };
+        println!("SUSTAIN {}, released {release}, pedal {pedal}: {found:.3} cents", mode + 1);
+        assert!((found - wanted).abs() < 0.1, "SUSTAIN {}, released {release}, pedal {pedal}: {found}", mode + 1);
+    }
+    // In SUSTAIN I a released note keeps the pitch the ribbon gave it
+    // when its key went up, though the ribbon then goes back.
+    let mut patch = panel(&SINE);
+    patch.set(Global::Sustain, 127);
+    let mut synth80 = Synth80::new();
+    synth80.set_patch(&patch);
+    give(&mut synth80, &ribbon(0x3000), &Banks::none());
+    synth80.event(NOTE_ON, 69, 100);
+    render(&mut synth80, 0.2);
+    synth80.event(NOTE_OFF, 69, 0);
+    give(&mut synth80, &ribbon(interface::RIBBON_CENTRE), &Banks::none());
+    let found = cents(rest, pitch(&render(&mut synth80, 0.5)[2_400..]));
+    assert!((found - fifth).abs() < 0.1, "{found}");
+}
+
+// Verifies DEC-7904 item 2 with S80-21 and S80-28: the ribbon is outside
+// the patch, so a program change leaves it, and reset all controllers
+// centres it as it centres the bend.
+#[test]
+fn the_ribbon_is_a_performance_control() {
+    let mut synth80 = Synth80::new();
+    give(&mut synth80, &ribbon(0x0123), &Banks::none());
+    assert_eq!(synth80.ribbon(), 0x0123);
+    give(&mut synth80, &[channel(0xC0, 3, 0)], &Banks::none());
+    assert_eq!(synth80.ribbon(), 0x0123);
+    give(&mut synth80, &[cc(121, 0)], &Banks::none());
+    assert_eq!(synth80.ribbon(), interface::RIBBON_CENTRE);
 }
 
 #[test]

@@ -29,6 +29,11 @@ use super::voice::{self, CUTOFF_TOLERANCE, Controls, FRAME_TICKS, Settings, TICK
 /// notes, page 14, "Key assignment": "Six channels".
 pub const VOICES: usize = 6;
 
+/// [`VOICES`] as a host counts them ([`crate::midi::Instrument::polyphony`]).
+#[allow(clippy::cast_possible_truncation, reason = "the assertion below holds it to a byte")]
+pub const POLYPHONY: u8 = VOICES as u8;
+const _: () = assert!(VOICES <= u8::MAX as usize);
+
 /// How far the pitch bend wheel bends at either end before controller 87
 /// or registered parameter 0 sets it, in semitones (S106-26).
 ///
@@ -667,6 +672,16 @@ impl Synth106 {
         self.ignored
     }
 
+    /// Limits the voices sounding at once to `most`, 1 to [`VOICES`], for
+    /// a host that must lighten its load (DEC-7888 step (a)): while so
+    /// many keys are held a new one does not sound, as the instrument's
+    /// seventh does not ([`Synth106::key_down`]), and otherwise it takes
+    /// the voice released longest ago; lowering it releases the keys held
+    /// longest past it ([`Allocator::set_most`]). [`VOICES`] is the instrument itself.
+    pub fn set_most_voices(&mut self, most: usize) {
+        self.allocator.set_most(most);
+    }
+
     /// How many voices are sounding, 0 to [`VOICES`].
     #[must_use]
     pub fn sounding_voices(&self) -> usize {
@@ -739,13 +754,14 @@ impl Synth106 {
     /// the key `sounding_key` gives (S106-5) and is known by the key received. While
     /// six keys are held, a seventh does not sound: "If 6 keys are
     /// simultaneously pressed, no more key will sound" (Juno-106 manual,
-    /// page 22; DEC-6465 answer 22). A key already sounding takes its own
-    /// voice again.
+    /// page 22; DEC-6465 answer 22), and so of the most voices a host
+    /// leaves it ([`Synth106::set_most_voices`]). A key already sounding
+    /// takes its own voice again.
     pub fn key_down(&mut self, key: u8) {
         let voices = self.allocator.voices();
         let held = voices.iter().filter(|voice| voice.stage == Stage::Held).count();
         let again = voices.iter().any(|voice| voice.stage != Stage::Rest && voice.key == key);
-        if held >= VOICES && !again {
+        if held >= self.allocator.most() && !again {
             return;
         }
         // The oscillator's delay starts when a key goes down with no other

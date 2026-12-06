@@ -132,6 +132,8 @@ pub struct Allocator<const N: usize> {
     clock: u64,
     /// The voice after the last one a cyclic mode took.
     next: usize,
+    /// The most voices sounding at once ([`Allocator::set_most`]).
+    most: usize,
     /// The keys held, oldest first, with their velocities, for the
     /// monophonic modes.
     held: [(u8, u8); HELD_KEYS],
@@ -148,6 +150,7 @@ impl<const N: usize> Allocator<N> {
             pedal: false,
             clock: 0,
             next: 0,
+            most: N,
             held: [(0, 0); HELD_KEYS],
             held_count: 0,
         }
@@ -164,6 +167,47 @@ impl<const N: usize> Allocator<N> {
     pub fn set_mode(&mut self, mode: Mode) {
         self.all_keys_up();
         self.mode = mode;
+    }
+
+    /// Limits the voices sounding at once to `most`, held to 1 to `N`, as
+    /// if the instrument had so many: a polyphonic mode gives a new key a
+    /// voice at rest only while fewer are sounding, and otherwise steals
+    /// by its order; unison sounds on the first `most`. Voices past it
+    /// whose gates are on are released: in a polyphonic mode those the
+    /// stealing order reaches first, the released before the held and the
+    /// longest released or held first; in unison those past the first
+    /// `most`. A monophonic mode has one voice whatever it is.
+    pub fn set_most(&mut self, most: usize) {
+        self.most = most.clamp(1, N);
+        let now = self.tick();
+        match self.mode {
+            Mode::Poly(_) => {
+                // The stealing order takes the released first, which need
+                // nothing more; then the held longest, which are released.
+                let released = self.voices.iter().filter(|voice| voice.stage == Stage::Released).count();
+                let held = self.sounding().saturating_sub(self.most).saturating_sub(released);
+                for _ in 0..held {
+                    let oldest = self.voices.iter_mut().filter(|voice| voice.gate()).min_by_key(|voice| voice.started);
+                    let Some(voice) = oldest else { break };
+                    voice.stage = Stage::Released;
+                    voice.released = now;
+                }
+            }
+            Mode::Unison(..) => {
+                for voice in self.voices.iter_mut().skip(self.most).filter(|voice| voice.gate()) {
+                    voice.stage = Stage::Released;
+                    voice.released = now;
+                }
+            }
+            Mode::Mono(..) => {}
+        }
+    }
+
+    /// The most voices sounding at once: `N` unless
+    /// [`Allocator::set_most`] lowered it.
+    #[must_use]
+    pub const fn most(&self) -> usize {
+        self.most
     }
 
     /// The voices, for the instrument to read.
@@ -263,7 +307,12 @@ impl<const N: usize> Allocator<N> {
         // In order: the voice already sounding this key; a voice at rest;
         // the voice released longest ago; the voice held longest.
         let again = self.voices.iter().position(|voice| voice.stage != Stage::Rest && voice.key == key);
+        // Past the most voices, a key steals as if no voice were at rest.
+        let room = self.sounding() < self.most;
         let resting = || {
+            if !room {
+                return None;
+            }
             let from = match assign {
                 Assign::Cyclic => self.next,
                 Assign::First => 0,
@@ -275,8 +324,8 @@ impl<const N: usize> Allocator<N> {
         let stolen = || {
             (0..N).min_by_key(|&index| match self.voices.get(index) {
                 Some(voice) if voice.stage == Stage::Released => (0u8, voice.released),
-                Some(voice) => (1, voice.started),
-                None => (2, 0),
+                Some(voice) if voice.gate() => (1, voice.started),
+                _ => (2, 0),
             })
         };
         let Some(index) = again.or_else(resting).or_else(stolen) else {
@@ -307,7 +356,7 @@ impl<const N: usize> Allocator<N> {
     /// The voices a monophonic mode plays on: the first, or all.
     fn mono_voices(&mut self) -> &mut [Voice] {
         match self.mode {
-            Mode::Unison(..) => &mut self.voices,
+            Mode::Unison(..) => self.voices.get_mut(..self.most).unwrap_or(&mut []),
             _ => self.voices.get_mut(..1).unwrap_or(&mut []),
         }
     }

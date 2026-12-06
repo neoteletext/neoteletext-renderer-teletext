@@ -68,6 +68,13 @@
 //!   adopted interface's COARSE and FINE PITCH, controllers 93 and 94, add
 //!   ±500 and ±100 cents outside the patch (S80-47). The filters follow
 //!   both as they follow the keys.
+//! - **The ribbon** is its own control beside the bend (DEC-7904 item 2):
+//!   this project's controllers 9 and 14, the most and least significant
+//!   seven bits of a position centred at 8,192, outside the patch. It is
+//!   linear in frequency, an octave up at its top and down to sub-audio
+//!   frequencies at its foot, as the owner's manual has it (page 14, item
+//!   19); in SUSTAIN I a released note keeps the pitch the ribbon gave it,
+//!   and in SUSTAIN II it goes on following it.
 //! - **Controller 64 is MIDI's sustain pedal**, holding released keys;
 //!   the SUSTAIN lever is always in effect, as on the instrument with its
 //!   SUSTAIN FOOT SWITCH assigner off (S80-26).
