@@ -17,7 +17,7 @@
 use crate::midi::common::{CENTS_PER_SEMITONE, DataEntry};
 use crate::midi::{DATA_MAX, Message, controller, status};
 
-pub use super::patch::{PATCH_BYTES, Param, Patch, PatchError, VCO2_RANGE_LOW_FREQUENCY};
+pub use super::patch::{PATCH_BYTES, Param, Patch, PatchError, VCO2_RANGE_LOW_FREQUENCY, canonical, position};
 
 /// The channel, counted from 0, of the upper half's panel controls and
 /// program changes: MIDI channel 1 (S8-2 item 4).
@@ -46,6 +46,88 @@ const _: () = assert!(MOST_PATCHES <= crate::midi::MOST_BANK_PATCHES);
 /// select (S8-12, MIDI-64).
 pub const BANK_INDEX: usize = 0;
 
+/// The key modes, in the order of their codes (S8-18): whole, dual,
+/// split.
+pub const KEY_MODES: u8 = 3;
+const _: () = assert!(KEY_MODE_SPLIT + 1 == KEY_MODES);
+
+/// The KEY MODE buttons (owner's manual, printed page 11: "DUAL SPLIT
+/// WHOLE"): a selector of three on the bands of S8-21 item 4, in the order
+/// of S8-18's codes, whole 0 to 42, dual 43 to 85, split 86 to 127.
+///
+/// The chart has no controller for the key mode (S8-18); 111 is the first
+/// controller after 107 and 108 (S8-16) that MIDI 1.0 leaves undefined
+/// and the chart does not use (MIDI 1.0 4.2, Table III, PDF 102: 102 to
+/// 119 "Undefined"). This project's own, as 107 and 108 are (section 13
+/// item 7).
+pub const KEY_MODE: u8 = 111;
+/// The split point, a MIDI key of 0 to 127 (S8-18): in split, the keys
+/// from it up play the upper patch. The next undefined controller after
+/// [`KEY_MODE`], this project's own.
+pub const SPLIT_POINT: u8 = 112;
+/// The arpeggio's ON switch, off below 64 and on from it (S8-21 item 5),
+/// DEC-7904 item 11. The Jupiter-8 has no button of that name: its
+/// arpeggio is on while any MODE button is lit (owner's manual, printed
+/// page 12), and this switch stands for that. The controllers 113 to 117
+/// are the next five after [`SPLIT_POINT`] that MIDI 1.0 leaves undefined
+/// and the chart does not use (MIDI 1.0 4.2, Table III, PDF 102), this
+/// project's own.
+pub const ARPEGGIO: u8 = 113;
+/// The arpeggio's MODE buttons (owner's manual, printed page 12: "UP,
+/// DOWN, U&D, RANDOM"): a selector of four on the bands of S8-21 item 4,
+/// in the panel's order ([`ARPEGGIO_MODES`]).
+pub const ARPEGGIO_MODE: u8 = 114;
+/// The arpeggio's RANGE buttons, 1 to 4 octaves (printed page 12): a
+/// selector of four.
+pub const ARPEGGIO_RANGE: u8 = 115;
+/// The arpeggio's RATE knob: a knob's travel (S8-21 item 1), 1 Hz to 20
+/// Hz by the instrument's law.
+pub const ARPEGGIO_RATE: u8 = 116;
+/// What steps the arpeggio (printed page 13): a selector of four, the
+/// internal clock (the RATE knob), or MIDI's timing clock at an eighth
+/// note, an eighth note triplet or a sixteenth note a step, the three
+/// positions of the instrument's switch for its DIN clock input
+/// ([`ARPEGGIO_CLOCKS`]).
+pub const ARPEGGIO_CLOCK: u8 = 117;
+/// The arpeggio's modes, in the order of the panel's MODE buttons.
+pub const ARPEGGIO_MODES: [crate::arpeggio::Mode; 4] = [
+    crate::arpeggio::Mode::Up,
+    crate::arpeggio::Mode::Down,
+    crate::arpeggio::Mode::UpAndDown,
+    crate::arpeggio::Mode::Random,
+];
+/// The arpeggio's ranges: 1 to 4 octaves.
+pub const ARPEGGIO_OCTAVES: u8 = crate::arpeggio::MOST_OCTAVES;
+/// What steps the arpeggio, in the order of [`ARPEGGIO_CLOCK`]'s bands.
+pub const ARPEGGIO_CLOCKS: [crate::arpeggio::Clock; 4] = [
+    crate::arpeggio::Clock::Internal,
+    crate::arpeggio::Clock::Eighths,
+    crate::arpeggio::Clock::EighthTriplets,
+    crate::arpeggio::Clock::Sixteenths,
+];
+/// The most keys the arpeggio plays: "any sequence up to eight notes in
+/// length" (owner's manual, printed page 13).
+pub const ARPEGGIO_KEYS: usize = 8;
+/// Positions of [`ARPEGGIO_MODE`] and [`ARPEGGIO_CLOCK`], as bytes.
+const ARPEGGIO_MODE_COUNT: u8 = 4;
+const ARPEGGIO_CLOCK_COUNT: u8 = 4;
+const _: () = assert!(ARPEGGIO_MODES.len() == ARPEGGIO_MODE_COUNT as usize);
+const _: () = assert!(ARPEGGIO_CLOCKS.len() == ARPEGGIO_CLOCK_COUNT as usize);
+/// The arpeggio's controls before any message: off, UP, 4 octaves, the
+/// RATE knob at its middle, the internal clock.
+///
+/// Source: owner's manual, printed page 12: "When first selected, any
+/// Arpeggio Mode will automatically assign an Arpeggio Range of 4
+/// Octaves", and when the instrument "is switched 'Off', it will
+/// automatically return it's choice to Range 4"; so 4 octaves before any
+/// message. The rest are own choices, of which the manual says nothing.
+const ARPEGGIO_DEFAULTS: [u8; 5] = [
+    0,
+    canonical(0, ARPEGGIO_MODE_COUNT),
+    canonical(ARPEGGIO_OCTAVES - 1, ARPEGGIO_OCTAVES),
+    64,
+    canonical(0, ARPEGGIO_CLOCK_COUNT),
+];
 /// Portamento time (S8-15; MIDI 1.0 4.2, Table III, PDF 102).
 pub const PORTAMENTO_TIME: u8 = 5;
 /// Balance of the two halves (S8-10; MIDI 1.0 4.2, Table III).
@@ -66,6 +148,111 @@ pub const BEND_FINE_MOST: u8 = 99;
 /// The balance before controller 8 arrives (S8-10).
 pub const BALANCE_CENTRE: u8 = 64;
 
+/// The controllers of the settings no patch holds, in the order of the
+/// settings that follow the patch's 42 in the table ([`PARAMETERS`]): each
+/// such setting is its controller's value, as a patch's are (S8-21).
+pub const LIVE_CONTROLLERS: [u8; LIVE_SETTINGS] =
+    [KEY_MODE, SPLIT_POINT, ARPEGGIO, ARPEGGIO_MODE, ARPEGGIO_RANGE, ARPEGGIO_RATE, ARPEGGIO_CLOCK];
+/// How many settings no patch holds.
+pub const LIVE_SETTINGS: usize = 7;
+
+/// The settings of the instrument that no patch holds, each as its
+/// controller's value 0 to 127 ([`LIVE_CONTROLLERS`]): the key mode, the
+/// split point and the arpeggio. A program change leaves them; their
+/// controllers set them on any channel (S8-2 item 2).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Live {
+    /// The values, in the order of [`LIVE_CONTROLLERS`].
+    pub values: [u8; LIVE_SETTINGS],
+}
+
+impl Live {
+    /// Before any message: whole, the split point at key 60 (S8-18), the
+    /// arpeggio as [`ARPEGGIO_DEFAULTS`] has it.
+    pub const DEFAULT: Self = Self {
+        values: [
+            canonical(KEY_MODE_WHOLE, KEY_MODES),
+            SPLIT_DEFAULT,
+            ARPEGGIO_DEFAULTS[0],
+            ARPEGGIO_DEFAULTS[1],
+            ARPEGGIO_DEFAULTS[2],
+            ARPEGGIO_DEFAULTS[3],
+            ARPEGGIO_DEFAULTS[4],
+        ],
+    };
+
+    /// The value of controller `number`, if it is one of these settings'.
+    #[must_use]
+    pub fn get(&self, number: u8) -> Option<u8> {
+        let place = LIVE_CONTROLLERS.iter().position(|&each| each == number)?;
+        self.values.get(place).copied()
+    }
+
+    /// Sets the value of controller `number`, a value above 127 taken as
+    /// 127; answers whether it is one of these settings'.
+    pub fn set(&mut self, number: u8, value: u8) -> bool {
+        let place = LIVE_CONTROLLERS.iter().position(|&each| each == number);
+        match place.and_then(|place| self.values.get_mut(place)) {
+            Some(kept) => {
+                *kept = value.min(DATA_MAX);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The key mode's code (S8-18): the position of the key mode
+    /// controller's value among [`KEY_MODES`] (S8-21 item 4).
+    #[must_use]
+    pub fn key_mode_code(&self) -> u8 {
+        position(self.get(KEY_MODE).unwrap_or(0), KEY_MODES)
+    }
+
+    /// The split point.
+    #[must_use]
+    pub fn split_point(&self) -> u8 {
+        self.get(SPLIT_POINT).unwrap_or(SPLIT_DEFAULT)
+    }
+
+    /// The arpeggio's controls for the arpeggiator, each read by S8-21:
+    /// the switch on from 64, the selectors by their bands; the internal
+    /// clock's rate is `millihertz`, which the instrument's law gives from
+    /// the RATE knob ([`ARPEGGIO_RATE`]'s value).
+    #[must_use]
+    pub fn arpeggio(&self, millihertz: u32) -> crate::arpeggio::Settings {
+        let value = |number| self.get(number).unwrap_or(0);
+        let band = |number, positions: usize| position(value(number), u8::try_from(positions).unwrap_or(u8::MAX));
+        crate::arpeggio::Settings {
+            on: value(ARPEGGIO) >= super::patch::SWITCH_ON,
+            mode: ARPEGGIO_MODES
+                .get(usize::from(band(ARPEGGIO_MODE, ARPEGGIO_MODES.len())))
+                .copied()
+                .unwrap_or(crate::arpeggio::Mode::Up),
+            octaves: band(ARPEGGIO_RANGE, usize::from(ARPEGGIO_OCTAVES)).saturating_add(1),
+            millihertz,
+            clock: ARPEGGIO_CLOCKS
+                .get(usize::from(band(ARPEGGIO_CLOCK, ARPEGGIO_CLOCKS.len())))
+                .copied()
+                .unwrap_or(crate::arpeggio::Clock::Internal),
+        }
+    }
+}
+
+impl Default for Live {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// The key the keyboard splits at before any message: keys from it up
+/// play the upper patch (S8-18).
+///
+/// Source: owner's manual, printed page 11: "The keyboard is split into
+/// two octaves for the Lower section and three octaves for the Upper,
+/// marked by an arrow", two octaves above the lowest C, key 36 (S8-5,
+/// S8-18).
+pub const SPLIT_DEFAULT: u8 = 60;
+
 /// The controllers that act on the whole instrument on any channel (S8-2
 /// item 2): the performance controls, the registered parameter
 /// controllers and the common layer's 120, 121 and 123 to 127.
@@ -81,6 +268,13 @@ pub const fn is_performance_controller(number: u8) -> bool {
             | BEND_PITCH
             | controller::SUSTAIN
             | PORTAMENTO_SWITCH
+            | KEY_MODE
+            | SPLIT_POINT
+            | ARPEGGIO
+            | ARPEGGIO_MODE
+            | ARPEGGIO_RANGE
+            | ARPEGGIO_RATE
+            | ARPEGGIO_CLOCK
             | controller::DATA_ENTRY
             | controller::DATA_ENTRY_FINE
             | controller::DATA_INCREMENT
@@ -118,14 +312,19 @@ const fn not_taken(requirement: &'static str) -> Result<(), NotTaken> {
 /// channel pressure (S8-6), every other controller, system exclusive and a
 /// data byte above 127 are not taken. A data entry is taken whatever the
 /// selection, which only the message's place in the stream decides
-/// (S8-31).
+/// (S8-31). The timing clock, start, continue and stop are taken for the
+/// arpeggio (DEC-7904 item 11); no other system real-time message is.
 ///
 /// # Errors
 ///
 /// [`NotTaken`], naming the requirement, for a message synth8 does not act
 /// on.
 pub fn accepts(message: &Message<'_>) -> Result<(), NotTaken> {
-    let Message::Channel(message) = message else { return not_taken("S8-1") };
+    let message = match message {
+        Message::Channel(message) => message,
+        Message::RealTime(byte) if takes_real_time(*byte) => return Ok(()),
+        Message::RealTime(_) | Message::SystemExclusive(_) => return not_taken("S8-1"),
+    };
     if message.data1 > DATA_MAX || message.data2 > DATA_MAX || message.status < crate::midi::STATUS_BIT {
         return not_taken("MIDI-11");
     }
@@ -149,6 +348,13 @@ pub fn accepts(message: &Message<'_>) -> Result<(), NotTaken> {
         }
         _ => not_taken("S8-1"),
     }
+}
+
+/// Whether the arpeggio follows the system real-time message `byte`: the
+/// timing clock, start, continue and stop (MIDI 1.0 4.2, printed page 30).
+#[must_use]
+pub const fn takes_real_time(byte: u8) -> bool {
+    matches!(byte, status::TIMING_CLOCK | status::START | status::CONTINUE | status::STOP)
 }
 
 /// The VCO bend depth controller 41's value sets, in cents: `floor((v ×
@@ -309,5 +515,6 @@ pub const fn patch_number_of_program(program: u8) -> Option<u8> {
 #[path = "interface/parameters.rs"]
 mod parameters;
 pub use parameters::{
-    PARAMETERS, PARTS, default_value, param_of, parameter, program_patch, set_parameter, setting_messages,
+    PARAMETERS, PARTS, default_value, live_controller, live_parameter, param_of, parameter, program_patch,
+    set_live_parameter, set_parameter, setting_messages,
 };

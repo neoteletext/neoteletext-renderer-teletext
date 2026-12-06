@@ -467,11 +467,40 @@ pub fn key_followed(time: u32, key: u8) -> u32 {
     u32::try_from(u64::from(time).saturating_mul(u64::from(factor)) / ONE).unwrap_or(u32::MAX)
 }
 
+/// The arpeggio's rate with its RATE knob at 0, in thousandths of a
+/// hertz, and the octaves to its rate at 127.
+///
+/// Source: Roland's JUPITER-8 technical specifications,
+/// `synthesizer-reference/jupiter-8/writeups/roland-support-jupiter-8-technical-specifications.txt`,
+/// under ARPEGGIO: "Rate (1Hz-20Hz)".
+/// Own choice: the rate is exponential in the knob, as synth60's is. The
+/// octaves are log₂ 20 = 4.321928.
+pub const ARPEGGIO_RATE: (u32, i32) = (1_000, octaves(4_321_928, 1_000_000));
+
+/// The arpeggio's steps a second, in thousandths, at its RATE knob's
+/// `knob` (0 to 127; above, as 127).
+#[must_use]
+pub fn arpeggio_millihertz(knob: u8) -> u32 {
+    let knob = i64::from(knob.min(crate::midi::DATA_MAX));
+    let share =
+        i64::from(ARPEGGIO_RATE.1).saturating_mul(knob).checked_div(i64::from(crate::midi::DATA_MAX)).unwrap_or(0);
+    raise(ARPEGGIO_RATE.0, i32::try_from(share).unwrap_or(0))
+}
+
 #[cfg(test)]
 #[allow(clippy::cast_precision_loss, clippy::arithmetic_side_effects, reason = "a test, in f64")]
 mod tests {
-    use super::{ATTACK_LAW, FALL_LAW, OCTAVE, raise, raise_step, time};
+    use super::{ATTACK_LAW, FALL_LAW, OCTAVE, arpeggio_millihertz, raise, raise_step, time};
     use crate::analog::STEP_LIMIT;
+
+    // Verifies the arpeggio's rate keeps the specification's ends, 1 Hz
+    // and 20 Hz, to a thousandth.
+    #[test]
+    fn the_arpeggio_rate_keeps_its_ends() {
+        assert_eq!(arpeggio_millihertz(0), 1_000);
+        let top = f64::from(arpeggio_millihertz(127));
+        assert!((top / 20_000.0 - 1.0).abs() < 1e-3, "{top}");
+    }
 
     #[test]
     fn raising_is_the_power_of_two_to_a_twentieth_of_a_cent() {

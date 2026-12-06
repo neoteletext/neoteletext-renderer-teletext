@@ -1,8 +1,9 @@
 //! synth8's settings: the 42 controls of a patch, in the patch's byte
-//! order (S8-23), each its controller's value. A number is never reused or
-//! reordered, and new settings are added at the end.
+//! order (S8-23), each its controller's value; then the settings no patch
+//! holds ([`Live`]), each its controller's value too. A number is never
+//! reused or reordered, and new settings are added at the end.
 
-use super::{BANK_INDEX, MOST_PATCHES, PATCH_BYTES, Param, Patch};
+use super::{BANK_INDEX, LIVE_CONTROLLERS, LIVE_SETTINGS, Live, MOST_PATCHES, PATCH_BYTES, Param, Patch};
 use crate::midi::{Banks, PatchField, SettingError, SettingMessages, Unit, control_change};
 
 /// The low-frequency oscillator's section, by its label on the panel
@@ -34,6 +35,10 @@ const ASSIGN_MODE: &str = "ASSIGN MODE";
 /// The bend switches and sliders of the performance controls, under the
 /// label printed beneath them (owner's manual, printed page 14).
 const BEND: &str = "BEND";
+/// The three KEY MODE buttons (owner's manual, printed page 11).
+const KEY_MODE: &str = "KEY MODE";
+/// The arpeggio's section (owner's manual, printed page 12).
+const ARPEGGIO: &str = "ARPEGGIO";
 
 /// The settings. The main controls are the low-pass filter, the
 /// cross-modulation and the assign mode.
@@ -48,7 +53,7 @@ const BEND: &str = "BEND";
 /// FREQ switch among them as its setting's name reads it; VCF SLOPE, the
 /// VCF envelope switch and ENV-1 POLARITY choose between two named sides,
 /// so they stay `Unit::Position`.
-pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
+pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("lfo_rate", 0, 127).group(LFO),
     PatchField::range("lfo_delay_time", 0, 127).group(LFO),
     PatchField::range("lfo_waveform", 0, 127).group(LFO),
@@ -91,6 +96,14 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("env2_key_follow", 0, 127).unit(Unit::Switch).group(ENV_2),
     PatchField::range("vco1_bend", 0, 127).unit(Unit::Switch).group(BEND),
     PatchField::range("vco2_bend", 0, 127).unit(Unit::Switch).group(BEND),
+    // The settings no patch holds, in the order of `LIVE_CONTROLLERS`.
+    PatchField::range("key_mode", 0, 127).group(KEY_MODE),
+    PatchField::range("split_point", 0, 127).unit(Unit::Key).group(KEY_MODE),
+    PatchField::range("arpeggio", 0, 127).unit(Unit::Switch).group(ARPEGGIO),
+    PatchField::range("arpeggio_mode", 0, 127).group(ARPEGGIO),
+    PatchField::range("arpeggio_range", 0, 127).group(ARPEGGIO),
+    PatchField::range("arpeggio_rate", 0, 127).group(ARPEGGIO),
+    PatchField::range("arpeggio_clock", 0, 127).group(ARPEGGIO),
 ];
 
 /// The control that field `number` is; `None` for a number past the table.
@@ -113,7 +126,15 @@ pub fn program_patch(banks: &Banks<'_>, program: u8) -> Patch {
         .unwrap_or(Patch::DEFAULT)
 }
 
-/// The value of setting `number` in `patch`; `None` past the table.
+/// The controller of setting `number` if it is one no patch holds;
+/// `None` for a patch's setting or past the table.
+#[must_use]
+pub fn live_controller(number: u16) -> Option<u8> {
+    LIVE_CONTROLLERS.get(usize::from(number).checked_sub(PATCH_BYTES)?).copied()
+}
+
+/// The value of setting `number` in `patch`; `None` past the table and for
+/// a setting no patch holds ([`live_parameter`]).
 #[must_use]
 pub fn parameter(patch: &Patch, number: u16) -> Option<i32> {
     let field = PARAMETERS.get(usize::from(number))?;
@@ -123,7 +144,8 @@ pub fn parameter(patch: &Patch, number: u16) -> Option<i32> {
 /// Sets setting `number` of `patch` to `value`.
 ///
 /// # Errors
-/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::NoSuchSetting`] past the table and for a setting no
+/// patch holds, which is set by its message alone ([`set_live_parameter`]);
 /// [`SettingError::OutOfRange`] for a value outside the setting's range.
 pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), SettingError> {
     let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
@@ -133,12 +155,34 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
     Ok(())
 }
 
+/// The value of setting `number` among the settings no patch holds;
+/// `None` for a patch's setting and past the table.
+#[must_use]
+pub fn live_parameter(live: &Live, number: u16) -> Option<i32> {
+    live.get(live_controller(number)?).map(i32::from)
+}
+
+/// Sets setting `number` among the settings no patch holds to `value`, as
+/// its controller would.
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] for a patch's setting and past the
+/// table; [`SettingError::OutOfRange`] for a value outside the setting's
+/// range.
+pub fn set_live_parameter(live: &mut Live, number: u16, value: i32) -> Result<(), SettingError> {
+    let controller = live_controller(number).ok_or(SettingError::NoSuchSetting)?;
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    if live.set(controller, value) { Ok(()) } else { Err(SettingError::NoSuchSetting) }
+}
+
 /// The value setting `number` takes when nothing sets it: its value in the
-/// default patch, which is the one place the default is defined; `None`
-/// past the table.
+/// default patch, or for a setting no patch holds in [`Live::DEFAULT`],
+/// which are the one places the defaults are defined; `None` past the
+/// table.
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
-    parameter(&Patch::DEFAULT, number)
+    parameter(&Patch::DEFAULT, number).or_else(|| live_parameter(&Live::DEFAULT, number))
 }
 
 /// The parts whose panel controls a control change moves: part 0, MIDI
@@ -149,7 +193,8 @@ pub const PARTS: u8 = 2;
 
 /// The message that sets setting `number` to `value` on part `part`, the
 /// half's MIDI channel, 0 the upper and 1 the lower (S8-2): the control
-/// change of the control's controller, its value the control's (S8-16).
+/// change of the control's controller, its value the control's (S8-16);
+/// for a setting no patch holds, its controller's (DEC-7904 item 11).
 ///
 /// # Errors
 /// [`SettingError::NoSuchSetting`] past the table;
@@ -161,6 +206,11 @@ pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMess
     }
     let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
     let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
-    let param = param_of(number).ok_or(SettingError::NoSuchSetting)?;
-    SettingMessages::channel(&[control_change(part, param.controller(), byte)?]).ok_or(SettingError::NoSuchSetting)
+    // A setting no patch holds is its controller's value, taken on any
+    // channel (S8-2 item 2); the part's channel carries it.
+    let controller = match live_controller(number) {
+        Some(controller) => controller,
+        None => param_of(number).ok_or(SettingError::NoSuchSetting)?.controller(),
+    };
+    SettingMessages::channel(&[control_change(part, controller, byte)?]).ok_or(SettingError::NoSuchSetting)
 }

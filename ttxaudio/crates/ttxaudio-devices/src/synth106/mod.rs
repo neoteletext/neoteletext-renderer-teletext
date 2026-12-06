@@ -81,7 +81,16 @@
 //! - **The bass lift** of synth106's high-pass switch at 0 is one
 //!   pole's shelf from two resistors and a capacitor of a path whose
 //!   other parts were not read.
-//! - **No portamento, no arpeggiator, no unison or Poly 2**, no key
+//! - **synth60's arpeggio** ([`crate::arpeggio`]) is set by controllers
+//!   102 to 106 and follows its own rate or MIDI's timing clock; no patch
+//!   holds it, and the Juno-60's quirk of DOWN after another mode (its
+//!   manual's footnote, printed page 19) is not reproduced (DEC-7904 item
+//!   11).
+//! - **synth106's portamento** is set by controllers 5 and 65, the
+//!   JU-06A's, and glides each voice from its last key at a steady rate
+//!   by a law of this project's own ([`law::portamento_step`]): no time
+//!   is published. The filter's key follow does not glide.
+//! - **No unison or Poly 2**, no key
 //!   transpose, no bender on the filter (S106-35; TODO-6467); the wheel's
 //!   depth, a knob beside the instrument's keyboard and no part of a
 //!   patch, is fixed ([`WHEEL_CENTS`]), and the bender's is set by

@@ -88,6 +88,9 @@ extern crate std;
 
 #[cfg(feature = "analog")]
 pub mod analog;
+/// The arpeggiator synth60 and synth8 share (DEC-7904 item 11).
+#[cfg(feature = "interface")]
+pub mod arpeggio;
 #[cfg(feature = "effects")]
 pub mod effects;
 /// The effects' settings, without their processing (the feature

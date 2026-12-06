@@ -209,6 +209,9 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
         .map(|message| match message {
             Message::Channel(message) => Sent::Channel(message),
             Message::SystemExclusive(bytes) => Sent::Exclusive(bytes.to_vec()),
+            Message::RealTime(byte) => {
+                panic!("{} setting {number}: no setting is a real-time message, {byte:#04x}", kind.name)
+            }
         })
         .collect()
 }

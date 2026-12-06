@@ -358,6 +358,9 @@ pub struct Synth106 {
     /// [`QUIET_LEVEL`], counted no further than [`CHORUS_FILL_SAMPLES`].
     quiet: u32,
     ignored: u64,
+    /// synth106's portamento switch and PORTAMENTO knob, 0 to 127.
+    portamento: bool,
+    portamento_time: u8,
 }
 
 impl Synth106 {
@@ -417,6 +420,8 @@ impl Synth106 {
             fill: 0,
             quiet: CHORUS_FILL_SAMPLES,
             ignored: 0,
+            portamento: false,
+            portamento_time: 0,
         };
         synth106.coupling.set_cutoff(frequency(COUPLING_CORNER, SAMPLE_RATE));
         synth106.bass.set_cutoff(frequency(BASS_BOOST_CORNER, SAMPLE_RATE));
@@ -439,12 +444,14 @@ impl Synth106 {
     }
 
     /// Puts the instrument back as [`Synth106::new`] made it, but for the
-    /// patch, which it keeps: silent, its controllers at rest, the count
+    /// patch and the portamento, which it keeps: silent, its controllers at rest, the count
     /// of ignored messages at zero.
     pub fn reset(&mut self) {
         let patch = self.patch;
+        let (portamento, time) = (self.portamento, self.portamento_time);
         *self = Self::new(self.model);
         self.set_patch(&patch);
+        self.set_portamento(portamento, time);
     }
 
     /// Gives the instrument a patch, which it copies. It takes effect at
@@ -890,7 +897,10 @@ impl Synth106 {
             if any_struck && others_rest {
                 self.frame_wait = 0;
             } else if any_struck {
+                // A voice struck between frames starts there, its glide
+                // still: it moves at the frames alone.
                 let controls = self.controls(lfo, vibrato);
+                let controls = Controls { glide: controls.glide.map(|_| 0), ..controls };
                 for index in 0..VOICES {
                     let now =
                         keys.get(index).zip(self.triggers.get(index)).is_some_and(|(key, seen)| struck(key, *seen));
@@ -925,7 +935,22 @@ impl Synth106 {
         let range = law::cents(i32::from(self.bend_range_cents));
         let bend = law::share_of(range, self.bend, PITCH_BEND_CENTRE);
         let wheel = law::share(law::cents(WHEEL_CENTS), self.wheel);
-        Controls { lfo, pitch: bend.saturating_add(mul_high(wheel, vibrato) << 2) }
+        let glide = self.portamento.then(|| law::portamento_step(self.portamento_time));
+        Controls { lfo, pitch: bend.saturating_add(mul_high(wheel, vibrato) << 2), glide }
+    }
+
+    /// Sets synth106's portamento: its switch and its PORTAMENTO knob, 0
+    /// to 127 (Juno-106 manual, printed page 23). Off, or at 0, a key's
+    /// pitch is its own at once.
+    pub const fn set_portamento(&mut self, on: bool, time: u8) {
+        self.portamento = on;
+        self.portamento_time = if time > DATA_MAX { DATA_MAX } else { time };
+    }
+
+    /// synth106's portamento switch and knob.
+    #[must_use]
+    pub const fn portamento(&self) -> (bool, u8) {
+        (self.portamento, self.portamento_time)
     }
 
     /// One voice's frame: it starts if its key was struck since it last
@@ -939,7 +964,7 @@ impl Synth106 {
         }
         if *seen != key.triggers {
             *seen = key.triggers;
-            voice.start(sounding_key(key.key), &self.settings);
+            voice.start(sounding_key(key.key), &self.settings, self.portamento);
         }
         if !key.gate() {
             voice.release();

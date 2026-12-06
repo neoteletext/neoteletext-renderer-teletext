@@ -15,8 +15,9 @@ pub struct Midi {
 }
 
 impl Midi {
-    /// `synth`, its key mode and split point already set (S8-18), to be
-    /// played.
+    /// `synth`, its key mode and split point as they stand at the start
+    /// (S8-18), to be played; controllers 111 and 112 change them while it
+    /// plays, and 113 to 117 and the timing clock drive its arpeggio.
     #[must_use]
     pub const fn new(synth: Synth8) -> Self {
         Self { synth }
@@ -60,9 +61,12 @@ impl Instrument for Midi {
     }
 
     fn midi(&mut self, message: &Message<'_>, banks: &Banks<'_>) -> Outcome {
-        // synth8 takes no system exclusive (S8-1, S8-29 (c); MIDI-34).
-        let Message::Channel(message) = message else {
-            return self.synth.event(status::SYSTEM_EXCLUSIVE, 0, 0);
+        let message = match message {
+            Message::Channel(message) => message,
+            // The arpeggio's clock (DEC-7904 item 11).
+            Message::RealTime(byte) => return self.synth.real_time(*byte),
+            // synth8 takes no system exclusive (S8-1, S8-29 (c); MIDI-34).
+            Message::SystemExclusive(_) => return self.synth.event(status::SYSTEM_EXCLUSIVE, 0, 0),
         };
         if message.kind() != status::PROGRAM_CHANGE {
             return self.synth.event(message.status, message.data1, message.data2);

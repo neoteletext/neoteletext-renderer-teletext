@@ -111,12 +111,14 @@ impl Played {
                 let operators_on = voice.parameter(synth7::patch::OPERATOR_SWITCH_PARAMETER)?;
                 synth7::interface::parameter(voice, midi.rack().functions(part)?, operators_on, number)
             }
-            Self::Synth106(model, midi) => synth106::interface::parameter(*model, midi.panel(), number),
+            Self::Synth106(model, midi) => synth106::interface::parameter(*model, midi.panel(), number)
+                .or_else(|| synth106::interface::live_parameter(*model, midi.tracker().live(), number)),
             Self::SynthD(midi) => synthd::interface::parameter(midi.synthd().values(), number),
             Self::Synth53(midi) => synth53::interface::parameter(midi.family().program(), number),
             Self::Synth8(midi) => {
                 let patch = if part == 0 { midi.synth().patch() } else { midi.synth().lower_patch() };
                 synth8::interface::parameter(patch, number)
+                    .or_else(|| synth8::interface::live_parameter(&midi.synth().live(), number))
             }
             Self::Synth80(midi) => synth80::interface::parameter(midi.synth80().patch(), number),
             Self::Synth303(midi) => synth303::interface::parameter(midi.synth303().patch(), number),

@@ -111,8 +111,13 @@ pub const CONFIG: Config = Config {
 pub mod ju06a {
     /// LFO RATE.
     pub const LFO_RATE: u8 = 3;
-    /// PORTAMENTO TIME: counted as ignored (S106-25).
+    /// PORTAMENTO TIME: synth106's PORTAMENTO knob (Juno-106 manual,
+    /// printed page 23), a slider (S106-23); counted as ignored on synth60,
+    /// which has none (DEC-7904 item 11).
     pub const PORTAMENTO_TIME: u8 = 5;
+    /// PORTAMENTO SW: synth106's portamento switch, a switch of two
+    /// (S106-24); counted as ignored on synth60.
+    pub const PORTAMENTO_SWITCH: u8 = 65;
     /// LFO DELAY.
     pub const LFO_DELAY: u8 = 9;
     /// DCO RANGE: 16′, 8′, 4′.
@@ -817,6 +822,7 @@ pub fn accepts(model: Model, message: &Message<'_>) -> bool {
             status::CONTROL_CHANGE => takes_controller(model, message.data1),
             _ => false,
         },
+        Message::RealTime(byte) => takes_real_time(model, *byte),
     }
 }
 
@@ -838,9 +844,160 @@ pub const fn takes_controller(model: Model, number: u8) -> bool {
         | controller::ALL_SOUND_OFF
         | controller::RESET_ALL_CONTROLLERS
         | controller::ALL_NOTES_OFF..=controller::POLY_ON => true,
-        ju06a::DCO_SUB_SWITCH => matches!(model, Model::Synth60),
+        ju06a::DCO_SUB_SWITCH | arpeggio::ON | arpeggio::MODE | arpeggio::RANGE | arpeggio::RATE | arpeggio::CLOCK => {
+            matches!(model, Model::Synth60)
+        }
+        ju06a::PORTAMENTO_TIME | ju06a::PORTAMENTO_SWITCH => matches!(model, Model::Synth106),
         _ => panel_control(number).is_some(),
     }
+}
+
+/// The controllers of synth60's arpeggio (DEC-7904 item 11): the JU-06A
+/// has none (its chart, page 1), so they are the first five that MIDI 1.0
+/// leaves undefined above the chart's last of that kind, 89 (MIDI 1.0
+/// 4.2, Table III, PDF 102: 102 to 119 "Undefined"), and that neither the
+/// chart nor this family uses. This project's own. synth106, which has no
+/// arpeggio, counts them as ignored.
+pub mod arpeggio {
+    /// The ARPEGGIO ON/OFF switch (Juno-60 manual, printed page 19, ④): a
+    /// switch of two, off and on (S106-24).
+    pub const ON: u8 = 102;
+    /// The MODE switch (①): a switch of three, UP, UP/DOWN, DOWN, the
+    /// panel's order from the top.
+    pub const MODE: u8 = 103;
+    /// The RANGE switch (②): a switch of three, 1, 2 and 3 octaves.
+    pub const RANGE: u8 = 104;
+    /// The RATE knob (③): a slider, its value unchanged (S106-23).
+    pub const RATE: u8 = 105;
+    /// What steps it: a switch of four, the RATE knob, or MIDI's timing
+    /// clock at an eighth note, an eighth note triplet or a sixteenth note
+    /// a step. The Juno-60's ARPEGGIO CLOCK IN takes "1 note per 1 pulse"
+    /// and idles the RATE knob (printed page 21); a timing clock comes 24
+    /// times a quarter note, so a step is so many of them, and the three
+    /// are the Jupiter-8's (its owner's manual, printed page 13), this
+    /// project's choice for synth60.
+    pub const CLOCK: u8 = 106;
+}
+
+/// The arpeggio's modes, the positions of its MODE switch, in order
+/// (Juno-60 manual, printed page 19).
+pub const ARPEGGIO_MODES: [crate::arpeggio::Mode; 3] =
+    [crate::arpeggio::Mode::Up, crate::arpeggio::Mode::UpAndDown, crate::arpeggio::Mode::Down];
+/// The arpeggio's ranges, in octaves: the RANGE switch's 1, 2 and 3.
+pub const ARPEGGIO_OCTAVES: u8 = 3;
+/// What steps the arpeggio, the positions of [`arpeggio::CLOCK`] in order.
+pub const ARPEGGIO_CLOCKS: [crate::arpeggio::Clock; 4] = [
+    crate::arpeggio::Clock::Internal,
+    crate::arpeggio::Clock::Eighths,
+    crate::arpeggio::Clock::EighthTriplets,
+    crate::arpeggio::Clock::Sixteenths,
+];
+
+/// The controls of synth60's arpeggio, which no patch holds: each the
+/// position of its switch, from 0, or the knob's value.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Arpeggio {
+    /// Whether it plays.
+    pub on: bool,
+    /// The place of its mode in [`ARPEGGIO_MODES`].
+    pub mode: u8,
+    /// Its range, 1 to [`ARPEGGIO_OCTAVES`] octaves.
+    pub octaves: u8,
+    /// The RATE knob, 0 to 127, which synth60's law turns into steps a
+    /// second.
+    pub rate: u8,
+    /// The place of what steps it in [`ARPEGGIO_CLOCKS`].
+    pub clock: u8,
+}
+
+impl Arpeggio {
+    /// Off, UP over one octave, the RATE knob at its middle, its own clock.
+    ///
+    /// Source: own choice: the Juno-60 keeps none of these in memory and
+    /// says nothing of where they stand when it is switched on.
+    pub const DEFAULT: Self = Self { on: false, mode: 0, octaves: 1, rate: 64, clock: 0 };
+
+    /// Its controls for the arpeggiator, the internal clock's rate in
+    /// millihertz as `rate` gives it from the knob.
+    #[must_use]
+    pub fn settings(&self, millihertz: u32) -> crate::arpeggio::Settings {
+        crate::arpeggio::Settings {
+            on: self.on,
+            mode: ARPEGGIO_MODES.get(usize::from(self.mode)).copied().unwrap_or(crate::arpeggio::Mode::Up),
+            octaves: self.octaves,
+            millihertz,
+            clock: ARPEGGIO_CLOCKS.get(usize::from(self.clock)).copied().unwrap_or(crate::arpeggio::Clock::Internal),
+        }
+    }
+
+    /// Sets what controller `number` moves to `value`, by its bands
+    /// (S106-24) or as a slider (S106-23); answers whether it is one of
+    /// the arpeggio's.
+    pub fn control(&mut self, number: u8, value: u8) -> bool {
+        let switch = |positions: usize| position(value, u8::try_from(positions).unwrap_or(u8::MAX));
+        match number {
+            arpeggio::ON => self.on = switch(usize::from(TWO)) != 0,
+            arpeggio::MODE => self.mode = switch(ARPEGGIO_MODES.len()),
+            arpeggio::RANGE => self.octaves = switch(usize::from(ARPEGGIO_OCTAVES)).saturating_add(1),
+            arpeggio::RATE => self.rate = value.min(DATA_MAX),
+            arpeggio::CLOCK => self.clock = switch(ARPEGGIO_CLOCKS.len()),
+            _ => return false,
+        }
+        true
+    }
+}
+
+impl Default for Arpeggio {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// synth106's portamento, which no patch holds: its switch and its
+/// PORTAMENTO knob (Juno-106 manual, printed page 23).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Portamento {
+    /// The switch.
+    pub on: bool,
+    /// The knob, 0 to 127.
+    pub time: u8,
+}
+
+impl Portamento {
+    /// Off, the knob at 0.
+    ///
+    /// Source: own choice: the Juno-106 keeps neither in memory.
+    pub const DEFAULT: Self = Self { on: false, time: 0 };
+}
+
+impl Default for Portamento {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// The settings of an instrument of this family that no patch holds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Live {
+    /// synth60's arpeggio; synth106 has none and leaves it as it is.
+    pub arpeggio: Arpeggio,
+    /// synth106's portamento; synth60 has none and leaves it as it is.
+    pub portamento: Portamento,
+}
+
+impl Live {
+    /// Before any message.
+    pub const DEFAULT: Self = Self { arpeggio: Arpeggio::DEFAULT, portamento: Portamento::DEFAULT };
+}
+
+/// Whether the system real-time message `byte` is taken by `model`:
+/// synth60's arpeggio follows the timing clock, start, continue and stop
+/// (DEC-7904 item 11); every other, and every one on synth106, is counted
+/// as ignored (S106-30).
+#[must_use]
+pub const fn takes_real_time(model: Model, byte: u8) -> bool {
+    matches!(model, Model::Synth60)
+        && matches!(byte, status::TIMING_CLOCK | status::START | status::CONTINUE | status::STOP)
 }
 
 /// What a message does to the sound, for the instrument's engine: the
@@ -872,6 +1029,12 @@ pub enum Effect {
     Wheel(u8),
     /// The panel moved: the engine is to play [`Tracker::panel`].
     Panel,
+    /// The arpeggio's controls moved: [`Tracker::live`] (synth60).
+    Arpeggio,
+    /// The portamento's controls moved: [`Tracker::live`] (synth106).
+    Portamento,
+    /// A system real-time message synth60's arpeggio follows: its byte.
+    RealTime(u8),
 }
 
 /// The state of a synth106 or synth60 part as its messages leave it, which
@@ -882,6 +1045,7 @@ pub struct Tracker {
     model: Model,
     common: Common,
     panel: Patch,
+    live: Live,
 }
 
 impl Tracker {
@@ -889,7 +1053,7 @@ impl Tracker {
     /// [`Tracker::start`] reads its bank.
     #[must_use]
     pub fn new(model: Model) -> Self {
-        Self { model, common: Common::new(CONFIG), panel: default_patch(model) }
+        Self { model, common: Common::new(CONFIG), panel: default_patch(model), live: Live::DEFAULT }
     }
 
     /// The model.
@@ -902,6 +1066,12 @@ impl Tracker {
     #[must_use]
     pub const fn panel(&self) -> &Patch {
         &self.panel
+    }
+
+    /// The settings no patch holds, as the messages have set them.
+    #[must_use]
+    pub const fn live(&self) -> &Live {
+        &self.live
     }
 
     /// The common layer's state, on channel 0, which every channel's
@@ -944,6 +1114,11 @@ impl Tracker {
         match message {
             Message::SystemExclusive(bytes) => self.exclusive(bytes),
             Message::Channel(message) => self.channel(*message, banks),
+            Message::RealTime(byte) if takes_real_time(self.model, *byte) => {
+                (Outcome::Applied, Effect::RealTime(*byte))
+            }
+            // Counted as ignored (S106-30).
+            Message::RealTime(_) => (Outcome::PassedOver, Effect::None),
         }
     }
 
@@ -1014,6 +1189,19 @@ impl Tracker {
                 self.common.set_bend_range_cents(0, cents);
                 applied(Effect::BendRange(cents))
             }
+            Action::Control { controller, value }
+                if self.model == Model::Synth60 && self.live.arpeggio.control(controller, value) =>
+            {
+                applied(Effect::Arpeggio)
+            }
+            Action::Control { controller: ju06a::PORTAMENTO_TIME, value } if self.model == Model::Synth106 => {
+                self.live.portamento.time = value.min(DATA_MAX);
+                applied(Effect::Portamento)
+            }
+            Action::Control { controller: ju06a::PORTAMENTO_SWITCH, value } if self.model == Model::Synth106 => {
+                self.live.portamento.on = position(value, TWO) != 0;
+                applied(Effect::Portamento)
+            }
             Action::Control { controller, value } => {
                 if set_control(&mut self.panel, self.model, controller, value) {
                     applied(Effect::Panel)
@@ -1040,5 +1228,6 @@ const _: () = assert!(SLIDER_MAX == DATA_MAX);
 #[path = "interface/parameters.rs"]
 mod parameters;
 pub use parameters::{
-    PARAMETERS, SYNTH60_PARAMETERS, default_value, parameter, parameters, set_parameter, setting_messages,
+    PARAMETERS, SYNTH60_PARAMETERS, default_value, is_live, live_parameter, parameter, parameters, set_live_parameter,
+    set_parameter, setting_messages,
 };

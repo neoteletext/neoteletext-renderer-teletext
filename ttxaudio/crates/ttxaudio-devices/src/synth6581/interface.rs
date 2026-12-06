@@ -366,7 +366,7 @@ pub fn read_midi(bytes: &[u8]) -> Result<Asid, Fault> {
 pub fn accepts(message: &Message<'_>) -> Result<Asid, Fault> {
     match message {
         Message::SystemExclusive(after_start) => read_strictly(after_start, true),
-        Message::Channel(_) => Err(Fault::NotAsid),
+        Message::Channel(_) | Message::RealTime(_) => Err(Fault::NotAsid),
     }
 }
 
