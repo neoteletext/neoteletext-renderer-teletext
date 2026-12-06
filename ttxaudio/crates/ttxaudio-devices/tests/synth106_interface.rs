@@ -405,7 +405,11 @@ fn s106_25_the_controllers_move_exactly_their_fields() {
             || number >= 120
     };
     for number in (0..=127u8).filter(|&number| !named(number)) {
-        for model in MODELS {
+        // synth60's arpeggio takes 102 to 106 (DEC-7904 item 11), and
+        // moves no field of the panel; synth106 counts them.
+        let arpeggio =
+            |model| model == Model::Synth60 && (interface::arpeggio::ON..=interface::arpeggio::CLOCK).contains(&number);
+        for model in MODELS.into_iter().filter(|&model| !arpeggio(model)) {
             let mut tracker = tracker(model);
             let before = *tracker.panel();
             assert_eq!(take(&mut tracker, &cc(number, 64)), Outcome::PassedOver, "{model:?}: controller {number}");

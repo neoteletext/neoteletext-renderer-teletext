@@ -37,7 +37,9 @@
 //! - Each step's key sounds for the first half of the step and is let go
 //!   for the second, on either clock.
 //! - On its own clock the first key of an empty arpeggio starts a step at
-//!   once; on the timing clock it waits for the next step's clock.
+//!   its instant, once every message of that instant has come: the keys
+//!   of a chord, which MIDI sends one after another, begin it together.
+//!   On the timing clock it waits for the next step's clock.
 //! - Range n plays the sequence at its keys, then each key an octave up,
 //!   and so on to n − 1 octaves up; a key that would pass MIDI's highest,
 //!   127, is played as many octaves lower as bring it to 127 or below, as
@@ -364,19 +366,19 @@ impl Arpeggiator {
         step
     }
 
-    /// Everything stops: no finger, no hold, no sequence, the arpeggio's
-    /// key let go (all sound off, a lost input).
+    /// Every key leaves: no finger, no sequence, the arpeggio's key let
+    /// go (all sound off, a lost input). The hold stands as it is.
     pub fn clear(&mut self) -> Step {
         self.fingers = 0;
-        self.hold = false;
         self.count = 0;
         self.begun = false;
         self.let_go()
     }
 
     /// Samples until the internal clock's next instant, at which the
-    /// front end calls [`Arpeggiator::elapse`]; `None` while nothing is
-    /// due on it (off, no key, the timing clock, a rate of 0).
+    /// front end calls [`Arpeggiator::elapse`]: 0 when a sequence's first
+    /// step is due now; `None` while nothing is due on it (off, no key,
+    /// the timing clock, a rate of 0).
     #[must_use]
     pub fn until(&self) -> Option<u32> {
         if !self.internal_running() {
@@ -384,7 +386,7 @@ impl Arpeggiator {
         }
         let target = if self.sounding.is_some() { GATE_LENGTH } else { STEP_LENGTH };
         let left = target.saturating_sub(self.phase);
-        let samples = left.div_ceil(u64::from(self.settings.millihertz)).max(1);
+        let samples = left.div_ceil(u64::from(self.settings.millihertz));
         Some(u32::try_from(samples).unwrap_or(u32::MAX))
     }
 
@@ -460,19 +462,17 @@ impl Arpeggiator {
             && matches!(self.settings.clock, Clock::Internal)
     }
 
-    /// The first step of a sequence: at once on the internal clock; on the
-    /// timing clock, at its next step.
-    fn begin_sequence(&mut self) -> Step {
+    /// The first step of a sequence: on the internal clock, due now
+    /// ([`Arpeggiator::until`] answers 0); on the timing clock, at its
+    /// next step.
+    const fn begin_sequence(&mut self) -> Step {
         self.position = 0;
         if self.count == 0 {
             return Step::NONE;
         }
         self.begun = true;
-        if self.settings.clock != Clock::Internal {
-            return Step::NONE;
-        }
-        self.phase = 0;
-        self.next_step()
+        self.phase = STEP_LENGTH;
+        Step::NONE
     }
 
     /// The next step's key goes down, the key sounding, if any, up first.
@@ -671,7 +671,9 @@ mod tests {
     fn a_step_lasts_its_period_and_its_key_sounds_half_of_it() {
         // 8 steps a second: 6,000 samples a step, 3,000 sounding.
         let mut arpeggiator = Arpeggiator::new(Order::Pitch, super::KEYS, settings(Mode::Up, 1));
-        assert_eq!(arpeggiator.key_down(C), Step { up: None, down: Some(C) });
+        assert_eq!(arpeggiator.key_down(C), Step::NONE);
+        assert_eq!(arpeggiator.until(), Some(0), "the first step is due at the key's instant");
+        assert_eq!(arpeggiator.elapse(0), Step { up: None, down: Some(C) });
         assert_eq!(arpeggiator.until(), Some(3_000));
         assert_eq!(arpeggiator.elapse(3_000), Step { up: Some(C), down: None });
         assert_eq!(arpeggiator.until(), Some(3_000));
@@ -708,17 +710,20 @@ mod tests {
         let _ = arpeggiator.hold(true);
         let _ = arpeggiator.key_down(C);
         let _ = arpeggiator.key_down(E);
+        assert_eq!(arpeggiator.elapse(0), Step { up: None, down: Some(C) });
         let _ = arpeggiator.key_up(C);
         let _ = arpeggiator.key_up(E);
         assert_eq!(arpeggiator.keys(), [C, E]);
-        assert_eq!(arpeggiator.key_down(G), Step { up: Some(C), down: Some(G) });
+        assert_eq!(arpeggiator.key_down(G), Step::NONE);
         assert_eq!(arpeggiator.keys(), [G]);
+        assert_eq!(arpeggiator.elapse(0), Step { up: Some(C), down: Some(G) });
         let _ = arpeggiator.key_up(G);
         let off = arpeggiator.hold(false);
         assert_eq!(arpeggiator.keys(), [] as [u8; 0]);
         assert_eq!(off, Step { up: Some(G), down: None });
         // Without the hold, the last key up lets the arpeggio's key go.
         let _ = arpeggiator.key_down(C);
+        let _ = arpeggiator.elapse(0);
         assert_eq!(arpeggiator.key_up(C), Step { up: Some(C), down: None });
         assert_eq!(arpeggiator.until(), None);
     }
@@ -739,7 +744,8 @@ mod tests {
         assert_eq!(arpeggiator.key_down(E), Step::NONE);
         assert_eq!(arpeggiator.key_down(C), Step::NONE);
         assert_eq!(arpeggiator.until(), None);
-        assert_eq!(arpeggiator.set(settings(Mode::Up, 1)), Step { up: None, down: Some(C) });
+        assert_eq!(arpeggiator.set(settings(Mode::Up, 1)), Step::NONE);
+        assert_eq!(arpeggiator.elapse(0), Step { up: None, down: Some(C) });
         assert_eq!(arpeggiator.keys(), [C, E]);
         assert_eq!(arpeggiator.set(Settings { on: false, ..settings(Mode::Up, 1) }), Step { up: Some(C), down: None });
         assert_eq!(arpeggiator.fingers().collect::<Vec<u8>>(), [C, E]);

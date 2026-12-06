@@ -17,7 +17,7 @@ mod support;
 
 use support::{MODELS, cents, flat, pitch, samples, square};
 use ttxaudio_devices::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
-use ttxaudio_devices::synth106::interface::{self, MOST_PATCH_BYTES, ju06a};
+use ttxaudio_devices::synth106::interface::{self, MOST_PATCH_BYTES, arpeggio as arp, ju06a};
 use ttxaudio_devices::synth106::midi::Midi;
 use ttxaudio_devices::synth106::{Model, Patch, Slider, Synth106};
 
@@ -301,5 +301,173 @@ fn s106_40_a_lost_block_releases_every_note() {
         assert_eq!(midi.engine().sounding_voices(), 0, "{model:?}");
         assert!(!midi.tracker().common().channel(0).sustain);
         assert_eq!(*midi.panel(), panel);
+    }
+}
+
+/// The canonical value of position `at` of a switch of `positions`
+/// (S106-24).
+fn band(at: u8, positions: u8) -> u8 {
+    interface::canonical(at, positions)
+}
+
+/// The keys the arpeggio plays in its first `steps` steps on its own
+/// clock, read at each instant it names.
+fn arpeggiated(midi: &mut Midi, steps: usize) -> Vec<u8> {
+    let mut keys: Vec<u8> = midi.arpeggiator().sounding().into_iter().collect();
+    while keys.len() < steps {
+        let wait = midi.arpeggiator().until().expect("the arpeggio is running");
+        let before = midi.arpeggiator().sounding();
+        render(midi, wait as usize);
+        if let Some(key) = midi.arpeggiator().sounding()
+            && before.is_none()
+        {
+            keys.push(key);
+        }
+    }
+    keys
+}
+
+// Verifies DEC-7904 item 11 on synth60: controllers 102 to 105 set the
+// arpeggio, which plays the keys held in the order of their pitch, in
+// each mode and range of the Juno-60's figure (owner's manual, printed
+// page 19), at its own rate.
+#[test]
+fn synth60_arpeggio_plays_each_mode_and_range() {
+    let image = bank(Model::Synth60, &flat(Model::Synth60, square()));
+    let banks = Banks::new(&[&image]);
+    let (c, e, g) = (60, 64, 67);
+    let cases: [(u8, u8, Vec<u8>); 6] = [
+        (0, 1, vec![c, e, g, c, e, g]),
+        (0, 2, vec![c, e, g, c + 12, e + 12, g + 12, c]),
+        (1, 1, vec![c, e, g, e, c, e, g, e]),
+        (1, 3, vec![c, e, g, c + 12, e + 12, g + 12, c + 24, e + 24, g + 24, e + 24, c + 24, g + 12]),
+        (2, 1, vec![g, e, c, g, e, c]),
+        (2, 3, vec![g + 24, e + 24, c + 24, g + 12, e + 12, c + 12, g, e, c, g + 24]),
+    ];
+    for (mode, octaves, wanted) in cases {
+        let mut midi = started(Model::Synth60, &image);
+        for message in
+            [cc(arp::MODE, band(mode, 3)), cc(arp::RANGE, band(octaves - 1, 3)), cc(arp::RATE, 127), cc(arp::ON, 127)]
+        {
+            assert_eq!(midi.midi(&message, &banks), Outcome::Applied);
+        }
+        for key in [g, c, e] {
+            midi.midi(&note_on(key, 100), &banks);
+        }
+        assert_eq!(arpeggiated(&mut midi, wanted.len()), wanted, "mode {mode}, range {octaves}");
+    }
+}
+
+// Verifies that the arpeggio's keys reach the voices: at the slowest
+// rate, each step sounds its key's pitch for half a step and then
+// nothing, and its rate is the RATE knob's 1.5 Hz.
+#[test]
+fn synth60_arpeggio_sounds_its_keys_at_its_rate() {
+    let patch = flat(Model::Synth60, square());
+    let image = bank(Model::Synth60, &patch);
+    let banks = Banks::new(&[&image]);
+    let mut midi = started(Model::Synth60, &image);
+    midi.midi(&cc(arp::RATE, 0), &banks);
+    midi.midi(&cc(arp::ON, 127), &banks);
+    midi.midi(&note_on(64, 100), &banks);
+    midi.midi(&note_on(60, 100), &banks);
+    // 1.5 steps a second: 32,000 samples a step.
+    let step = samples(1.0 / 1.5);
+    let out = as_float(&render(&mut midi, 2 * step));
+    let plain = |key| pitch(&as_float(&play(Model::Synth60, &patch, &[(0, vec![note_on(key, 100)])], step))[TENTH..]);
+    let first = pitch(&out[TENTH..step / 2]);
+    let second = pitch(&out[step + TENTH..step + step / 2]);
+    assert!(cents(first, plain(60)).abs() < 5.0, "{first}");
+    assert!(cents(second, plain(64)).abs() < 5.0, "{second}");
+    assert_eq!(midi.arpeggiator().sounding(), Some(60), "the third step, C again, begins at 64,000");
+}
+
+// Verifies the arpeggio on the timing clock: controller 106 at its last
+// band steps it each sixteenth note, 6 clocks of the 24 a quarter note
+// (MIDI 1.0 4.2, printed page 30); stop lets its key go and halts, and
+// start begins the sequence again.
+#[test]
+fn synth60_arpeggio_follows_the_timing_clock() {
+    let image = bank(Model::Synth60, &flat(Model::Synth60, square()));
+    let banks = Banks::new(&[&image]);
+    let mut midi = started(Model::Synth60, &image);
+    midi.midi(&cc(arp::CLOCK, band(3, 4)), &banks);
+    midi.midi(&cc(arp::ON, 127), &banks);
+    midi.midi(&note_on(64, 100), &banks);
+    midi.midi(&note_on(60, 100), &banks);
+    assert_eq!(midi.arpeggiator().until(), None, "the RATE knob is idle");
+    let mut heard = Vec::new();
+    for _ in 0..24 {
+        assert_eq!(midi.midi(&Message::RealTime(status::TIMING_CLOCK), &banks), Outcome::Applied);
+        render(&mut midi, 100);
+        heard.push(midi.arpeggiator().sounding());
+    }
+    let expected: Vec<Option<u8>> =
+        [60, 64, 60, 64].iter().flat_map(|&key| [Some(key), Some(key), Some(key), None, None, None]).collect();
+    assert_eq!(heard, expected);
+    midi.midi(&Message::RealTime(status::TIMING_CLOCK), &banks);
+    assert_eq!(midi.midi(&Message::RealTime(status::STOP), &banks), Outcome::Applied);
+    assert_eq!(midi.arpeggiator().sounding(), None);
+    midi.midi(&Message::RealTime(status::TIMING_CLOCK), &banks);
+    assert_eq!(midi.arpeggiator().sounding(), None);
+    midi.midi(&Message::RealTime(status::START), &banks);
+    midi.midi(&Message::RealTime(status::TIMING_CLOCK), &banks);
+    assert_eq!(midi.arpeggiator().sounding(), Some(60));
+}
+
+// Verifies the hold with the arpeggio: the pedal keeps it playing after
+// the keys are released (Juno-60 manual, printed page 20), and the voices
+// are not held; turned off, the arpeggio gives the keys under the fingers
+// back to the voices.
+#[test]
+fn synth60_arpeggio_hold_and_turning_off() {
+    let image = bank(Model::Synth60, &flat(Model::Synth60, square()));
+    let banks = Banks::new(&[&image]);
+    let mut midi = started(Model::Synth60, &image);
+    midi.midi(&cc(arp::RATE, 127), &banks);
+    midi.midi(&cc(arp::ON, 127), &banks);
+    midi.midi(&cc(64, 127), &banks);
+    midi.midi(&note_on(60, 100), &banks);
+    midi.midi(&note_on(64, 100), &banks);
+    midi.midi(&note_on(60, 0), &banks);
+    midi.midi(&note_on(64, 0), &banks);
+    assert_eq!(arpeggiated(&mut midi, 4), [60, 64, 60, 64]);
+    midi.midi(&cc(64, 0), &banks);
+    assert_eq!(midi.arpeggiator().until(), None);
+    midi.midi(&note_on(67, 100), &banks);
+    midi.midi(&cc(arp::ON, 0), &banks);
+    assert_eq!(midi.arpeggiator().sounding(), None);
+    render(&mut midi, TENTH);
+    assert_eq!(midi.engine().sounding_voices(), 1, "the finger's key, back with the voices");
+}
+
+// Verifies that the arpeggio off changes nothing: its controllers but
+// ON, and every timing message, leave the samples as they were; on
+// synth106, which has no arpeggio, every one of its controllers is
+// counted as ignored, ON among them, and changes nothing (S106-30).
+#[test]
+fn the_arpeggio_off_changes_nothing() {
+    for model in MODELS {
+        let patch = flat(model, square());
+        let notes = [(0, vec![note_on(60, 100), note_on(64, 100)]), (2 * TENTH, vec![note_on(60, 0)])];
+        let plain = play(model, &patch, &notes, 5 * TENTH);
+        let mut controls = vec![cc(arp::MODE, 127), cc(arp::RANGE, 127), cc(arp::RATE, 127), cc(arp::CLOCK, 127)];
+        if model == Model::Synth106 {
+            controls.push(cc(arp::ON, 127));
+        }
+        let timing = [status::START, status::TIMING_CLOCK, status::CONTINUE, status::STOP, status::TIMING_CLOCK]
+            .map(Message::RealTime);
+        let mut score = vec![(0, controls.clone())];
+        score.extend(notes.iter().cloned());
+        score.push((3 * TENTH, timing.to_vec()));
+        assert_eq!(play(model, &patch, &score, 5 * TENTH), plain, "{model:?}");
+        if model == Model::Synth106 {
+            let image = bank(model, &patch);
+            let banks = Banks::new(&[&image]);
+            let mut midi = started(model, &image);
+            for message in controls.iter().chain(&timing) {
+                assert_eq!(midi.midi(message, &banks), Outcome::PassedOver, "{message:?}");
+            }
+        }
     }
 }

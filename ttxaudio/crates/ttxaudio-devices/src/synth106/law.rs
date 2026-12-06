@@ -225,10 +225,35 @@ pub const SYNTH60: Law = Law {
     bass_boost: false,
 };
 
+/// synth60's arpeggio rate with its RATE knob at 0, in thousandths of a
+/// hertz, and the octaves to its rate at 127.
+///
+/// Source: Roland's JUNO-60 Technical Specifications: "RATE Knob
+/// (1.5Hz~50Hz)". Own choice: the rate is exponential in the knob, as the
+/// low-frequency oscillator's is ([`Law::lfo_rate`]). The octaves are
+/// log₂ (50 ÷ 1.5) = 5.058894.
+pub const ARPEGGIO_RATE: (u32, i32) = (1_500, octaves(5_058_894, 1_000_000));
+
+/// synth60's arpeggio steps a second, in thousandths, at its RATE knob's
+/// `knob` (0 to 127).
+#[must_use]
+pub fn arpeggio_millihertz(knob: u8) -> u32 {
+    exponential(ARPEGGIO_RATE.0, ARPEGGIO_RATE.1, knob)
+}
+
 #[cfg(test)]
 #[allow(clippy::cast_precision_loss, clippy::arithmetic_side_effects, reason = "a test, in f64")]
 mod tests {
-    use super::cubic;
+    use super::{arpeggio_millihertz, cubic};
+
+    // Verifies the arpeggio's rate keeps the specification's ends, 1.5 Hz
+    // and 50 Hz, to a thousandth.
+    #[test]
+    fn the_arpeggio_rate_keeps_its_ends() {
+        assert_eq!(arpeggio_millihertz(0), 1_500);
+        let top = f64::from(arpeggio_millihertz(127));
+        assert!((top / 50_000.0 - 1.0).abs() < 1e-3, "{top}");
+    }
 
     #[test]
     fn the_cube_keeps_both_ends() {
