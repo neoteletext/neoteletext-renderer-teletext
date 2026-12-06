@@ -64,6 +64,11 @@ pub const PARTS: usize = 16;
 /// Source: DX7 manual, page 27: "POLY mode: 16 notes" (S7-3).
 pub const NOTES: usize = 16;
 
+/// [`NOTES`] as a host counts them ([`crate::midi::Instrument::polyphony`]).
+#[allow(clippy::cast_possible_truncation, reason = "the assertion below holds it to a byte")]
+pub const POLYPHONY: u8 = NOTES as u8;
+const _: () = assert!(NOTES <= u8::MAX as usize);
+
 /// The keys a part in mono mode remembers held (S7-26).
 ///
 /// Source: this project's own (`synth7.md` section 15 item 11).
@@ -502,6 +507,8 @@ pub struct Rack {
     bank: Bank,
     parts: [Part; PARTS],
     slots: [Slot; NOTES],
+    /// The most notes sounding at once ([`Rack::set_most_notes`]).
+    most: usize,
     /// What each part gave its notes at the last block, for a note that
     /// starts within the next.
     controls: [Controls; PARTS],
@@ -526,6 +533,7 @@ impl Rack {
             bank: Bank::new(),
             parts: core::array::from_fn(|index| Part::new(index, Patch::DEFAULT)),
             slots: [Slot::new(); NOTES],
+            most: NOTES,
             controls: [Controls::default(); PARTS],
             clock: 0,
             block_remaining: 0,
@@ -781,17 +789,7 @@ impl Rack {
         // In order: the note already sounding on this key of this part; a
         // free note; the note released longest ago; the oldest note held.
         let again = self.slots.iter().position(|slot| slot.sounding_on(part_number) && slot.key == key);
-        let chosen = again.or_else(|| {
-            self.slots
-                .iter()
-                .enumerate()
-                .min_by_key(|(_, slot)| match slot.stage {
-                    Stage::Free => (0_u8, 0),
-                    Stage::Released => (1, slot.released),
-                    Stage::Held | Stage::Sustained => (2, slot.started),
-                })
-                .map(|(index, _)| index)
-        });
+        let chosen = again.or_else(|| self.taken_slot());
         let Some(index) = chosen else { return Taken::Ignored };
         let pitch = self.start_slot(index, part_number, &voice, key, velocity);
         if let (Some(from), Some(slot)) = (from, self.slots.get_mut(index)) {
@@ -840,17 +838,7 @@ impl Rack {
             _ => {
                 let index = sounding
                     .or_else(|| self.slots.iter().position(|slot| slot.sounding_on(part_number)))
-                    .or_else(|| {
-                        self.slots
-                            .iter()
-                            .enumerate()
-                            .min_by_key(|(_, slot)| match slot.stage {
-                                Stage::Free => (0_u8, 0),
-                                Stage::Released => (1, slot.released),
-                                Stage::Held | Stage::Sustained => (2, slot.started),
-                            })
-                            .map(|(index, _)| index)
-                    });
+                    .or_else(|| self.taken_slot());
                 let Some(index) = index else { return Taken::Ignored };
                 let pitch = self.start_slot(index, part_number, &voice, key, velocity);
                 if full_time && let (Some(from), Some(slot)) = (from, self.slots.get_mut(index)) {
@@ -863,6 +851,49 @@ impl Rack {
             part.last_pitch = pitch;
         }
         Taken::Applied
+    }
+
+    /// The slot a key takes that no slot of its part sounds, in order: a
+    /// free one, while fewer than the most notes sound; the one released
+    /// longest ago; the one held longest.
+    fn taken_slot(&self) -> Option<usize> {
+        let room = self.sounding_notes() < self.most;
+        self.slots
+            .iter()
+            .enumerate()
+            .filter(|(_, slot)| room || slot.stage != Stage::Free)
+            .min_by_key(|(_, slot)| match slot.stage {
+                Stage::Free => (0_u8, 0),
+                Stage::Released => (1, slot.released),
+                Stage::Held | Stage::Sustained => (2, slot.started),
+            })
+            .map(|(index, _)| index)
+    }
+
+    /// Limits the notes sounding at once to `most`, 1 to [`NOTES`], for a
+    /// host that must lighten its load (DEC-7888 step (a)): a key past it
+    /// takes a note as a key does when all sixteen sound, and lowering it
+    /// releases the notes past it in that order, the released counted
+    /// first and then the held longest. [`NOTES`] is the instrument
+    /// itself.
+    pub fn set_most_notes(&mut self, most: usize) {
+        self.most = most.clamp(1, NOTES);
+        self.clock = self.clock.saturating_add(1);
+        let sounding = self.sounding_notes();
+        let released = self.slots.iter().filter(|slot| slot.stage == Stage::Released).count();
+        let held = sounding.saturating_sub(self.most).saturating_sub(released);
+        for _ in 0..held {
+            let oldest =
+                self.slots.iter().enumerate().filter(|(_, slot)| matches!(slot.stage, Stage::Held | Stage::Sustained));
+            let Some(index) = oldest.min_by_key(|(_, slot)| slot.started).map(|(index, _)| index) else { break };
+            self.split_slot(index);
+            let clock = self.clock;
+            if let Some(slot) = self.slots.get_mut(index) {
+                slot.stage = Stage::Released;
+                slot.released = clock;
+                slot.note.release();
+            }
+        }
     }
 
     /// Starts slot `index` on `key` with `voice`, and gives the key's pitch.

@@ -382,6 +382,8 @@ pub struct Synth8 {
     deferred_count: usize,
     settings: [Settings; HALVES],
     assigners: [Assigner; HALVES],
+    /// The most voices sounding at once ([`Synth8::set_most_voices`]).
+    most_voices: usize,
     lfos: [Lfo; HALVES],
     noises: [Noise; HALVES],
     voices: [Voice; VOICES],
@@ -444,6 +446,7 @@ impl Synth8 {
             deferred_count: 0,
             settings: [settings; HALVES],
             assigners: [Assigner::new(AssignMode::Poly1, VOICES), Assigner::new(AssignMode::Poly1, 0)],
+            most_voices: VOICES,
             lfos: [Lfo::new(0), Lfo::new(1)],
             noises: [Noise::new(SEED), Noise::new(SEED.rotate_left(16))],
             voices,
@@ -653,9 +656,36 @@ impl Synth8 {
         for ((assigner, patch), count) in self.assigners.iter_mut().zip(&self.targets).zip(counts) {
             assigner.configure(patch.assign_mode(), count);
         }
+        self.limit_voices();
         self.settle();
         // A change of mode let every hold go: the pedal still stands.
         self.hold();
+    }
+
+    /// Limits the voices sounding at once to `most`, 1 to [`VOICES`], for
+    /// a host that must lighten its load (DEC-7888 step (a)), as if the
+    /// boards past them were taken out: the instrument gives a key no
+    /// voice while every voice it has is held, and takes the voices whose
+    /// keys are up in the order they were first used (owner's manual,
+    /// printed pages 12 and 13, quoted at the assigner). Lowering it
+    /// releases the voices past it, the newest under first note priority.
+    /// In dual and split each half has half of them, the upper the odd
+    /// one, and one at least. [`VOICES`] is the instrument itself.
+    pub fn set_most_voices(&mut self, most: usize) {
+        self.most_voices = most.clamp(1, VOICES);
+        self.limit_voices();
+    }
+
+    /// Gives each half's assigner its share of the most voices.
+    fn limit_voices(&mut self) {
+        let most = self.most_voices;
+        let limits = match self.key_mode {
+            KeyMode::Whole => [most, VOICES],
+            KeyMode::Dual | KeyMode::Split => [most.div_ceil(HALVES), (most / HALVES).max(1)],
+        };
+        for (assigner, limit) in self.assigners.iter_mut().zip(limits) {
+            assigner.limit(limit);
+        }
     }
 
     /// The voices and the low-frequency oscillators take the panels as

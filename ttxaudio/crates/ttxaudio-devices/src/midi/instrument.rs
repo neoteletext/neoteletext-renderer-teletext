@@ -212,4 +212,28 @@ pub trait Instrument {
         let _ = part;
         Meter::IDLE
     }
+
+    /// The most voices the instrument sounds at once, its full polyphony,
+    /// which [`Instrument::set_most_voices`] may lower: synth7 16, synth8
+    /// and synth80 8, synth106 and synth60 6, the synth53 family 5. The
+    /// provided answer, 1, is for a family that plays one note at a time
+    /// (synthD, synth303) or whose voices are not a host's to limit:
+    /// synth6581's three are the chip's, each addressed by its registers,
+    /// and synth808's are its drums' circuits, one for each sound.
+    fn polyphony(&self) -> u8 {
+        1
+    }
+
+    /// Limits the voices sounding at once to `most`, held to 1 to
+    /// [`Instrument::polyphony`]: a host's control for DEC-7888's step
+    /// (a), "the most voices of its costliest polyphonic sound is halved,
+    /// and the instrument steals voices as the hardware does", never a
+    /// setting of the patch. New notes past it take voices by the
+    /// family's own stealing rule; lowering it while notes sound releases
+    /// the notes past it, chosen as that rule would choose them, and they
+    /// die away by their own release. At the full polyphony nothing is
+    /// changed. The provided one does nothing.
+    fn set_most_voices(&mut self, most: u8) {
+        let _ = most;
+    }
 }

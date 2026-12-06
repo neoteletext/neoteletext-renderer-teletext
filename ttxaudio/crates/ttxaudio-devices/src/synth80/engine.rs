@@ -28,6 +28,11 @@ use super::voice::{Channel, Controls, OVERSAMPLING, Shared, TICK_RATE, TICK_SAMP
 /// oscillators divided into two ranks".
 pub const VOICES: usize = 8;
 
+/// [`VOICES`] as a host counts them ([`crate::midi::Instrument::polyphony`]).
+#[allow(clippy::cast_possible_truncation, reason = "the assertion below holds it to a byte")]
+pub const POLYPHONY: u8 = VOICES as u8;
+const _: () = assert!(VOICES <= u8::MAX as usize);
+
 /// How far the modulation wheel at its top lets the sub oscillator move
 /// the pitch either way, in cents.
 ///
@@ -746,6 +751,15 @@ impl Synth80 {
     #[must_use]
     pub const fn ignored_events(&self) -> u64 {
         self.ignored
+    }
+
+    /// Limits the voices sounding at once to `most`, 1 to [`VOICES`], for
+    /// a host that must lighten its load (DEC-7888 step (a)): new keys
+    /// past it steal as the instrument does when every voice sounds,
+    /// and lowering it releases the notes past it in that order
+    /// ([`Allocator::set_most`]). [`VOICES`] is the instrument itself.
+    pub fn set_most_voices(&mut self, most: usize) {
+        self.allocator.set_most(most);
     }
 
     /// How many voices are sounding, 0 to [`VOICES`].

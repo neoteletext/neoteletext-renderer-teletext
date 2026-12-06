@@ -13,6 +13,11 @@ use super::patch::AssignMode;
 /// Source: Roland's specifications: "8 voice polyphonic synthesizer".
 pub const VOICES: usize = 8;
 
+/// [`VOICES`] as a host counts them ([`crate::midi::Instrument::polyphony`]).
+#[allow(clippy::cast_possible_truncation, reason = "the assertion below holds it to a byte")]
+pub const POLYPHONY: u8 = VOICES as u8;
+const _: () = assert!(VOICES <= u8::MAX as usize);
+
 /// Keys the solo and unison modes remember as held: more than two hands
 /// hold, and more than MIDI usually sends. Of more keys than these, solo
 /// remembers the lowest, whose key it plays, and unison the first.
@@ -63,8 +68,10 @@ struct Held {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Assigner {
     mode: AssignMode,
-    /// The voices it assigns: the first so many of its slots.
+    /// The voices it assigns: the first so many of its slots, of which
+    /// it uses no more than `limit` ([`Assigner::limit`]).
     count: usize,
+    limit: usize,
     slots: [Slot; VOICES],
     clock: u32,
     held: [Held; HELD_KEYS],
@@ -80,6 +87,7 @@ impl Assigner {
         Self {
             mode,
             count: if count > VOICES { VOICES } else { count },
+            limit: VOICES,
             slots: [Slot::REST; VOICES],
             clock: 0,
             held: [Held { key: 0, down: false }; HELD_KEYS],
@@ -113,12 +121,37 @@ impl Assigner {
         self.active().iter().any(|slot| slot.gate)
     }
 
+    /// Uses no more than `limit` of its voices, at most [`VOICES`], as if
+    /// the boards past them were taken out: the first so many keep
+    /// playing, and those past them are released, their keys up and the
+    /// hold no longer keeping them. Solo and unison deal the keys held
+    /// out again over the voices left. The voices it assigns and its mode
+    /// stay as [`Assigner::configure`] set them.
+    pub fn limit(&mut self, limit: usize) {
+        self.limit = limit.min(VOICES);
+        let used = self.used();
+        for slot in self.slots.iter_mut().take(self.count).skip(used) {
+            slot.gate = false;
+            slot.kept = false;
+        }
+        if matches!(self.mode, AssignMode::Solo | AssignMode::Unison) {
+            self.share_out();
+        }
+    }
+
+    /// How many of its slots it uses: the voices it assigns, held to the
+    /// limit.
+    fn used(&self) -> usize {
+        self.count.min(self.limit)
+    }
+
     fn active(&self) -> &[Slot] {
-        self.slots.get(..self.count).unwrap_or(&[])
+        self.slots.get(..self.used()).unwrap_or(&[])
     }
 
     fn active_mut(&mut self) -> &mut [Slot] {
-        self.slots.get_mut(..self.count).unwrap_or(&mut [])
+        let used = self.used();
+        self.slots.get_mut(..used).unwrap_or(&mut [])
     }
 
     fn start(slot: &mut Slot, key: u8, clock: &mut u32) {
