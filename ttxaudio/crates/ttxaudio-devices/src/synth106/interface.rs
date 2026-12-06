@@ -853,11 +853,15 @@ pub const fn takes_controller(model: Model, number: u8) -> bool {
 }
 
 /// The controllers of synth60's arpeggio (DEC-7904 item 11): the JU-06A
-/// has none (its chart, page 1), so they are the first five that MIDI 1.0
-/// leaves undefined above the chart's last of that kind, 89 (MIDI 1.0
-/// 4.2, Table III, PDF 102: 102 to 119 "Undefined"), and that neither the
-/// chart nor this family uses. This project's own. synth106, which has no
-/// arpeggio, counts them as ignored.
+/// has none (its chart, page 1), so each is a single controller that MIDI
+/// 1.0 leaves undefined (MIDI 1.0 4.2, Table III, PDF 102: 85 to 90 and
+/// 102 to 119 "Undefined") and that neither the chart nor this family
+/// uses. They are the lowest run of five such numbers: of the first
+/// range the chart uses 86 to 89, leaving 85 and 90 free but alone, and
+/// among the coarse controllers only 31 is free, alone too
+/// (`synth106-synth60.md`, S106-42 and section 16 item 17). In the
+/// panel's order, the clock last. This project's own. synth106, which
+/// has no arpeggio, counts them as ignored.
 pub mod arpeggio {
     /// The ARPEGGIO ON/OFF switch (Juno-60 manual, printed page 19, ④): a
     /// switch of two, off and on (S106-24).
