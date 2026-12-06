@@ -138,6 +138,7 @@ pub mod synth6581 {
     pub mod interface;
 }
 #[cfg(any(
+    feature = "synth6581",
     feature = "synth7",
     feature = "synth106",
     feature = "synthd",

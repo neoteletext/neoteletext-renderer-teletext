@@ -137,6 +137,17 @@ macro_rules! with_instrument {
     };
 }
 
+// A local start names the synth6581 family's chip and clock as the bits of
+// the OBJECT's tag 3 read as 0 or 1 (`Entry::variant`, `play.rs`'s
+// `local_choices`), which the instruments' own codes are.
+#[cfg(feature = "synth6581")]
+const _: () = assert!(
+    synth6581::interface::VARIANT_SYNTH6581 == 0
+        && synth6581::interface::VARIANT_SYNTH8580 == 1
+        && synth6581::interface::CLOCK_PAL == 0
+        && synth6581::interface::CLOCK_NTSC == 1
+);
+
 impl Synthesizer {
     /// The synthesizer `entry`'s sound names, new (MIDI-3), as its OBJECT
     /// chose it: the chip and clock, the variant, or the keyboard.

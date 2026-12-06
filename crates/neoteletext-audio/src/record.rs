@@ -260,15 +260,17 @@ pub const TAG_SYNTH8_KEYS: u8 = 7;
 /// OBJECT must not carry it.
 pub const TAG_TOTAL_BYTES: u8 = 8;
 /// Extension tag of a local sound (page-rules.md, RULE-60), one byte,
-/// [`LOCAL_SOUND`], on codecs 13 to 18, 20 and 21, the families that play
-/// notes, and required on the effects' codecs 22 to 24, which are always
-/// local (`neoteletext-common/docs/audio/effects.md` section 4 item 2): the
-/// sound is an instrument the page keeps open and its rules play, announced
-/// as a stored sound of one block, its setup ([`LOCAL_BLOCKS`]). A receiver
-/// never renders it from blocks and never streams it: a play gives the sink
-/// the local start ([`crate::port::VoiceSink::local`]). On the synth6581
-/// family, which has no note messages, and on every other codec the tag
-/// means nothing and is skipped, as any unknown tag is.
+/// [`LOCAL_SOUND`], on the synthesizers' codecs 12 to 18, 20 and 21 (the
+/// synth6581 family's among them, played by ASID register data messages
+/// alone, `synth6581-synth8580.md` S6581-2), and required on the effects'
+/// codecs 22 to 24, which are always local
+/// (`neoteletext-common/docs/audio/effects.md` section 4 item 2): the
+/// sound is an instrument the page keeps open and its rules and scripts
+/// play, announced as a stored sound of one block, its setup
+/// ([`LOCAL_BLOCKS`]). A receiver never renders it from blocks and never
+/// streams it: a play gives the sink the local start
+/// ([`crate::port::VoiceSink::local`]). On every other codec the tag means
+/// nothing and is skipped, as any unknown tag is.
 pub const TAG_LOCAL: u8 = 9;
 /// Extension tag of a stream file's length (neoteletext-common's DEC-7649
 /// item 2): 4 bytes, big-endian, 1 or more, the blocks the file holds after
@@ -675,9 +677,9 @@ fn extension<'a>(object: &mut Object<'a>, tag: u8, value: &'a [u8]) -> Result<()
         },
         // An effect has no patch to name (effects.md section 4 item 2).
         TAG_BANKS if codec.is_some_and(Codec::is_effect) => return Err(RecordError::BadValue("effect banks")),
-        // RULE-60: only a family that plays notes has a local sound; and
-        // an effect is one (effects.md section 4 item 2).
-        TAG_LOCAL if codec.is_some_and(|codec| codec.has_banks() || codec.is_effect()) => match value {
+        // RULE-60: every synthesizer family has a local sound; and an
+        // effect is one (effects.md section 4 item 2).
+        TAG_LOCAL if codec.is_some_and(Codec::is_event) => match value {
             [LOCAL_SOUND] => object.local = true,
             _ => return Err(RecordError::BadValue("local")),
         },

@@ -94,6 +94,22 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// The variant of its family the sound plays, numbered as a page's
+    /// rules (RULE-28: "the low byte the variant") and a local start
+    /// ([`crate::port::LocalStart::variant`]) number it: the value of
+    /// [`crate::record::TAG_VARIANT`] on the families that have one; the
+    /// synth6581 family's chip, 0 for synth6581 and 1 for synth8580 (its
+    /// bit [`crate::record::SYNTH6581_CHIP_8580`] of
+    /// [`crate::record::TAG_SYNTH6581_CHIP`], S6581-39); 0 for every other.
+    #[must_use]
+    pub const fn variant(&self) -> u8 {
+        match self.codec {
+            Codec::Synth6581 => (self.setting & crate::record::SYNTH6581_CHIP_8580 != 0) as u8,
+            codec if codec.variants() > 1 => self.setting,
+            _ => 0,
+        }
+    }
+
     /// Whether live block `index` is past the sound's last
     /// (`Receiver::end_live`): it is never played.
     #[must_use]

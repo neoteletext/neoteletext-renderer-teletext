@@ -171,7 +171,32 @@ const NTSC_CRYSTAL: (u32, u32) = (14_318_182, 14);
 const PAL_HZ: u32 = PAL_CRYSTAL.0 / PAL_CRYSTAL.1;
 const NTSC_HZ: u32 = NTSC_CRYSTAL.0 / NTSC_CRYSTAL.1;
 
+impl Variant {
+    /// The chip a sound's variant names ([`interface::VARIANT_SYNTH6581`]
+    /// or [`interface::VARIANT_SYNTH8580`]); `None` for any other.
+    #[must_use]
+    pub const fn from_code(code: u8) -> Option<Self> {
+        match code {
+            interface::VARIANT_SYNTH6581 => Some(Self::Synth6581),
+            interface::VARIANT_SYNTH8580 => Some(Self::Synth8580),
+            _ => None,
+        }
+    }
+}
+
 impl ChipClock {
+    /// The clock a local sound's option byte names
+    /// ([`interface::CLOCK_PAL`] or [`interface::CLOCK_NTSC`], RULE-60);
+    /// `None` for any other.
+    #[must_use]
+    pub const fn from_code(code: u8) -> Option<Self> {
+        match code {
+            interface::CLOCK_PAL => Some(Self::Pal),
+            interface::CLOCK_NTSC => Some(Self::Ntsc),
+            _ => None,
+        }
+    }
+
     /// The clock in hertz: 985,248 for PAL and 1,022,727 for NTSC.
     #[must_use]
     pub const fn hz(self) -> u32 {

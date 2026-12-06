@@ -182,18 +182,15 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
                 sink.local_bank(index, entry.sound, bank, image);
             }
         }
-        let [option, split] = entry.keys;
-        let synth8 = entry.codec == crate::Codec::Synth8;
+        let (variant, option, split) = local_choices(entry);
         sink.local(
             index,
             LocalStart {
                 sound: entry.sound,
                 family: entry.codec.code(),
-                // The variant tag is the setting of the two families that
-                // have one (`record::TAG_VARIANT`); the others' is 0.
-                variant: if entry.codec.variants() > 1 { entry.setting } else { 0 },
-                option: if synth8 { option } else { 0 },
-                split: if synth8 { split } else { 0 },
+                variant,
+                option,
+                split,
                 gain: play.gain,
                 fade_ms: play.fade_ms,
                 duck_percent: play.duck_percent,
@@ -375,4 +372,24 @@ pub(super) enum Heard {
     /// Its sound plays on for a time the receiver does not know: looped, or
     /// live, or itself waiting for one that does.
     Unknown,
+}
+
+/// The variant, option and split point of a local start
+/// ([`LocalStart`]) for the sound `entry` holds, as its OBJECT chose them:
+/// its variant ([`Entry::variant`]); the synth6581 family's clock as its
+/// option, the bit [`crate::record::SYNTH6581_CLOCK_NTSC`] of
+/// [`crate::record::TAG_SYNTH6581_CHIP`] read as 0 or 1 (S6581-39); and
+/// synth8's key mode and split point ([`crate::record::TAG_SYNTH8_KEYS`]).
+/// Every other option and split point is 0.
+fn local_choices(entry: &Entry) -> (u8, u8, u8) {
+    match entry.codec {
+        crate::Codec::Synth6581 => {
+            (entry.variant(), u8::from(entry.setting & crate::record::SYNTH6581_CLOCK_NTSC != 0), 0)
+        }
+        crate::Codec::Synth8 => {
+            let [option, split] = entry.keys;
+            (entry.variant(), option, split)
+        }
+        _ => (entry.variant(), 0, 0),
+    }
 }
