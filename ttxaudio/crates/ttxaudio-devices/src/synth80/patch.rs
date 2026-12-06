@@ -692,11 +692,11 @@ pub fn controller_of(place: usize) -> Option<u8> {
 }
 
 // MIDI 1.0's channel mode messages, its parameter numbers and data entry,
-// bank select, the wheel, volume and the pedal move no byte (S80-20,
-// S80-21, section 6.2 rule 2).
+// bank select, the wheel, volume, the pedal and the ribbon move no byte
+// (S80-20, S80-21, section 6.2 rule 2, DEC-7904 item 2).
 #[allow(clippy::indexing_slicing, reason = "worked out by the compiler: a fault here stops the build, and no program")]
 const _: () = {
-    let reserved = [0u8, 1, 6, 7, 32, 38, 64, 74, 93, 94, 96, 97, 98, 99, 100, 101];
+    let reserved = [0u8, 1, 6, 7, 9, 14, 32, 38, 64, 74, 93, 94, 96, 97, 98, 99, 100, 101];
     let mut index = 0;
     while index < reserved.len() {
         assert!(PLACES[reserved[index] as usize] == NO_PLACE);

@@ -143,10 +143,49 @@ pub fn raise(value: u32, octaves: i32) -> u32 {
     u32::try_from(shifted).unwrap_or(u32::MAX)
 }
 
+/// The interval from `denominator` to `numerator`, `log₂ (numerator /
+/// denominator)` octaves with [`OCTAVE_BITS`] of fraction, rounded down:
+/// what a control linear in frequency is as an interval. Nothing, or a
+/// denominator of nothing, gives no interval.
+///
+/// It takes a 64-bit product for each bit of the fraction, and belongs
+/// where a control changes, not in the loop that renders samples.
+#[must_use]
+pub fn interval(numerator: u32, denominator: u32) -> i32 {
+    if numerator == 0 || denominator == 0 {
+        return 0;
+    }
+    // The ratio as 2^whole times a mantissa of 1 to 2 in Q30: each word
+    // brought to its top bit at 30, the whole octaves the shifts between.
+    let (top, bottom) = (numerator.leading_zeros().cast_signed(), denominator.leading_zeros().cast_signed());
+    let normal = |value: u32, zeros: i32| (u64::from(value) << zeros) >> 1;
+    let (mut mantissa, below) = (normal(numerator, top), normal(denominator, bottom));
+    let mut whole = bottom.wrapping_sub(top);
+    if mantissa < below {
+        mantissa <<= 1;
+        whole = whole.wrapping_sub(1);
+    }
+    // Both are 2^30 to 2^31 now, the numerator's at least the
+    // denominator's: their quotient in Q30 is 1 to 2.
+    let mut ratio = (mantissa << 30).checked_div(below).unwrap_or(ONE_Q30);
+    // Each squaring of a mantissa of 1 to 2 doubles its logarithm: where
+    // the square reaches 2, the next bit of the fraction is 1 (the
+    // binary logarithm by repeated squaring).
+    let mut fraction = 0i32;
+    for bit in (0..OCTAVE_BITS).rev() {
+        ratio = ratio.wrapping_mul(ratio) >> 30;
+        if ratio >= 2 * ONE_Q30 {
+            ratio >>= 1;
+            fraction |= 1 << bit;
+        }
+    }
+    whole.wrapping_shl(OCTAVE_BITS).wrapping_add(fraction)
+}
+
 #[cfg(test)]
 #[allow(clippy::cast_precision_loss, clippy::arithmetic_side_effects, reason = "a test, in f64")]
 mod tests {
-    use super::{OCTAVE, cents, keys, octaves, raise, semitones};
+    use super::{OCTAVE, cents, interval, keys, octaves, raise, semitones};
 
     #[test]
     fn raising_is_the_power_of_two_to_a_thousandth_of_a_cent() {
@@ -168,5 +207,29 @@ mod tests {
     fn an_interval_is_its_fraction_of_an_octave() {
         assert_eq!((octaves(1, 2), octaves(-3, 1), octaves(1, 0)), (OCTAVE / 2, -3 * OCTAVE, 0));
         assert_eq!((cents(1_200), semitones(12), keys(60, 72), keys(72, 60)), (OCTAVE, OCTAVE, OCTAVE, -OCTAVE));
+    }
+
+    #[test]
+    fn an_interval_of_a_ratio_is_its_logarithm_to_a_thousandth_of_a_cent() {
+        let mut worst = 0.0f64;
+        for numerator in (1..u32::MAX).step_by(97_654_321) {
+            for denominator in [1u32, 3, 1_000, 65_536, 8_191, 2_000_000_007, u32::MAX] {
+                let exact = (f64::from(numerator) / f64::from(denominator)).log2();
+                let found = f64::from(interval(numerator, denominator)) / f64::from(OCTAVE);
+                worst = worst.max((found - exact).abs());
+            }
+        }
+        assert!(worst < 0.001 / 1200.0, "{worst} octaves");
+        assert_eq!(
+            (interval(2, 1), interval(1, 2), interval(5, 5), interval(1 << 31, 1)),
+            (OCTAVE, -OCTAVE, 0, 31 * OCTAVE)
+        );
+        assert_eq!((interval(0, 7), interval(7, 0)), (0, 0));
+        // The inverse of raising, of a value large enough that a whole
+        // unit of it is below a hundred-thousandth of an octave.
+        for octaves in (-6 * OCTAVE..6 * OCTAVE).step_by(250_007) {
+            let raised = raise(1 << 24, octaves);
+            assert!((interval(raised, 1 << 24) - octaves).abs() < OCTAVE / 100_000, "{octaves}");
+        }
     }
 }
