@@ -1,0 +1,16 @@
+file	source_path	branch	commit	lines_before	lines_after	clauses_not_carried
+midi-architecture.md	docs/audio/midi-architecture.md	device-amendments	832b79f	1190	890	MIDI-3,MIDI-4,MIDI-12,MIDI-13,MIDI-14,MIDI-15,MIDI-16,MIDI-17,MIDI-18,MIDI-19,MIDI-20,MIDI-22,MIDI-23,MIDI-24,MIDI-25,MIDI-29,MIDI-30,MIDI-31,MIDI-32,MIDI-33,MIDI-36,MIDI-37,MIDI-38,MIDI-39,MIDI-40,MIDI-41,MIDI-42,MIDI-43,MIDI-44,MIDI-45,MIDI-46,MIDI-47,MIDI-49,MIDI-50,MIDI-51,MIDI-58,MIDI-62,MIDI-65,MIDI-93,MIDI-94,MIDI-95,MIDI-96,MIDI-98,MIDI-99,MIDI-100,MIDI-101,MIDI-103,MIDI-104,MIDI-105,MIDI-106,MIDI-108,MIDI-109,MIDI-110,MIDI-111,MIDI-112,MIDI-113,MIDI-114,MIDI-115,MIDI-116,MIDI-117,MIDI-118,MIDI-119,MIDI-120,MIDI-122
+synth7.md	docs/audio/synth7.md	main	29ce5c2	950	947	none
+synth8.md	docs/audio/synth8.md	device-amendments	832b79f	752	749	none
+synthd.md	docs/audio/synthd.md	main	29ce5c2	756	755	none
+synth80.md	docs/audio/synth80.md	device-amendments	832b79f	837	838	none
+synth53-synth52-synth51.md	docs/audio/synth53-synth52-synth51.md	main	29ce5c2	914	915	none
+synth106-synth60.md	docs/audio/synth106-synth60.md	device-amendments	832b79f	680	664	none
+synth6581-synth8580.md	docs/audio/synth6581-synth8580.md	main	29ce5c2	898	792	S6581-41,S6581-43,S6581-46,S6581-49,S6581-53,S6581-55,S6581-56,S6581-57,S6581-58,S6581-59,S6581-60
+synth303.md	docs/audio/synth303.md	main	968a475	240	237	S303-22
+synth808.md	docs/audio/synth808.md	main	9a943f2	283	280	S808-19
+effects.md	docs/audio/effects.md	reqresp	6369b4e	93	91	EFX-1,EFX-6,EFX-7,EFX-9,EFX-14,EFX-15
+tapeecho.md	docs/audio/tapeecho.md	reqresp	4092109	99	99	none
+hallreverb.md	docs/audio/hallreverb.md	reqresp	4092109	88	88	none
+bandvocoder.md	docs/audio/bandvocoder.md	reqresp	4092109	97	97	none
+effect-path.md	docs/audio/effects.md	effect-designs	ad429e1	235	179	sections 4, 5, 7, 11, 12, 13; section 2 item 4; open question 1

@@ -1,0 +1,54 @@
+[workspace]
+resolver = "3"
+members = ["crates/ttxaudio-devices", "crates/ttxaudio"]
+default-members = ["crates/ttxaudio-devices", "crates/ttxaudio"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# At most three stable releases behind the pinned 1.99 (rust-toolchain.toml).
+rust-version = "1.97"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# The command-line tool names the families it builds, so that feature
+# unification never brings a family into a build that did not ask for it.
+ttxaudio-devices = { path = "crates/ttxaudio-devices", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+# Every public item is documented; warnings are errors in the gates.
+missing_docs = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Narrow, justified exceptions to pedantic:
+# the synthesis narrows u32 and i32 to u16, u8 and i16 on purpose after its
+# range checks, everywhere.
+cast_possible_truncation = "allow"
+# Module and type names repeat by design (patch::Patch, effects::Effect).
+module_name_repetitions = "allow"
+# Every function that returns a Result says in its `# Errors` section which
+# errors it returns and when.
+missing_errors_doc = "warn"
+# Debugging output and unfinished code never reach a commit.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+# Every suppression is narrow, at its site, and says why in its `reason`.
+allow_attributes_without_reason = "warn"
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"
+
+# The synthesis runs many times slower unoptimised, and the tests render
+# seconds of sound: tests of the devices build them optimised.
+[profile.dev.package.ttxaudio-devices]
+opt-level = 3

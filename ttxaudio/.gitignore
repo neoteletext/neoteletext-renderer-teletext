@@ -1,0 +1,7 @@
+/target
+/tools
+/tmp
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+/target-*
