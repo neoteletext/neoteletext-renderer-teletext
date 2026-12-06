@@ -3,9 +3,10 @@
 # hooks in .githooks run it (git config core.hooksPath .githooks).
 #   scripts/check.sh commit   formatting, Clippy, the text checks (pre-commit)
 #   scripts/check.sh push     the above, every test, each feature of the
-#                             devices alone (pre-push)
-#   scripts/check.sh full     the above and the minimum Rust version
-#                             (pre-push to main)
+#                             devices alone, the fuzz targets' Clippy (pre-push)
+#   scripts/check.sh full     the above, the minimum Rust version, and every
+#                             fuzz target for TTXAUDIO_FUZZ_SECONDS (default
+#                             60) each (pre-push to main)
 # Nothing is skipped: a step that cannot run fails the gate and says why.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -76,6 +77,10 @@ for feature in "" synth6581 synth7 analog synth106 synthd synth53 synth8 synth80
         fail "the devices with ${feature:-no feature} alone"
 done
 
+step "Clippy of the fuzz targets with the pinned nightly"
+rustup toolchain list | grep "^$FUZZ_NIGHTLY" >/dev/null || fail "$FUZZ_NIGHTLY is not installed: run scripts/tools.sh"
+(cd fuzz && cargo "+$FUZZ_NIGHTLY" clippy --all-targets --quiet -- -D warnings) || fail "Clippy of fuzz/"
+
 if [[ "$tier" == push ]]; then
     printf '\ncheck.sh push passed in %ss\n' $((SECONDS - started))
     exit 0
@@ -85,6 +90,18 @@ step "the minimum Rust version builds everything"
 msrv="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml).0"
 rustup toolchain list | grep "^$msrv" >/dev/null || fail "Rust $msrv is not installed: rustup toolchain install --profile minimal $msrv"
 cargo "+$msrv" check --workspace --all-features --all-targets --quiet || fail "Rust $msrv"
+
+step "every fuzz target for ${TTXAUDIO_FUZZ_SECONDS:-60} seconds, with debug assertions"
+[[ -n "$(tools_out_of_date)" ]] && fail "tools out of date: $(tools_out_of_date | tr '\n' ' ')- run scripts/tools.sh"
+(
+    cd fuzz
+    cargo "+$FUZZ_NIGHTLY" fuzz build -a
+    for target in $(cargo "+$FUZZ_NIGHTLY" fuzz list); do
+        mkdir -p "corpus/$target" "regressions/$target"
+        cargo "+$FUZZ_NIGHTLY" fuzz run -a "$target" "corpus/$target" "regressions/$target" -- \
+            -max_total_time="${TTXAUDIO_FUZZ_SECONDS:-60}" -timeout=10 -rss_limit_mb=2048 || exit 1
+    done
+) || fail "fuzzing"
 
 [[ -z "$(git status --porcelain)" ]] || fail "running the gate changed the tree"
 printf '\ncheck.sh full passed in %ss\n' $((SECONDS - started))

@@ -1,0 +1,50 @@
+# The fuzz targets of every reader of outside input, run by `cargo fuzz`.
+# A workspace of its own: libFuzzer needs a nightly compiler (pinned in
+# scripts/tools.sh), and the crates must build on stable without it.
+[package]
+name = "ttxaudio-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+# libFuzzer's Rust bindings, "(MIT OR Apache-2.0) AND NCSA", the version
+# the engine the devices came from fuzzes with. Not one of the six
+# libraries DEC-7891 approved: its use, here only, waits on the owner's
+# confirmation (DEC-7900).
+libfuzzer-sys = "=0.4.10"
+ttxaudio = { path = "../crates/ttxaudio" }
+
+[workspace]
+
+[[bin]]
+name = "smf"
+path = "fuzz_targets/smf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "syx"
+path = "fuzz_targets/syx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wav"
+path = "fuzz_targets/wav.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "patch_files"
+path = "fuzz_targets/patch_files.rs"
+test = false
+doc = false
+bench = false
