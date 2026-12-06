@@ -338,7 +338,7 @@ fn the_spring_ends_in_exact_silence_and_goes_idle() {
     assert!(echo.is_idle(), "not idle a tape's length past its tail");
 }
 
-// Verifies DEC-7770, design section 10, and DEC-7769, effects.md section
+// Verifies DEC-7770, design section 10, and DEC-7769, effect-path.md section
 // 8 item 2 ("every decay ends at exact zero"), in the kernel itself and
 // not only through the path's 16-bit samples: after a sound at the
 // longest spring and its slowest decay, once the spring has rested, the
@@ -359,7 +359,7 @@ fn the_springs_own_output_reaches_exact_zero_once_it_rests() {
     assert!(last < tail, "the kernel's output is {} at sample {last}, past the tail {tail}", after[last]);
 }
 
-// Verifies DEC-7770, design section 10 ("idle") and DEC-7769, effects.md
+// Verifies DEC-7770, design section 10 ("idle") and DEC-7769, effect-path.md
 // section 9: through the path, a new echo with its spring at level 0 (the
 // default) is idle and stays idle through silence; a sound wakes it; and
 // a tape's length after its tail it is idle again.

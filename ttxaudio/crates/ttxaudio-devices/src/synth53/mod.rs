@@ -120,6 +120,11 @@ use voice::{Controls, Settings, TICK_RATE, TICK_SAMPLES, Voice};
 /// synthesizer with two VCOs, a MIXER, VCF, FINAL VCA, and two ENV GENs".
 pub const VOICES: usize = 5;
 
+/// [`VOICES`] as a host counts them ([`crate::midi::Instrument::polyphony`]).
+#[allow(clippy::cast_possible_truncation, reason = "the assertion below holds it to a byte")]
+pub const POLYPHONY: u8 = VOICES as u8;
+const _: () = assert!(VOICES <= u8::MAX as usize);
+
 /// Which instrument.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Model {
@@ -744,6 +749,30 @@ impl Synth53 {
         self.ignored
     }
 
+    /// Limits the voices sounding at once to `most`, 1 to [`VOICES`], for
+    /// a host that must lighten its load (DEC-7888 step (a)): new keys
+    /// past it steal as the instrument does when every voice sounds,
+    /// and lowering it releases the notes past it in that order
+    /// ([`Allocator::set_most`]). [`VOICES`] is the instrument itself.
+    pub fn set_most_voices(&mut self, most: usize) {
+        self.allocator.set_most(most);
+    }
+
+    /// A key goes down. The instrument leaves a released voice to the
+    /// allocator when it falls silent, which then takes it in its turn
+    /// among the released; under a host's limit a silent voice is given
+    /// back first, so that the limit counts the voices that sound.
+    fn key_down(&mut self, key: u8, velocity: u8) {
+        if self.allocator.most() < VOICES {
+            for (index, voice) in self.voices.iter().enumerate() {
+                if voice.silent() {
+                    self.allocator.finished(index);
+                }
+            }
+        }
+        self.allocator.key_down(key, velocity);
+    }
+
     /// How many voices are sounding, 0 to [`VOICES`].
     #[must_use]
     pub fn sounding_voices(&self) -> usize {
@@ -808,7 +837,7 @@ impl Synth53 {
         match kind {
             STATUS_NOTE_OFF => self.allocator.key_up(data1),
             STATUS_NOTE_ON if data2 == 0 => self.allocator.key_up(data1),
-            STATUS_NOTE_ON => self.allocator.key_down(data1, data2),
+            STATUS_NOTE_ON => self.key_down(data1, data2),
             STATUS_CONTROL_CHANGE => self.control_change(data1, data2),
             STATUS_PITCH_BEND => {
                 self.bend = (i32::from(data2) << 7 | i32::from(data1)).saturating_sub(PITCH_BEND_CENTRE);

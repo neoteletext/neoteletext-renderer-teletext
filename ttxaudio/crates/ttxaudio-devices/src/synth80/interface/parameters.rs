@@ -4,8 +4,8 @@
 //! (S80-33), the order of the family document's table. A number is never
 //! reused or reordered, and new settings are added at the end.
 
-use super::{PATCH_BYTES, Patch};
-use crate::midi::{PatchField, SettingError, Unit};
+use super::{PATCH_BYTES, Patch, controller_of};
+use crate::midi::{PatchField, SettingError, SettingMessages, Unit, control_change};
 use crate::synth80::patch::{GLOBAL_BYTES, TONE_BYTES};
 
 // The panel sections are the owner's manual's: the list of controls under
@@ -63,7 +63,8 @@ const PANEL_II_VCA: &str = "PANEL II VCA";
 /// Channel II's TOUCH RESPONSE.
 const PANEL_II_TOUCH_RESPONSE: &str = "PANEL II TOUCH RESPONSE";
 
-/// The settings.
+/// The settings. The main controls are the master levers a player rides:
+/// BRILLIANCE, RESONANCE, MIX I-II and DETUNE CH II.
 ///
 /// Every lever is a [`Unit::Position`]: `law.rs` carries each along its
 /// own curve, in octaves to the volt (S80-13). The switches are 0 to 64
@@ -74,10 +75,10 @@ const PANEL_II_TOUCH_RESPONSE: &str = "PANEL II TOUCH RESPONSE";
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("feet_1", 0, 127).group(FEET_I_II),
     PatchField::range("feet_2", 0, 127).group(FEET_I_II),
-    PatchField::range("detune_channel_2", 0, 127).group(DETUNE_CH_II),
-    PatchField::range("mix", 0, 127).group(MIX_I_II),
-    PatchField::range("brilliance", 0, 127).group(BRILLIANCE),
-    PatchField::range("resonance", 0, 127).group(RESONANCE),
+    PatchField::range("detune_channel_2", 0, 127).group(DETUNE_CH_II).main(),
+    PatchField::range("mix", 0, 127).group(MIX_I_II).main(),
+    PatchField::range("brilliance", 0, 127).group(BRILLIANCE).main(),
+    PatchField::range("resonance", 0, 127).group(RESONANCE).main(),
     PatchField::range("keyboard_brilliance_low", 0, 127).group(KEYBOARD_CONTROL),
     PatchField::range("keyboard_brilliance_high", 0, 127).group(KEYBOARD_CONTROL),
     PatchField::range("keyboard_level_low", 0, 127).group(KEYBOARD_CONTROL),
@@ -205,4 +206,20 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
     parameter(&Patch::DEFAULT, number)
+}
+
+/// The message that sets setting `number` to `value` on part `part`, the
+/// MIDI channel 0 to 15: the control change of the controller of the
+/// setting's byte of the patch, its value the byte (S80-33).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 15.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let place = place_of_parameter(number).ok_or(SettingError::NoSuchSetting)?;
+    let controller = controller_of(place).ok_or(SettingError::NoSuchSetting)?;
+    SettingMessages::channel(&[control_change(part, controller, byte)?]).ok_or(SettingError::NoSuchSetting)
 }

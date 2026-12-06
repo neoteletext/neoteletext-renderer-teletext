@@ -1,5 +1,5 @@
 //! The controllers every effect family shares
-//! (`effects.md` section 3), with their laws
+//! (`effect-path.md` section 3), with their laws
 //! and slews. Every number follows MIDI-78: 20 to 25 are coarse
 //! controllers MIDI 1.0 leaves undefined (MIDI 1.0 4.2, Table III), each
 //! used as one controller of 128 values, so their fine partners 52 to 57
@@ -44,7 +44,7 @@ pub const ALL_NOTES_OFF: u8 = crate::midi::controller::ALL_NOTES_OFF;
 const FIRST_MODE_MESSAGE: u8 = crate::midi::controller::OMNI_OFF;
 /// Local control, never carried (MIDI-8).
 const LOCAL_CONTROL: u8 = crate::midi::controller::LOCAL_CONTROL;
-/// The first controller a family takes for itself (effects.md section 3,
+/// The first controller a family takes for itself (effect-path.md section 3,
 /// MIDI-78 rule 5: 102 to 119 are undefined single controllers).
 pub const FAMILY_FIRST: u8 = 102;
 
@@ -53,7 +53,7 @@ const AT_TOP: u8 = DATA_MAX;
 
 /// Milliseconds of the fade around an all sound off.
 ///
-/// Source: effects.md section 3 ("emptied behind a 5 ms fade").
+/// Source: effect-path.md section 3 ("emptied behind a 5 ms fade").
 const FADE_MS: u32 = 5;
 /// Milliseconds in a second.
 const MS_PER_SECOND: u32 = 1_000;
@@ -168,7 +168,7 @@ impl Default for Common {
     }
 }
 
-/// The dry and wet gains of mix value `mix`, Q28 (effects.md section 3):
+/// The dry and wet gains of mix value `mix`, Q28 (effect-path.md section 3):
 /// `min(1, 2 (1 − m))` and `min(1, 2 m)` for `m = mix ÷ 127`, so both are
 /// full at 64 and the middle keeps the source's level. It divides, so it
 /// is computed when the control changes.
@@ -187,7 +187,7 @@ impl Common {
     /// The settings at an effect's start: every input level 0, so that
     /// it hears nothing until told what to hear; no take, a send; mix 127,
     /// wet only; return level 127. The gains stand where the settings do:
-    /// the start is the channel's own fade (effects.md section 2 item 1),
+    /// the start is the channel's own fade (effect-path.md section 2 item 1),
     /// not a slew.
     #[must_use]
     pub fn new() -> Self {
@@ -207,7 +207,7 @@ impl Common {
     /// Takes a control change of `controller` to `value`, and says what it
     /// asks beyond the common settings. A level set for the effect's own
     /// channel or a higher one is kept and has no effect, since the taps
-    /// of those are silence (effects.md section 3). A gain set before the
+    /// of those are silence (effect-path.md section 3). A gain set before the
     /// first sample is rendered (by the setup) stands at once; after,
     /// it slews (MIDI-82, MIDI-83).
     pub fn control(&mut self, controller: u8, value: u8) -> Taken {
@@ -248,7 +248,7 @@ impl Common {
     }
 
     /// The take mask: the channels whose direct path the effect takes
-    /// (effects.md section 2 item 3). The caller's mix passes over the bits of
+    /// (effect-path.md section 2 item 3). The caller's mix passes over the bits of
     /// the effect's own channel and the higher ones.
     #[must_use]
     pub const fn take(&self) -> u8 {

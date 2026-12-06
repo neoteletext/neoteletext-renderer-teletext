@@ -2,8 +2,8 @@
 //! each its byte, 0 to 127. A number is never reused or reordered, and new
 //! settings are added at the end.
 
-use super::{PATCH_BYTES, Patch};
-use crate::midi::{DATA_MAX, PatchField, SettingError};
+use super::{CONTROLLERS, PATCH_BYTES, Patch};
+use crate::midi::{DATA_MAX, PatchField, SettingError, SettingMessages, control_change};
 
 /// The greatest value of a knob.
 const KNOB_MOST: i32 = DATA_MAX as i32;
@@ -41,18 +41,20 @@ const CLOSED_HI_HAT: &str = "CLOSED HI HAT";
 /// 22).
 const ACCENT: &str = "ACCENT";
 
-/// The settings, in the patch's byte order.
+/// The settings, in the patch's byte order. The main controls are the
+/// knobs that change a drum's character rather than its level: the bass
+/// and snare drums' and the accent's.
 ///
 /// Every knob is a [`crate::midi::Unit::Position`]: its value is the
 /// knob's rotation, which `law.rs` turns into a level, a tone, a decay or
 /// a tuning through the pot's taper (S808-12).
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("bd_level", 0, KNOB_MOST).group(BASS_DRUM),
-    PatchField::range("bd_tone", 0, KNOB_MOST).group(BASS_DRUM),
-    PatchField::range("bd_decay", 0, KNOB_MOST).group(BASS_DRUM),
+    PatchField::range("bd_tone", 0, KNOB_MOST).group(BASS_DRUM).main(),
+    PatchField::range("bd_decay", 0, KNOB_MOST).group(BASS_DRUM).main(),
     PatchField::range("sd_level", 0, KNOB_MOST).group(SNARE_DRUM),
-    PatchField::range("sd_tone", 0, KNOB_MOST).group(SNARE_DRUM),
-    PatchField::range("sd_snappy", 0, KNOB_MOST).group(SNARE_DRUM),
+    PatchField::range("sd_tone", 0, KNOB_MOST).group(SNARE_DRUM).main(),
+    PatchField::range("sd_snappy", 0, KNOB_MOST).group(SNARE_DRUM).main(),
     PatchField::range("lt_level", 0, KNOB_MOST).group(LOW_TOM_TOM),
     PatchField::range("lt_tuning", 0, KNOB_MOST).group(LOW_TOM_TOM),
     PatchField::range("mt_level", 0, KNOB_MOST).group(MID_TOM_TOM),
@@ -68,7 +70,10 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("oh_level", 0, KNOB_MOST).group(OPEN_HI_HAT),
     PatchField::range("oh_decay", 0, KNOB_MOST).group(OPEN_HI_HAT),
     PatchField::range("ch_level", 0, KNOB_MOST).group(CLOSED_HI_HAT),
-    PatchField::range("accent", 0, KNOB_MOST).group(ACCENT),
+    // ACCENT LEVEL by its panel name, so that the knob is never taken
+    // for a step's accent flag (DEC-7904 item 1g); its number is
+    // unchanged.
+    PatchField::range("accent_level", 0, KNOB_MOST).group(ACCENT).main(),
 ];
 
 /// The value of setting `number` in `patch`; `None` past the table.
@@ -101,4 +106,20 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
     parameter(&Patch::default(), number)
+}
+
+/// The message that sets setting `number` to `value` on part `part`, the
+/// MIDI channel 0 to 15: the knob's control change, its value the knob's
+/// byte (S808-12, S808-17).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 15.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let place = usize::from(number);
+    let field = PARAMETERS.get(place).ok_or(SettingError::NoSuchSetting)?;
+    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let controller = *CONTROLLERS.get(place).ok_or(SettingError::NoSuchSetting)?;
+    SettingMessages::channel(&[control_change(part, controller, byte)?]).ok_or(SettingError::NoSuchSetting)
 }

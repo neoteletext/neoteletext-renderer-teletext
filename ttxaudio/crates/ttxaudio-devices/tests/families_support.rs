@@ -26,7 +26,7 @@
     reason = "test support, of which each test file uses a part: a test reports a failure by panicking"
 )]
 
-use ttxaudio_devices::midi::{ChannelMessage, Instrument, Message, PatchField, controller, status};
+use ttxaudio_devices::midi::{ChannelMessage, Instrument, Message, PatchField, SettingError, SettingMessages, status};
 use ttxaudio_devices::{synth7, synth8, synth53, synth80, synth106, synth303, synth808, synth6581, synthd};
 
 /// A synthesizer family.
@@ -178,106 +178,40 @@ pub fn note_off(channel: u8, key: u8) -> Sent {
     Sent::Channel(ChannelMessage::new(status::NOTE_OFF, channel, key, 0))
 }
 
-/// The synth106 family's switches, in the order of their settings after
-/// the sliders.
-const SYNTH106_SWITCHES: [synth106::interface::Switch; 9] = {
-    use synth106::interface::Switch;
-    [
-        Switch::Range,
-        Switch::Pulse,
-        Switch::Sawtooth,
-        Switch::Chorus,
-        Switch::PwmSource,
-        Switch::Polarity,
-        Switch::Vca,
-        Switch::Hpf,
-        Switch::Sub,
-    ]
-};
-
 /// The messages that set setting `number` of `kind` to `value` on part
-/// `part`, as the family's document gives its control: the family's own
-/// control message, never a patch.
+/// `part`, as the family's document gives its control: each family's own
+/// `setting_messages`.
+///
+/// # Errors
+/// The family's refusal.
+pub fn setting_messages(kind: Kind, part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    match kind.family {
+        Family::Synth6581 => synth6581::interface::setting_messages(number, value),
+        Family::Synth7 => synth7::interface::setting_messages(part, number, value),
+        Family::Synth106 => synth106::interface::setting_messages(synth106_model(kind), part, number, value),
+        Family::SynthD => synthd::interface::setting_messages(part, number, value),
+        Family::Synth53 => synth53::interface::setting_messages(part, number, value),
+        Family::Synth8 => synth8::interface::setting_messages(part, number, value),
+        Family::Synth80 => synth80::interface::setting_messages(part, number, value),
+        Family::Synth303 => synth303::interface::setting_messages(part, number, value),
+        Family::Synth808 => synth808::interface::setting_messages(part, number, value),
+    }
+}
+
+/// [`setting_messages`] as the tests hold messages, for a setting and a
+/// value the family takes.
 #[must_use]
 pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
-    // Every field's value fits a byte but synthD's pairs, which are split
-    // into two below.
-    let byte = u8::try_from(value).unwrap_or(u8::MAX);
-    match kind.family {
-        // S6581-10: a register data message carrying the one identifier.
-        Family::Synth6581 => {
-            let mut data = synth6581::interface::RegisterData::empty();
-            data.set(u8::try_from(number).unwrap(), byte);
-            let mut bytes = [0; synth6581::interface::MOST_MESSAGE_BYTES];
-            let length = data.write_midi(&mut bytes);
-            vec![Sent::Exclusive(bytes[1..length].to_vec())]
-        }
-        // S7-43: a parameter change.
-        Family::Synth7 => {
-            let parameter = synth7::interface::parameter_of(number).unwrap();
-            let change = synth7::sysex::ParameterChange { channel: part, parameter, value: byte };
-            let bytes = synth7::sysex::parameter_change(change).expect("a value within the parameter's range");
-            vec![Sent::Exclusive(bytes[1..].to_vec())]
-        }
-        // S106-23 to S106-25: a JU-06A controller, a slider's value
-        // unchanged and a switch's the lowest of its position's band.
-        Family::Synth106 => {
-            use synth106::interface::{Control, canonical, panel_control};
-            let switch = usize::from(number).checked_sub(synth106::patch::SLIDERS).map(|at| SYNTH106_SWITCHES[at]);
-            let moves = |control: Control| match (control, switch) {
-                (Control::Slider(slider), None) => u16::from(slider as u8) == number,
-                (Control::Switch(moved), Some(switch)) => moved == switch,
-                _ => false,
-            };
-            let number = (0..=127).find(|&number| panel_control(number).is_some_and(moves)).unwrap();
-            let value = switch.map_or(byte, |switch| canonical(byte, switch.positions()));
-            vec![control(part, number, value)]
-        }
-        // SD-18: a single controller, or a pair, coarse then fine.
-        Family::SynthD => {
-            use synthd::interface::{LAYOUT, PLACES, Role, pair_bytes};
-            let place = PLACES[usize::from(number)];
-            match LAYOUT[place] {
-                (coarse, Role::Coarse) => {
-                    let [high, low] = pair_bytes(u16::try_from(value).unwrap());
-                    vec![control(part, coarse, high), control(part, LAYOUT[place + 1].0, low)]
-                }
-                (single, _) => vec![control(part, single, u8::try_from(value).unwrap())],
+    let messages = setting_messages(kind, part, number, value)
+        .unwrap_or_else(|error| panic!("{} setting {number} = {value}: {error:?}", kind.name));
+    messages
+        .iter()
+        .map(|message| match message {
+            Message::Channel(message) => Sent::Channel(message),
+            Message::SystemExclusive(bytes) => Sent::Exclusive(bytes.to_vec()),
+            Message::RealTime(byte) => {
+                panic!("{} setting {number}: no setting is a real-time message, {byte:#04x}", kind.name)
             }
-        }
-        // S53-23: the program parameter's non-registered parameter number,
-        // then its value by data entry, coarse and fine.
-        Family::Synth53 => {
-            let parameter = synth53::interface::program_parameter(number).unwrap();
-            vec![
-                control(part, controller::NRPN_COARSE, parameter >> 7),
-                control(part, controller::NRPN_FINE, parameter & 0x7F),
-                control(part, controller::DATA_ENTRY, byte >> 7),
-                control(part, controller::DATA_ENTRY_FINE, byte & 0x7F),
-            ]
-        }
-        // S8-16: the control's controller, on the half's channel.
-        Family::Synth8 => {
-            let param = synth8::interface::param_of(number).unwrap();
-            vec![control(part, param.controller(), byte)]
-        }
-        // S80-33: the control's controller.
-        Family::Synth80 => {
-            let place = synth80::interface::place_of_parameter(number).unwrap();
-            vec![control(part, synth80::interface::controller_of(place).unwrap(), byte)]
-        }
-        // S303-15 and S303-17: the control's controller; the WAVEFORM
-        // switch at the lowest value of its position's band, 0 or 64.
-        Family::Synth303 => {
-            use synth303::interface::{CONTROLLERS, SWITCH_ON};
-            let place = usize::from(number);
-            let value = if place == synth303::patch::byte::WAVEFORM { byte * SWITCH_ON } else { byte };
-            vec![control(part, CONTROLLERS[place], value)]
-        }
-        // synth808's 22 knobs, each its controller and its byte (DEC-7774
-        // item 6).
-        Family::Synth808 => {
-            vec![control(part, synth808::patch::CONTROLLERS[usize::from(number)], byte)]
-        }
-    }
+        })
+        .collect()
 }

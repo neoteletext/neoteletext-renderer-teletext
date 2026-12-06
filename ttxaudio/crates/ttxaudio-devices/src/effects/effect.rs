@@ -1,5 +1,5 @@
 //! A kernel behind the common controllers: the path from taps to samples
-//! (`effects.md` sections 2 and 3).
+//! (`effect-path.md` sections 2 and 3).
 
 use super::common::{Common, Taken};
 use super::{CHANNELS, Inputs, Kernel, PULLED_BLOCK_SAMPLES, sample_of, signal_of};
@@ -20,7 +20,7 @@ pub struct Effect<K> {
 /// The tap sample of `tap` that stands `age` samples before the end of
 /// the samples rendered, 1 being the last: the taps are aligned at their
 /// end with what is rendered, so a block hears its inputs one pulled block
-/// late (effects.md section 2 item 2). Silence before the taps' start.
+/// late (effect-path.md section 2 item 2). Silence before the taps' start.
 fn tap_at(tap: &[i16], age: usize) -> i16 {
     tap.len().checked_sub(age).and_then(|place| tap.get(place)).copied().unwrap_or(0)
 }
@@ -84,7 +84,7 @@ impl<K: Kernel> Effect<K> {
             }
             let idle = !sounded && self.kernel.is_idle();
             // Silence in, an idle kernel and settled gains: silence out,
-            // exactly, for a check (effects.md section 9).
+            // exactly, for a check (effect-path.md section 9).
             if idle && self.common.settled() {
                 block.fill(0);
                 self.advance(length);
@@ -123,12 +123,12 @@ impl<K: Kernel> Effect<K> {
         self.phase = self.phase.saturating_add(length) % PULLED_BLOCK_SAMPLES;
     }
 
-    /// Takes one message (MIDI-9, effects.md section 3): a control change
+    /// Takes one message (MIDI-9, effect-path.md section 3): a control change
     /// of a common controller is the path's, any other the kernel's; note
     /// off, note on and pitch bend are the kernel's (the vocoder's
     /// carrier). Every MIDI channel addresses the effect, which is one
     /// part. Program changes, pressure and system exclusive are passed
-    /// over: an effect has no patch (effects.md section 4 item 6).
+    /// over: an effect has no patch (effects.md EFX-8).
     pub fn midi(&mut self, message: &Message<'_>) -> Outcome {
         let Message::Channel(message) = *message else { return Outcome::PassedOver };
         if message.data1 > DATA_MAX || message.data2 > DATA_MAX {
@@ -160,7 +160,7 @@ impl<K: Kernel> Effect<K> {
 
     /// The channels whose taps the effect wants with its next block, as a
     /// channel mask: those it hears at a level and its kernel reads
-    /// (effects.md section 7 item 2). The caller masks it with the
+    /// (effects.md EFX-2 and EFX-4). The caller masks it with the
     /// channels below the effect's own.
     #[must_use]
     pub fn reads(&self) -> u8 {

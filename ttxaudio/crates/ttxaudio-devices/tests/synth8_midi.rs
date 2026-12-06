@@ -496,7 +496,7 @@ fn s8_18_controllers_111_and_112_set_the_key_mode_and_the_split_point() {
     let _ = play(&mut midi, 0.01);
     assert_eq!(midi.synth().meter(0).stage, MeterStage::Idle);
     assert_ne!(midi.synth().meter(1).stage, MeterStage::Idle);
-    assert_eq!(midi.synth().live().values[..2], [86, 70]);
+    assert_eq!(midi.synth().live().values[..2], [127, 70], "the value sent, as a patch keeps its controllers' (S8-21)");
 }
 
 // Verifies DEC-7904 item 11: a change of the key mode or, in split, of the

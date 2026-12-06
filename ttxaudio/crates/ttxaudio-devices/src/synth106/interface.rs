@@ -1229,5 +1229,5 @@ const _: () = assert!(SLIDER_MAX == DATA_MAX);
 mod parameters;
 pub use parameters::{
     PARAMETERS, SYNTH60_PARAMETERS, default_value, is_live, live_parameter, parameter, parameters, set_live_parameter,
-    set_parameter,
+    set_parameter, setting_messages,
 };

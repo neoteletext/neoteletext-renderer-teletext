@@ -4,7 +4,7 @@
 //! (`~/devel/synthesizer-reference/reverb/design.md` sections 2 to 4).
 //!
 //! Every product rounds toward zero ([`times`]), as the
-//! effect path asks of every path inside a loop (effects.md section 8), so
+//! effect path asks of every path inside a loop (effect-path.md section 8), so
 //! that a silent reverb reaches exact zero. A halving is a division by two
 //! that rounds toward zero too.
 

@@ -91,4 +91,12 @@ impl Instrument for Midi {
     fn meter(&self, part: u8) -> crate::midi::Meter {
         self.synth.meter(usize::from(part))
     }
+
+    fn polyphony(&self) -> u8 {
+        super::assign::POLYPHONY
+    }
+
+    fn set_most_voices(&mut self, most: u8) {
+        self.synth.set_most_voices(usize::from(most));
+    }
 }

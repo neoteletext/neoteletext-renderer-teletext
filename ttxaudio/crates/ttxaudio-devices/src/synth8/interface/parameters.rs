@@ -4,7 +4,7 @@
 //! reused or reordered, and new settings are added at the end.
 
 use super::{BANK_INDEX, LIVE_CONTROLLERS, LIVE_SETTINGS, Live, MOST_PATCHES, PATCH_BYTES, Param, Patch};
-use crate::midi::{Banks, PatchField, SettingError, Unit};
+use crate::midi::{Banks, PatchField, SettingError, SettingMessages, Unit, control_change};
 
 /// The low-frequency oscillator's section, by its label on the panel
 /// (owner's manual, printed page 17).
@@ -40,7 +40,8 @@ const KEY_MODE: &str = "KEY MODE";
 /// The arpeggio's section (owner's manual, printed page 12).
 const ARPEGGIO: &str = "ARPEGGIO";
 
-/// The settings.
+/// The settings. The main controls are the low-pass filter, the
+/// cross-modulation and the assign mode.
 ///
 /// Every setting is a controller's value 0 to 127 that S8-21 turns into
 /// its control's place: a slider's or knob's travel (items 1 to 3), a
@@ -61,7 +62,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("vco_modulator", 0, 127).group(VCO_MODULATOR),
     PatchField::range("pulse_width_mod", 0, 127).group(VCO_MODULATOR),
     PatchField::range("pulse_width_mod_source", 0, 127).group(VCO_MODULATOR),
-    PatchField::range("cross_mod", 0, 127).group(VCO_1),
+    PatchField::range("cross_mod", 0, 127).group(VCO_1).main(),
     PatchField::range("vco1_range", 0, 127).group(VCO_1),
     PatchField::range("vco1_waveform", 0, 127).group(VCO_1),
     PatchField::range("vco2_sync", 0, 127).unit(Unit::Switch).group(VCO_2),
@@ -72,10 +73,10 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("vco1_level", 0, 127).group(SOURCE_MIX),
     PatchField::range("vco2_level", 0, 127).group(SOURCE_MIX),
     PatchField::range("hpf_cutoff", 0, 127).group(HPF),
-    PatchField::range("vcf_cutoff", 0, 127).group(VCF),
-    PatchField::range("vcf_resonance", 0, 127).group(VCF),
+    PatchField::range("vcf_cutoff", 0, 127).group(VCF).main(),
+    PatchField::range("vcf_resonance", 0, 127).group(VCF).main(),
     PatchField::range("vcf_slope", 0, 127).group(VCF),
-    PatchField::range("vcf_env_mod", 0, 127).group(VCF),
+    PatchField::range("vcf_env_mod", 0, 127).group(VCF).main(),
     PatchField::range("vcf_envelope_select", 0, 127).group(VCF),
     PatchField::range("vcf_lfo_mod", 0, 127).group(VCF),
     PatchField::range("vcf_key_follow", 0, 127).group(VCF),
@@ -90,7 +91,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("env2_decay", 0, 127).group(ENV_2),
     PatchField::range("env2_sustain", 0, 127).group(ENV_2),
     PatchField::range("env2_release", 0, 127).group(ENV_2),
-    PatchField::range("assign_mode", 0, 127).group(ASSIGN_MODE),
+    PatchField::range("assign_mode", 0, 127).group(ASSIGN_MODE).main(),
     PatchField::range("env1_key_follow", 0, 127).unit(Unit::Switch).group(ENV_1),
     PatchField::range("env2_key_follow", 0, 127).unit(Unit::Switch).group(ENV_2),
     PatchField::range("vco1_bend", 0, 127).unit(Unit::Switch).group(BEND),
@@ -182,4 +183,34 @@ pub fn set_live_parameter(live: &mut Live, number: u16, value: i32) -> Result<()
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
     parameter(&Patch::DEFAULT, number).or_else(|| live_parameter(&Live::DEFAULT, number))
+}
+
+/// The parts whose panel controls a control change moves: part 0, MIDI
+/// channel 1, the upper half, and part 1, channel 2, the lower; on
+/// channels 3 to 16 a panel control is counted as ignored (S8-2 items 3
+/// and 4).
+pub const PARTS: u8 = 2;
+
+/// The message that sets setting `number` to `value` on part `part`, the
+/// half's MIDI channel, 0 the upper and 1 the lower (S8-2): the control
+/// change of the control's controller, its value the control's (S8-16);
+/// for a setting no patch holds, its controller's (DEC-7904 item 11).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 1, which no half is.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    if part >= PARTS {
+        return Err(SettingError::NoSuchPart);
+    }
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    // A setting no patch holds is its controller's value, taken on any
+    // channel (S8-2 item 2); the part's channel carries it.
+    let controller = match live_controller(number) {
+        Some(controller) => controller,
+        None => param_of(number).ok_or(SettingError::NoSuchSetting)?.controller(),
+    };
+    SettingMessages::channel(&[control_change(part, controller, byte)?]).ok_or(SettingError::NoSuchSetting)
 }

@@ -8,6 +8,7 @@ use crate::analog::decimator::Decimator;
 use crate::analog::envelope::{ENVELOPE_ONE, RcEnvelope, apply, time_constant};
 use crate::analog::filter::{ONE_Q28, OnePole};
 use crate::analog::fixed::amplify;
+use crate::analog::octave::interval;
 use crate::analog::oscillator::Noise;
 use crate::analog::volume::{self, VolumeGain};
 use crate::analog::{frequency, to_sample};
@@ -27,6 +28,11 @@ use super::voice::{Channel, Controls, OVERSAMPLING, Shared, TICK_RATE, TICK_SAMP
 /// oscillators divided into two ranks".
 pub const VOICES: usize = 8;
 
+/// [`VOICES`] as a host counts them ([`crate::midi::Instrument::polyphony`]).
+#[allow(clippy::cast_possible_truncation, reason = "the assertion below holds it to a byte")]
+pub const POLYPHONY: u8 = VOICES as u8;
+const _: () = assert!(VOICES <= u8::MAX as usize);
+
 /// How far the modulation wheel at its top lets the sub oscillator move
 /// the pitch either way, in cents.
 ///
@@ -35,6 +41,19 @@ pub const WHEEL_CENTS: i32 = 50;
 
 /// Cents in an octave, for the bend's and the tuning's offsets.
 const CENTS_PER_OCTAVE: i64 = 1_200;
+
+/// The least share of a frequency the ribbon leaves, as a position of its
+/// 14 bits over [`interface::RIBBON_CENTRE`]: 1/256, eight octaves down.
+///
+/// Source: own choice of the floor, where the law reaches nothing at the
+/// ribbon's far left. Owner's manual, page 14, item [19]: "you can move
+/// the highest note on the keyboard down to a sub-audio frequency"; eight
+/// octaves below the CS-80's highest key at 2' (4,186 Hz) is 16 Hz.
+const RIBBON_FLOOR: u16 = interface::RIBBON_CENTRE >> 8;
+/// The bits of the ribbon's position below its most significant seven
+/// (MIDI 1.0 4.2, printed page 11: a controller pair's least significant
+/// byte).
+const RIBBON_FINE_BITS: u32 = 7;
 
 /// The seed of the instrument's noise and of its oscillators' places and
 /// tolerances.
@@ -344,6 +363,27 @@ const fn sine_level(phase: u32) -> i32 {
     sine(phase) << SINE_SHIFT
 }
 
+/// The interval the ribbon at a 14-bit position makes of every pitch: the
+/// RIBBON CONTROLLER [19] "tunes the entire keyboard up or down in pitch",
+/// and "The range of upward pitch slide is approximately one octave if you
+/// start at the left of the ribbon and move to the far right. The range of
+/// downward pitch slide is much greater; by starting on the right of the
+/// ribbon and moving to the left, you can move the highest note on the
+/// keyboard down to a sub-audio frequency" (owner's manual, page 14, item
+/// [19]). It adds to and takes from the frequency in a straight line: a
+/// position of `p` makes every frequency `p ÷ 8,192` of itself, twice at
+/// the top (8,191 ÷ 8,192 of an octave short, as a pitch bend's top is) and
+/// nothing at the foot, which is held at [`RIBBON_FLOOR`] (DEC-7904 item
+/// 2).
+///
+/// Where a finger first touches it is its centre ("It makes no difference
+/// where you first touch the ribbon; you just move up or down from that
+/// reference point"): the sender sends the distance from there, a whole
+/// ribbon's length either way, and the centre when the finger lifts.
+fn ribbon_octaves(position: u16) -> i32 {
+    interval(u32::from(position.max(RIBBON_FLOOR)), u32::from(interface::RIBBON_CENTRE))
+}
+
 /// A time of an envelope as its coefficient at the ticks' rate.
 fn coefficient(time: u32, thousandths: u64) -> i32 {
     let constant = u64::from(time).saturating_mul(thousandths) / THOUSAND;
@@ -478,6 +518,14 @@ pub struct Synth80 {
     /// Coarse and fine pitch (S80-47), each a value on its way to where
     /// its controller put it.
     tuning: [Tuning; 2],
+    /// The ribbon's 14-bit position, its centre
+    /// [`interface::RIBBON_CENTRE`], and the interval it makes of every
+    /// pitch (DEC-7904 item 2, [`ribbon_octaves`]).
+    ribbon: u16,
+    ribbon_octaves: i32,
+    /// The ribbon's interval each voice last took: a released voice in
+    /// SUSTAIN I keeps the one it had when its key went up.
+    ribbon_held: [i32; VOICES],
     wheel: u8,
     volume: u8,
     /// The volume's gain as it stands, in Q28, on its way to what the
@@ -537,6 +585,9 @@ impl Synth80 {
             wet_filter: OnePole::new(),
             bend: 0,
             tuning: [Tuning::new(interface::COARSE_CENTS), Tuning::new(interface::FINE_CENTS)],
+            ribbon: interface::RIBBON_CENTRE,
+            ribbon_octaves: 0,
+            ribbon_held: [0; VOICES],
             wheel: 0,
             volume: crate::midi::common::VOLUME_FULL,
             volume_gain: VolumeGain::full(),
@@ -702,6 +753,15 @@ impl Synth80 {
         self.ignored
     }
 
+    /// Limits the voices sounding at once to `most`, 1 to [`VOICES`], for
+    /// a host that must lighten its load (DEC-7888 step (a)): new keys
+    /// past it steal as the instrument does when every voice sounds,
+    /// and lowering it releases the notes past it in that order
+    /// ([`Allocator::set_most`]). [`VOICES`] is the instrument itself.
+    pub fn set_most_voices(&mut self, most: usize) {
+        self.allocator.set_most(most);
+    }
+
     /// How many voices are sounding, 0 to [`VOICES`].
     #[must_use]
     pub fn sounding_voices(&self) -> usize {
@@ -730,6 +790,13 @@ impl Synth80 {
     pub const fn tuning(&self) -> (u8, u8) {
         let [coarse, fine] = self.tuning;
         (coarse.wanted, fine.wanted)
+    }
+
+    /// The ribbon's 14-bit position as its controllers last set it,
+    /// [`interface::RIBBON_CENTRE`] at its centre (DEC-7904 item 2).
+    #[must_use]
+    pub const fn ribbon(&self) -> u16 {
+        self.ribbon
     }
 
     /// The modulation wheel and the volume, as their controllers last set
@@ -857,10 +924,13 @@ impl Synth80 {
             }
             // S80-28, MIDI-84, RP-015: the common layer has centred the
             // bend, cleared the parameter selection and the pressure; here
-            // the wheel goes to 0, the pedal up and every key's pressure to
-            // 0. The volume, the patch, the tuning and the bend range stay.
+            // the wheel goes to 0, the pedal up, every key's pressure to 0
+            // and the ribbon to its centre, as the bend's other half
+            // (DEC-7904 item 2). The volume, the patch, the tuning and the
+            // bend range stay.
             Action::ResetAllControllers => {
                 self.wheel = 0;
+                self.set_ribbon(interface::RIBBON_CENTRE);
                 self.allocator.sustain(false);
                 for voice in &mut self.voices {
                     voice.press(0);
@@ -909,6 +979,14 @@ impl Synth80 {
     fn control_change(&mut self, number: u8, value: u8) {
         match number {
             controller::MODULATION => self.wheel = value,
+            // MIDI 1.0 4.2, printed page 11: "When an MSB is received, the
+            // receiver should set its concept of the LSB to zero"; so the
+            // ribbon's coarse controller alone carries seven bits.
+            interface::RIBBON => self.set_ribbon(u16::from(value) << RIBBON_FINE_BITS),
+            interface::RIBBON_FINE => {
+                let coarse = self.ribbon & !((1 << RIBBON_FINE_BITS) - 1);
+                self.set_ribbon(coarse | u16::from(value));
+            }
             interface::COARSE_PITCH | interface::FINE_PITCH => {
                 let index = usize::from(number == interface::FINE_PITCH);
                 let quiet = self.allocator.sounding() == 0;
@@ -924,6 +1002,11 @@ impl Synth80 {
                 }
             }
         }
+    }
+
+    fn set_ribbon(&mut self, position: u16) {
+        self.ribbon = position;
+        self.ribbon_octaves = ribbon_octaves(position);
     }
 
     fn key_down(&mut self, key: u8, velocity: u8) {
@@ -1079,10 +1162,23 @@ impl Synth80 {
             tuned = tuned.saturating_add(tuning.octaves());
         }
         let controls = Controls { sub, pwm, bend: tuned, wheel: law::share(law::cents(WHEEL_CENTS), self.wheel) };
-        for (index, ((voice, key), seen)) in self.voices.iter_mut().zip(&keys).zip(&mut self.triggers).enumerate() {
+        // Owner's manual, page 14, item [19]: "When the CS-80 is in
+        // SUSTAIN I mode, the ribbon only changes the pitch while you are
+        // holding down a key. In SUSTAIN II mode, the ribbon will also
+        // change the pitch during the sustain (after you let go of the
+        // keys)." A key the pedal holds is held (S80-26, MIDI-87).
+        let sustain_follows = patch.on(Global::SustainMode);
+        let ribbon = self.ribbon_octaves;
+        for (index, (((voice, key), seen), held)) in
+            self.voices.iter_mut().zip(&keys).zip(&mut self.triggers).zip(&mut self.ribbon_held).enumerate()
+        {
             if key.stage == Stage::Rest {
                 continue;
             }
+            if key.gate() || sustain_follows {
+                *held = ribbon;
+            }
+            let controls = Controls { bend: controls.bend.saturating_add(*held), ..controls };
             if *seen != key.triggers {
                 *seen = key.triggers;
                 voice.start(key.key, key.velocity, &self.shared);

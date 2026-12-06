@@ -475,7 +475,7 @@ pub fn check_patch(bytes: &[u8]) -> Result<Patch, Fault> {
 // path from the crate root (lib.rs).
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETERS, default_value, register_of_parameter};
+pub use parameters::{PARAMETERS, default_value, parameter, register_of_parameter, set_parameter, setting_messages};
 
 // Named by its path so that it is found both where the module is a file of
 // its own and where the feature `interface` alone reads it through a path

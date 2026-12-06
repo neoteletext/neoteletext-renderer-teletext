@@ -136,7 +136,7 @@ pub const fn held(input: i32) -> i32 {
 /// Rounded toward zero, the distance shrinks by at least a unit every
 /// sample, so a follower arrives exactly, and a level falling to silence
 /// reaches exact zero (Dattorro 1997, "Effect Design, Part 1", section
-/// 1.3.4; effects.md section 8 item 2).
+/// 1.3.4; effect-path.md section 8 item 2).
 #[inline]
 pub const fn kept(value: i32, keep: i32) -> i32 {
     let sign = select_mask(value < 0);

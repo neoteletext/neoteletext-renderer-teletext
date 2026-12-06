@@ -288,3 +288,46 @@ fn changing_the_mode_releases_everything_and_starts_afresh() {
     none.finished(0);
     assert_eq!(none.sounding(), 0);
 }
+
+// Verifies the host's limit of DEC-7888 step (a): past the most voices a
+// key steals by the order of a full allocator, the released longest ago
+// and then the held longest; lowering the limit releases the held longest
+// past it, counting the released first; unison sounds on the first so
+// many; and the limit is held to 1 to N.
+#[test]
+fn the_most_voices_steal_and_release_in_the_allocators_order() {
+    let mut allocator = Allocator::<4>::new(Mode::Poly(Assign::First));
+    allocator.set_most(2);
+    assert_eq!(allocator.most(), 2);
+    for key in [60, 62, 64] {
+        allocator.key_down(key, 100);
+    }
+    // The third key stole the voice held longest.
+    assert_eq!(keys(&allocator), [Some(64), Some(62), None, None]);
+    // A released voice is stolen before a held one.
+    allocator.key_up(64);
+    allocator.key_down(65, 100);
+    assert_eq!(keys(&allocator), [Some(65), Some(62), None, None]);
+    // Back to four: the voices at rest are taken again.
+    allocator.set_most(4);
+    allocator.key_down(67, 100);
+    allocator.key_down(69, 100);
+    assert_eq!(keys(&allocator), [Some(65), Some(62), Some(67), Some(69)]);
+    // Lowered under four held keys with one released: the released one
+    // counts, and the held longest is let go.
+    allocator.key_up(67);
+    allocator.set_most(2);
+    assert_eq!(stages(&allocator), [Stage::Held, Stage::Released, Stage::Released, Stage::Held]);
+    // Held to 1 to N.
+    allocator.set_most(0);
+    assert_eq!(allocator.most(), 1);
+    allocator.set_most(9);
+    assert_eq!(allocator.most(), 4);
+
+    let mut unison = Allocator::<4>::new(Mode::Unison(Priority::Last, Trigger::Single));
+    unison.key_down(60, 100);
+    unison.set_most(2);
+    assert_eq!(stages(&unison), [Stage::Held, Stage::Held, Stage::Released, Stage::Released]);
+    unison.key_down(62, 100);
+    assert_eq!(keys(&unison), [Some(62), Some(62), Some(60), Some(60)]);
+}
