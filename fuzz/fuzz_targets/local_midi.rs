@@ -23,9 +23,18 @@ use neoteletext_audio_instruments::midi::{
 };
 use neoteletext_audio_instruments::watch::Watched;
 
-/// The families that play notes, which alone have a local sound (RULE-60).
-const FAMILIES: [u8; 6] =
-    [family::SYNTH7, family::SYNTH106, family::SYNTHD, family::SYNTH53, family::SYNTH8, family::SYNTH80];
+/// The synthesizer families, each of which has a local sound (RULE-60 as
+/// DEC-7830 gap N1 revises it): the synth6581 family takes no channel
+/// message, and its clock is its option.
+const FAMILIES: [u8; 7] = [
+    family::SYNTH6581,
+    family::SYNTH7,
+    family::SYNTH106,
+    family::SYNTHD,
+    family::SYNTH53,
+    family::SYNTH8,
+    family::SYNTH80,
+];
 /// The variants and key modes tried: one more than any family has.
 const CHOICES: u8 = 4;
 /// The most voices any family has: synth7's sixteen notes.

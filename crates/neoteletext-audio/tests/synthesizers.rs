@@ -1178,12 +1178,14 @@ fn the_local_tag_is_one_byte_of_one_on_a_stored_sound_of_one_block() {
         assert_eq!(object(codec, &[4, 1, 9, TAG_LOCAL, 1, 1], 2), bad, "two blocks");
         assert_eq!(object(codec, &[4, 1, 9, TAG_LOCAL, 1, 1], 0), bad, "a live sound");
     }
-    // The synth6581 family has no notes and so no local sound: the tag is
-    // skipped there, as any unknown tag is.
-    assert_eq!(object(Codec::Synth6581, &[TAG_LOCAL, 1, 1], 1), Ok(false));
-    assert_eq!(object(Codec::Synth6581, &[TAG_LOCAL, 1, 7], 1), Ok(false));
-    // The encoder writes none for it, nor a setup with an event after tick 0.
-    assert_eq!(Sound::local(1, 1, Codec::Synth6581, &[]).unwrap_err(), EncodeError::Encoder);
+    // The synth6581 family has a local sound too, played by ASID register
+    // writes (DEC-7830 gap N1): the tag is read there, with no bank.
+    assert_eq!(object(Codec::Synth6581, &[TAG_LOCAL, 1, 1], 1), Ok(true));
+    assert_eq!(object(Codec::Synth6581, &[TAG_LOCAL, 1, 7], 1), bad);
+    assert_eq!(object(Codec::Synth6581, &[TAG_LOCAL, 1, 1], 0), bad, "a live sound");
+    assert_eq!(Sound::local(1, 1, Codec::Synth6581, &[]).map(|sound| sound.local), Ok(true));
+    // The encoder writes none for a codec that is no synthesizer's, nor a
+    // setup with an event after tick 0.
     assert_eq!(Sound::local(1, 1, Codec::Opus, &[]).unwrap_err(), EncodeError::Encoder);
     assert_eq!(Sound::local(1, 1, Codec::Synth7, &[0x01, 0x90, 60, 100]).unwrap_err(), EncodeError::Setup);
     assert_eq!(
@@ -1281,6 +1283,70 @@ fn a_local_sound_of_each_family_is_handed_to_the_sink_and_never_streamed() {
         assert_eq!((sink.locals.len(), receiver.local_sound(2)), (3, Some(id)));
         assert_eq!(receiver.statistics().local_refused, 0);
     }
+}
+
+// Verifies RULE-60 as DEC-7830 gap N1 revises it (REQ-6527): a local
+// sound of the synth6581 family is handed to the sink as any family's,
+// its chip as its variant and its clock as its option, each the bit of the
+// OBJECT's tag 3 read as 0 or 1 (S6581-39), with no bank; and the
+// instrument that start names is made and sounds from an ASID register
+// write.
+#[test]
+fn a_local_synth6581_is_handed_to_the_sink_with_its_chip_and_clock() {
+    use neoteletext_audio_instruments::local::Local;
+    use neoteletext_audio_instruments::midi::{Banks, Instrument};
+    for (chip, variant, option) in [
+        (None, 0, 0),
+        (Some(neoteletext_audio::record::SYNTH6581_CHIP_8580), 1, 0),
+        (Some(neoteletext_audio::record::SYNTH6581_CLOCK_NTSC), 0, 1),
+        (Some(neoteletext_audio::record::SYNTH6581_CHIP_8580 | neoteletext_audio::record::SYNTH6581_CLOCK_NTSC), 1, 1),
+    ] {
+        let mut arena = vec![0_u8; 128 * 1024];
+        let mut receiver: Receiver<'_, 8, 2> = Receiver::new(&mut arena);
+        let mut sink = Recorder { local: true, ..Recorder::default() };
+        let mut sound = Sound::local(SOUND, 1, Codec::Synth6581, &[]).unwrap();
+        sound.chip = chip;
+        receiver.open_page(Some(PAGE), &mut sink);
+        push(&mut receiver, &sound, &mut sink);
+        receiver.push_record(&play_on(1, 1, &sound, Some(PAGE)), &mut sink);
+        let id = SoundId { handle: SOUND, generation: 1 };
+        let start = LocalStart {
+            sound: id,
+            family: Codec::Synth6581.code(),
+            variant,
+            option,
+            split: 0,
+            gain: 80,
+            fade_ms: 5,
+            duck_percent: 100,
+            setup: &[],
+        };
+        assert_eq!(sink.locals, vec![(1, start, Vec::new())], "{chip:?}");
+        assert!(sink.local_banks.is_empty() && sink.streams.is_empty());
+        assert_eq!(receiver.local_sound(1), Some(id));
+        // The start's family, variant and option make the chip, which a
+        // register write sounds.
+        let mut local = Local::new(start.family, start.variant, start.option, start.split).unwrap();
+        let banks = Banks::none();
+        local.start_with(&banks, &[]);
+        let mut pcm = vec![0_i16; BLOCK];
+        local.render(&mut pcm);
+        assert!(pcm.iter().all(|&sample| sample == pcm[0]), "silent before any write");
+        let write = synth6581_write();
+        local.midi(&Message::SystemExclusive(&write), &banks);
+        local.render(&mut pcm);
+        assert!(pcm.iter().any(|&sample| sample != pcm[0]), "{chip:?}: a register write sounds");
+    }
+}
+
+/// A full register update, the bytes after its `0xF0`, that sounds voice
+/// 1: [`synth6581_block`]'s first message (S6581-50).
+fn synth6581_write() -> Vec<u8> {
+    let block = synth6581_block();
+    // The block's first event: a delta time, the status, a length of one
+    // byte, then the message after its `0xF0`.
+    let length = usize::from(block[2]);
+    block[3..3 + length].to_vec()
 }
 
 // Verifies RULE-60 (REQ-6527): at most two local sounds play at once, a

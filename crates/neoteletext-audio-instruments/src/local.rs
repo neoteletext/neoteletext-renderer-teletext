@@ -1,9 +1,12 @@
 //! A local sound's instrument (`neoteletext-common/docs/page-rules.md`,
-//! RULE-60, RULE-62): the instrument of any family that plays notes, made
-//! from what a local sound's start names (the family's codec code, its
-//! variant and its option), started with the sound's banks and its setup
-//! block, and then played a channel message at a time as a page's rules
-//! send them.
+//! RULE-60, RULE-62): the instrument of any synthesizer family, made from
+//! what a local sound's start names (the family's codec code, its variant
+//! and its option), started with the sound's banks and its setup block,
+//! and then played a message at a time as a page's rules and scripts send
+//! them: a channel message ([`Local::channel_message`]) or one system
+//! exclusive message ([`Local::system_exclusive`]). The synth6581 family,
+//! which has no notes, is played by ASID's register data messages alone
+//! (`synth6581-synth8580.md`, S6581-2, S6581-52).
 //!
 //! It is what a receiver's sound output stage holds for each local sound
 //! and renders in its audio callback: [`Local`] is an
@@ -20,6 +23,7 @@
 
 #[cfg(feature = "effects")]
 use crate::effects;
+use crate::midi::block::whole_system_exclusive;
 use crate::midi::{Banks, Instrument, Message, Meter, Outcome, Played, play_block, rule_message};
 #[cfg(feature = "synth7")]
 use crate::synth7;
@@ -35,6 +39,8 @@ use crate::synth106;
 use crate::synth303;
 #[cfg(feature = "synth808")]
 use crate::synth808;
+#[cfg(feature = "synth6581")]
+use crate::synth6581;
 #[cfg(feature = "synthd")]
 use crate::synthd;
 
@@ -51,6 +57,9 @@ pub type NoWords = [i32; 0];
     reason = "a local sound's instrument is held in place: the crate has no allocator to box it with, and the holder needs room for the largest"
 )]
 pub enum Local<C = NoCells, W = NoWords> {
+    /// synth6581 or synth8580, played by ASID register writes.
+    #[cfg(feature = "synth6581")]
+    Synth6581(synth6581::midi::Midi),
     /// synth7.
     #[cfg(feature = "synth7")]
     Synth7(synth7::midi::Midi),
@@ -90,6 +99,8 @@ pub enum Local<C = NoCells, W = NoWords> {
 macro_rules! with_instrument {
     ($value:expr, $instrument:ident => $then:expr, $effect:ident => $otherwise:expr) => {
         match $value {
+            #[cfg(feature = "synth6581")]
+            Local::Synth6581($instrument) => $then,
             #[cfg(feature = "synth7")]
             Local::Synth7($instrument) => $then,
             #[cfg(feature = "synth106")]
@@ -125,19 +136,26 @@ impl Local {
 
 impl<C, W> Local<C, W> {
     /// The instrument a local sound's start names, new (MIDI-3): the family
-    /// of codec code `code`, 13 to 18, 20 or 21; its `variant` (0, or 1 for synth60
-    /// and synth52, 2 for synth51); and for synth8 its key mode `option`
-    /// (`synth8::interface::KEY_MODE_WHOLE` and the others) and
-    /// its split point `split`, a MIDI key. `None` for the synth6581
-    /// family, which has no notes and so no local sound; for a code that
-    /// is no family's or an effect's (`Local::effect` makes those); for a
-    /// variant or an option the family does not have; and for a family
-    /// this build leaves out.
+    /// of codec code `code`, 12 to 18, 20 or 21; its `variant` (0, or 1 for
+    /// synth8580, synth60 and synth52, 2 for synth51); for the synth6581
+    /// family its clock `option` ([`synth6581::ChipClock::from_code`]:
+    /// `synth6581::interface::CLOCK_PAL` or `CLOCK_NTSC`, S6581-39); and
+    /// for synth8 its key mode `option`
+    /// (`synth8::interface::KEY_MODE_WHOLE` and the others) and its split
+    /// point `split`, a MIDI key. A new chip is reset (S6581-36). `None`
+    /// for a code that is no family's or an effect's (`Local::effect` makes
+    /// those); for a variant or an option the family does not have; and
+    /// for a family this build leaves out.
     #[must_use]
     pub fn instrument(code: u8, variant: u8, option: u8, split: u8) -> Option<Self> {
         // Each is read by the families that have it, where they are built.
         let _ = (option, split);
         match (code, variant) {
+            #[cfg(feature = "synth6581")]
+            (crate::midi::family::SYNTH6581, variant) => {
+                let model = synth6581::Variant::from_code(variant)?;
+                Some(Self::Synth6581(synth6581::midi::Midi::new(model, synth6581::ChipClock::from_code(option)?)))
+            }
             #[cfg(feature = "synth7")]
             (crate::midi::family::SYNTH7, 0) => Some(Self::Synth7(synth7::midi::Midi::new())),
             #[cfg(feature = "synth106")]
@@ -240,6 +258,25 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
             Some(message) => self.midi(&Message::Channel(message), banks),
             None => Outcome::PassedOver,
         }
+    }
+
+    /// Gives the instrument one system exclusive message of its family's
+    /// adopted interface (RULE-60; `neoteletext-common/docs/script-api.md`
+    /// sections 3.5.4 and 3.5.5): synth7's voice and parameter messages, the
+    /// synth106 family's patch and manual messages, the synth53 family's
+    /// dumps, or the synth6581 family's ASID register data. `bytes` are
+    /// every byte after the message's `0xF0`, as a block's system exclusive
+    /// event holds them (MIDI-27): 1 to
+    /// [`crate::midi::MOST_SYSTEM_EXCLUSIVE_BYTES`] bytes, the last `0xF7`
+    /// and every other a data byte. Bytes that are not one whole message
+    /// are passed over and change nothing; a whole message is given to the
+    /// instrument as a block's would be, and one its family does not take
+    /// is passed over there.
+    pub fn system_exclusive(&mut self, bytes: &[u8], banks: &Banks<'_>) -> Outcome {
+        if !whole_system_exclusive(bytes) {
+            return Outcome::PassedOver;
+        }
+        self.midi(&Message::SystemExclusive(bytes), banks)
     }
 
     /// Releases every note, lifts the sustain pedal on every part and

@@ -48,6 +48,20 @@ pub mod command {
     pub const CHIP_TYPE: u8 = 0x32;
 }
 
+/// A sound's variant, as RULE-28 and a local sound's start name the chip
+/// (page-rules.md RULE-60; S6581-1): synth6581.
+pub const VARIANT_SYNTH6581: u8 = 0;
+/// A sound's variant: synth8580. It is the OBJECT record's chip bit
+/// (S6581-39, bit 0 of extension tag 3) read as a number.
+pub const VARIANT_SYNTH8580: u8 = 1;
+/// A local sound's option byte for its clock (RULE-60; S6581-39): the PAL
+/// clock, 985,248 Hz, which a sound without the OBJECT's tag 3 plays on.
+pub const CLOCK_PAL: u8 = 0;
+/// A local sound's option byte for the NTSC clock, 1,022,727 Hz: the
+/// OBJECT record's clock bit (S6581-39, bit 1 of extension tag 3) read as
+/// a number.
+pub const CLOCK_NTSC: u8 = 1;
+
 /// The chip's writable registers, at addresses 0x00 to 0x18 (S6581-27).
 pub const REGISTERS: usize = 25;
 /// ASID register IDs, 0 to 27 (S6581-11).

@@ -254,6 +254,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "local_system_exclusive"
+path = "fuzz_targets/local_system_exclusive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "synth303"
 path = "fuzz_targets/synth303.rs"
 test = false

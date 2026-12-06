@@ -86,19 +86,24 @@ pub struct ImaBlock<'a> {
 pub struct LocalStart<'a> {
     /// The sound.
     pub sound: SoundId,
-    /// The family: the code of its codec, 13 to 18, 20 or 21, or an
+    /// The family: the code of its codec, 12 to 18, 20 or 21, or an
     /// effect's, 22 to 24 ([`crate::Codec::code`];
     /// `neoteletext-common/docs/audio/effects.md`), which has no banks and
     /// makes its samples from the audio channels numbered below `channel`.
     pub family: u8,
     /// The variant of the family the sound plays
     /// ([`crate::record::TAG_VARIANT`]): 0, or 1 for synth60 and synth52,
-    /// 2 for synth51.
+    /// 2 for synth51; for the synth6581 family its chip, 0 for synth6581
+    /// and 1 for synth8580 ([`crate::record::SYNTH6581_CHIP_8580`] read as
+    /// a number).
     pub variant: u8,
     /// The family's option byte: synth8's key mode
     /// ([`crate::record::SYNTH8_KEYS_WHOLE`],
     /// [`crate::record::SYNTH8_KEYS_DUAL`] or
-    /// [`crate::record::SYNTH8_KEYS_SPLIT`]); 0 for every other family.
+    /// [`crate::record::SYNTH8_KEYS_SPLIT`]); the synth6581 family's clock,
+    /// 0 for PAL and 1 for NTSC ([`crate::record::SYNTH6581_CLOCK_NTSC`]
+    /// read as a number, `synth6581-synth8580.md` S6581-39); 0 for every
+    /// other family.
     pub option: u8,
     /// synth8's split point, a MIDI key ([`crate::record::TAG_SYNTH8_KEYS`]'
     /// second byte); 0 for every other family.

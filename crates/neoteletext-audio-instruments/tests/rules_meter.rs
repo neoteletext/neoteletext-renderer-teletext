@@ -324,11 +324,13 @@ fn a_local_sounds_instrument_is_made_set_up_and_played() {
         }
         assert_eq!(one, pieces, "{}", kind.name);
     }
-    // The synth6581 family has no notes and no local sound; nor has a code
-    // that is no family's, a variant or a key mode there is none of.
+    // A code that is no family's, a variant or a key mode there is none
+    // of, and a synth6581-family chip or clock there is none of, has no
+    // local sound (RULE-60 as DEC-7830 gap N1 revises it: the synth6581
+    // family's local sound is tested in local_script_messages.rs).
     for (code, variant, option) in [
-        (family::SYNTH6581, 0, 0),
-        (12, 1, 0),
+        (family::SYNTH6581, 2, 0),
+        (family::SYNTH6581, 0, 2),
         (19, 0, 0),
         (0, 0, 0),
         (family::SYNTH7, 1, 0),
