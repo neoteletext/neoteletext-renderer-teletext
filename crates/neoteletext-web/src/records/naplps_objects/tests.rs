@@ -94,6 +94,9 @@ fn anything_else_is_refused() {
     let good = macro_object(1, &[0x40]);
     assert!(!refused(good));
     assert!(!refused(region(1)));
+    // DEC-7716 item 7: an object as large as the 960 by 540 raster.
+    assert_eq!((RASTER_WIDTH, RASTER_HEIGHT), (960, 540));
+    assert!(!refused(NaplpsObject { width: RASTER_WIDTH, height: RASTER_HEIGHT, ..good }));
     let sixteen = [0x40; MAX_OBJECT_FRAMES];
     let seventeen = [0x40; MAX_OBJECT_FRAMES + 1];
     assert!(!refused(macro_object(1, &sixteen)));
@@ -102,9 +105,9 @@ fn anything_else_is_refused() {
         (NaplpsObject { layer: 0, ..good }, "layer 0"),
         (NaplpsObject { layer: 4, ..good }, "layer 4"),
         (NaplpsObject { width: 0, ..good }, "no width"),
-        (NaplpsObject { width: 481, ..good }, "wider than the raster"),
+        (NaplpsObject { width: RASTER_WIDTH + 1, ..good }, "wider than the raster"),
         (NaplpsObject { height: 0, ..good }, "no height"),
-        (NaplpsObject { height: 501, ..good }, "taller than the raster"),
+        (NaplpsObject { height: RASTER_HEIGHT + 1, ..good }, "taller than the raster"),
         (NaplpsObject { cover: 1, ..good }, "a macro object with a cover"),
         (NaplpsObject { looks: [0x1F, 0, 0], ..good }, "a look below 2/0"),
         (NaplpsObject { looks: [0, 0, 0x80], ..good }, "a look above 7/15"),
