@@ -189,7 +189,7 @@ fn synth808s_settings_read_the_patch_as_it_stands() {
             "oh_level",
             "oh_decay",
             "ch_level",
-            "accent",
+            "accent_level",
         ]
     );
     assert!(table.iter().all(|field| (field.least, field.greatest) == (0, 127) && field.values.is_empty()));
