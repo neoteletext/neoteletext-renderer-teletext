@@ -160,7 +160,8 @@ const fn control(channel: u8, number: u8, value: u8) -> Message<'static> {
 /// the byte for a knob, and for the WAVEFORM switch 0 for the sawtooth
 /// and 127 for the square wave, the canonical values of its two bands
 /// (S303-17).
-const fn canonical(place: usize, byte: u8) -> u8 {
+#[must_use]
+pub const fn canonical(place: usize, byte: u8) -> u8 {
     if place == super::patch::byte::WAVEFORM && byte != 0 { DATA_MAX } else { byte }
 }
 
