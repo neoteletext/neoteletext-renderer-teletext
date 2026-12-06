@@ -106,7 +106,10 @@ pub const INSTRUMENT_LANES: usize = CHANNELS as usize;
 /// The most local sounds (page-rules.md, RULE-60) that play at once in a
 /// view: a play of a third is refused and counted. Each is an instrument
 /// the receiver's sound output stage renders on its audio thread, so their
-/// number bounds that thread's work.
+/// number bounds that thread's work. An effect, which is a local sound
+/// too, is not counted (`neoteletext-common/docs/audio/effects.md`
+/// section 10): it is bounded by the view's channels and by the effect
+/// memory of the port that runs it.
 pub const MOST_LOCAL_SOUNDS: usize = 2;
 const _: () = assert!(MOST_LOCAL_SOUNDS <= CHANNELS as usize);
 

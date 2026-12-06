@@ -311,7 +311,9 @@ impl Sound {
     }
 
     /// A local sound (page-rules.md, RULE-60) of `codec`, a family that
-    /// plays notes (codes 13 to 18, 20 and 21): a stored sound of one block, its
+    /// plays notes (codes 13 to 18, 20 and 21) or an effect (codes 22 to 24,
+    /// which name no banks; `neoteletext-common/docs/audio/effects.md`
+    /// section 4 item 2): a stored sound of one block, its
     /// `setup`, an event list of at most [`MOST_EVENT_BLOCK_BYTES`] bytes
     /// with every event at tick 0, announced with
     /// [`crate::record::TAG_LOCAL`]. Its banks, variant and keyboard are set
@@ -323,7 +325,7 @@ impl Sound {
     /// ([`EncodeError::Block`]), or an event of it after tick 0 or a cue
     /// in it ([`EncodeError::Setup`]).
     pub fn local(handle: u8, generation: u16, codec: Codec, setup: &[u8]) -> Result<Self, EncodeError> {
-        if !codec.has_banks() {
+        if !codec.has_banks() && !codec.is_effect() {
             return Err(EncodeError::Encoder);
         }
         let mut sound = Self::events(handle, generation, codec, &[setup])?;
@@ -482,7 +484,10 @@ impl Sound {
     /// The OBJECT record that announces the sound.
     ///
     /// # Errors
-    /// A label longer than the bound.
+    /// A label longer than the bound ([`EncodeError::Label`]), banks its
+    /// codec does not take ([`EncodeError::Banks`]), an effect that is not
+    /// a local sound ([`EncodeError::Encoder`]), or a stream length on a
+    /// sound that is not a live Opus one ([`EncodeError::Stream`]).
     pub fn object_record(&self) -> Result<Vec<u8>, EncodeError> {
         let mut body = Vec::new();
         body.push(self.handle);
@@ -512,6 +517,11 @@ impl Sound {
         }
         if self.codec.has_banks() == self.banks.is_empty() || self.banks.len() > MOST_BANKS {
             return Err(EncodeError::Banks);
+        }
+        // An effect is always a local sound (effects.md section 4 item 2):
+        // a receiver refuses any other OBJECT of its codec.
+        if self.codec.is_effect() && !self.local {
+            return Err(EncodeError::Encoder);
         }
         if !self.banks.is_empty() {
             body.push(crate::record::TAG_BANKS);

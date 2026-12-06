@@ -50,6 +50,21 @@ synth80 = ["analog"]
 # synth303, made from the analogue building blocks and the diode ladder
 # (TODO-7019), codec 20. Not on by default.
 synth303 = ["analog"]
+# The effect path (DEC-7769, `neoteletext-common/docs/audio/effects.md`):
+# what every effect shares, made from the analogue building blocks'
+# arithmetic, with a pass-through kernel for testing it, which is never a
+# codec. Not on by default.
+effects = ["analog"]
+# The three effects, codes 22, 23 and 24 (DEC-7769 item 4), each a local
+# sound only. Each names the framework and builds its kernel
+# (DEC-7770 the tape echo, DEC-7771 the hall reverb, DEC-7772 the channel
+# vocoder), which is then a row of `effects::Family`. Not on by default.
+tapeecho = ["effects"]
+# The tape echo's optional spring (DEC-7770 section 8): one dispersive
+# all-pass loop, its storage taken with the echo's. Not on by default.
+spring = ["tapeecho"]
+hallreverb = ["effects"]
+bandvocoder = ["effects"]
 # synth808, made from the analogue building blocks (TODO-7019), codec 21.
 # Not on by default.
 synth808 = ["analog"]
@@ -120,12 +135,40 @@ name = "synth303_render"
 required-features = ["synth303"]
 
 [[example]]
+name = "effect_render"
+required-features = ["effects"]
+
+[[example]]
+name = "tapeecho_tables"
+required-features = ["tapeecho"]
+
+[[example]]
+name = "tapeecho_demo"
+required-features = ["tapeecho"]
+
+[[example]]
 name = "synth808_demo"
 required-features = ["synth808"]
 
 [[example]]
 name = "synth808_render"
 required-features = ["synth808"]
+
+[[example]]
+name = "hallreverb_impulse"
+required-features = ["hallreverb"]
+
+[[example]]
+name = "hallreverb_demo"
+required-features = ["hallreverb"]
+
+[[example]]
+name = "bandvocoder_tables"
+required-features = ["bandvocoder"]
+
+[[example]]
+name = "bandvocoder_demo"
+required-features = ["bandvocoder"]
 
 [lints]
 workspace = true

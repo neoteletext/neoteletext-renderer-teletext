@@ -23,7 +23,15 @@ neoteletext-formats = { path = "../crates/neoteletext-formats", features = ["def
 neoteletext-slicer = { path = "../crates/neoteletext-slicer" }
 neoteletext-web = { path = "../crates/neoteletext-web" }
 # `encode` for the Ogg Opus reader of the publishing tools (TODO-1228).
-neoteletext-audio = { path = "../crates/neoteletext-audio", features = ["default", "encode"] }
+# The effects' codecs (DEC-7769), so that their OBJECT rule and local start
+# are read.
+neoteletext-audio = { path = "../crates/neoteletext-audio", features = [
+    "default",
+    "encode",
+    "tapeecho",
+    "hallreverb",
+    "bandvocoder",
+] }
 # The synthesizers' event-list reader and every family's front end
 # (midi-architecture.md, MIDI-124).
 neoteletext-audio-instruments = { path = "../crates/neoteletext-audio-instruments", features = [
@@ -35,7 +43,11 @@ neoteletext-audio-instruments = { path = "../crates/neoteletext-audio-instrument
     "synth8",
     "synth80",
     "synth303",
+    "effects",
     "synth808",
+    # The tape echo's optional spring (DEC-7770), so that audio_effects
+    # fuzzes the echo with it, as the browser will build it.
+    "spring",
 ] }
 neoteletext-opus = { path = "../crates/neoteletext-opus" }
 neoteletext-input = { path = "../crates/neoteletext-input" }
@@ -244,6 +256,13 @@ bench = false
 [[bin]]
 name = "synth303"
 path = "fuzz_targets/synth303.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audio_effects"
+path = "fuzz_targets/audio_effects.rs"
 test = false
 doc = false
 bench = false

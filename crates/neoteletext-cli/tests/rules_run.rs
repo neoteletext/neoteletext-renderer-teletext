@@ -537,3 +537,79 @@ fn synth808_and_its_field_names_resolve() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("synth808 has no field `cutoff`"), "{stderr}");
 }
+
+/// A `rules` message of one rule that reads `family`'s `field` on part 1
+/// of channel 3 (RULE-28, RULE-35).
+fn effect_reading(family: &str, field: &str) -> String {
+    format!(
+        r#"{{"type":"rules","connections":"all","page":"122","sub":"0000","table":{{"rules":[{{"name":"r","on":{{"event":"becomes"}},"when":{{"read":{{"of":"synth","channel":3,"family":"{family}","part":1,"property":"field","field":"{field}"}},"op":">","value":0}},"do":[{{"type":"report"}}]}}]}}}}"#
+    )
+}
+
+/// RULE-28 and RULE-29 (DEC-7769 item 4, TODO-7019 step 8): the effect
+/// families `tapeecho`, `hallreverb` and `bandvocoder` and each of their
+/// settings' field names resolve (page-rules.md appendix A.11 to A.13),
+/// into a table the receiver's decoder takes; a name a family lacks is
+/// refused.
+#[test]
+fn the_effects_and_their_field_names_resolve() {
+    const COMMON: [&str; 7] = ["return", "input_0", "input_1", "input_2", "input_3", "take", "mix"];
+    let families: [(&str, &[&str]); 3] = [
+        (
+            "tapeecho",
+            &[
+                "time",
+                "feedback",
+                "head_1",
+                "head_2",
+                "head_3",
+                "head_4",
+                "wow_depth",
+                "wow_rate",
+                "flutter_depth",
+                "flutter_rate",
+                "tone",
+                "low_cut",
+                "drive",
+                "hiss",
+                "inertia",
+                "spring_level",
+                "spring_decay",
+                "spring_length",
+                "tape_length",
+            ],
+        ),
+        (
+            "hallreverb",
+            &["decay", "pre_delay", "size", "damping", "bass", "depth", "early_level", "high_cut", "low_cut"],
+        ),
+        (
+            "bandvocoder",
+            &[
+                "modulator",
+                "carrier",
+                "bands",
+                "release",
+                "attack",
+                "formant_shift",
+                "sensitivity",
+                "sibilance",
+                "air",
+                "gate",
+                "waveform",
+                "detune",
+                "carrier_noise",
+            ],
+        ),
+    ];
+    for (family, own) in families {
+        for field in COMMON.iter().chain(own) {
+            let output = run_json(&format!("rules_run_json_{family}_{field}"), &effect_reading(family, field), "");
+            assert!(output.status.success(), "{family} {field}: {}", String::from_utf8_lossy(&output.stderr));
+        }
+        let output = run_json(&format!("rules_run_json_{family}_cutoff"), &effect_reading(family, "cutoff"), "");
+        assert!(!output.status.success(), "{family}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains(&format!("{family} has no field `cutoff`")), "{stderr}");
+    }
+}

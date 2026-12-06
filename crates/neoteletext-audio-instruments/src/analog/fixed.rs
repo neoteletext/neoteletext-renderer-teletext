@@ -198,6 +198,48 @@ pub const fn amplify(value: i32, gain: i32) -> i32 {
     }
 }
 
+/// Bits of a Q28 gain's fraction.
+const Q28_BITS: u32 = 28;
+/// The part of a product's low word below a Q28 result's last unit.
+const Q28_REMAINDER: u32 = (1 << Q28_BITS) - 1;
+
+/// `value * gain` for a gain in Q28, below eight in magnitude, rounded
+/// toward zero and held to [`LIMIT`] either way: the product of a loop
+/// that must decay to exact zero.
+///
+/// A product rounded down, as [`amplify`]'s is, leaves a negative signal
+/// at -1 for ever under any gain below one, so a decaying tail never
+/// ends; rounded toward zero, every product is smaller in magnitude than
+/// its value, and a loop whose gain is below one reaches zero exactly
+/// (Dattorro 1997, "Effect Design, Part 1", section 1.3.4: magnitude
+/// truncation "makes the reverberator output eventually go to absolute
+/// zero"). The effects use it on every path inside a loop
+/// (`neoteletext-common/docs/audio/effects.md` section 8).
+#[inline]
+#[must_use]
+pub const fn amplify_toward_zero(value: i32, gain: i32) -> i32 {
+    /// Q28 against the Q32 of [`mul_high`].
+    const SHIFT: u32 = u32::BITS - Q28_BITS;
+    /// The upper word at which the result reaches the bound.
+    const BOUND: i32 = LIMIT >> SHIFT;
+    // The upper word, rounded down, and the lower word, exact: the low 32
+    // bits of a product are the same signed or not.
+    let high = mul_high(value, gain);
+    let low = value.cast_unsigned().wrapping_mul(gain.cast_unsigned());
+    if high >= BOUND {
+        return LIMIT;
+    }
+    if high < -BOUND {
+        return -LIMIT;
+    }
+    // Within the bound the shifted word fits: |high| ≤ 2²⁵, so the result
+    // is within 2²⁹.
+    let floor = (high << SHIFT).wrapping_add((low >> Q28_BITS).cast_signed());
+    // A negative product with a remainder was rounded down, away from
+    // zero: one unit back.
+    if high < 0 && low & Q28_REMAINDER != 0 { floor.wrapping_add(1) } else { floor }
+}
+
 /// A signal held to [`LIMIT`] either way.
 #[inline]
 #[must_use]

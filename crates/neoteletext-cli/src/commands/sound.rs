@@ -87,7 +87,8 @@ pub struct PackOptions {
     pub opus: Vec<String>,
     /// `LABEL=FAMILY,FILE`, each a bank image.
     pub bank: Vec<String>,
-    /// `LABEL=FAMILY,BANK[+BANK...],FILE`, each a local sound's setup.
+    /// `LABEL=FAMILY,BANK[+BANK...],FILE` or `LABEL=EFFECT,FILE`, each a
+    /// local sound's setup.
     pub local: Vec<String>,
     /// `LABEL=FAMILY,BANK[+BANK...],FILE`, each a stored event sound's JSON
     /// event list (DEC-7682 item 2).

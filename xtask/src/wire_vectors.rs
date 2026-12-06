@@ -530,7 +530,49 @@ fn object(rows: &mut Vec<Row>) -> Result<(), String> {
         meaning: "the OBJECT of RULE-61's example as the server writes it: synth106_local handle=1 generation=1 variant=0 banks=[2], a setup block of 3 bytes",
     });
     synth303(rows)?;
-    synth808(rows)
+    synth808(rows)?;
+    effects(rows)
+}
+
+/// The handle of each effect's local sound vector, as the other families'
+/// local sounds have (each row stands alone).
+const EFFECT_LOCAL: u8 = 5;
+
+/// The OBJECTs of the three effects, codecs 22 to 24 (effects.md section
+/// 4, DEC-7769 item 4): each a local sound with no bank, its setup a few
+/// of its settings as control changes at tick 0 on MIDI channel 1.
+fn effects(rows: &mut Vec<Row>) -> Result<(), String> {
+    /// A control change on MIDI channel 1, at tick 0 (MIDI-23).
+    fn setup(controls: &[(u8, u8)]) -> Vec<u8> {
+        const CONTROL_CHANGE: u8 = 0xB0;
+        controls.iter().flat_map(|&(controller, value)| [0, CONTROL_CHANGE, controller, value]).collect()
+    }
+    let effects = [
+        (
+            "tapeecho_local",
+            Codec::TapeEcho,
+            setup(&[(20, 127), (27, 2), (59, 119), (102, 50)]),
+            "a local sound of tapeecho, codec 22: handle=5 generation=1, no banks; its setup hears channel 0 at full level (controller 20), a time of 375 ms (27 and 59: 2 and 119) and feedback 50 % (102)",
+        ),
+        (
+            "hallreverb_local",
+            Codec::HallReverb,
+            setup(&[(20, 127), (21, 127), (102, 80)]),
+            "a local sound of hallreverb, codec 23: handle=5 generation=1, no banks; its setup hears channels 0 and 1 at full level (20 and 21) and sets the decay to 80 (102)",
+        ),
+        (
+            "bandvocoder_local",
+            Codec::BandVocoder,
+            setup(&[(20, 127), (24, 1), (102, 0), (104, 127)]),
+            "a local sound of bandvocoder, codec 24: handle=5 generation=1, no banks; its setup hears channel 0 at full level (20), takes its direct sound (24: mask 1), names it the modulator (102: 0) and asks 32 bands (104: 127)",
+        ),
+    ];
+    for (name, codec, bytes, meaning) in effects {
+        let refused = |error| format!("{name} does not encode: {error:?}");
+        let sound = Sound::local(EFFECT_LOCAL, 1, codec, &bytes).map_err(refused)?;
+        rows.push(Row { kind: "object", name, value: hexadecimal(&sound.object_record().map_err(refused)?), meaning });
+    }
+    Ok(())
 }
 
 /// The OBJECTs of synth303, codec 20 (DEC-7154 item 1): its bank, a stored

@@ -40,6 +40,20 @@ impl VolumeGain {
         Self { gain: ONE_Q28 }
     }
 
+    /// A gain standing at `gain`, Q28, with no slew to it: where a
+    /// setting starts, as an effect's input levels start at nothing
+    /// (`neoteletext-common/docs/audio/effects.md` section 3).
+    #[must_use]
+    pub const fn at(gain: i32) -> Self {
+        Self { gain }
+    }
+
+    /// The gain as it stands, in Q28: what the last sample was given.
+    #[must_use]
+    pub const fn now(self) -> i32 {
+        self.gain
+    }
+
     /// The gain of the next sample: [`VOLUME_SLEW`] nearer to `wanted`
     /// than the last, or `wanted` itself once it is that near, which it
     /// then stays at and never passes. A `wanted` that changes on the

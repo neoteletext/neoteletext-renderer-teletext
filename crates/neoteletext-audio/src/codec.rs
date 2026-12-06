@@ -43,6 +43,14 @@ pub enum Codec {
     /// ([`crate::record::TAG_BANK_FAMILY`]) (code 19, MIDI-55): its blocks
     /// are the pieces of one bank image, stored as a sound and never played.
     Bank,
+    /// The tape echo, `tapeecho` (code 22, DEC-7770): an effect
+    /// (`neoteletext-common/docs/audio/effects.md`), always a local sound,
+    /// whose one block is its setup, an event list.
+    TapeEcho,
+    /// The hall reverb, `hallreverb` (code 23, DEC-7771): an effect.
+    HallReverb,
+    /// The channel vocoder, `bandvocoder` (code 24, DEC-7772): an effect.
+    BandVocoder,
 }
 
 impl Codec {
@@ -94,6 +102,13 @@ impl Codec {
             }
             20 if cfg!(feature = "synth303") => Some(Self::Synth303),
             21 if cfg!(feature = "synth808") => Some(Self::Synth808),
+            // A
+            // receiver built without an effect reads its code as reserved,
+            // starts nothing, and so takes no source's direct sound: every
+            // source is heard dry (effects.md section 4 item 5).
+            22 if cfg!(feature = "tapeecho") => Some(Self::TapeEcho),
+            23 if cfg!(feature = "hallreverb") => Some(Self::HallReverb),
+            24 if cfg!(feature = "bandvocoder") => Some(Self::BandVocoder),
             _ => None,
         }
     }
@@ -115,7 +130,19 @@ impl Codec {
             Self::Bank => 19,
             Self::Synth303 => 20,
             Self::Synth808 => 21,
+            Self::TapeEcho => 22,
+            Self::HallReverb => 23,
+            Self::BandVocoder => 24,
         }
+    }
+
+    /// Whether the codec is an effect's (effects.md section 4): a local
+    /// sound only, with one setup block, no banks and rate code 7, whose
+    /// samples are made from the lower audio channels' by the port's
+    /// sound output stage.
+    #[must_use]
+    pub const fn is_effect(self) -> bool {
+        matches!(self, Self::TapeEcho | Self::HallReverb | Self::BandVocoder)
     }
 
     /// Whether `code` names a family that has banks, built into this
@@ -165,10 +192,11 @@ impl Codec {
     }
 
     /// Whether a block of the codec is an event list (MIDI-23): the nine
-    /// synthesizer codecs, 12 to 18, 20 and 21.
+    /// synthesizer codecs, 12 to 18, 20 and 21, and the effects', 22 to 24,
+    /// whose one block is the setup (effects.md section 4 item 2).
     #[must_use]
     pub const fn is_event(self) -> bool {
-        self.has_banks() || matches!(self, Self::Synth6581)
+        self.has_banks() || self.is_effect() || matches!(self, Self::Synth6581)
     }
 
     /// Whether the codec carries sound at `hz`: Opus only at 48 kHz, the
@@ -201,7 +229,10 @@ impl Codec {
             | Self::Synth8
             | Self::Synth80
             | Self::Synth303
-            | Self::Synth808 => bytes as usize <= MOST_EVENT_BLOCK_BYTES,
+            | Self::Synth808
+            | Self::TapeEcho
+            | Self::HallReverb
+            | Self::BandVocoder => bytes as usize <= MOST_EVENT_BLOCK_BYTES,
             // A piece of a bank image: at most what a DATA record carries
             // (MIDI-55).
             Self::Bank => bytes >= 1 && bytes as usize <= BANK_PIECE_BYTES,
@@ -243,7 +274,8 @@ impl Codec {
     }
 
     /// Whether the codec is an instrument's input, rendered by the
-    /// instrument and not decoded: an event codec (MIDI-23).
+    /// instrument and not decoded: an event codec (MIDI-23). An effect's
+    /// is one too, and always a local sound, which the port renders.
     #[must_use]
     pub const fn is_instrument(self) -> bool {
         self.is_event()
@@ -326,7 +358,14 @@ const _: () = {
     assert!(Codec::Synth80.code() == family::SYNTH80);
     assert!(Codec::Synth303.code() == family::SYNTH303);
     assert!(Codec::Synth808.code() == family::SYNTH808);
+    assert!(Codec::TapeEcho.code() == family::TAPEECHO);
+    assert!(Codec::HallReverb.code() == family::HALLREVERB);
+    assert!(Codec::BandVocoder.code() == family::BANDVOCODER);
 };
+// An effect hears the profile's audio channels (effects.md section 1), and
+// a channel mask holds one bit for each.
+#[cfg(any(feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder"))]
+const _: () = assert!(neoteletext_audio_instruments::effects::CHANNELS == crate::CHANNELS as usize);
 // The variants tag 5 names are the instruments' own (S53-1).
 #[cfg(feature = "synth53")]
 const _: () = {

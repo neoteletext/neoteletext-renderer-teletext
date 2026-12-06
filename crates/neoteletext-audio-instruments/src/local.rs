@@ -10,8 +10,17 @@
 //! [`Instrument`], so it is given messages, rendered in calls of any
 //! length and metered ([`Instrument::meter`], RULE-31) as every family is.
 //! Nothing here allocates, waits or computes in floating point.
+//!
+//! An effect is a local sound too (`neoteletext-common/docs/audio/effects.md`
+//! section 2 item 1), behind the feature `effects`: `Local::effect` makes
+//! one over the storage its caller allocates, which is why [`Local`] is
+//! generic over storage, and `Local::render_effect` renders it from the
+//! taps of the channels below its own. An instrument needs no storage, and
+//! [`Local::new`] makes one with none.
 
-use crate::midi::{Banks, Instrument, Message, Meter, Outcome, Played, family, play_block, rule_message};
+#[cfg(feature = "effects")]
+use crate::effects;
+use crate::midi::{Banks, Instrument, Message, Meter, Outcome, Played, play_block, rule_message};
 #[cfg(feature = "synth7")]
 use crate::synth7;
 #[cfg(feature = "synth8")]
@@ -29,13 +38,19 @@ use crate::synth808;
 #[cfg(feature = "synthd")]
 use crate::synthd;
 
-/// The instrument of one local sound: the family's, behind its front end.
+/// Storage of no cells: an instrument's, which needs none.
+pub type NoCells = [i16; 0];
+/// Storage of no words: an instrument's, which needs none.
+pub type NoWords = [i32; 0];
+
+/// The instrument of one local sound: the family's, behind its front end;
+/// or an effect, over the storage `C` and `W` its caller gives it.
 #[derive(Clone, Debug)]
 #[allow(
     clippy::large_enum_variant,
     reason = "a local sound's instrument is held in place: the crate has no allocator to box it with, and the holder needs room for the largest"
 )]
-pub enum Local {
+pub enum Local<C = NoCells, W = NoWords> {
     /// synth7.
     #[cfg(feature = "synth7")]
     Synth7(synth7::midi::Midi),
@@ -60,12 +75,20 @@ pub enum Local {
     /// synth808.
     #[cfg(feature = "synth808")]
     Synth808(synth808::midi::Midi),
+    /// An effect (effects.md).
+    #[cfg(feature = "effects")]
+    Effect(effects::AnyEffect<C, W>),
+    /// Never made: holds the storage types where no effect is built.
+    #[cfg(not(feature = "effects"))]
+    #[doc(hidden)]
+    Unused(core::convert::Infallible, core::marker::PhantomData<(C, W)>),
 }
 
 /// Does `$then` with the [`Instrument`] `$value` holds, whichever it is,
-/// bound to `$instrument`.
+/// bound to `$instrument`, or `$otherwise` with the effect it holds,
+/// bound to `$effect`.
 macro_rules! with_instrument {
-    ($value:expr, $instrument:ident => $then:expr) => {
+    ($value:expr, $instrument:ident => $then:expr, $effect:ident => $otherwise:expr) => {
         match $value {
             #[cfg(feature = "synth7")]
             Local::Synth7($instrument) => $then,
@@ -83,55 +106,115 @@ macro_rules! with_instrument {
             Local::Synth303($instrument) => $then,
             #[cfg(feature = "synth808")]
             Local::Synth808($instrument) => $then,
+            #[cfg(feature = "effects")]
+            Local::Effect($effect) => $otherwise,
+            #[cfg(not(feature = "effects"))]
+            Local::Unused(never, _) => match *never {},
         }
     };
 }
 
 impl Local {
+    /// The instrument a local sound's start names, new, with no storage:
+    /// [`Local::instrument`]'s.
+    #[must_use]
+    pub fn new(code: u8, variant: u8, option: u8, split: u8) -> Option<Self> {
+        Self::instrument(code, variant, option, split)
+    }
+}
+
+impl<C, W> Local<C, W> {
     /// The instrument a local sound's start names, new (MIDI-3): the family
     /// of codec code `code`, 13 to 18, 20 or 21; its `variant` (0, or 1 for synth60
     /// and synth52, 2 for synth51); and for synth8 its key mode `option`
     /// (`synth8::interface::KEY_MODE_WHOLE` and the others) and
     /// its split point `split`, a MIDI key. `None` for the synth6581
     /// family, which has no notes and so no local sound; for a code that
-    /// is no family's; for a variant or an option the family does not
-    /// have; and for a family this build leaves out.
+    /// is no family's or an effect's (`Local::effect` makes those); for a
+    /// variant or an option the family does not have; and for a family
+    /// this build leaves out.
     #[must_use]
-    pub fn new(code: u8, variant: u8, option: u8, split: u8) -> Option<Self> {
+    pub fn instrument(code: u8, variant: u8, option: u8, split: u8) -> Option<Self> {
         // Each is read by the families that have it, where they are built.
         let _ = (option, split);
         match (code, variant) {
             #[cfg(feature = "synth7")]
-            (family::SYNTH7, 0) => Some(Self::Synth7(synth7::midi::Midi::new())),
+            (crate::midi::family::SYNTH7, 0) => Some(Self::Synth7(synth7::midi::Midi::new())),
             #[cfg(feature = "synth106")]
-            (family::SYNTH106, 0 | 1) => {
+            (crate::midi::family::SYNTH106, 0 | 1) => {
                 let model = if variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
                 Some(Self::Synth106(synth106::midi::Midi::new(synth106::Synth106::new(model))))
             }
             #[cfg(feature = "synthd")]
-            (family::SYNTHD, 0) => Some(Self::SynthD(synthd::midi::Midi::new(synthd::SynthD::new()))),
+            (crate::midi::family::SYNTHD, 0) => Some(Self::SynthD(synthd::midi::Midi::new(synthd::SynthD::new()))),
             #[cfg(feature = "synth53")]
-            (family::SYNTH53, variant) => {
+            (crate::midi::family::SYNTH53, variant) => {
                 let model = synth53::Model::of(synth53::interface::Variant::from_tag(variant)?);
                 Some(Self::Synth53(synth53::midi::Midi::new(synth53::Synth53::new(model))))
             }
             #[cfg(feature = "synth8")]
-            (family::SYNTH8, 0) => {
+            (crate::midi::family::SYNTH8, 0) => {
                 let mut synth = synth8::Synth8::new();
                 synth.set_key_mode(synth8::KeyMode::from_code(option)?);
                 synth.set_split(split.min(crate::midi::DATA_MAX));
                 Some(Self::Synth8(synth8::midi::Midi::new(synth)))
             }
             #[cfg(feature = "synth80")]
-            (family::SYNTH80, 0) => Some(Self::Synth80(synth80::midi::Midi::new(synth80::Synth80::new()))),
+            (crate::midi::family::SYNTH80, 0) => Some(Self::Synth80(synth80::midi::Midi::new(synth80::Synth80::new()))),
             #[cfg(feature = "synth303")]
-            (family::SYNTH303, 0) => Some(Self::Synth303(synth303::midi::Midi::new(synth303::Synth303::new()))),
+            (crate::midi::family::SYNTH303, 0) => {
+                Some(Self::Synth303(synth303::midi::Midi::new(synth303::Synth303::new())))
+            }
             #[cfg(feature = "synth808")]
-            (family::SYNTH808, 0) => Some(Self::Synth808(synth808::midi::Midi::new(synth808::Synth808::new()))),
+            (crate::midi::family::SYNTH808, 0) => {
+                Some(Self::Synth808(synth808::midi::Midi::new(synth808::Synth808::new())))
+            }
             _ => None,
         }
     }
+}
 
+#[cfg(feature = "effects")]
+impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
+    /// The effect of `family` for its setup block `setup`, over `cells`
+    /// and `words`, each the size [`effects::Family::storage`] gives for
+    /// that setup; `None` where either is not. Its setup is then applied
+    /// by [`Local::start_with`], as any local sound's is.
+    #[must_use]
+    pub fn effect(family: effects::Family, setup: &[u8], cells: C, words: W) -> Option<Self> {
+        effects::AnyEffect::new(family, setup, cells, words).map(Self::Effect)
+    }
+
+    /// Renders the next `out.len()` samples from `taps`, each channel's
+    /// tap samples aligned at their end with `out`'s
+    /// ([`effects::Effect::render`]). An instrument renders as
+    /// [`Instrument::render`] does and hears no tap.
+    pub fn render_effect(&mut self, taps: &[&[i16]; effects::CHANNELS], out: &mut [i16]) {
+        with_instrument!(self, instrument => instrument.render(out), effect => effect.render(taps, out));
+    }
+
+    /// The channels whose taps the sound wants with its next block, as a
+    /// channel mask ([`effects::Effect::reads`]); none for an instrument.
+    #[must_use]
+    pub fn reads(&self) -> u8 {
+        with_instrument!(self, _instrument => 0, effect => effect.reads())
+    }
+
+    /// The sound's take mask ([`effects::Effect::take`]); none for an
+    /// instrument.
+    #[must_use]
+    pub fn take(&self) -> u8 {
+        with_instrument!(self, _instrument => 0, effect => effect.take())
+    }
+
+    /// The effect this sound is, if it is one.
+    #[must_use]
+    pub fn as_effect(&self) -> Option<&effects::AnyEffect<C, W>> {
+        with_instrument!(self, _instrument => None, effect => Some(effect))
+    }
+}
+
+impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
     /// Starts the instrument with the sound's banks and applies its setup
     /// block (RULE-60): an event list (MIDI-23) whose every event is given
     /// in order, whatever its tick, before any sample is rendered. Answers
@@ -161,30 +244,49 @@ impl Local {
 
     /// Releases every note, lifts the sustain pedal on every part and
     /// clears every parameter selection: a local sound ends "with all notes
-    /// released" (RULE-60). It is [`Instrument::lost`].
+    /// released" (RULE-60). It is [`Instrument::lost`]; an effect's memory
+    /// is emptied besides, behind its fade (`effects::Effect::release`).
     pub fn release_all(&mut self) {
         self.lost();
     }
 }
 
-impl Instrument for Local {
+impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Instrument for Local<C, W> {
+    /// An effect has no patch and no bank: it starts as it is.
     fn start(&mut self, banks: &Banks<'_>) -> Outcome {
-        with_instrument!(self, instrument => instrument.start(banks))
+        with_instrument!(self, instrument => instrument.start(banks), _effect => {
+            let _ = banks;
+            Outcome::Applied
+        })
     }
 
     fn midi(&mut self, message: &Message<'_>, banks: &Banks<'_>) -> Outcome {
-        with_instrument!(self, instrument => instrument.midi(message, banks))
+        // An effect has no bank to read.
+        with_instrument!(self, instrument => instrument.midi(message, banks), effect => {
+            let _ = banks;
+            effect.midi(message)
+        })
     }
 
     fn lost(&mut self) {
-        with_instrument!(self, instrument => instrument.lost());
+        with_instrument!(self, instrument => instrument.lost(), effect => effect.release());
     }
 
+    /// An effect renders here with silent taps: what it makes from no
+    /// input (`Local::render_effect` gives it its taps).
     fn render(&mut self, out: &mut [i16]) {
-        with_instrument!(self, instrument => instrument.render(out));
+        with_instrument!(self, instrument => instrument.render(out), effect => effect.render(&[&[]; NO_TAPS], out));
     }
 
     fn meter(&self, part: u8) -> Meter {
-        with_instrument!(self, instrument => instrument.meter(part))
+        // An effect is one part, whatever the channel.
+        with_instrument!(self, instrument => instrument.meter(part), effect => {
+            let _ = part;
+            effect.meter()
+        })
     }
 }
+
+/// The channels of silent taps an effect renders from without them.
+#[cfg(feature = "effects")]
+const NO_TAPS: usize = effects::CHANNELS;

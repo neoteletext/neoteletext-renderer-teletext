@@ -410,18 +410,19 @@ fn shapes_and_reserved_bits_are_refused() {
     assert_eq!(with(rule_at + 4, 0x81), Some(Fault::Shape("row parameter in a rule without rows")));
 }
 
-/// RULE-28 (DEC-7154 item 2, TODO-7785): a synthesizer value names family
-/// codes 12 to 18, 20 (synth303's) and 21 (synth808's); 19, the bank
-/// codec's, names no family and is refused, as are the codes either side
-/// of the range.
+/// RULE-28 (DEC-7154 item 2, TODO-7785, DEC-7769 item 4): a synthesizer
+/// value names family codes 12 to 18, 20 (synth303's), 21 (synth808's)
+/// and the effects' 22 to 24 (tapeecho, hallreverb, bandvocoder); 19, the
+/// bank codec's, names no family and is refused, as are the codes either
+/// side of the range.
 #[test]
-fn a_synthesizer_value_names_family_codes_12_to_18_20_and_21() {
+fn a_synthesizer_value_names_family_codes_12_to_18_and_20_to_24() {
     let checked = |family: u8| Value::synth(0, family, 0, 0, CLASS_FIELD, 0).check(0);
     let refused = Err(Fault::Range("synthesizer value"));
-    for family in (12..=18).chain([20, 21]) {
+    for family in (12..=18).chain(20..=24) {
         assert_eq!(checked(family), Ok(()), "family {family}");
     }
-    for family in [0, 11, 19, 22, 255] {
+    for family in [0, 11, 19, 25, 255] {
         assert_eq!(checked(family), refused, "family {family}");
     }
     // synth303's last field on part 16, and a key.
@@ -431,4 +432,8 @@ fn a_synthesizer_value_names_family_codes_12_to_18_20_and_21() {
     // open hi-hat's key.
     assert_eq!(Value::synth(0, 21, 0, 15, CLASS_FIELD, 21).check(0), Ok(()));
     assert_eq!(Value::synth(0, 21, 0, 0, CLASS_NOTE, 46).check(0), Ok(()));
+    // The tape echo's last field, its tape length (number 25), and the
+    // vocoder's own carrier's key.
+    assert_eq!(Value::synth(0, 22, 0, 0, CLASS_FIELD, 25).check(0), Ok(()));
+    assert_eq!(Value::synth(0, 24, 0, 0, CLASS_NOTE, 60).check(0), Ok(()));
 }
