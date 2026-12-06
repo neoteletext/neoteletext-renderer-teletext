@@ -8,30 +8,67 @@ use crate::midi::{DATA_MAX, PatchField, SettingError};
 /// The greatest value of a knob.
 const KNOB_MOST: i32 = DATA_MAX as i32;
 
+// The panel sections are the instruments, each with its own knobs, as the
+// owner's manual lists them under "The Instruments and Controls"
+// (specifications, printed page 22) and describes them under "Voice
+// Selectors" (page 4). A tom's knobs serve its conga too, the rim shot's
+// the claves and the hand clap's the maracas, by the voice selector's
+// switch; the section is named by the tom, the rim shot and the hand clap.
+
+/// BASS DRUM: LEVEL, TONE, DECAY (page 22).
+const BASS_DRUM: &str = "BASS DRUM";
+/// SNARE DRUM: LEVEL, TONE, SNAPPY (page 22).
+const SNARE_DRUM: &str = "SNARE DRUM";
+/// LOW TOM TOM, or LOW CONGA: LEVEL, TUNING (page 22).
+const LOW_TOM_TOM: &str = "LOW TOM TOM";
+/// MID TOM TOM, or MID CONGA: LEVEL, TUNING (page 22).
+const MID_TOM_TOM: &str = "MID TOM TOM";
+/// HI TOM TOM, or HI CONGA: LEVEL, TUNING (page 22).
+const HI_TOM_TOM: &str = "HI TOM TOM";
+/// RIM SHOT, or CLAVES: LEVEL (page 22).
+const RIM_SHOT: &str = "RIM SHOT";
+/// HAND CLAP, or MARACAS: LEVEL (page 22).
+const HAND_CLAP: &str = "HAND CLAP";
+/// COW BELL: LEVEL (page 22).
+const COW_BELL: &str = "COW BELL";
+/// CYMBAL: LEVEL, TONE, DECAY (page 22).
+const CYMBAL: &str = "CYMBAL";
+/// OPEN HI HAT: LEVEL, DECAY (page 22).
+const OPEN_HI_HAT: &str = "OPEN HI HAT";
+/// CLOSED HI HAT: LEVEL (page 22).
+const CLOSED_HI_HAT: &str = "CLOSED HI HAT";
+/// ACCENT: LEVEL, at the extreme left of the voice selectors (pages 4 and
+/// 22).
+const ACCENT: &str = "ACCENT";
+
 /// The settings, in the patch's byte order.
+///
+/// Every knob is a [`crate::midi::Unit::Position`]: its value is the
+/// knob's rotation, which `law.rs` turns into a level, a tone, a decay or
+/// a tuning through the pot's taper (S808-12).
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
-    PatchField::range("bd_level", 0, KNOB_MOST),
-    PatchField::range("bd_tone", 0, KNOB_MOST),
-    PatchField::range("bd_decay", 0, KNOB_MOST),
-    PatchField::range("sd_level", 0, KNOB_MOST),
-    PatchField::range("sd_tone", 0, KNOB_MOST),
-    PatchField::range("sd_snappy", 0, KNOB_MOST),
-    PatchField::range("lt_level", 0, KNOB_MOST),
-    PatchField::range("lt_tuning", 0, KNOB_MOST),
-    PatchField::range("mt_level", 0, KNOB_MOST),
-    PatchField::range("mt_tuning", 0, KNOB_MOST),
-    PatchField::range("ht_level", 0, KNOB_MOST),
-    PatchField::range("ht_tuning", 0, KNOB_MOST),
-    PatchField::range("rs_level", 0, KNOB_MOST),
-    PatchField::range("cp_level", 0, KNOB_MOST),
-    PatchField::range("cb_level", 0, KNOB_MOST),
-    PatchField::range("cy_level", 0, KNOB_MOST),
-    PatchField::range("cy_tone", 0, KNOB_MOST),
-    PatchField::range("cy_decay", 0, KNOB_MOST),
-    PatchField::range("oh_level", 0, KNOB_MOST),
-    PatchField::range("oh_decay", 0, KNOB_MOST),
-    PatchField::range("ch_level", 0, KNOB_MOST),
-    PatchField::range("accent", 0, KNOB_MOST),
+    PatchField::range("bd_level", 0, KNOB_MOST).group(BASS_DRUM),
+    PatchField::range("bd_tone", 0, KNOB_MOST).group(BASS_DRUM),
+    PatchField::range("bd_decay", 0, KNOB_MOST).group(BASS_DRUM),
+    PatchField::range("sd_level", 0, KNOB_MOST).group(SNARE_DRUM),
+    PatchField::range("sd_tone", 0, KNOB_MOST).group(SNARE_DRUM),
+    PatchField::range("sd_snappy", 0, KNOB_MOST).group(SNARE_DRUM),
+    PatchField::range("lt_level", 0, KNOB_MOST).group(LOW_TOM_TOM),
+    PatchField::range("lt_tuning", 0, KNOB_MOST).group(LOW_TOM_TOM),
+    PatchField::range("mt_level", 0, KNOB_MOST).group(MID_TOM_TOM),
+    PatchField::range("mt_tuning", 0, KNOB_MOST).group(MID_TOM_TOM),
+    PatchField::range("ht_level", 0, KNOB_MOST).group(HI_TOM_TOM),
+    PatchField::range("ht_tuning", 0, KNOB_MOST).group(HI_TOM_TOM),
+    PatchField::range("rs_level", 0, KNOB_MOST).group(RIM_SHOT),
+    PatchField::range("cp_level", 0, KNOB_MOST).group(HAND_CLAP),
+    PatchField::range("cb_level", 0, KNOB_MOST).group(COW_BELL),
+    PatchField::range("cy_level", 0, KNOB_MOST).group(CYMBAL),
+    PatchField::range("cy_tone", 0, KNOB_MOST).group(CYMBAL),
+    PatchField::range("cy_decay", 0, KNOB_MOST).group(CYMBAL),
+    PatchField::range("oh_level", 0, KNOB_MOST).group(OPEN_HI_HAT),
+    PatchField::range("oh_decay", 0, KNOB_MOST).group(OPEN_HI_HAT),
+    PatchField::range("ch_level", 0, KNOB_MOST).group(CLOSED_HI_HAT),
+    PatchField::range("accent", 0, KNOB_MOST).group(ACCENT),
 ];
 
 /// The value of setting `number` in `patch`; `None` past the table.
@@ -56,4 +93,12 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
     *bytes.get_mut(place).ok_or(SettingError::NoSuchSetting)? = byte;
     *patch = Patch::from_bytes(&bytes).map_err(|_| SettingError::OutOfRange)?;
     Ok(())
+}
+
+/// The value setting `number` takes when nothing sets it: its value in the
+/// default patch, which is the one place the default is defined; `None`
+/// past the table.
+#[must_use]
+pub fn default_value(number: u16) -> Option<i32> {
+    parameter(&Patch::default(), number)
 }

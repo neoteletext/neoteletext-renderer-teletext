@@ -6,16 +6,36 @@
 use super::{PATCH_BYTES, Patch};
 use crate::midi::{PatchField, SettingError};
 
+// The panel sections are the owner's manual's "CONTROLS AND SELECTORS"
+// (specifications, printed page 89) and the labels over the controls on
+// the panel (page 8).
+
+/// TONE CONTROL SECTION: CUTOFF FREQUENCY, RESONANCE, ENVELOPE MODULATION,
+/// DECAY, ACCENT and WAVEFORM (page 89; pages 6 and 7 call it the TONE
+/// CONTROLS).
+const TONE_CONTROL_SECTION: &str = "TONE CONTROL SECTION";
+/// TUNING, a control of its own: "TUNING Control" (page 89), printed
+/// TUNING on the panel (page 8).
+const TUNING: &str = "TUNING";
+/// VOLUME, the "POWER SWITCH/VOLUME Control" (page 89), printed VOLUME on
+/// the panel (page 8).
+const VOLUME: &str = "VOLUME";
+
 /// The settings, in the patch's byte order.
+///
+/// Every knob is a [`crate::midi::Unit::Position`]: each is a pot of taper
+/// A or B whose law `law.rs` follows (S303-15), and TUNING's 64 is its
+/// centre, 700 cents from either end (S303-5), so no step is a whole
+/// amount.
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
-    PatchField::range("tuning", 0, 127),
-    PatchField::range("cutoff", 0, 127),
-    PatchField::range("resonance", 0, 127),
-    PatchField::range("env_mod", 0, 127),
-    PatchField::range("decay", 0, 127),
-    PatchField::range("accent", 0, 127),
-    PatchField::choice("waveform", &["sawtooth", "square"]),
-    PatchField::range("volume", 0, 127),
+    PatchField::range("tuning", 0, 127).group(TUNING),
+    PatchField::range("cutoff", 0, 127).group(TONE_CONTROL_SECTION),
+    PatchField::range("resonance", 0, 127).group(TONE_CONTROL_SECTION),
+    PatchField::range("env_mod", 0, 127).group(TONE_CONTROL_SECTION),
+    PatchField::range("decay", 0, 127).group(TONE_CONTROL_SECTION),
+    PatchField::range("accent", 0, 127).group(TONE_CONTROL_SECTION),
+    PatchField::choice("waveform", &["sawtooth", "square"]).group(TONE_CONTROL_SECTION),
+    PatchField::range("volume", 0, 127).group(VOLUME),
 ];
 
 /// The value of setting `number` in `patch`; `None` past the table.
@@ -40,4 +60,12 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
     *bytes.get_mut(place).ok_or(SettingError::NoSuchSetting)? = byte;
     *patch = Patch::from_bytes(&bytes).map_err(|_| SettingError::OutOfRange)?;
     Ok(())
+}
+
+/// The value setting `number` takes when nothing sets it: its value in the
+/// default patch, which is the one place the default is defined; `None`
+/// past the table.
+#[must_use]
+pub fn default_value(number: u16) -> Option<i32> {
+    parameter(&Patch::default(), number)
 }

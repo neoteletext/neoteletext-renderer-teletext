@@ -18,7 +18,7 @@ pub mod common;
 mod field;
 mod instrument;
 
-pub use field::{PatchField, SettingError};
+pub use field::{PatchField, SettingError, Unit};
 pub use instrument::{Banks, Instrument, METER_FULL, Meter, MeterStage, Outcome, meter_level};
 
 /// The most bytes of a system exclusive message after its `0xF0`

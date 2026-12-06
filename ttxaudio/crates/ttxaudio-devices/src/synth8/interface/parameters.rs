@@ -3,52 +3,93 @@
 //! reordered, and new settings are added at the end.
 
 use super::{BANK_INDEX, MOST_PATCHES, PATCH_BYTES, Param, Patch};
-use crate::midi::{Banks, PatchField, SettingError};
+use crate::midi::{Banks, PatchField, SettingError, Unit};
+
+/// The low-frequency oscillator's section, by its label on the panel
+/// (owner's manual, printed page 17).
+const LFO: &str = "LFO";
+/// The section that modulates the oscillators' pitch and pulse width
+/// (owner's manual, printed page 17).
+const VCO_MODULATOR: &str = "VCO MODULATOR";
+/// The first oscillator's section (owner's manual, printed page 15).
+const VCO_1: &str = "VCO-1";
+/// The second oscillator's section, its SYNC switch in it (owner's manual,
+/// printed page 15).
+const VCO_2: &str = "VCO-2";
+/// The SOURCE MIX knob, a control of its own between the oscillators and
+/// the filters (owner's manual, printed page 18, "Source Mixer").
+const SOURCE_MIX: &str = "SOURCE MIX";
+/// The high-pass filter's section (owner's manual, printed page 18).
+const HPF: &str = "HPF";
+/// The low-pass filter's section (owner's manual, printed page 18).
+const VCF: &str = "VCF";
+/// The amplifier's section (owner's manual, printed page 20).
+const VCA: &str = "VCA";
+/// The first envelope's section (owner's manual, printed page 21).
+const ENV_1: &str = "ENV-1";
+/// The second envelope's section (owner's manual, printed page 21).
+const ENV_2: &str = "ENV-2";
+/// The four assign mode buttons (owner's manual, printed page 12).
+const ASSIGN_MODE: &str = "ASSIGN MODE";
+/// The bend switches and sliders of the performance controls, under the
+/// label printed beneath them (owner's manual, printed page 14).
+const BEND: &str = "BEND";
 
 /// The settings.
+///
+/// Every setting is a controller's value 0 to 127 that S8-21 turns into
+/// its control's place: a slider's or knob's travel (items 1 to 3), a
+/// selector's band (item 4), or a switch's side (item 5). Sliders, knobs
+/// and selectors are therefore `Unit::Position`; VCO-2 RANGE's bands are
+/// semitones above 16 feet (S8-30) but not one value a semitone. The
+/// switches that turn a thing on are `Unit::Switch`, off below 64 and on
+/// from it (S8-21 item 5, `patch.rs` `SWITCH_ON`), VCO-2's NORMAL / LOW
+/// FREQ switch among them as its setting's name reads it; VCF SLOPE, the
+/// VCF envelope switch and ENV-1 POLARITY choose between two named sides,
+/// so they stay `Unit::Position`.
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
-    PatchField::range("lfo_rate", 0, 127),
-    PatchField::range("lfo_delay_time", 0, 127),
-    PatchField::range("lfo_waveform", 0, 127),
-    PatchField::range("vco_lfo_mod", 0, 127),
-    PatchField::range("vco_env_mod", 0, 127),
-    PatchField::range("vco_modulator", 0, 127),
-    PatchField::range("pulse_width_mod", 0, 127),
-    PatchField::range("pulse_width_mod_source", 0, 127),
-    PatchField::range("cross_mod", 0, 127),
-    PatchField::range("vco1_range", 0, 127),
-    PatchField::range("vco1_waveform", 0, 127),
-    PatchField::range("vco2_sync", 0, 127),
-    PatchField::range("vco2_low_freq", 0, 127),
-    PatchField::range("vco2_range", 0, 127),
-    PatchField::range("vco2_fine_tune", 0, 127),
-    PatchField::range("vco2_waveform", 0, 127),
-    PatchField::range("vco1_level", 0, 127),
-    PatchField::range("vco2_level", 0, 127),
-    PatchField::range("hpf_cutoff", 0, 127),
-    PatchField::range("vcf_cutoff", 0, 127),
-    PatchField::range("vcf_resonance", 0, 127),
-    PatchField::range("vcf_slope", 0, 127),
-    PatchField::range("vcf_env_mod", 0, 127),
-    PatchField::range("vcf_envelope_select", 0, 127),
-    PatchField::range("vcf_lfo_mod", 0, 127),
-    PatchField::range("vcf_key_follow", 0, 127),
-    PatchField::range("vca_level", 0, 127),
-    PatchField::range("vca_lfo_mod", 0, 127),
-    PatchField::range("env1_attack", 0, 127),
-    PatchField::range("env1_decay", 0, 127),
-    PatchField::range("env1_sustain", 0, 127),
-    PatchField::range("env1_release", 0, 127),
-    PatchField::range("env1_polarity", 0, 127),
-    PatchField::range("env2_attack", 0, 127),
-    PatchField::range("env2_decay", 0, 127),
-    PatchField::range("env2_sustain", 0, 127),
-    PatchField::range("env2_release", 0, 127),
-    PatchField::range("assign_mode", 0, 127),
-    PatchField::range("env1_key_follow", 0, 127),
-    PatchField::range("env2_key_follow", 0, 127),
-    PatchField::range("vco1_bend", 0, 127),
-    PatchField::range("vco2_bend", 0, 127),
+    PatchField::range("lfo_rate", 0, 127).group(LFO),
+    PatchField::range("lfo_delay_time", 0, 127).group(LFO),
+    PatchField::range("lfo_waveform", 0, 127).group(LFO),
+    PatchField::range("vco_lfo_mod", 0, 127).group(VCO_MODULATOR),
+    PatchField::range("vco_env_mod", 0, 127).group(VCO_MODULATOR),
+    PatchField::range("vco_modulator", 0, 127).group(VCO_MODULATOR),
+    PatchField::range("pulse_width_mod", 0, 127).group(VCO_MODULATOR),
+    PatchField::range("pulse_width_mod_source", 0, 127).group(VCO_MODULATOR),
+    PatchField::range("cross_mod", 0, 127).group(VCO_1),
+    PatchField::range("vco1_range", 0, 127).group(VCO_1),
+    PatchField::range("vco1_waveform", 0, 127).group(VCO_1),
+    PatchField::range("vco2_sync", 0, 127).unit(Unit::Switch).group(VCO_2),
+    PatchField::range("vco2_low_freq", 0, 127).unit(Unit::Switch).group(VCO_2),
+    PatchField::range("vco2_range", 0, 127).group(VCO_2),
+    PatchField::range("vco2_fine_tune", 0, 127).group(VCO_2),
+    PatchField::range("vco2_waveform", 0, 127).group(VCO_2),
+    PatchField::range("vco1_level", 0, 127).group(SOURCE_MIX),
+    PatchField::range("vco2_level", 0, 127).group(SOURCE_MIX),
+    PatchField::range("hpf_cutoff", 0, 127).group(HPF),
+    PatchField::range("vcf_cutoff", 0, 127).group(VCF),
+    PatchField::range("vcf_resonance", 0, 127).group(VCF),
+    PatchField::range("vcf_slope", 0, 127).group(VCF),
+    PatchField::range("vcf_env_mod", 0, 127).group(VCF),
+    PatchField::range("vcf_envelope_select", 0, 127).group(VCF),
+    PatchField::range("vcf_lfo_mod", 0, 127).group(VCF),
+    PatchField::range("vcf_key_follow", 0, 127).group(VCF),
+    PatchField::range("vca_level", 0, 127).group(VCA),
+    PatchField::range("vca_lfo_mod", 0, 127).group(VCA),
+    PatchField::range("env1_attack", 0, 127).group(ENV_1),
+    PatchField::range("env1_decay", 0, 127).group(ENV_1),
+    PatchField::range("env1_sustain", 0, 127).group(ENV_1),
+    PatchField::range("env1_release", 0, 127).group(ENV_1),
+    PatchField::range("env1_polarity", 0, 127).group(ENV_1),
+    PatchField::range("env2_attack", 0, 127).group(ENV_2),
+    PatchField::range("env2_decay", 0, 127).group(ENV_2),
+    PatchField::range("env2_sustain", 0, 127).group(ENV_2),
+    PatchField::range("env2_release", 0, 127).group(ENV_2),
+    PatchField::range("assign_mode", 0, 127).group(ASSIGN_MODE),
+    PatchField::range("env1_key_follow", 0, 127).unit(Unit::Switch).group(ENV_1),
+    PatchField::range("env2_key_follow", 0, 127).unit(Unit::Switch).group(ENV_2),
+    PatchField::range("vco1_bend", 0, 127).unit(Unit::Switch).group(BEND),
+    PatchField::range("vco2_bend", 0, 127).unit(Unit::Switch).group(BEND),
 ];
 
 /// The control that field `number` is; `None` for a number past the table.
@@ -89,4 +130,12 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
     let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
     patch.set(param, value);
     Ok(())
+}
+
+/// The value setting `number` takes when nothing sets it: its value in the
+/// default patch, which is the one place the default is defined; `None`
+/// past the table.
+#[must_use]
+pub fn default_value(number: u16) -> Option<i32> {
+    parameter(&Patch::DEFAULT, number)
 }

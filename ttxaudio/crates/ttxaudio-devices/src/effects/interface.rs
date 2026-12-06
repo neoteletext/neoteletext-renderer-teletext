@@ -22,7 +22,7 @@
 //! added at the end.
 
 use crate::midi::controller::{ALL_NOTES_OFF, ALL_SOUND_OFF, OMNI_OFF, POLY_ON, RESET_ALL_CONTROLLERS};
-use crate::midi::{ChannelMessage, DATA_MAX, Message, PatchField, status};
+use crate::midi::{ChannelMessage, DATA_MAX, Message, PatchField, Unit, status};
 
 /// The return level (effects.md section 3; MIDI-82's square law).
 pub const RETURN_LEVEL: u8 = crate::midi::controller::VOLUME;
@@ -120,24 +120,48 @@ const COMMON: [Setting; COMMON_FIELDS] = [
 ];
 const _: () = assert!(INPUT_LEVEL_LAST - INPUT_LEVEL_FIRST == 3);
 
-/// The common fields' names and ranges.
+// An effect has no panel: its sections are its design documents'. The
+// common settings are `effects.md`'s; each family's own are its design's
+// section "Controls", but for those its design gives a section of their
+// own.
+
+/// The settings every family has: `effects.md`, EFX-3, "The common
+/// controllers".
+const COMMON_CONTROLLERS: &str = "The common controllers";
+/// A family's own settings: section 6 of the echo's and the reverb's
+/// designs and section 8 of the vocoder's, each headed "Controls".
+const CONTROLS: &str = "Controls";
+/// The tape echo's spring, built behind its own feature: the echo's
+/// design, section 8, "The optional spring".
+const OPTIONAL_SPRING: &str = "The optional spring";
+/// The vocoder's own carrier, silent while the carrier is an audio
+/// channel: the vocoder's design, section 7, "The own carrier".
+const OWN_CARRIER: &str = "The own carrier";
+
+/// The common fields' names, ranges and units.
+///
+/// The levels and the mix are positions: the levels follow MIDI-82's
+/// square law and the mix splits `v ÷ 127` into a dry and a wet gain
+/// (EFX-3). The take is the mask of the channels taken, a bit each.
 macro_rules! common_fields {
     () => {
         [
-            PatchField::range("return", 0, VALUE_MOST),
-            PatchField::range("input_0", 0, VALUE_MOST),
-            PatchField::range("input_1", 0, VALUE_MOST),
-            PatchField::range("input_2", 0, VALUE_MOST),
-            PatchField::range("input_3", 0, VALUE_MOST),
-            PatchField::range("take", 0, TAKE_BITS as i32),
-            PatchField::range("mix", 0, VALUE_MOST),
+            PatchField::range("return", 0, VALUE_MOST).group(COMMON_CONTROLLERS),
+            PatchField::range("input_0", 0, VALUE_MOST).group(COMMON_CONTROLLERS),
+            PatchField::range("input_1", 0, VALUE_MOST).group(COMMON_CONTROLLERS),
+            PatchField::range("input_2", 0, VALUE_MOST).group(COMMON_CONTROLLERS),
+            PatchField::range("input_3", 0, VALUE_MOST).group(COMMON_CONTROLLERS),
+            PatchField::range("take", 0, TAKE_BITS as i32).unit(Unit::Bits).group(COMMON_CONTROLLERS),
+            PatchField::range("mix", 0, VALUE_MOST).group(COMMON_CONTROLLERS),
         ]
     };
 }
 
-/// A family's own controller field, 0 to 127.
-const fn own(name: &'static str) -> PatchField {
-    PatchField::range(name, 0, VALUE_MOST)
+/// A family's own controller field, 0 to 127, in section `group`: a
+/// position, which the family's law turns into its amount along a curve
+/// (each design's table of controls, the column "Range and law").
+const fn own(name: &'static str, group: &'static str) -> PatchField {
+    PatchField::range(name, 0, VALUE_MOST).group(group)
 }
 
 /// The tape echo's fields: the common ones, then its own in controller
@@ -152,25 +176,29 @@ pub const TAPEECHO_PARAMETERS: [PatchField; TAPEECHO_FIELDS] = {
         common[4],
         common[5],
         common[6],
-        PatchField::range("time", 0, TIME_MOST),
-        own("feedback"),
-        own("head_1"),
-        own("head_2"),
-        own("head_3"),
-        own("head_4"),
-        own("wow_depth"),
-        own("wow_rate"),
-        own("flutter_depth"),
-        own("flutter_rate"),
-        own("tone"),
-        own("low_cut"),
-        own("drive"),
-        own("hiss"),
-        own("inertia"),
-        own("spring_level"),
-        own("spring_decay"),
-        own("spring_length"),
-        PatchField::range("tape_length", 0, ECHO_TAPE_LENGTH_MOST as i32),
+        // The time is its pair's 14-bit value in milliseconds, and the
+        // feedback the value in per cent, 121 to 127 held at 120 (the
+        // echo's design, section 6).
+        PatchField::range("time", 0, TIME_MOST).unit(Unit::Milliseconds).group(CONTROLS),
+        own("feedback", CONTROLS).unit(Unit::Percent),
+        own("head_1", CONTROLS),
+        own("head_2", CONTROLS),
+        own("head_3", CONTROLS),
+        own("head_4", CONTROLS),
+        own("wow_depth", CONTROLS),
+        own("wow_rate", CONTROLS),
+        own("flutter_depth", CONTROLS),
+        own("flutter_rate", CONTROLS),
+        own("tone", CONTROLS),
+        own("low_cut", CONTROLS),
+        own("drive", CONTROLS),
+        own("hiss", CONTROLS),
+        own("inertia", CONTROLS),
+        own("spring_level", OPTIONAL_SPRING),
+        own("spring_decay", OPTIONAL_SPRING),
+        own("spring_length", OPTIONAL_SPRING),
+        // 0.5 s × (v + 1): a position, since 0 is half a second.
+        PatchField::range("tape_length", 0, ECHO_TAPE_LENGTH_MOST as i32).group(CONTROLS),
     ]
 };
 /// How many fields the tape echo has.
@@ -255,15 +283,15 @@ pub const HALLREVERB_PARAMETERS: [PatchField; HALLREVERB_FIELDS] = {
         common[4],
         common[5],
         common[6],
-        own("decay"),
-        own("pre_delay"),
-        own("size"),
-        own("damping"),
-        own("bass"),
-        own("depth"),
-        own("early_level"),
-        own("high_cut"),
-        own("low_cut"),
+        own("decay", CONTROLS),
+        own("pre_delay", CONTROLS),
+        own("size", CONTROLS),
+        own("damping", CONTROLS),
+        own("bass", CONTROLS),
+        own("depth", CONTROLS),
+        own("early_level", CONTROLS),
+        own("high_cut", CONTROLS),
+        own("low_cut", CONTROLS),
     ]
 };
 /// The hall reverb's own controllers, 102 to 110.
@@ -316,19 +344,19 @@ pub const BANDVOCODER_PARAMETERS: [PatchField; BANDVOCODER_FIELDS] = {
         common[4],
         common[5],
         common[6],
-        own("modulator"),
-        own("carrier"),
-        own("bands"),
-        own("release"),
-        own("attack"),
-        own("formant_shift"),
-        own("sensitivity"),
-        own("sibilance"),
-        own("air"),
-        own("gate"),
-        own("waveform"),
-        own("detune"),
-        own("carrier_noise"),
+        own("modulator", CONTROLS),
+        own("carrier", CONTROLS),
+        own("bands", CONTROLS),
+        own("release", CONTROLS),
+        own("attack", CONTROLS),
+        own("formant_shift", CONTROLS),
+        own("sensitivity", CONTROLS),
+        own("sibilance", CONTROLS),
+        own("air", CONTROLS),
+        own("gate", CONTROLS),
+        own("waveform", OWN_CARRIER),
+        own("detune", OWN_CARRIER),
+        own("carrier_noise", OWN_CARRIER),
     ]
 };
 /// The vocoder's own controllers, 102 to 114.
@@ -440,6 +468,14 @@ pub const fn settings(kind: Kind) -> &'static [Setting] {
         Kind::HallReverb => &HALLREVERB,
         Kind::BandVocoder => &BANDVOCODER,
     }
+}
+
+/// The value setting `number` of effect family `kind` takes at the start,
+/// from its table of settings, the one place it is defined; `None` past
+/// the table.
+#[must_use]
+pub fn default_value(kind: Kind, number: u16) -> Option<i32> {
+    Some(i32::from(settings(kind).get(usize::from(number))?.start))
 }
 
 /// The number and setting of the setting named `name` of effect family

@@ -5,96 +5,158 @@
 //! reused or reordered, and new settings are added at the end.
 
 use super::{PATCH_BYTES, Patch};
-use crate::midi::{PatchField, SettingError};
+use crate::midi::{PatchField, SettingError, Unit};
 use crate::synth80::patch::{GLOBAL_BYTES, TONE_BYTES};
 
+// The panel sections are the owner's manual's: the list of controls under
+// the photograph inside its front cover, items [1] to [46], and the
+// headings of its pages 7 to 23, cited by printed page.
+
+/// FEET I-II: list item [5]; page 8, "[5] I-FEET-II".
+const FEET_I_II: &str = "FEET I-II";
+/// DETUNE CH II: list item [6]; page 8, "[6] DETUNE CH II".
+const DETUNE_CH_II: &str = "DETUNE CH II";
+/// MIX I-II: list item [4]; page 7, "[4] MIX I-II".
+const MIX_I_II: &str = "MIX I-II";
+/// The overall BRILLIANCE lever: list item [7]; page 8, "[7] BRILLIANCE".
+const BRILLIANCE: &str = "BRILLIANCE";
+/// The overall RESONANCE lever: list item [8]; page 8, "[8] RESONANCE".
+const RESONANCE: &str = "RESONANCE";
+/// KEYBOARD CONTROL: list items [9] and [10]; the panel plate on page 9.
+const KEYBOARD_CONTROL: &str = "KEYBOARD CONTROL";
+/// SUB OSCILLATOR: list item [11]; the panel plate on page 9.
+const SUB_OSCILLATOR: &str = "SUB OSCILLATOR";
+/// The master TOUCH RESPONSE levers: list item [12]; page 10, "[12] TOUCH
+/// RESPONSE SECTION".
+const TOUCH_RESPONSE: &str = "TOUCH RESPONSE";
+/// RING MODULATOR: list item [16]; the panel plate on page 13.
+const RING_MODULATOR: &str = "RING MODULATOR";
+/// SUSTAIN: list item [13]; page 11, "[13] SUSTAIN SECTION".
+const SUSTAIN: &str = "SUSTAIN";
+/// PORTAMENTO/GLISSANDO: list item [14]; page 12, "[14]
+/// PORTAMENTO/GLISSANDO SECTION".
+const PORTAMENTO_GLISSANDO: &str = "PORTAMENTO/GLISSANDO";
+/// TREMOLO/CHORUS: list item [15]; page 13, "[15] TREMOLO/CHORUS SECTION".
+const TREMOLO_CHORUS: &str = "TREMOLO/CHORUS";
+
+// A channel's tone is one of the two identical programmable panels,
+// "PANEL I and PANEL II" (page 15), each in the four sections of Section
+// III: "[20-25] The VCO" (page 15), "[26-34] VCF" (page 16), "[35-41] VCA"
+// (page 18), which holds the sine wave lever ("even though it is part of
+// the VCO electronics, is located in the VCA section", page 15) and VCF
+// LEVEL, and "[42-45] TOUCH RESPONSE" (page 23).
+
+/// Channel I's VCO.
+const PANEL_I_VCO: &str = "PANEL I VCO";
+/// Channel I's VCF.
+const PANEL_I_VCF: &str = "PANEL I VCF";
+/// Channel I's VCA.
+const PANEL_I_VCA: &str = "PANEL I VCA";
+/// Channel I's TOUCH RESPONSE.
+const PANEL_I_TOUCH_RESPONSE: &str = "PANEL I TOUCH RESPONSE";
+/// Channel II's VCO.
+const PANEL_II_VCO: &str = "PANEL II VCO";
+/// Channel II's VCF.
+const PANEL_II_VCF: &str = "PANEL II VCF";
+/// Channel II's VCA.
+const PANEL_II_VCA: &str = "PANEL II VCA";
+/// Channel II's TOUCH RESPONSE.
+const PANEL_II_TOUCH_RESPONSE: &str = "PANEL II TOUCH RESPONSE";
+
 /// The settings.
+///
+/// Every lever is a [`Unit::Position`]: `law.rs` carries each along its
+/// own curve, in octaves to the volt (S80-13). The switches are 0 to 64
+/// off and 65 to 127 on (S80-14, `patch::SWITCH_ON_FROM`). FEET, the sub
+/// oscillator's FUNCTION and GLIDE MODE are selectors read in bands of
+/// the controller's travel (S80-15, S80-27), so their number is a
+/// position along that travel too.
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
-    PatchField::range("feet_1", 0, 127),
-    PatchField::range("feet_2", 0, 127),
-    PatchField::range("detune_channel_2", 0, 127),
-    PatchField::range("mix", 0, 127),
-    PatchField::range("brilliance", 0, 127),
-    PatchField::range("resonance", 0, 127),
-    PatchField::range("keyboard_brilliance_low", 0, 127),
-    PatchField::range("keyboard_brilliance_high", 0, 127),
-    PatchField::range("keyboard_level_low", 0, 127),
-    PatchField::range("keyboard_level_high", 0, 127),
-    PatchField::range("sub_oscillator_function", 0, 127),
-    PatchField::range("sub_oscillator_speed", 0, 127),
-    PatchField::range("sub_oscillator_vco", 0, 127),
-    PatchField::range("sub_oscillator_vcf", 0, 127),
-    PatchField::range("sub_oscillator_vca", 0, 127),
-    PatchField::range("touch_pitch_bend", 0, 127),
-    PatchField::range("touch_speed", 0, 127),
-    PatchField::range("touch_vco", 0, 127),
-    PatchField::range("touch_vcf", 0, 127),
-    PatchField::range("ring_modulator_attack_time", 0, 127),
-    PatchField::range("ring_modulator_decay_time", 0, 127),
-    PatchField::range("ring_modulator_depth", 0, 127),
-    PatchField::range("ring_modulator_speed", 0, 127),
-    PatchField::range("ring_modulator_modulation", 0, 127),
-    PatchField::range("sustain_mode", 0, 127),
-    PatchField::range("sustain", 0, 127),
-    PatchField::range("glide_mode", 0, 127),
-    PatchField::range("glide_speed", 0, 127),
-    PatchField::range("tremolo_chorus", 0, 127),
-    PatchField::range("chorus", 0, 127),
-    PatchField::range("tremolo", 0, 127),
-    PatchField::range("tremolo_chorus_speed", 0, 127),
-    PatchField::range("tremolo_chorus_depth", 0, 127),
-    PatchField::range("channel_1_pwm_speed", 0, 127),
-    PatchField::range("channel_1_pwm", 0, 127),
-    PatchField::range("channel_1_pw", 0, 127),
-    PatchField::range("channel_1_square", 0, 127),
-    PatchField::range("channel_1_sawtooth", 0, 127),
-    PatchField::range("channel_1_noise", 0, 127),
-    PatchField::range("channel_1_hpf", 0, 127),
-    PatchField::range("channel_1_hpf_resonance", 0, 127),
-    PatchField::range("channel_1_lpf", 0, 127),
-    PatchField::range("channel_1_lpf_resonance", 0, 127),
-    PatchField::range("channel_1_filter_initial_level", 0, 127),
-    PatchField::range("channel_1_filter_attack_level", 0, 127),
-    PatchField::range("channel_1_filter_attack", 0, 127),
-    PatchField::range("channel_1_filter_decay", 0, 127),
-    PatchField::range("channel_1_filter_release", 0, 127),
-    PatchField::range("channel_1_vcf_level", 0, 127),
-    PatchField::range("channel_1_sine", 0, 127),
-    PatchField::range("channel_1_amplifier_attack", 0, 127),
-    PatchField::range("channel_1_amplifier_decay", 0, 127),
-    PatchField::range("channel_1_amplifier_sustain", 0, 127),
-    PatchField::range("channel_1_amplifier_release", 0, 127),
-    PatchField::range("channel_1_level", 0, 127),
-    PatchField::range("channel_1_initial_brilliance", 0, 127),
-    PatchField::range("channel_1_initial_level", 0, 127),
-    PatchField::range("channel_1_after_brilliance", 0, 127),
-    PatchField::range("channel_1_after_level", 0, 127),
-    PatchField::range("channel_2_pwm_speed", 0, 127),
-    PatchField::range("channel_2_pwm", 0, 127),
-    PatchField::range("channel_2_pw", 0, 127),
-    PatchField::range("channel_2_square", 0, 127),
-    PatchField::range("channel_2_sawtooth", 0, 127),
-    PatchField::range("channel_2_noise", 0, 127),
-    PatchField::range("channel_2_hpf", 0, 127),
-    PatchField::range("channel_2_hpf_resonance", 0, 127),
-    PatchField::range("channel_2_lpf", 0, 127),
-    PatchField::range("channel_2_lpf_resonance", 0, 127),
-    PatchField::range("channel_2_filter_initial_level", 0, 127),
-    PatchField::range("channel_2_filter_attack_level", 0, 127),
-    PatchField::range("channel_2_filter_attack", 0, 127),
-    PatchField::range("channel_2_filter_decay", 0, 127),
-    PatchField::range("channel_2_filter_release", 0, 127),
-    PatchField::range("channel_2_vcf_level", 0, 127),
-    PatchField::range("channel_2_sine", 0, 127),
-    PatchField::range("channel_2_amplifier_attack", 0, 127),
-    PatchField::range("channel_2_amplifier_decay", 0, 127),
-    PatchField::range("channel_2_amplifier_sustain", 0, 127),
-    PatchField::range("channel_2_amplifier_release", 0, 127),
-    PatchField::range("channel_2_level", 0, 127),
-    PatchField::range("channel_2_initial_brilliance", 0, 127),
-    PatchField::range("channel_2_initial_level", 0, 127),
-    PatchField::range("channel_2_after_brilliance", 0, 127),
-    PatchField::range("channel_2_after_level", 0, 127),
+    PatchField::range("feet_1", 0, 127).group(FEET_I_II),
+    PatchField::range("feet_2", 0, 127).group(FEET_I_II),
+    PatchField::range("detune_channel_2", 0, 127).group(DETUNE_CH_II),
+    PatchField::range("mix", 0, 127).group(MIX_I_II),
+    PatchField::range("brilliance", 0, 127).group(BRILLIANCE),
+    PatchField::range("resonance", 0, 127).group(RESONANCE),
+    PatchField::range("keyboard_brilliance_low", 0, 127).group(KEYBOARD_CONTROL),
+    PatchField::range("keyboard_brilliance_high", 0, 127).group(KEYBOARD_CONTROL),
+    PatchField::range("keyboard_level_low", 0, 127).group(KEYBOARD_CONTROL),
+    PatchField::range("keyboard_level_high", 0, 127).group(KEYBOARD_CONTROL),
+    PatchField::range("sub_oscillator_function", 0, 127).group(SUB_OSCILLATOR),
+    PatchField::range("sub_oscillator_speed", 0, 127).group(SUB_OSCILLATOR),
+    PatchField::range("sub_oscillator_vco", 0, 127).group(SUB_OSCILLATOR),
+    PatchField::range("sub_oscillator_vcf", 0, 127).group(SUB_OSCILLATOR),
+    PatchField::range("sub_oscillator_vca", 0, 127).group(SUB_OSCILLATOR),
+    PatchField::range("touch_pitch_bend", 0, 127).group(TOUCH_RESPONSE),
+    PatchField::range("touch_speed", 0, 127).group(TOUCH_RESPONSE),
+    PatchField::range("touch_vco", 0, 127).group(TOUCH_RESPONSE),
+    PatchField::range("touch_vcf", 0, 127).group(TOUCH_RESPONSE),
+    PatchField::range("ring_modulator_attack_time", 0, 127).group(RING_MODULATOR),
+    PatchField::range("ring_modulator_decay_time", 0, 127).group(RING_MODULATOR),
+    PatchField::range("ring_modulator_depth", 0, 127).group(RING_MODULATOR),
+    PatchField::range("ring_modulator_speed", 0, 127).group(RING_MODULATOR),
+    PatchField::range("ring_modulator_modulation", 0, 127).group(RING_MODULATOR),
+    PatchField::range("sustain_mode", 0, 127).unit(Unit::Switch).group(SUSTAIN),
+    PatchField::range("sustain", 0, 127).group(SUSTAIN),
+    PatchField::range("glide_mode", 0, 127).group(PORTAMENTO_GLISSANDO),
+    PatchField::range("glide_speed", 0, 127).group(PORTAMENTO_GLISSANDO),
+    PatchField::range("tremolo_chorus", 0, 127).unit(Unit::Switch).group(TREMOLO_CHORUS),
+    PatchField::range("chorus", 0, 127).unit(Unit::Switch).group(TREMOLO_CHORUS),
+    PatchField::range("tremolo", 0, 127).unit(Unit::Switch).group(TREMOLO_CHORUS),
+    PatchField::range("tremolo_chorus_speed", 0, 127).group(TREMOLO_CHORUS),
+    PatchField::range("tremolo_chorus_depth", 0, 127).group(TREMOLO_CHORUS),
+    PatchField::range("channel_1_pwm_speed", 0, 127).group(PANEL_I_VCO),
+    PatchField::range("channel_1_pwm", 0, 127).group(PANEL_I_VCO),
+    PatchField::range("channel_1_pw", 0, 127).group(PANEL_I_VCO),
+    PatchField::range("channel_1_square", 0, 127).unit(Unit::Switch).group(PANEL_I_VCO),
+    PatchField::range("channel_1_sawtooth", 0, 127).unit(Unit::Switch).group(PANEL_I_VCO),
+    PatchField::range("channel_1_noise", 0, 127).group(PANEL_I_VCO),
+    PatchField::range("channel_1_hpf", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_hpf_resonance", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_lpf", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_lpf_resonance", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_filter_initial_level", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_filter_attack_level", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_filter_attack", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_filter_decay", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_filter_release", 0, 127).group(PANEL_I_VCF),
+    PatchField::range("channel_1_vcf_level", 0, 127).group(PANEL_I_VCA),
+    PatchField::range("channel_1_sine", 0, 127).group(PANEL_I_VCA),
+    PatchField::range("channel_1_amplifier_attack", 0, 127).group(PANEL_I_VCA),
+    PatchField::range("channel_1_amplifier_decay", 0, 127).group(PANEL_I_VCA),
+    PatchField::range("channel_1_amplifier_sustain", 0, 127).group(PANEL_I_VCA),
+    PatchField::range("channel_1_amplifier_release", 0, 127).group(PANEL_I_VCA),
+    PatchField::range("channel_1_level", 0, 127).group(PANEL_I_VCA),
+    PatchField::range("channel_1_initial_brilliance", 0, 127).group(PANEL_I_TOUCH_RESPONSE),
+    PatchField::range("channel_1_initial_level", 0, 127).group(PANEL_I_TOUCH_RESPONSE),
+    PatchField::range("channel_1_after_brilliance", 0, 127).group(PANEL_I_TOUCH_RESPONSE),
+    PatchField::range("channel_1_after_level", 0, 127).group(PANEL_I_TOUCH_RESPONSE),
+    PatchField::range("channel_2_pwm_speed", 0, 127).group(PANEL_II_VCO),
+    PatchField::range("channel_2_pwm", 0, 127).group(PANEL_II_VCO),
+    PatchField::range("channel_2_pw", 0, 127).group(PANEL_II_VCO),
+    PatchField::range("channel_2_square", 0, 127).unit(Unit::Switch).group(PANEL_II_VCO),
+    PatchField::range("channel_2_sawtooth", 0, 127).unit(Unit::Switch).group(PANEL_II_VCO),
+    PatchField::range("channel_2_noise", 0, 127).group(PANEL_II_VCO),
+    PatchField::range("channel_2_hpf", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_hpf_resonance", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_lpf", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_lpf_resonance", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_filter_initial_level", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_filter_attack_level", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_filter_attack", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_filter_decay", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_filter_release", 0, 127).group(PANEL_II_VCF),
+    PatchField::range("channel_2_vcf_level", 0, 127).group(PANEL_II_VCA),
+    PatchField::range("channel_2_sine", 0, 127).group(PANEL_II_VCA),
+    PatchField::range("channel_2_amplifier_attack", 0, 127).group(PANEL_II_VCA),
+    PatchField::range("channel_2_amplifier_decay", 0, 127).group(PANEL_II_VCA),
+    PatchField::range("channel_2_amplifier_sustain", 0, 127).group(PANEL_II_VCA),
+    PatchField::range("channel_2_amplifier_release", 0, 127).group(PANEL_II_VCA),
+    PatchField::range("channel_2_level", 0, 127).group(PANEL_II_VCA),
+    PatchField::range("channel_2_initial_brilliance", 0, 127).group(PANEL_II_TOUCH_RESPONSE),
+    PatchField::range("channel_2_initial_level", 0, 127).group(PANEL_II_TOUCH_RESPONSE),
+    PatchField::range("channel_2_after_brilliance", 0, 127).group(PANEL_II_TOUCH_RESPONSE),
+    PatchField::range("channel_2_after_level", 0, 127).group(PANEL_II_TOUCH_RESPONSE),
 ];
 
 /// The bytes of the two tones, which stand before the master controls in
@@ -135,4 +197,12 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
     let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
     patch.set_byte(place, value);
     Ok(())
+}
+
+/// The value setting `number` takes when nothing sets it: its value in the
+/// default patch, which is the one place the default is defined; `None`
+/// past the table.
+#[must_use]
+pub fn default_value(number: u16) -> Option<i32> {
+    parameter(&Patch::DEFAULT, number)
 }

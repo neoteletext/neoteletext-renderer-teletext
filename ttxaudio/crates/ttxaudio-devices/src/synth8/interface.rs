@@ -308,4 +308,4 @@ pub const fn patch_number_of_program(program: u8) -> Option<u8> {
 // path from the crate root (lib.rs).
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETERS, param_of, parameter, program_patch, set_parameter};
+pub use parameters::{PARAMETERS, default_value, param_of, parameter, program_patch, set_parameter};

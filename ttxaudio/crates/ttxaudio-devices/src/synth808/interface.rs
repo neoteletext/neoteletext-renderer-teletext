@@ -165,4 +165,4 @@ pub fn patch_messages(patch: &Patch, channel: u8) -> impl Iterator<Item = Messag
 // of its own and where the feature `interface` alone reads it.
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETERS, parameter, set_parameter};
+pub use parameters::{PARAMETERS, default_value, parameter, set_parameter};
