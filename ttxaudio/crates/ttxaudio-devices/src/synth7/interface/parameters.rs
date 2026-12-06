@@ -6,7 +6,9 @@
 //! number is never reused or reordered, and new settings are added at the
 //! end.
 
-use crate::midi::{CHANNEL_MASK, MOST_SETTING_EXCLUSIVE_BYTES, PatchField, SettingError, SettingMessages, Unit};
+use crate::midi::{
+    CHANNEL_MASK, Linear, MOST_SETTING_EXCLUSIVE_BYTES, PatchField, SettingError, SettingMessages, Unit,
+};
 use crate::synth7::Functions;
 use crate::synth7::functions::{FIRST_FUNCTION_PARAMETER, FUNCTION_PARAMETERS};
 use crate::synth7::patch::{OPERATOR_PARAMETERS, OPERATOR_SWITCH_PARAMETER, OPERATORS, Patch, VOICE_PARAMETERS};
@@ -77,6 +79,9 @@ const BREATH_CONTROL: &str = "BREATH CONTROL";
 /// 32.
 const AFTER_TOUCH: &str = "AFTER TOUCH";
 
+/// KEY TRANSPOSE's middle value, which transposes nothing (S7-8).
+const TRANSPOSE_MIDDLE: i32 = 24;
+
 /// The settings.
 pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     // Each operator's settings are the numbers the DX7 itself works in (S7-28),
@@ -101,7 +106,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op1_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op1_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op1_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
-    PatchField::range("op1_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR),
+    PatchField::range("op1_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
     PatchField::range("op1_oscillator_mode", 0, 1).group(OSCILLATOR),
     PatchField::range("op1_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op1_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
@@ -122,7 +127,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op2_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op2_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op2_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
-    PatchField::range("op2_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR),
+    PatchField::range("op2_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
     PatchField::range("op2_oscillator_mode", 0, 1).group(OSCILLATOR),
     PatchField::range("op2_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op2_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
@@ -143,7 +148,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op3_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op3_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op3_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
-    PatchField::range("op3_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR),
+    PatchField::range("op3_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
     PatchField::range("op3_oscillator_mode", 0, 1).group(OSCILLATOR),
     PatchField::range("op3_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op3_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
@@ -164,7 +169,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op4_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op4_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op4_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
-    PatchField::range("op4_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR),
+    PatchField::range("op4_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
     PatchField::range("op4_oscillator_mode", 0, 1).group(OSCILLATOR),
     PatchField::range("op4_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op4_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
@@ -185,7 +190,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op5_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op5_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op5_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
-    PatchField::range("op5_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR),
+    PatchField::range("op5_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
     PatchField::range("op5_oscillator_mode", 0, 1).group(OSCILLATOR),
     PatchField::range("op5_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op5_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
@@ -206,7 +211,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op6_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op6_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op6_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
-    PatchField::range("op6_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR),
+    PatchField::range("op6_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
     PatchField::range("op6_oscillator_mode", 0, 1).group(OSCILLATOR),
     PatchField::range("op6_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op6_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
@@ -222,7 +227,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("pitch_eg_level_2", 0, 99).unit(Unit::Shown).group(PITCH_EG),
     PatchField::range("pitch_eg_level_3", 0, 99).unit(Unit::Shown).group(PITCH_EG),
     PatchField::range("pitch_eg_level_4", 0, 99).unit(Unit::Shown).group(PITCH_EG),
-    PatchField::range("algorithm", 0, 31).unit(Unit::Shown).group(ALGORITHM),
+    PatchField::range("algorithm", 0, 31).unit(Unit::Shown).group(ALGORITHM).main(),
     PatchField::range("feedback", 0, 7).unit(Unit::Shown).group(FEEDBACK),
     PatchField::range("oscillator_sync", 0, 1).unit(Unit::Switch).group(OSCILLATOR),
     PatchField::range("lfo_speed", 0, 99).unit(Unit::Shown).group(LFO),
@@ -232,7 +237,14 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("lfo_sync", 0, 1).unit(Unit::Switch).group(LFO),
     PatchField::range("lfo_wave", 0, 5).group(LFO),
     PatchField::range("pitch_sensitivity", 0, 7).unit(Unit::Shown).group(MOD_SENSITIVITY),
-    PatchField::range("transpose", 0, 48).unit(Unit::Shown).group(KEY_TRANSPOSE),
+    // 24 changes nothing, and each step is a semitone, from 24 down to 24
+    // up (S7-8).
+    PatchField::range("transpose", 0, 48).unit(Unit::Shown).group(KEY_TRANSPOSE).law(Linear::new(
+        Unit::Semitones,
+        -TRANSPOSE_MIDDLE,
+        1,
+        1,
+    )),
     // A name byte is the character the display shows (S7-32): no unit fits
     // better than the instrument's own coding.
     PatchField::range("name_1", 0, 127).unit(Unit::Shown).group(VOICE_NAME),
@@ -253,8 +265,17 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     // (S7-27, S7-33), glissando is 0 off and 1 on, and each controller's
     // assign is the bits PITCH, AMPLITUDE and EG BIAS (S7-34).
     PatchField::range("mono_poly", 0, 1).group(POLY_MONO),
-    PatchField::range("pitch_bend_range", 0, 12).unit(Unit::Semitones).group(PITCH_BEND),
-    PatchField::range("pitch_bend_step", 0, 12).unit(Unit::Semitones).group(PITCH_BEND),
+    PatchField::range("pitch_bend_range", 0, 12).unit(Unit::Semitones).group(PITCH_BEND).law(Linear::new(
+        Unit::Semitones,
+        0,
+        1,
+        1,
+    )),
+    // A step of 0 bends smoothly, with no step (S7-9).
+    PatchField::range("pitch_bend_step", 0, 12)
+        .unit(Unit::Semitones)
+        .group(PITCH_BEND)
+        .law(Linear::new(Unit::Semitones, 0, 1, 1).on_from(1)),
     PatchField::range("portamento_mode", 0, 1).group(PORTAMENTO),
     PatchField::range("glissando", 0, 1).unit(Unit::Switch).group(PORTAMENTO),
     PatchField::range("portamento_time", 0, 99).unit(Unit::Shown).group(PORTAMENTO),

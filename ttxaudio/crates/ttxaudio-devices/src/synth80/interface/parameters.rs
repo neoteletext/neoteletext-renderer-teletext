@@ -63,7 +63,8 @@ const PANEL_II_VCA: &str = "PANEL II VCA";
 /// Channel II's TOUCH RESPONSE.
 const PANEL_II_TOUCH_RESPONSE: &str = "PANEL II TOUCH RESPONSE";
 
-/// The settings.
+/// The settings. The main controls are the master levers a player rides:
+/// BRILLIANCE, RESONANCE, MIX I-II and DETUNE CH II.
 ///
 /// Every lever is a [`Unit::Position`]: `law.rs` carries each along its
 /// own curve, in octaves to the volt (S80-13). The switches are 0 to 64
@@ -74,10 +75,10 @@ const PANEL_II_TOUCH_RESPONSE: &str = "PANEL II TOUCH RESPONSE";
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("feet_1", 0, 127).group(FEET_I_II),
     PatchField::range("feet_2", 0, 127).group(FEET_I_II),
-    PatchField::range("detune_channel_2", 0, 127).group(DETUNE_CH_II),
-    PatchField::range("mix", 0, 127).group(MIX_I_II),
-    PatchField::range("brilliance", 0, 127).group(BRILLIANCE),
-    PatchField::range("resonance", 0, 127).group(RESONANCE),
+    PatchField::range("detune_channel_2", 0, 127).group(DETUNE_CH_II).main(),
+    PatchField::range("mix", 0, 127).group(MIX_I_II).main(),
+    PatchField::range("brilliance", 0, 127).group(BRILLIANCE).main(),
+    PatchField::range("resonance", 0, 127).group(RESONANCE).main(),
     PatchField::range("keyboard_brilliance_low", 0, 127).group(KEYBOARD_CONTROL),
     PatchField::range("keyboard_brilliance_high", 0, 127).group(KEYBOARD_CONTROL),
     PatchField::range("keyboard_level_low", 0, 127).group(KEYBOARD_CONTROL),

@@ -8,7 +8,7 @@
 
 use super::{PROGRAM_RANGES, Program};
 use crate::midi::{
-    DATA_MAX, MOST_SETTING_CHANNEL_MESSAGES, PatchField, SettingError, SettingMessages, Unit, control_change,
+    DATA_MAX, Linear, MOST_SETTING_CHANNEL_MESSAGES, PatchField, SettingError, SettingMessages, Unit, control_change,
     controller,
 };
 
@@ -51,6 +51,13 @@ const AFTERTOUCH: &str = "AFTERTOUCH";
 /// 1-4; User's Guide, page 37).
 const WHEELS: &str = "PITCH AND MOD WHEELS";
 
+/// The greatest unison count value that adds a voice: 4, five voices,
+/// all synth5x has (S53-42 item 1).
+const UNISON_MOST_VALUE: i32 = 4;
+/// The cents each detune step spreads the voices either way (S53-42 item
+/// 2).
+const UNISON_DETUNE_CENTS: i32 = 3;
+
 /// The settings.
 ///
 /// Every knob is `Unit::Position`: a value is a dial step, 120 the dial's
@@ -81,8 +88,8 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("osc_a_level", 0, 120).group(MIXER),
     PatchField::range("osc_b_level", 0, 120).group(MIXER),
     PatchField::range("noise_level", 0, 120).group(MIXER),
-    PatchField::range("cutoff", 0, 120).group(FILTER),
-    PatchField::range("resonance", 0, 120).group(FILTER),
+    PatchField::range("cutoff", 0, 120).group(FILTER).main(),
+    PatchField::range("resonance", 0, 120).group(FILTER).main(),
     PatchField::range("filter_keyboard_track", 0, 2).group(FILTER),
     PatchField::range("lfo_frequency", 0, 120).group(LFO),
     PatchField::range("lfo_initial_amount", 0, 120).group(LFO),
@@ -95,7 +102,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("lfo_freq_pw_a", 0, 1).unit(Unit::Switch).group(WHEEL_MOD),
     PatchField::range("lfo_freq_pw_b", 0, 1).unit(Unit::Switch).group(WHEEL_MOD),
     PatchField::range("lfo_filter", 0, 1).unit(Unit::Switch).group(WHEEL_MOD),
-    PatchField::range("poly_mod_filt_env_amount", 0, 127).group(POLY_MOD),
+    PatchField::range("poly_mod_filt_env_amount", 0, 127).group(POLY_MOD).main(),
     PatchField::range("poly_mod_osc_b_amount", 0, 120).group(POLY_MOD),
     PatchField::range("poly_mod_freq_a", 0, 1).unit(Unit::Switch).group(POLY_MOD),
     PatchField::range("poly_mod_pw", 0, 1).unit(Unit::Switch).group(POLY_MOD),
@@ -103,12 +110,12 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("vintage", 0, 127).group(VINTAGE),
     PatchField::range("aftertouch_to_filter", 0, 1).unit(Unit::Switch).group(AFTERTOUCH),
     PatchField::range("aftertouch_to_lfo", 0, 1).unit(Unit::Switch).group(AFTERTOUCH),
-    PatchField::range("env_filter_amount", 0, 120).group(FILTER),
+    PatchField::range("env_filter_amount", 0, 120).group(FILTER).main(),
     PatchField::range("velocity_to_filter", 0, 1).unit(Unit::Switch).group(FILTER),
     PatchField::range("velocity_to_amp", 0, 1).unit(Unit::Switch).group(AMPLIFIER),
     PatchField::range("attack_filter", 0, 120).group(FILTER),
     PatchField::range("attack_vca", 0, 120).group(AMPLIFIER),
-    PatchField::range("decay_filter", 0, 120).group(FILTER),
+    PatchField::range("decay_filter", 0, 120).group(FILTER).main(),
     PatchField::range("decay_vca", 0, 120).group(AMPLIFIER),
     PatchField::range("sustain_filter", 0, 120).group(FILTER),
     PatchField::range("sustain_vca", 0, 120).group(AMPLIFIER),
@@ -116,8 +123,18 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("release_vca", 0, 120).group(AMPLIFIER),
     PatchField::range("release_switch", 0, 1).unit(Unit::Switch).group(MISCELLANEOUS),
     PatchField::range("unison", 0, 1).unit(Unit::Switch).group(MISCELLANEOUS),
-    PatchField::range("unison_voice_count", 0, 10).group(MISCELLANEOUS),
-    PatchField::range("unison_detune", 0, 7).group(MISCELLANEOUS),
+    // v + 1 voices, values 5 to 10 all five (S53-42 item 1).
+    PatchField::range("unison_voice_count", 0, 10)
+        .group(MISCELLANEOUS)
+        .law(Linear::new(Unit::Count, 1, 1, 1).held(0, UNISON_MOST_VALUE)),
+    // The voices spread evenly over ±3d cents: the law is the spread
+    // either way (S53-42 item 2).
+    PatchField::range("unison_detune", 0, 7).group(MISCELLANEOUS).law(Linear::new(
+        Unit::Cents,
+        0,
+        UNISON_DETUNE_CENTS,
+        1,
+    )),
     PatchField::range("unison_note_1", 0, 10).group(MISCELLANEOUS),
     PatchField::range("unison_note_2", 0, 10).group(MISCELLANEOUS),
     PatchField::range("unison_note_3", 0, 10).group(MISCELLANEOUS),
@@ -128,7 +145,8 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("unison_note_8", 0, 10).group(MISCELLANEOUS),
     PatchField::range("unison_note_9", 0, 10).group(MISCELLANEOUS),
     PatchField::range("unison_note_10", 0, 10).group(MISCELLANEOUS),
-    PatchField::range("pitch_wheel_range", 0, 11).group(WHEELS),
+    // v + 1 semitones (S53-8).
+    PatchField::range("pitch_wheel_range", 0, 11).group(WHEELS).law(Linear::new(Unit::Semitones, 1, 1, 1)),
     PatchField::range("retrigger_and_unison", 0, 3).group(MISCELLANEOUS),
 ];
 

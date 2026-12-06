@@ -3,8 +3,10 @@
 //! controller's value. A number is never reused or reordered, and new
 //! settings are added at the end.
 
-use super::{LAYOUT, PATCH_BYTES, Role, byte, pair, pair_bytes};
-use crate::midi::{MOST_SETTING_CHANNEL_MESSAGES, PatchField, SettingError, SettingMessages, Unit, control_change};
+use super::{LAYOUT, PAIR_MAX, PATCH_BYTES, Role, byte, pair, pair_bytes};
+use crate::midi::{
+    DATA_MAX, Linear, MOST_SETTING_CHANNEL_MESSAGES, PatchField, SettingError, SettingMessages, Unit, control_change,
+};
 
 // The panel sections are those printed on the front panel and headed in
 // the owner's manual ("A guide to the operation of the Mini Moog Model
@@ -27,6 +29,48 @@ const MODIFIERS: &str = "MODIFIERS";
 /// OUTPUT: section E, page 3, figure 2.
 const OUTPUT: &str = "OUTPUT";
 
+/// A pair's greatest number, 16,383, as the laws' arithmetic reads it.
+const PAIR_MOST: i32 = PAIR_MAX as i32;
+/// Half a pair's greatest number, rounded down: SD-18's rounding term.
+const PAIR_HALF: i32 = PAIR_MOST / 2;
+/// The middle number of a pair, 8,192: coarse 64, fine 0.
+const PAIR_MIDDLE: i32 = PAIR_HALF + 1;
+/// One controller's greatest value, 127, as SD-19's law reads it.
+const SINGLE_MOST: i32 = DATA_MAX as i32;
+/// The tenths of a division a dial of 0 to 10 has: 100.
+const DIAL_TENTHS: i32 = 100;
+/// Tenths: a division's tenths are the amount the dials' fields hold.
+const TENTHS: i32 = 10;
+/// Hundredths: CUTOFF FREQUENCY's field holds hundredths of a division.
+const HUNDREDTHS: i32 = 100;
+
+/// SD-18 item 1's law of a pair, the field in `1 ÷ fraction` of `unit`:
+/// `field = lowest + floor((number × span + 8,191) ÷ 16,383)`.
+const fn pair_law(unit: Unit, fraction: i32, lowest: i32, span: i32) -> Linear {
+    Linear::new(unit, lowest.saturating_mul(PAIR_MOST).saturating_add(PAIR_HALF), span, PAIR_MOST).in_parts(fraction)
+}
+
+/// SD-18 item 1's law for a dial of 0 to 10, in tenths of a division.
+const DIAL: Linear = pair_law(Unit::Divisions, TENTHS, 0, DIAL_TENTHS);
+/// SD-18 item 1's law for an ATTACK or DECAY TIME: 0 to 10,000 ms.
+const TIME: Linear = pair_law(Unit::Milliseconds, 1, 0, 10_000);
+/// SD-18 item 1's law for a FREQUENCY knob: −700 to +700 cents.
+const FREQUENCY: Linear = pair_law(Unit::Cents, 1, -700, 1_400);
+/// SD-19's law of a knob in one controller: `floor((value × 100 + 63) ÷
+/// 127)` tenths of a division.
+const SINGLE_DIAL: Linear = Linear::new(Unit::Divisions, SINGLE_MOST / 2, DIAL_TENTHS, SINGLE_MOST).in_parts(TENTHS);
+/// SD-18 item 2's law for AMOUNT OF CONTOUR: 0 below the middle, and from
+/// it `floor(((number − 8,192) × 100 + 4,095) ÷ 8,191)` tenths of a
+/// division.
+const CONTOUR: Linear = Linear::new(
+    Unit::Divisions,
+    (PAIR_HALF / 2).saturating_sub(PAIR_MIDDLE.saturating_mul(DIAL_TENTHS)),
+    DIAL_TENTHS,
+    PAIR_HALF,
+)
+.in_parts(TENTHS)
+.held(PAIR_MIDDLE, PAIR_MOST);
+
 /// How many settings synthD has.
 pub const PARAMETER_COUNT: usize = 42;
 
@@ -35,29 +79,38 @@ pub const PARAMETER_COUNT: usize = 42;
 /// Every knob is a [`Unit::Position`]: a pair's number spreads the dial's
 /// own span (cents about the centre, milliseconds, tenths of a division)
 /// over 0 to 16,383 (SD-18), and a single controller's over 0 to 127
-/// (SD-19), so a step is no whole amount. The RANGE octave controllers and
+/// (SD-19), so a step is no whole amount; the law of each, linear in the
+/// dial's own units, is published (SD-17's tables A and B for the units
+/// and spans). Oscillator 3's FREQUENCY reads 2.75 octaves either way
+/// with OSC. 3 CONTROL off, which its law, of the field in cents, does
+/// not say. The RANGE octave controllers and
 /// the WAVEFORM selectors are positions too: bands of 16 values and sixths
 /// of 128 (SD-20 items 1 and 5). Every two-position switch, LO/HI among
 /// them, is off below 64 and on from 64 (SD-20 items 2 and 4), as
 /// [`Unit::Switch`] promises.
 pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
-    PatchField::range("glide", 0, 16383).group(CONTROLLERS),
-    PatchField::range("oscillator_2_frequency", 0, 16383).group(OSCILLATOR_BANK),
-    PatchField::range("oscillator_3_frequency", 0, 16383).group(OSCILLATOR_BANK),
-    PatchField::range("external_input_volume", 0, 16383).group(MIXER),
-    PatchField::range("oscillator_1_volume", 0, 16383).group(MIXER),
-    PatchField::range("oscillator_2_volume", 0, 16383).group(MIXER),
-    PatchField::range("oscillator_3_volume", 0, 16383).group(MIXER),
-    PatchField::range("noise_volume", 0, 16383).group(MIXER),
-    PatchField::range("cutoff_frequency", 0, 16383).group(MODIFIERS),
-    PatchField::range("emphasis", 0, 16383).group(MODIFIERS),
-    PatchField::range("filter_attack_time", 0, 16383).group(MODIFIERS),
-    PatchField::range("filter_decay_time", 0, 16383).group(MODIFIERS),
-    PatchField::range("filter_sustain_level", 0, 16383).group(MODIFIERS),
-    PatchField::range("amount_of_contour", 0, 16383).group(MODIFIERS),
-    PatchField::range("loudness_attack_time", 0, 16383).group(MODIFIERS),
-    PatchField::range("loudness_decay_time", 0, 16383).group(MODIFIERS),
-    PatchField::range("loudness_sustain_level", 0, 16383).group(MODIFIERS),
+    PatchField::range("glide", 0, 16383).group(CONTROLLERS).main().law(DIAL),
+    PatchField::range("oscillator_2_frequency", 0, 16383).group(OSCILLATOR_BANK).law(FREQUENCY),
+    PatchField::range("oscillator_3_frequency", 0, 16383).group(OSCILLATOR_BANK).law(FREQUENCY),
+    PatchField::range("external_input_volume", 0, 16383).group(MIXER).law(DIAL),
+    PatchField::range("oscillator_1_volume", 0, 16383).group(MIXER).law(DIAL),
+    PatchField::range("oscillator_2_volume", 0, 16383).group(MIXER).law(DIAL),
+    PatchField::range("oscillator_3_volume", 0, 16383).group(MIXER).law(DIAL),
+    PatchField::range("noise_volume", 0, 16383).group(MIXER).law(DIAL),
+    PatchField::range("cutoff_frequency", 0, 16383).group(MODIFIERS).main().law(pair_law(
+        Unit::Octaves,
+        HUNDREDTHS,
+        -500,
+        1_000,
+    )),
+    PatchField::range("emphasis", 0, 16383).group(MODIFIERS).main().law(DIAL),
+    PatchField::range("filter_attack_time", 0, 16383).group(MODIFIERS).law(TIME),
+    PatchField::range("filter_decay_time", 0, 16383).group(MODIFIERS).main().law(TIME),
+    PatchField::range("filter_sustain_level", 0, 16383).group(MODIFIERS).law(DIAL),
+    PatchField::range("amount_of_contour", 0, 16383).group(MODIFIERS).main().law(CONTOUR),
+    PatchField::range("loudness_attack_time", 0, 16383).group(MODIFIERS).law(TIME),
+    PatchField::range("loudness_decay_time", 0, 16383).group(MODIFIERS).law(TIME),
+    PatchField::range("loudness_sustain_level", 0, 16383).group(MODIFIERS).law(DIAL),
     PatchField::range("glide_switch", 0, 127).unit(Unit::Switch).group(CONTROLLERS),
     PatchField::range("oscillator_1_range_octave", 0, 127).group(OSCILLATOR_BANK),
     PatchField::range("oscillator_2_range_octave", 0, 127).group(OSCILLATOR_BANK),
@@ -70,14 +123,14 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("oscillator_3_switch", 0, 127).unit(Unit::Switch).group(MIXER),
     PatchField::range("noise_switch", 0, 127).unit(Unit::Switch).group(MIXER),
     PatchField::range("decay_switch", 0, 127).unit(Unit::Switch).group(CONTROLLERS),
-    PatchField::range("tune", 0, 16383).group(CONTROLLERS),
-    PatchField::range("modulation_mix", 0, 127).group(CONTROLLERS),
+    PatchField::range("tune", 0, 16383).group(CONTROLLERS).law(pair_law(Unit::Cents, 1, -242, 484)),
+    PatchField::range("modulation_mix", 0, 127).group(CONTROLLERS).law(SINGLE_DIAL),
     PatchField::range("oscillator_1_range_lo_hi", 0, 127).unit(Unit::Switch).group(OSCILLATOR_BANK),
     PatchField::range("oscillator_1_waveform", 0, 127).group(OSCILLATOR_BANK),
     PatchField::range("oscillator_2_range_lo_hi", 0, 127).unit(Unit::Switch).group(OSCILLATOR_BANK),
     PatchField::range("oscillator_2_waveform", 0, 127).group(OSCILLATOR_BANK),
     PatchField::range("oscillator_3_waveform", 0, 127).group(OSCILLATOR_BANK),
-    PatchField::range("main_output_volume", 0, 127).group(OUTPUT),
+    PatchField::range("main_output_volume", 0, 127).group(OUTPUT).law(SINGLE_DIAL),
     PatchField::range("oscillator_modulation", 0, 127).unit(Unit::Switch).group(CONTROLLERS),
     PatchField::range("noise_colour", 0, 127).unit(Unit::Switch).group(MIXER),
     PatchField::range("filter_modulation", 0, 127).unit(Unit::Switch).group(MODIFIERS),

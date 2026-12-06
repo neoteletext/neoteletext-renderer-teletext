@@ -24,7 +24,9 @@ const VOICE_3: &str = "VOICE 3";
 /// routing, and the mode with the volume.
 const FILTER: &str = "FILTER";
 
-/// The settings, by ASID register identifier.
+/// The settings, by ASID register identifier. The main controls are the
+/// filter's: its cutoff's high byte, its resonance and routing, and its
+/// mode with the volume.
 ///
 /// Every setting is a [`Unit::Register`]: its value is the byte written to
 /// the register, whose bits are the data sheet's fields (Table 1), so one
@@ -51,9 +53,9 @@ pub const PARAMETERS: [PatchField; REGISTER_IDS] = [
     PatchField::range("voice3_attack_decay", 0, 255).unit(Unit::Register).group(VOICE_3),
     PatchField::range("voice3_sustain_release", 0, 255).unit(Unit::Register).group(VOICE_3),
     PatchField::range("filter_cutoff_low", 0, 255).unit(Unit::Register).group(FILTER),
-    PatchField::range("filter_cutoff_high", 0, 255).unit(Unit::Register).group(FILTER),
-    PatchField::range("filter_resonance_routing", 0, 255).unit(Unit::Register).group(FILTER),
-    PatchField::range("filter_mode_volume", 0, 255).unit(Unit::Register).group(FILTER),
+    PatchField::range("filter_cutoff_high", 0, 255).unit(Unit::Register).group(FILTER).main(),
+    PatchField::range("filter_resonance_routing", 0, 255).unit(Unit::Register).group(FILTER).main(),
+    PatchField::range("filter_mode_volume", 0, 255).unit(Unit::Register).group(FILTER).main(),
     PatchField::range("voice1_control", 0, 255).unit(Unit::Register).group(VOICE_1),
     PatchField::range("voice2_control", 0, 255).unit(Unit::Register).group(VOICE_2),
     PatchField::range("voice3_control", 0, 255).unit(Unit::Register).group(VOICE_3),

@@ -21,7 +21,8 @@ const TUNING: &str = "TUNING";
 /// the panel (page 8).
 const VOLUME: &str = "VOLUME";
 
-/// The settings, in the patch's byte order.
+/// The settings, in the patch's byte order. The main controls are the
+/// five that shape the line's sound, the TONE CONTROL SECTION's knobs.
 ///
 /// Every knob is a [`crate::midi::Unit::Position`]: each is a pot of taper
 /// A or B whose law `law.rs` follows (S303-15), and TUNING's 64 is its
@@ -29,13 +30,13 @@ const VOLUME: &str = "VOLUME";
 /// amount.
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("tuning", 0, 127).group(TUNING),
-    PatchField::range("cutoff", 0, 127).group(TONE_CONTROL_SECTION),
-    PatchField::range("resonance", 0, 127).group(TONE_CONTROL_SECTION),
-    PatchField::range("env_mod", 0, 127).group(TONE_CONTROL_SECTION),
-    PatchField::range("decay", 0, 127).group(TONE_CONTROL_SECTION),
+    PatchField::range("cutoff", 0, 127).group(TONE_CONTROL_SECTION).main(),
+    PatchField::range("resonance", 0, 127).group(TONE_CONTROL_SECTION).main(),
+    PatchField::range("env_mod", 0, 127).group(TONE_CONTROL_SECTION).main(),
+    PatchField::range("decay", 0, 127).group(TONE_CONTROL_SECTION).main(),
     // ACCENT is `accent_level`, so that the knob is never taken for a
     // step's accent flag (DEC-7904 item 1g); its number is unchanged.
-    PatchField::range("accent_level", 0, 127).group(TONE_CONTROL_SECTION),
+    PatchField::range("accent_level", 0, 127).group(TONE_CONTROL_SECTION).main(),
     PatchField::choice("waveform", &["sawtooth", "square"]).group(TONE_CONTROL_SECTION),
     PatchField::range("volume", 0, 127).group(VOLUME),
 ];

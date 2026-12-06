@@ -41,18 +41,20 @@ const CLOSED_HI_HAT: &str = "CLOSED HI HAT";
 /// 22).
 const ACCENT: &str = "ACCENT";
 
-/// The settings, in the patch's byte order.
+/// The settings, in the patch's byte order. The main controls are the
+/// knobs that change a drum's character rather than its level: the bass
+/// and snare drums' and the accent's.
 ///
 /// Every knob is a [`crate::midi::Unit::Position`]: its value is the
 /// knob's rotation, which `law.rs` turns into a level, a tone, a decay or
 /// a tuning through the pot's taper (S808-12).
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("bd_level", 0, KNOB_MOST).group(BASS_DRUM),
-    PatchField::range("bd_tone", 0, KNOB_MOST).group(BASS_DRUM),
-    PatchField::range("bd_decay", 0, KNOB_MOST).group(BASS_DRUM),
+    PatchField::range("bd_tone", 0, KNOB_MOST).group(BASS_DRUM).main(),
+    PatchField::range("bd_decay", 0, KNOB_MOST).group(BASS_DRUM).main(),
     PatchField::range("sd_level", 0, KNOB_MOST).group(SNARE_DRUM),
-    PatchField::range("sd_tone", 0, KNOB_MOST).group(SNARE_DRUM),
-    PatchField::range("sd_snappy", 0, KNOB_MOST).group(SNARE_DRUM),
+    PatchField::range("sd_tone", 0, KNOB_MOST).group(SNARE_DRUM).main(),
+    PatchField::range("sd_snappy", 0, KNOB_MOST).group(SNARE_DRUM).main(),
     PatchField::range("lt_level", 0, KNOB_MOST).group(LOW_TOM_TOM),
     PatchField::range("lt_tuning", 0, KNOB_MOST).group(LOW_TOM_TOM),
     PatchField::range("mt_level", 0, KNOB_MOST).group(MID_TOM_TOM),
@@ -71,7 +73,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     // ACCENT LEVEL by its panel name, so that the knob is never taken
     // for a step's accent flag (DEC-7904 item 1g); its number is
     // unchanged.
-    PatchField::range("accent_level", 0, KNOB_MOST).group(ACCENT),
+    PatchField::range("accent_level", 0, KNOB_MOST).group(ACCENT).main(),
 ];
 
 /// The value of setting `number` in `patch`; `None` past the table.

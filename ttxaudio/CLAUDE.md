@@ -14,7 +14,9 @@ recordings. MIT. Its requirements, decisions and work owed are rdm records
   `set_parameter` and `setting_messages`, the messages that set one
   setting while it plays) are public. Other programs pin it at a commit.
   Every setting has a unit and the panel section of the real device it
-  sits in (`midi::Unit`, `PatchField::group`), and each family's
+  sits in (`midi::Unit`, `PatchField::group`), whether it is settable while
+  playing and whether it is inert, its priority (`midi::Priority`) and its
+  integer law where its document states one (`midi::Law`), and each family's
   `default_value` reads its default from the default patch, its one home.
 - `crates/ttxaudio`: the command, standard library only. `smf`, `syx`,
   `wav` and `score` read outside files; `devices` names the devices and

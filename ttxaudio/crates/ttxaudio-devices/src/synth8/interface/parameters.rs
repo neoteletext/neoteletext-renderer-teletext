@@ -35,7 +35,8 @@ const ASSIGN_MODE: &str = "ASSIGN MODE";
 /// label printed beneath them (owner's manual, printed page 14).
 const BEND: &str = "BEND";
 
-/// The settings.
+/// The settings. The main controls are the low-pass filter, the
+/// cross-modulation and the assign mode.
 ///
 /// Every setting is a controller's value 0 to 127 that S8-21 turns into
 /// its control's place: a slider's or knob's travel (items 1 to 3), a
@@ -56,7 +57,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("vco_modulator", 0, 127).group(VCO_MODULATOR),
     PatchField::range("pulse_width_mod", 0, 127).group(VCO_MODULATOR),
     PatchField::range("pulse_width_mod_source", 0, 127).group(VCO_MODULATOR),
-    PatchField::range("cross_mod", 0, 127).group(VCO_1),
+    PatchField::range("cross_mod", 0, 127).group(VCO_1).main(),
     PatchField::range("vco1_range", 0, 127).group(VCO_1),
     PatchField::range("vco1_waveform", 0, 127).group(VCO_1),
     PatchField::range("vco2_sync", 0, 127).unit(Unit::Switch).group(VCO_2),
@@ -67,10 +68,10 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("vco1_level", 0, 127).group(SOURCE_MIX),
     PatchField::range("vco2_level", 0, 127).group(SOURCE_MIX),
     PatchField::range("hpf_cutoff", 0, 127).group(HPF),
-    PatchField::range("vcf_cutoff", 0, 127).group(VCF),
-    PatchField::range("vcf_resonance", 0, 127).group(VCF),
+    PatchField::range("vcf_cutoff", 0, 127).group(VCF).main(),
+    PatchField::range("vcf_resonance", 0, 127).group(VCF).main(),
     PatchField::range("vcf_slope", 0, 127).group(VCF),
-    PatchField::range("vcf_env_mod", 0, 127).group(VCF),
+    PatchField::range("vcf_env_mod", 0, 127).group(VCF).main(),
     PatchField::range("vcf_envelope_select", 0, 127).group(VCF),
     PatchField::range("vcf_lfo_mod", 0, 127).group(VCF),
     PatchField::range("vcf_key_follow", 0, 127).group(VCF),
@@ -85,7 +86,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("env2_decay", 0, 127).group(ENV_2),
     PatchField::range("env2_sustain", 0, 127).group(ENV_2),
     PatchField::range("env2_release", 0, 127).group(ENV_2),
-    PatchField::range("assign_mode", 0, 127).group(ASSIGN_MODE),
+    PatchField::range("assign_mode", 0, 127).group(ASSIGN_MODE).main(),
     PatchField::range("env1_key_follow", 0, 127).unit(Unit::Switch).group(ENV_1),
     PatchField::range("env2_key_follow", 0, 127).unit(Unit::Switch).group(ENV_2),
     PatchField::range("vco1_bend", 0, 127).unit(Unit::Switch).group(BEND),
