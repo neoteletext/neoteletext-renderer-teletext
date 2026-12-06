@@ -60,7 +60,11 @@
 //!   note ([`Clock`]); start begins the sequence again at the next clock,
 //!   continue goes on with it, stop halts it and lets its key go (MIDI 1.0
 //!   4.2, printed page 30, PDF 62). Before any start the clock is
-//!   followed, as the instruments' trigger jacks follow every pulse.
+//!   followed, as the instruments' trigger jacks follow every pulse. On
+//!   its own clock start, continue and stop change nothing that is heard,
+//!   as the Jupiter-8's internal clock is not its outside one (printed
+//!   page 13); the transport's state they leave takes effect when the
+//!   timing clock is chosen.
 
 /// MIDI keys: the arpeggio holds each at most once.
 pub const KEYS: usize = 128;
@@ -281,7 +285,7 @@ impl Arpeggiator {
             self.phase = 0;
             self.clocks = 0;
         }
-        match (was_on, settings.on) {
+        let step = match (was_on, settings.on) {
             // Off, the sequence is the keys under the fingers, in its
             // order: they are its first.
             (false, true) => self.begin_sequence(),
@@ -291,7 +295,15 @@ impl Arpeggiator {
                 self.let_go()
             }
             _ => Step::NONE,
+        };
+        // A stop taken on its own clock takes effect when the timing clock
+        // is chosen: the sequence halts there, and the key its own clock
+        // left sounding goes up, as a stop on the timing clock lets it go
+        // (S8-33 items 4 and 6).
+        if clock_moved && !self.running && self.settings.clock != Clock::Internal {
+            return Step { up: step.up.or(self.let_go().up), down: step.down };
         }
+        step
     }
 
     /// A key goes down. Answers what the voices are to do now; with the
@@ -433,22 +445,32 @@ impl Arpeggiator {
         }
     }
 
-    /// Start (`0xFA`): the sequence from its beginning at the next clock.
+    /// Start (`0xFA`): the transport runs and the count of clocks begins
+    /// again. On the timing clock the sequence begins again too, at the
+    /// next clock, and its key goes up; on its own clock nothing that is
+    /// heard changes, the sequence going on at its rate (`synth8.md` S8-33
+    /// item 6, `synth106-synth60.md` S106-42): the transport's state takes
+    /// effect when the timing clock is chosen.
     pub fn start(&mut self) -> Step {
         self.running = true;
         self.clocks = 0;
+        if self.settings.clock == Clock::Internal {
+            return Step::NONE;
+        }
         self.position = 0;
-        self.begun = false;
-        if self.settings.clock == Clock::Internal { Step::NONE } else { self.let_go() }
+        self.let_go()
     }
 
-    /// Continue (`0xFB`): the sequence goes on from where it stopped.
+    /// Continue (`0xFB`): the sequence goes on from where it stopped; on
+    /// its own clock nothing that is heard changes (S8-33 item 6).
     pub const fn resume(&mut self) {
         self.running = true;
     }
 
     /// Stop (`0xFC`): on the timing clock, the sequence halts and its key
-    /// goes up.
+    /// goes up; on its own clock nothing that is heard changes, and the
+    /// halt takes effect when the timing clock is chosen (S8-33 items 4
+    /// and 6).
     pub fn stop(&mut self) -> Step {
         self.running = false;
         if self.settings.clock == Clock::Internal { Step::NONE } else { self.let_go() }
@@ -700,6 +722,63 @@ mod tests {
         assert_eq!(clocked.clock(), at(Some(C), None));
         assert_eq!(Clock::Eighths.clocks_per_step(), Some(12));
         assert_eq!(Clock::EighthTriplets.clocks_per_step(), Some(8));
+    }
+
+    // Verifies S8-33 item 6 and S106-42: on its own clock start, continue
+    // and stop change nothing, whenever they come, and the transport's
+    // state they leave takes effect when the timing clock is chosen: a
+    // stop then halts the sequence and lets go the key its own clock left
+    // sounding.
+    #[test]
+    fn on_its_own_clock_the_transport_changes_nothing() {
+        type Transport = fn(&mut Arpeggiator) -> Step;
+        let transports: [Transport; 3] = [
+            Arpeggiator::start,
+            |arpeggiator| {
+                arpeggiator.resume();
+                Step::NONE
+            },
+            Arpeggiator::stop,
+        ];
+        // The steps of 12 instants of its own clock, `transport` taken
+        // before each.
+        let run = |transport: Option<Transport>| {
+            let mut arpeggiator = Arpeggiator::new(Order::Pitch, super::KEYS, settings(Mode::UpAndDown, 2));
+            let _ = arpeggiator.key_down(C);
+            let _ = arpeggiator.key_down(E);
+            let mut steps = Vec::new();
+            for _ in 0..12 {
+                if let Some(transport) = transport {
+                    steps.push(transport(&mut arpeggiator));
+                }
+                let wait = arpeggiator.until();
+                steps.push(wait.map_or(Step::NONE, |wait| arpeggiator.elapse(wait)));
+                steps.push(Step { up: None, down: arpeggiator.sounding() });
+            }
+            steps.retain(|step| *step != Step::NONE);
+            steps
+        };
+        let plain = run(None);
+        assert_eq!(plain.len(), 18, "it plays on: 12 instants, 6 of them a key down");
+        for transport in transports {
+            assert_eq!(run(Some(transport)), plain);
+        }
+        // Stopped on its own clock with its key down, then the timing
+        // clock chosen: the key goes up and no clock steps it.
+        let mut arpeggiator = Arpeggiator::new(Order::Pitch, super::KEYS, settings(Mode::Up, 1));
+        let _ = arpeggiator.key_down(C);
+        assert_eq!(arpeggiator.elapse(0), Step { up: None, down: Some(C) });
+        assert_eq!(arpeggiator.stop(), Step::NONE);
+        assert_eq!(arpeggiator.sounding(), Some(C));
+        let clocked = Settings { clock: Clock::Sixteenths, ..settings(Mode::Up, 1) };
+        assert_eq!(arpeggiator.set(clocked), Step { up: Some(C), down: None });
+        assert!((0..12).all(|_| arpeggiator.clock() == Step::NONE), "halted");
+        // Started on its own clock, the timing clock chosen begins the
+        // sequence at its first clock.
+        let _ = arpeggiator.set(settings(Mode::Up, 1));
+        let _ = arpeggiator.start();
+        assert_eq!(arpeggiator.set(clocked), Step::NONE);
+        assert_eq!(arpeggiator.clock(), Step { up: None, down: Some(C) });
     }
 
     // Verifies the hold: it keeps the keys the fingers leave, and a key

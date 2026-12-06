@@ -173,6 +173,10 @@ impl Instrument for Midi {
                 let step = self.arpeggiator.hold(false);
                 self.play(step);
                 self.engine.reset_controllers();
+                // synth106's portamento switch, which the tracker has set
+                // off (S106-29 item 2), and its knob as it stands.
+                let portamento = self.tracker.live().portamento;
+                self.engine.set_portamento(portamento.on, portamento.time);
             }
             Effect::Arpeggio => self.arpeggio_moved(),
             Effect::Portamento => {
