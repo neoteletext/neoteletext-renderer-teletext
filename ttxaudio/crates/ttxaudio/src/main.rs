@@ -36,7 +36,8 @@ input makes the same file, bit for bit, on every computer.
 
 Usage:
   ttxaudio list                         the devices, one a line
-  ttxaudio describe DEVICE [--json]     a device's settings, ranges, defaults
+  ttxaudio describe DEVICE [--json]     a device's settings by panel section:
+                                        ranges, units, defaults
   ttxaudio render DEVICE SONG.mid [options] -o OUT.wav
   ttxaudio effect EFFECT IN.wav [--set NAME=VALUE ...] -o OUT.wav
   ttxaudio patch DEVICE [--patch FILE] [--set NAME=VALUE ...] -o OUT
@@ -252,77 +253,98 @@ fn device_of(options: &mut Options, command: &str) -> Result<Entry, Failure> {
 fn describe(rest: &[String]) -> Result<(), Failure> {
     let mut options = options(rest)?;
     let entry = device_of(&mut options, "describe")?;
+    let text = if options.json { describe_json(entry).to_text() } else { describe_text(entry) };
+    print(&text);
+    Ok(())
+}
+
+/// What `describe --json` prints: every setting with its number, name,
+/// panel section, unit, range, choices and default.
+fn describe_json(entry: Entry) -> Json {
     let fields = devices::parameters(entry.device);
-    let presets = devices::presets(entry.device);
-    if options.json {
-        let settings = fields
-            .iter()
-            .enumerate()
-            .map(|(number, field)| {
-                let default =
-                    u16::try_from(number).ok().and_then(|number| devices::default_value(entry.device, number));
-                Json::Object(vec![
-                    ("number", Json::Number(i64::try_from(number).unwrap_or(i64::MAX))),
-                    ("name", Json::Text(field.name.to_owned())),
-                    ("least", Json::Number(i64::from(field.least))),
-                    ("greatest", Json::Number(i64::from(field.greatest))),
-                    ("default", default.map_or(Json::Null, |value| Json::Number(i64::from(value)))),
-                    (
-                        "choices",
-                        Json::Array(field.values.iter().map(|choice| Json::Text((*choice).to_owned())).collect()),
-                    ),
-                ])
-            })
-            .collect();
-        let value = Json::Object(vec![
-            ("name", Json::Text(entry.name.to_owned())),
-            (
-                "kind",
-                Json::Text(if matches!(entry.device, Device::Effect(_)) { "effect" } else { "instrument" }.to_owned()),
-            ),
-            ("summary", Json::Text(entry.summary.to_owned())),
-            ("sample_rate", Json::Number(i64::from(SAMPLE_RATE))),
-            ("messages", Json::Text(devices::messages(entry.device).to_owned())),
-            ("presets", Json::Array(presets.iter().map(|name| Json::Text((*name).to_owned())).collect())),
-            ("settings", Json::Array(settings)),
-        ]);
-        print(&value.to_text());
-        return Ok(());
-    }
+    let settings = (0_u16..)
+        .zip(fields)
+        .map(|(number, field)| {
+            let default = devices::default_value(entry.device, number);
+            Json::Object(vec![
+                ("number", Json::Number(i64::from(number))),
+                ("name", Json::Text(field.name.to_owned())),
+                ("group", Json::Text(field.group.to_owned())),
+                ("unit", Json::Text(field.unit.name().to_owned())),
+                ("least", Json::Number(i64::from(field.least))),
+                ("greatest", Json::Number(i64::from(field.greatest))),
+                ("default", default.map_or(Json::Null, |value| Json::Number(i64::from(value)))),
+                ("choices", Json::Array(field.values.iter().map(|choice| Json::Text((*choice).to_owned())).collect())),
+            ])
+        })
+        .collect();
+    let kind = if matches!(entry.device, Device::Effect(_)) { "effect" } else { "instrument" };
+    Json::Object(vec![
+        ("name", Json::Text(entry.name.to_owned())),
+        ("kind", Json::Text(kind.to_owned())),
+        ("summary", Json::Text(entry.summary.to_owned())),
+        ("sample_rate", Json::Number(i64::from(SAMPLE_RATE))),
+        ("messages", Json::Text(devices::messages(entry.device).to_owned())),
+        (
+            "presets",
+            Json::Array(devices::presets(entry.device).iter().map(|name| Json::Text((*name).to_owned())).collect()),
+        ),
+        ("settings", Json::Array(settings)),
+    ])
+}
+
+/// What `describe` prints: the settings under their panel sections, in
+/// the order the sections first appear in the device's table.
+fn describe_text(entry: Entry) -> String {
+    let fields = devices::parameters(entry.device);
     let mut text = format!(
-        "{}: {}\n\n{}\n\nSettings (--set NAME=VALUE):\n",
+        "{}: {}\n\n{}\n\nSettings (--set NAME=VALUE), by panel section:\n",
         entry.name,
         entry.summary,
         devices::messages(entry.device)
     );
     let width = fields.iter().map(|field| field.name.len()).max().unwrap_or(0);
-    for (number, field) in fields.iter().enumerate() {
-        let default = u16::try_from(number)
-            .ok()
-            .and_then(|number| devices::default_value(entry.device, number))
-            .map_or_else(String::new, |value| {
+    let mut groups: Vec<&str> = Vec::new();
+    for field in fields {
+        if !groups.contains(&field.group) {
+            groups.push(field.group);
+        }
+    }
+    for group in groups {
+        let _ = writeln!(text, "\n  {group}");
+        for (number, field) in (0_u16..).zip(fields).filter(|(_, field)| field.group == group) {
+            let default = devices::default_value(entry.device, number).map_or_else(String::new, |value| {
                 let shown = usize::try_from(value)
                     .ok()
                     .and_then(|place| field.values.get(place))
                     .map_or_else(|| value.to_string(), |choice| (*choice).to_owned());
-                format!("  default {shown}")
+                format!(", default {shown}")
             });
-        let range = if field.values.is_empty() {
-            format!("{} to {}", field.least, field.greatest)
-        } else {
-            field.values.join(" | ")
-        };
-        let _ = writeln!(text, "  {:width$}  {range}{default}", field.name);
+            let range = if field.values.is_empty() {
+                format!("{} to {} ({})", field.least, field.greatest, field.unit.name())
+            } else {
+                field.values.join(" | ")
+            };
+            let _ = writeln!(text, "    {:width$}  {range}{default}", field.name);
+        }
     }
+    let presets = devices::presets(entry.device);
     if !presets.is_empty() {
         text.push_str("\nPresets (--preset NAME):\n");
         for name in presets {
             let _ = writeln!(text, "  {name}");
         }
     }
-    print(&text);
-    Ok(())
+    text.push_str(UNITS_NOTE);
+    text
 }
+
+/// What the units `describe` shows mean.
+const UNITS_NOTE: &str = "
+A position is a knob's or slider's place along its travel; what it does
+along the way is the device's own curve. A panel number is the number the
+real instrument shows for the control.
+";
 
 /// Reads a whole file, or standard input for `-`, refusing more than the
 /// command's readers take.

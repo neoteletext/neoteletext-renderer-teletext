@@ -156,6 +156,14 @@ pub enum DeviceError {
         /// Its greatest.
         greatest: i32,
     },
+    /// A value the table's range allows that the device refuses where it
+    /// is given: the setting.
+    Refused {
+        /// The setting.
+        name: String,
+        /// Why.
+        reason: &'static str,
+    },
     /// A patch file the device does not read, with the device's reason.
     Patch(String),
     /// Settings given with a bank, which holds many patches.
@@ -174,6 +182,7 @@ impl fmt::Display for DeviceError {
             Self::OutOfRange { name, value, least, greatest } => {
                 write!(out, "{name}={value}: outside its range, {least} to {greatest}")
             }
+            Self::Refused { name, reason } => write!(out, "{name}: {reason}"),
             Self::Patch(reason) => write!(out, "the patch file is not one this device reads: {reason}"),
             Self::SettingsOnBank => write!(
                 out,
@@ -203,31 +212,21 @@ pub fn parameters(device: Device) -> &'static [PatchField] {
     }
 }
 
-/// The value setting `number` takes when nothing sets it: in the device's
-/// default patch, or for an effect at its start.
+/// The value setting `number` takes when nothing sets it, as the device's
+/// own table gives it: in its default patch, or for an effect at its start.
 #[must_use]
 pub fn default_value(device: Device, number: u16) -> Option<i32> {
     match device {
-        Device::Synth6581(_) => {
-            parameters(device).get(usize::from(number))?;
-            Some(i32::from(*synth6581::interface::Patch::default().values.get(usize::from(number))?))
-        }
-        Device::Synth7 => synth7::interface::parameter(
-            &synth7::Patch::DEFAULT,
-            &synth7::Functions::DEFAULT,
-            synth7::patch::ALL_OPERATORS_ON,
-            number,
-        ),
-        Device::Synth106(model) => synth106::interface::parameter(model, &synth106::Patch::default_for(model), number),
-        Device::SynthD => synthd::interface::parameter(&synthd::interface::DEFAULT_PATCH, number),
-        Device::Synth53(model) => {
-            synth53::interface::parameter(&synth53::interface::Program::default_for(model.variant()), number)
-        }
-        Device::Synth8 => synth8::interface::parameter(&synth8::Patch::DEFAULT, number),
-        Device::Synth80 => synth80::interface::parameter(&synth80::Patch::DEFAULT, number),
-        Device::Synth303 => synth303::interface::parameter(&synth303::Patch::default(), number),
-        Device::Synth808 => synth808::interface::parameter(&synth808::Patch::default(), number),
-        Device::Effect(kind) => Some(i32::from(effect_interface::settings(kind).get(usize::from(number))?.start)),
+        Device::Synth6581(_) => synth6581::interface::default_value(number),
+        Device::Synth7 => synth7::interface::default_value(number),
+        Device::Synth106(model) => synth106::interface::default_value(model, number),
+        Device::SynthD => synthd::interface::default_value(number),
+        Device::Synth53(model) => synth53::interface::default_value(model.variant(), number),
+        Device::Synth8 => synth8::interface::default_value(number),
+        Device::Synth80 => synth80::interface::default_value(number),
+        Device::Synth303 => synth303::interface::default_value(number),
+        Device::Synth808 => synth808::interface::default_value(number),
+        Device::Effect(kind) => effect_interface::default_value(kind, number),
     }
 }
 
@@ -398,6 +397,7 @@ fn given<P, E1: fmt::Debug, E2: fmt::Debug>(
 
 /// The patch of a device that takes its settings on a patch, or its bank.
 fn patch_or_bank<P: Clone, E1: fmt::Debug, E2: fmt::Debug>(
+    device: Device,
     choice: &Choice<'_>,
     default: P,
     check_patch: impl Fn(&[u8]) -> Result<P, E1>,
@@ -413,18 +413,29 @@ fn patch_or_bank<P: Clone, E1: fmt::Debug, E2: fmt::Debug>(
         Given::Bank(image) => Ok(Given::Bank(image)),
         Given::Patch(mut patch) => {
             for &(number, value) in &choice.settings {
-                set(&mut patch, number, value).map_err(|error| setting_error(error, number))?;
+                set(&mut patch, number, value).map_err(|error| setting_error(device, error, number))?;
             }
             Ok(Given::Patch(patch))
         }
     }
 }
 
-/// A setting refused by a device's setter, after [`resolve`] passed it.
-fn setting_error(error: SettingError, number: u16) -> DeviceError {
+/// A setting refused by a device's setter after [`resolve`] passed it,
+/// named by the device's table.
+fn setting_error(device: Device, error: SettingError, number: u16) -> DeviceError {
+    let name = parameters(device)
+        .get(usize::from(number))
+        .map_or_else(|| format!("setting {number}"), |field| field.name.to_owned());
+    let in_table = parameters(device).get(usize::from(number)).is_some();
     match error {
-        SettingError::NoSuchSetting => DeviceError::NoSuchSetting(number.to_string()),
-        SettingError::OutOfRange => DeviceError::NotDone("a setting's value outside what the device takes"),
+        // A setting of the table that the patch has no place for: the
+        // synth6581's second writes to its control registers.
+        SettingError::NoSuchSetting if in_table => DeviceError::Refused {
+            name,
+            reason: "the device takes this setting only as a message while it plays, never on a patch",
+        },
+        SettingError::NoSuchSetting => DeviceError::NoSuchSetting(name),
+        SettingError::OutOfRange => DeviceError::Refused { name, reason: "the device does not take this value here" },
     }
 }
 
@@ -462,6 +473,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
         Device::Synth6581(_) => {
             use synth6581::interface::{Patch, check_patch, pack_patch};
             match patch_or_bank(
+                device,
                 choice,
                 Patch::default(),
                 check_patch,
@@ -482,6 +494,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
         Device::Synth106(model) => {
             use synth106::interface::{MOST_PATCH_BYTES, check_bank, check_patch, pack_patch, set_parameter};
             match patch_or_bank(
+                device,
                 choice,
                 synth106::Patch::default_for(model),
                 |bytes| check_patch(model, bytes),
@@ -502,7 +515,14 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 check_patch(bytes)?;
                 <[u8; PATCH_BYTES]>::try_from(bytes).map_err(|_| synthd::PatchFault::Length(bytes.len()))
             };
-            match patch_or_bank(choice, DEFAULT_PATCH, check, |bytes| check_bank(bytes).map(|_| ()), set_parameter)? {
+            match patch_or_bank(
+                device,
+                choice,
+                DEFAULT_PATCH,
+                check,
+                |bytes| check_bank(bytes).map(|_| ()),
+                set_parameter,
+            )? {
                 Given::Patch(values) => Given::Patch(values.to_vec()),
                 Given::Bank(image) => Given::Bank(image),
             }
@@ -510,6 +530,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
         Device::Synth53(model) => {
             use synth53::interface::{Program, check_bank, check_patch, edit_buffer_dump, set_parameter};
             match patch_or_bank(
+                device,
                 choice,
                 Program::default_for(model.variant()),
                 check_patch,
@@ -523,6 +544,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
         Device::Synth8 => {
             use synth8::interface::{check_bank, check_patch, pack_patch, set_parameter};
             match patch_or_bank(
+                device,
                 choice,
                 synth8::Patch::DEFAULT,
                 check_patch,
@@ -539,7 +561,14 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 None => synth80::Patch::DEFAULT,
                 Some(name) => synth80_preset(name)?,
             };
-            match patch_or_bank(choice, start, check_patch, |bytes| check_bank(bytes).map(|_| ()), set_parameter)? {
+            match patch_or_bank(
+                device,
+                choice,
+                start,
+                check_patch,
+                |bytes| check_bank(bytes).map(|_| ()),
+                set_parameter,
+            )? {
                 Given::Patch(patch) => Given::Patch(pack_patch(&patch).to_vec()),
                 Given::Bank(image) => Given::Bank(image),
             }
@@ -547,6 +576,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
         Device::Synth303 => {
             use synth303::interface::{check_bank, check_patch, pack_patch, set_parameter};
             match patch_or_bank(
+                device,
                 choice,
                 synth303::Patch::default(),
                 check_patch,
@@ -560,6 +590,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
         Device::Synth808 => {
             use synth808::interface::{check_bank, check_patch, pack_patch, set_parameter};
             match patch_or_bank(
+                device,
                 choice,
                 synth808::Patch::default(),
                 check_patch,
@@ -605,8 +636,9 @@ fn synth7_voice(
     };
     let mut changes = Vec::new();
     for &(number, value) in &choice.settings {
-        let parameter = parameter_of(number).ok_or_else(|| DeviceError::NoSuchSetting(number.to_string()))?;
-        let byte = u8::try_from(value).map_err(|_| setting_error(SettingError::OutOfRange, number))?;
+        let parameter =
+            parameter_of(number).ok_or_else(|| setting_error(Device::Synth7, SettingError::NoSuchSetting, number))?;
+        let byte = u8::try_from(value).map_err(|_| setting_error(Device::Synth7, SettingError::OutOfRange, number))?;
         match (&mut given_voice, parameter) {
             (Given::Patch(patch), Parameter::Voice(voice_parameter)) => {
                 match patch.with_parameter(voice_parameter, byte) {
