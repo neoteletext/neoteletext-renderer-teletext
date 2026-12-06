@@ -1017,7 +1017,8 @@ pub enum Effect {
     /// All sound off (S106-29 item 1).
     AllSoundOff,
     /// Reset all controllers (S106-29 item 2): the wheel, the bender and
-    /// the pedal to rest.
+    /// the pedal to rest, and on synth106 the portamento switch off
+    /// ([`Tracker::live`]).
     ResetControllers,
     /// The bender, 14 bits (S106-7).
     Bend(u16),
@@ -1173,7 +1174,16 @@ impl Tracker {
             Action::Sustain { down } => applied(Effect::Sustain(down)),
             Action::AllNotesOff => applied(Effect::AllNotesOff),
             Action::AllSoundOff => applied(Effect::AllSoundOff),
-            Action::ResetAllControllers => applied(Effect::ResetControllers),
+            Action::ResetAllControllers => {
+                // MIDI-84 item 2 sets controller 65 to 0 wherever the
+                // family takes it as the portamento switch, as synth106
+                // does (S106-41); the PORTAMENTO knob, controller 5, is a
+                // setting of the panel and stays (S106-29 item 2).
+                if self.model == Model::Synth106 {
+                    self.live.portamento.on = false;
+                }
+                applied(Effect::ResetControllers)
+            }
             Action::PitchBend { value } => applied(Effect::Bend(value)),
             Action::BendRange { cents } => applied(Effect::BendRange(cents)),
             Action::Volume { value } => applied(Effect::Volume(value)),

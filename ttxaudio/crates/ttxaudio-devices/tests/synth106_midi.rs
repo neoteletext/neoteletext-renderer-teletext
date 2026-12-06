@@ -545,6 +545,57 @@ fn the_portamento_off_changes_nothing() {
     }
 }
 
+// Verifies S106-29 item 2 and S106-41: controller 121 sets synth106's
+// portamento switch off, as MIDI-84 item 2 requires of a family that
+// takes controller 65 as the portamento switch, and leaves its knob, so
+// that the notes after it do not glide; on synth60 it leaves the five
+// arpeggio controllers (S106-42).
+#[test]
+fn s106_29_reset_all_controllers_sets_the_portamento_switch_off_and_leaves_the_knob() {
+    let model = Model::Synth106;
+    let patch = flat(model, square());
+    let image = bank(model, &patch);
+    let banks = Banks::new(&[&image]);
+    let mut midi = started(model, &image);
+    for message in [cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 64), cc(121, 0)] {
+        assert_eq!(midi.midi(&message, &banks), Outcome::Applied);
+    }
+    let portamento = midi.tracker().live().portamento;
+    assert!(!portamento.on, "the switch off");
+    assert_eq!(portamento.time, 64, "the knob as it stood");
+    assert_eq!(midi.engine().portamento(), (false, 64));
+    // Heard: the keys after it are each at their own pitch at once, as
+    // with the knob moved and the switch never on.
+    let notes = |extra: Vec<Message<'static>>| -> Vec<(usize, Vec<Message<'static>>)> {
+        let mut score = vec![(0, extra)];
+        for (index, key) in [57u8, 69, 60, 72, 48, 67].into_iter().enumerate() {
+            score.push((index * 2_000 + 1, vec![note_on(key, 100)]));
+            score.push((index * 2_000 + 1_500, vec![note_on(key, 0)]));
+        }
+        score
+    };
+    let plain = play(model, &patch, &notes(vec![cc(ju06a::PORTAMENTO_TIME, 127)]), 3 * TENTH);
+    let reset = notes(vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 127), cc(121, 0)]);
+    assert_eq!(play(model, &patch, &reset, 3 * TENTH), plain);
+    // synth60's arpeggio stays as its controllers set it.
+    let image = bank(Model::Synth60, &flat(Model::Synth60, square()));
+    let banks = Banks::new(&[&image]);
+    let mut midi = started(Model::Synth60, &image);
+    for message in [
+        cc(arp::MODE, band(2, 3)),
+        cc(arp::RANGE, band(1, 3)),
+        cc(arp::RATE, 99),
+        cc(arp::CLOCK, band(2, 4)),
+        cc(arp::ON, 127),
+    ] {
+        assert_eq!(midi.midi(&message, &banks), Outcome::Applied);
+    }
+    let before = midi.tracker().live().arpeggio;
+    assert_eq!(midi.midi(&cc(121, 0), &banks), Outcome::Applied);
+    assert_eq!(midi.tracker().live().arpeggio, before);
+    assert!(midi.arpeggiator().on());
+}
+
 // Verifies S106-42's last item, as `synth8.md` S8-33 item 6 has it: on
 // the arpeggio's own clock start, continue (which synth60 takes as start)
 // and stop change nothing that is heard, wherever they fall in a step,
