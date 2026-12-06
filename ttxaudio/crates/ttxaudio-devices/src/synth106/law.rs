@@ -228,8 +228,9 @@ pub const SYNTH60: Law = Law {
 /// synth60's arpeggio rate with its RATE knob at 0, in thousandths of a
 /// hertz, and the octaves to its rate at 127.
 ///
-/// Source: Roland's JUNO-60 Technical Specifications: "RATE Knob
-/// (1.5Hz~50Hz)". Own choice: the rate is exponential in the knob, as the
+/// Source: Roland's JUNO-60 technical specifications,
+/// `synthesizer-reference/juno/writeups/roland-support-juno-60-technical-specifications.txt`,
+/// under ARPEGGIO: "RATE Knob (1.5Hz~50Hz)". Own choice: the rate is exponential in the knob, as the
 /// low-frequency oscillator's is ([`Law::lfo_rate`]). The octaves are
 /// log₂ (50 ÷ 1.5) = 5.058894.
 pub const ARPEGGIO_RATE: (u32, i32) = (1_500, octaves(5_058_894, 1_000_000));

@@ -470,7 +470,9 @@ pub fn key_followed(time: u32, key: u8) -> u32 {
 /// The arpeggio's rate with its RATE knob at 0, in thousandths of a
 /// hertz, and the octaves to its rate at 127.
 ///
-/// Source: Roland's JUPITER-8 Technical Specifications: "Rate (1Hz-20Hz)".
+/// Source: Roland's JUPITER-8 technical specifications,
+/// `synthesizer-reference/jupiter-8/writeups/roland-support-jupiter-8-technical-specifications.txt`,
+/// under ARPEGGIO: "Rate (1Hz-20Hz)".
 /// Own choice: the rate is exponential in the knob, as synth60's is. The
 /// octaves are log₂ 20 = 4.321928.
 pub const ARPEGGIO_RATE: (u32, i32) = (1_000, octaves(4_321_928, 1_000_000));

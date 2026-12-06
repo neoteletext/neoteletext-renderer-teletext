@@ -116,10 +116,11 @@ const _: () = assert!(ARPEGGIO_CLOCKS.len() == ARPEGGIO_CLOCK_COUNT as usize);
 /// The arpeggio's controls before any message: off, UP, 4 octaves, the
 /// RATE knob at its middle, the internal clock.
 ///
-/// Source: owner's manual, printed page 12: at power-on the arpeggio's
-/// range is 4 octaves ("When the power is turned on, the Arpeggio will
-/// always return to a Range of 4 Octaves"); the rest are own choices, of
-/// which the manual says nothing.
+/// Source: owner's manual, printed page 12: "When first selected, any
+/// Arpeggio Mode will automatically assign an Arpeggio Range of 4
+/// Octaves", and when the instrument "is switched 'Off', it will
+/// automatically return it's choice to Range 4"; so 4 octaves before any
+/// message. The rest are own choices, of which the manual says nothing.
 const ARPEGGIO_DEFAULTS: [u8; 5] = [
     0,
     canonical(0, ARPEGGIO_MODE_COUNT),
