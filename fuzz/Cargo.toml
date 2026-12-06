@@ -264,6 +264,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "patch_packing"
+path = "fuzz_targets/patch_packing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "synth303"
 path = "fuzz_targets/synth303.rs"
 test = false

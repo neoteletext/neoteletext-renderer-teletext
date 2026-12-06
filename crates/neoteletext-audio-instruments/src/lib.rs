@@ -15,7 +15,9 @@
 //!   family's `interface::Tracker`);
 //! - what a page's rules read and play ([`midi::state`], `watch`);
 //! - local sounds, a script's instruments and effects (`local`), with the
-//!   patches it sends inline (`inline`).
+//!   patches it sends inline (`inline`);
+//! - a family's patch packed from its settings and read back to them
+//!   (`packing`).
 //!
 //! Everything here is `no_std`, integer-only and allocation-free; every
 //! buffer has a size fixed by its type. No input makes a block cost more
@@ -103,6 +105,8 @@ pub mod inline;
 ))]
 pub mod local;
 pub mod midi;
+#[cfg(feature = "interface")]
+pub mod packing;
 #[cfg(feature = "interface")]
 pub mod synth106;
 #[cfg(any(feature = "synth303", feature = "interface"))]

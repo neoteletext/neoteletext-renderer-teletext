@@ -577,6 +577,7 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `watch`: what a page's rules read of a sound (RULE-28 to RULE-33): appendix A's fields (`fields`), the core's whole table (`settings`), the family's message bound (`most_message_bytes`, gap M7) and the trackers a watched sound keeps.
 - `local`: a local sound, a script's instrument or effect (RULE-60), with real-time messages, the most voices of DEC-7888 and its polyphony.
 - `inline`: a family's patch as the messages it stands for (MIDI-54, MIDI-60).
+- `packing`: a family's patch packed from its settings and read back to them (script-api.md 3.5.4, operations 26 and 27).
 
 **`neoteletext-opus`**
 - `packet`: the profile's packets (RFC 6716 §3.1), refused before anything changes.
