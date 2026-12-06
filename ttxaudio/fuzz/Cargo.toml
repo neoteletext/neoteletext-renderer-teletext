@@ -14,8 +14,8 @@ cargo-fuzz = true
 [dependencies]
 # libFuzzer's Rust bindings, "(MIT OR Apache-2.0) AND NCSA", the version
 # the engine the devices came from fuzzes with. Not one of the six
-# libraries DEC-7891 approved: its use, here only, waits on the owner's
-# confirmation (DEC-7900).
+# libraries DEC-7891 approved: the owner approved it, NCSA part included,
+# for this folder alone (DEC-7900).
 libfuzzer-sys = "=0.4.10"
 ttxaudio = { path = "../crates/ttxaudio" }
 

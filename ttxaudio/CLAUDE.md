@@ -12,9 +12,12 @@ recordings. MIT. Its requirements, decisions and work owed are rdm records
   interface (`midi::Instrument`), its patch and bank packers and checkers,
   and its settings table (`PARAMETERS`, with `parameter` and
   `set_parameter`) are public. Other programs pin it at a commit.
-- `crates/ttxaudio`: the command, standard library only. `smf`, `syx` and
-  `wav` read outside files; `devices` names the devices and prepares them;
-  `render` plays them.
+  Every setting has a unit and the panel section of the real device it
+  sits in (`midi::Unit`, `PatchField::group`), and each family's
+  `default_value` reads its default from the default patch, its one home.
+- `crates/ttxaudio`: the command, standard library only. `smf`, `syx`,
+  `wav` and `score` read outside files; `devices` names the devices and
+  prepares them; `render` plays them.
 - `fuzz/`: a fuzz target for every reader, a workspace of its own on the
   nightly pinned in `scripts/tools.sh`.
 
@@ -24,8 +27,8 @@ recordings. MIT. Its requirements, decisions and work owed are rdm records
   from; the commit gate refuses it.
 - **Libraries.** Only `cpal`, `midir`, `flacenc`, `claxon`, `rubato` and
   `lexopt` are approved (DEC-7891), and only for the command; the devices
-  take none. `libfuzzer-sys` is used in `fuzz/` alone, awaiting the owner's
-  confirmation (DEC-7900). Ask before adding any other. Take nothing from GPL code
+  take none. `libfuzzer-sys` is used in `fuzz/` alone, as the owner
+  approved (DEC-7900). Ask before adding any other. Take nothing from GPL code
   (Dexed and DawDreamer among them).
 - **Outside input** (MIDI, `.syx`, WAV, patch files, arguments) is
   untrusted: every length is checked against the bytes present and every

@@ -47,4 +47,5 @@ FM engine of **Plaits**: Emilie Gillet, <https://github.com/pichenettes/eurorack
   of its own that nothing shipped links.
 - *Licence:* "(MIT OR Apache-2.0) AND NCSA": the bindings MIT or
   Apache-2.0, the libFuzzer sources they build the University of
-  Illinois/NCSA Open Source Licence (DEC-7900, awaiting the owner).
+  Illinois/NCSA Open Source Licence (DEC-7900, approved by the owner for
+  the fuzz folder alone).
