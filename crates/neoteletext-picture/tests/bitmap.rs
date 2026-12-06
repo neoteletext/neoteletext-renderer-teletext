@@ -645,6 +645,87 @@ fn a_full_page_animation_presents_within_a_quarter_of_a_tick() {
     }
 }
 
+/// A canvas of many kinds of row, from `seed`: sparse balls on black,
+/// noise of two to eight colours, bands, defined colours and text, so that
+/// rows of every cost and many ties between rows of equal cost are met.
+fn mixed(seed: u64) -> Canvas {
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut next = move |below: usize| {
+        // xorshift64*: a fixed sequence, so the digest below is fixed.
+        state ^= state >> 12;
+        state ^= state << 25;
+        state ^= state >> 27;
+        (state.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as usize % below
+    };
+    let mut canvas = Canvas::new();
+    for row in BITMAP_FIRST_ROW..=BITMAP_LAST_ROW {
+        let top = (row - BITMAP_FIRST_ROW) * DOWN;
+        match next(5) {
+            // Balls: a few small blocks of one colour on black.
+            0 => {
+                for _ in 0..next(6) {
+                    let (x, colour) = (next(BITMAP_WIDTH - 4), 1 + next(7) as u8);
+                    for dx in 0..4 {
+                        for dy in 0..DOWN {
+                            canvas.set(x + dx, top + dy, colour);
+                        }
+                    }
+                }
+            }
+            // Noise of a few colours, defined entries among them.
+            1 | 2 => {
+                let colours = 2 + next(7);
+                for x in 0..BITMAP_WIDTH {
+                    for dy in 0..DOWN {
+                        let colour = next(colours) as u8;
+                        canvas.set(x, top + dy, if colour == 5 && next(2) == 0 { 16 + next(16) as u8 } else { colour });
+                    }
+                }
+            }
+            // Bands of colour a few cells wide.
+            3 => {
+                let width = 1 + next(9);
+                let shift = next(8);
+                for x in 0..BITMAP_WIDTH {
+                    for dy in 0..DOWN {
+                        canvas.set(x, top + dy, ((x / width + shift) % 8) as u8);
+                    }
+                }
+            }
+            // Black, with text somewhere.
+            _ => {}
+        }
+        if next(3) == 0 {
+            let column = next(COLUMNS - 8);
+            canvas.write(row, column, &"Score 99"[..=next(8)], next(8) as u8, next(8) as u8);
+        }
+    }
+    canvas
+}
+
+/// The Level 1 rule's rows are pinned: the codes of every row of 300 mixed
+/// canvases at Levels 1, 1.5 and 2.5, as the encoder of 6 December 2026
+/// wrote them, by their FNV-1a digest. A faster search must write the same
+/// rows, the same row of several of equal cost included.
+#[test]
+fn the_level_1_rule_writes_the_rows_it_wrote() {
+    const FNV_OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
+    const FNV_PRIME: u64 = 0x0000_0100_0000_01B3;
+    let mut digest = FNV_OFFSET;
+    for seed in 0..300 {
+        let canvas = mixed(seed);
+        for (level, triplets) in [(Level::One, 0), (Level::OnePointFive, 0), (Level::TwoPointFive, 60)] {
+            let (frame, _) = shown(&canvas, level, triplets);
+            for row in BITMAP_FIRST_ROW..=BITMAP_LAST_ROW {
+                for &code in frame.row(row).unwrap() {
+                    digest = (digest ^ u64::from(code)).wrapping_mul(FNV_PRIME);
+                }
+            }
+        }
+    }
+    assert_eq!(digest, 3_099_197_945_013_946_521, "the rows' digest");
+}
+
 /// The Colour Map a present is given is the page's: at Level 2.5 a third
 /// colour goes to the nearer of the cell's two as the map defines them.
 #[test]
