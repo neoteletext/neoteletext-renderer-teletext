@@ -28,14 +28,15 @@ use neoteletext_core::types::{PageAddress, SubCode};
 use neoteletext_formats::picture_text::MAX_PICTURE_STREAM_BYTES;
 use neoteletext_web::records::{Read, RecordReader, RetiredPicture, regis as stream_record};
 
-/// The largest ReGIS source read, as `regis-render convert` reads it
-/// (REQ-7743 item 2: sixteen megabytes, a hundred times the largest ReGIS
-/// picture of the renderer's own test data). Only the result is held to the
-/// stream bound: a source over it may still convert within it, and one
-/// whose result is over it is refused with the report's "N bytes, over the
-/// bound", which a channel's build reads to draw the picture as a raster
-/// instead (DEC-7795).
-const MAX_REGIS_SOURCE_BYTES: usize = 16 * 1024 * 1024;
+/// The largest ReGIS source read, and the largest result, as
+/// `regis-render convert` bounds them (REQ-7743 item 2: sixteen megabytes,
+/// a hundred times the largest ReGIS picture of the renderer's own test
+/// data). A bare result is not held to the picture stream bound unless
+/// `--max-bytes` says so: a channel's build converts a picture too large
+/// for that bound without it, and draws the result into a raster that fits
+/// (DEC-7792 item 7, DEC-7895). A `.t42` file's records are always held to
+/// the stream bound, past which every reader refuses them.
+pub(crate) const MAX_REGIS_SOURCE_BYTES: usize = 16 * 1024 * 1024;
 
 /// The largest NAPLPS source read, as `naplps-render` reads a page file
 /// (REQ-7743 item 2: a megabyte, far beyond the largest page known, 40,876
@@ -63,7 +64,8 @@ pub enum Crop {
 
 /// `neottx regis-convert`: `input`, a ReGIS picture or a `.t42` file,
 /// converted to the 960 by 540 screen into `output`, the result at most
-/// `max_bytes` (at most, and by default, [`MAX_PICTURE_STREAM_BYTES`]).
+/// `max_bytes` (at most, and by default, [`MAX_REGIS_SOURCE_BYTES`]), and
+/// a `.t42` file's at most [`MAX_PICTURE_STREAM_BYTES`] as well.
 ///
 /// # Errors
 ///
@@ -77,12 +79,13 @@ pub fn regis_convert(
     no_sandbox: bool,
 ) -> Result<(), Failure> {
     let bound = match max_bytes {
-        None => MAX_PICTURE_STREAM_BYTES,
-        Some(bytes) if (1..=MAX_PICTURE_STREAM_BYTES).contains(&bytes) => bytes,
+        None => MAX_REGIS_SOURCE_BYTES,
+        Some(bytes) if (1..=MAX_REGIS_SOURCE_BYTES).contains(&bytes) => bytes,
         Some(bytes) => {
-            return Err((exit::USAGE, format!("--max-bytes {bytes}: 1 to {MAX_PICTURE_STREAM_BYTES}")));
+            return Err((exit::USAGE, format!("--max-bytes {bytes}: 1 to {MAX_REGIS_SOURCE_BYTES}")));
         }
     };
+    let bound = if is_t42(input) { bound.min(MAX_PICTURE_STREAM_BYTES) } else { bound };
     let convert = |stream: &[u8], name: &str| regis_outcome(stream, name, bound);
     run(Language::Regis, MAX_REGIS_SOURCE_BYTES, input, output, report, no_sandbox, &convert)
 }
@@ -110,6 +113,11 @@ pub fn naplps_convert(
     run(Language::Naplps, MAX_NAPLPS_SOURCE_BYTES, input, output, report, no_sandbox, &convert)
 }
 
+/// Whether `input` is read as a `.t42` file of packets, by its extension.
+fn is_t42(input: &Path) -> bool {
+    input.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("t42"))
+}
+
 /// Reads `input`, a source of at most `max_source` bytes or a `.t42`
 /// file, converts it with `convert`, and writes `output` and the report.
 fn run(
@@ -121,7 +129,7 @@ fn run(
     no_sandbox: bool,
     convert: &dyn Fn(&[u8], &str) -> Outcome,
 ) -> Result<(), Failure> {
-    let is_t42 = input.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("t42"));
+    let is_t42 = is_t42(input);
     let bytes = read_bounded(input, if is_t42 { MAX_PICTURED_PAGE_FILE } else { max_source })?;
     // The report is opened before the sandbox closes, as it may lie outside
     // the output's folder; the output is written only when converted.

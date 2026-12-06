@@ -52,6 +52,7 @@ pub use html::html;
 pub use keyboard::{KeyboardOptions, keyboard};
 pub use list::list;
 pub use picture::write_picture;
+pub(crate) use picture_convert::MAX_REGIS_SOURCE_BYTES;
 pub use picture_convert::{Crop, naplps_convert, regis_convert};
 pub use probe::probe;
 #[cfg(feature = "keyboard")]

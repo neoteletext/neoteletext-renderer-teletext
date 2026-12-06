@@ -3887,7 +3887,7 @@ Arguments:
   <OUTPUT>  The converted picture or `.t42` file, written only when converted
 
 Options:
-      --max-bytes <N>  Refuse a result longer than this many bytes: at most, and by default, the largest picture stream a channel carries (PAR-8)
+      --max-bytes <N>  Refuse a result longer than this many bytes: at most, and by default, the largest source read, as the ReGIS renderer's own conversion bounds it; a `.t42` file's records are held as well to the largest picture stream a channel carries (PAR-8)
       --report <FILE>  Write the report here, one `name: value` line each, converted or refused; without it the report goes to standard output
       --no-sandbox     Run without the operating-system sandbox (REQ-SEC-017)
   -h, --help           Print help

@@ -3,12 +3,13 @@
 //! arguments each command is given.
 
 use crate::command_line::{self, Arg, Choice, Command as Spec, Matches, Outcome, Value, decimal};
-use crate::commands::{ConvertTarget, ImageFormat, MAX_SEQUENCE_TICKS, Picture, PictureChoice, SliceGeometry};
+use crate::commands::{
+    ConvertTarget, ImageFormat, MAX_REGIS_SOURCE_BYTES, MAX_SEQUENCE_TICKS, Picture, PictureChoice, SliceGeometry,
+};
 use neoteletext_core::colour::ColourMap;
 use neoteletext_core::config::RomVariant;
 use neoteletext_core::consts::{COLOUR_MAP_ENTRIES, COLOUR_TRANSPARENT};
 use neoteletext_core::types::Rgb12;
-use neoteletext_formats::picture_text::MAX_PICTURE_STREAM_BYTES;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -1309,8 +1310,9 @@ const REGIS_CONVERT: Spec = Spec::new(
             "max_bytes",
             "max-bytes",
             "N",
-            "Refuse a result longer than this many bytes: at most, and by default, the largest picture \
-            stream a channel carries (PAR-8)",
+            "Refuse a result longer than this many bytes: at most, and by default, the largest source \
+            read, as the ReGIS renderer's own conversion bounds it; a `.t42` file's records are held as \
+            well to the largest picture stream a channel carries (PAR-8)",
         )
         .value(Value::Integer { min: 1, max: MAX_STREAM_OPTION, max_included: true }),
         CONVERT_REPORT,
@@ -1356,10 +1358,10 @@ const NAPLPS_CONVERT: Spec = Spec::new(
 #[allow(
     clippy::cast_possible_wrap,
     clippy::cast_possible_truncation,
-    reason = "a const cast of 1,048,576, which the assertion below shows fits"
+    reason = "a const cast of 16,777,216, which the assertion below shows fits"
 )]
-const MAX_STREAM_OPTION: i64 = MAX_PICTURE_STREAM_BYTES as i64;
-const _: () = assert!(MAX_STREAM_OPTION > 0 && MAX_STREAM_OPTION as u64 == MAX_PICTURE_STREAM_BYTES as u64);
+const MAX_STREAM_OPTION: i64 = MAX_REGIS_SOURCE_BYTES as i64;
+const _: () = assert!(MAX_STREAM_OPTION > 0 && MAX_STREAM_OPTION as u64 == MAX_REGIS_SOURCE_BYTES as u64);
 
 const SOUND: Spec = Spec::new(
     "sound",
