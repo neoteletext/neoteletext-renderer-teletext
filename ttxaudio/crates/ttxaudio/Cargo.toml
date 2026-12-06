@@ -1,0 +1,14 @@
+[package]
+name = "ttxaudio"
+description = "Synthesizers and effects on the command line: render MIDI files and process WAV files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ttxaudio-devices = { workspace = true, features = ["synth6581", "synth7", "synth106", "synthd", "synth53", "synth8", "synth80", "synth303", "synth808", "tapeecho", "spring", "hallreverb", "bandvocoder"] }
+
+[lints]
+workspace = true

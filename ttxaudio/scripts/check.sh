@@ -28,7 +28,7 @@ fail() {
 
 # The crate roots that read outside input deny every lint that would let
 # input make them panic; the list is one, kept identical in each.
-readonly NO_PANIC_ROOTS="crates/ttxaudio-devices/src/lib.rs"
+readonly NO_PANIC_ROOTS="crates/ttxaudio-devices/src/lib.rs crates/ttxaudio/src/lib.rs crates/ttxaudio/src/main.rs"
 readonly NO_PANIC_LINTS="indexing_slicing string_slice unwrap_used expect_used panic arithmetic_side_effects unreachable todo unimplemented"
 
 step "the tree is what is checked: nothing unstaged or untracked"

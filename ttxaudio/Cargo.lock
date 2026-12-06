@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "ttxaudio"
+version = "0.1.0"
+dependencies = [
+ "ttxaudio-devices",
+]
+
+[[package]]
 name = "ttxaudio-devices"
 version = "0.1.0"

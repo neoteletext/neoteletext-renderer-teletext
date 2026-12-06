@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/ttxaudio-devices"]
-default-members = ["crates/ttxaudio-devices"]
+members = ["crates/ttxaudio-devices", "crates/ttxaudio"]
+default-members = ["crates/ttxaudio-devices", "crates/ttxaudio"]
 
 [workspace.package]
 version = "0.1.0"
