@@ -179,6 +179,8 @@ impl Instrument for Midi {
         match message {
             Message::Channel(message) => self.channel_message(*message, banks),
             Message::SystemExclusive(after_start) => self.system_exclusive(after_start),
+            // No system real-time message is taken (MIDI-8).
+            Message::RealTime(_) => Outcome::PassedOver,
         }
     }
 

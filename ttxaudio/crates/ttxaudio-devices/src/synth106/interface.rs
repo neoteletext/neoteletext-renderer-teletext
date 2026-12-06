@@ -817,6 +817,8 @@ pub fn accepts(model: Model, message: &Message<'_>) -> bool {
             status::CONTROL_CHANGE => takes_controller(model, message.data1),
             _ => false,
         },
+        // Every system real-time message is counted as ignored (S106-30).
+        Message::RealTime(_) => false,
     }
 }
 
@@ -944,6 +946,8 @@ impl Tracker {
         match message {
             Message::SystemExclusive(bytes) => self.exclusive(bytes),
             Message::Channel(message) => self.channel(*message, banks),
+            // Counted as ignored (S106-30).
+            Message::RealTime(_) => (Outcome::PassedOver, Effect::None),
         }
     }
 

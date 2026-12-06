@@ -227,4 +227,9 @@ pub enum Message<'a> {
     /// `0xF7` and every other a data byte, 1 to
     /// [`MOST_SYSTEM_EXCLUSIVE_BYTES`] of them (MIDI-27).
     SystemExclusive(&'a [u8]),
+    /// A system real-time message: its one byte, a status of `0xF8` to
+    /// `0xFF` ([`status::TIMING_CLOCK`] and on; MIDI 1.0 4.2, Table VI, PDF
+    /// 106). The arpeggiators follow the timing clock, start, continue
+    /// and stop (DEC-7904 item 11); every other family passes each over.
+    RealTime(u8),
 }

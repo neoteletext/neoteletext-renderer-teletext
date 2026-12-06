@@ -1279,6 +1279,8 @@ pub fn accepts(message: &Message<'_>) -> bool {
             _ => false,
         },
         Message::SystemExclusive(bytes) => matches!(read_sysex(bytes), Sysex::EditBuffer(_)),
+        // The Prophet-5 takes no system real-time message (MIDI-8).
+        Message::RealTime(_) => false,
     }
 }
 
@@ -1527,6 +1529,8 @@ impl Part {
                 // A program dump travels only in a bank (S53-28).
                 Sysex::ProgramDump { .. } | Sysex::FaultyProgramDump { .. } | Sysex::Other => Change::PassedOver,
             },
+            // No system real-time message is taken (MIDI-8).
+            Message::RealTime(_) => Change::PassedOver,
         }
     }
 

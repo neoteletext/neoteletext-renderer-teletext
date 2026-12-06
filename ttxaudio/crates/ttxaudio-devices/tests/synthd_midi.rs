@@ -429,6 +429,7 @@ fn sd_26_a_patch_sounds_as_its_60_control_changes() {
 fn owned(message: Message<'_>) -> Message<'static> {
     match message {
         Message::Channel(message) => Message::Channel(message),
+        Message::RealTime(byte) => Message::RealTime(byte),
         Message::SystemExclusive(_) => panic!("synthD writes no system exclusive"),
     }
 }

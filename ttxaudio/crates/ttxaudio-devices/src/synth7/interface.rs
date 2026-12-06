@@ -90,6 +90,8 @@ pub fn accepts(message: &Message<'_>) -> bool {
             Kind::ParameterChange => read_parameter_change_event(after_start).is_ok(),
             Kind::BankDump | Kind::Other => false,
         },
+        // No system real-time message is taken (MIDI-8).
+        Message::RealTime(_) => false,
     }
 }
 
