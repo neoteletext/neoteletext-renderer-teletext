@@ -37,6 +37,8 @@ const ASSIGN_MODE: &str = "ASSIGN MODE";
 const BEND: &str = "BEND";
 /// The three KEY MODE buttons (owner's manual, printed page 11).
 const KEY_MODE: &str = "KEY MODE";
+/// The arpeggio's section (owner's manual, printed page 12).
+const ARPEGGIO: &str = "ARPEGGIO";
 
 /// The settings.
 ///
@@ -96,6 +98,11 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     // The settings no patch holds, in the order of `LIVE_CONTROLLERS`.
     PatchField::range("key_mode", 0, 127).group(KEY_MODE),
     PatchField::range("split_point", 0, 127).unit(Unit::Key).group(KEY_MODE),
+    PatchField::range("arpeggio", 0, 127).unit(Unit::Switch).group(ARPEGGIO),
+    PatchField::range("arpeggio_mode", 0, 127).group(ARPEGGIO),
+    PatchField::range("arpeggio_range", 0, 127).group(ARPEGGIO),
+    PatchField::range("arpeggio_rate", 0, 127).group(ARPEGGIO),
+    PatchField::range("arpeggio_clock", 0, 127).group(ARPEGGIO),
 ];
 
 /// The control that field `number` is; `None` for a number past the table.

@@ -100,7 +100,11 @@
 //! - **Eight voices cost** 6 to 14 times less than real time on one core
 //!   of a 3.7 GHz Intel Core i9-10900KF, the 6 under the deepest cross
 //!   modulation on the highest keys.
-//! - **No arpeggiator**, no tape memory, no external control voltages;
+//! - **The arpeggio** ([`crate::arpeggio`]) is set by controllers 113 to
+//!   117 and follows its own rate or MIDI's timing clock (DEC-7904 item
+//!   11); choosing it does not choose Poly-2 and 4 octaves, as the
+//!   instrument's MODE buttons do (owner's manual, printed page 12).
+//! - **No tape memory**, no external control voltages;
 //!   the hold is the pedal alone, without the panel's two selectors: it
 //!   holds the whole keyboard in every key mode, as every synthesizer's
 //!   sustain pedal does (S8-11, MIDI-87), where the instrument's pedal
@@ -128,8 +132,9 @@ use super::assign::Assigner;
 pub use super::assign::VOICES;
 pub use super::interface::BALANCE_CENTRE;
 use super::interface::{
-    self, BALANCE, BEND_DEFAULT_CENTS, BEND_MOST_CENTS, BEND_PITCH, HALF_CHANNELS, KEY_MODE, KEY_MODES, Live,
-    PORTAMENTO_SWITCH, PORTAMENTO_TIME, SPLIT_POINT,
+    self, ARPEGGIO, ARPEGGIO_CLOCK, ARPEGGIO_KEYS, ARPEGGIO_MODE, ARPEGGIO_RANGE, ARPEGGIO_RATE, BALANCE,
+    BEND_DEFAULT_CENTS, BEND_MOST_CENTS, BEND_PITCH, HALF_CHANNELS, KEY_MODE, KEY_MODES, Live, PORTAMENTO_SWITCH,
+    PORTAMENTO_TIME, SPLIT_POINT,
 };
 use super::law;
 use super::panel::Panel;
@@ -137,6 +142,7 @@ use super::patch::{AssignMode, Param, Patch};
 use super::voice::{
     CUTOFF_TOLERANCE, Controls, Lfo, OSCILLATOR_SAMPLES, Settings, TICK_RATE, TICK_SAMPLES, TUNE_TOLERANCE, Voice,
 };
+use crate::arpeggio::{Arpeggiator, Order, Step};
 
 /// The instrument's halves: the upper, whose patch [`KeyMode::Whole`]
 /// plays, and the lower.
@@ -414,6 +420,12 @@ pub struct Synth8 {
     tick_wait: u32,
     decimator: Decimator,
     ignored: u64,
+    /// The settings no patch holds, as their controllers left them: of
+    /// them the arpeggio's are read here, the key mode and the split point
+    /// being kept above.
+    controls: Live,
+    /// The arpeggio: the keys it takes in the order played, eight at most.
+    arpeggiator: Arpeggiator,
 }
 
 impl Default for Synth8 {
@@ -466,6 +478,8 @@ impl Synth8 {
             tick_wait: 0,
             decimator: Decimator::sharp(),
             ignored: 0,
+            controls: Live::DEFAULT,
+            arpeggiator: Arpeggiator::new(Order::Played, ARPEGGIO_KEYS, Live::DEFAULT.arpeggio()),
         };
         synth8.apply();
         synth8
@@ -479,6 +493,8 @@ impl Synth8 {
         let mut fresh = Self::new();
         fresh.key_mode = self.key_mode;
         fresh.split = self.split;
+        fresh.controls = self.controls;
+        fresh.arpeggiator = Arpeggiator::new(Order::Played, ARPEGGIO_KEYS, self.controls.arpeggio());
         fresh.balance = self.balance;
         fresh.performance = self.performance;
         fresh.patches = self.patches;
@@ -615,12 +631,12 @@ impl Synth8 {
         self.split
     }
 
-    /// The key mode and the split point as their controllers' values
-    /// (S8-18): the canonical value of the key mode (S8-21 item 4) and
-    /// the key.
+    /// The settings no patch holds as their controllers' values: the
+    /// canonical value of the key mode (S8-18, S8-21 item 4), the split
+    /// point's key, and the arpeggio's as they were sent.
     #[must_use]
     pub fn live(&self) -> Live {
-        let mut live = Live::DEFAULT;
+        let mut live = self.controls;
         let _ = live.set(KEY_MODE, interface::canonical(self.key_mode.code(), KEY_MODES));
         let _ = live.set(SPLIT_POINT, self.split);
         live
@@ -661,7 +677,98 @@ impl Synth8 {
         for assigner in &mut self.assigners {
             assigner.release_all();
         }
+        // The arpeggio lets its keys go with them: which it takes depends
+        // on the key mode and the split point.
+        let _ = self.arpeggiator.clear();
         self.hold();
+    }
+
+    /// The arpeggio, as its controllers left it.
+    #[must_use]
+    pub const fn arpeggiator(&self) -> &Arpeggiator {
+        &self.arpeggiator
+    }
+
+    /// Whether the arpeggio takes `key`: in split the keys below the split
+    /// point alone, "the Arpeggio is automatically assigned to Lower end
+    /// alone"; in whole and dual every key (owner's manual, printed page
+    /// 13).
+    const fn arpeggio_takes(&self, key: u8) -> bool {
+        !matches!(self.key_mode, KeyMode::Split) || key < self.split
+    }
+
+    /// The halves the arpeggio plays: in split the lower; otherwise those
+    /// every key plays.
+    const fn arpeggio_halves(&self) -> [bool; HALVES] {
+        match self.key_mode {
+            KeyMode::Whole => [true, false],
+            KeyMode::Dual => [true, true],
+            KeyMode::Split => [false, true],
+        }
+    }
+
+    /// The voices play what the arpeggio does at an instant, in its halves.
+    fn play(&mut self, step: Step) {
+        let halves = self.arpeggio_halves();
+        if let Some(key) = step.up {
+            for (assigner, _) in self.assigners.iter_mut().zip(halves).filter(|&(_, plays)| plays) {
+                assigner.key_up(key);
+            }
+        }
+        if let Some(key) = step.down {
+            self.press(key, halves);
+        }
+    }
+
+    /// One of the arpeggio's controllers (DEC-7904 item 11). Turned on, it
+    /// takes the keys under the fingers from the voices of its halves, and
+    /// the pedal holds its keys and no longer those voices; turned off, it
+    /// lets its key go and gives the keys under the fingers back.
+    fn arpeggio_message(&mut self, number: u8, value: u8) {
+        let _ = self.controls.set(number, value);
+        let settings = self.controls.arpeggio();
+        let was_on = self.arpeggiator.on();
+        let halves = self.arpeggio_halves();
+        if !was_on && settings.on {
+            let mut fingers = [0u8; crate::arpeggio::KEYS];
+            let count = self.arpeggiator.fingers().zip(&mut fingers).map(|(key, place)| *place = key).count();
+            for &key in fingers.get(..count).unwrap_or(&[]) {
+                for (assigner, _) in self.assigners.iter_mut().zip(halves).filter(|&(_, plays)| plays) {
+                    assigner.key_up(key);
+                }
+            }
+        }
+        let step = self.arpeggiator.set(settings);
+        self.play(step);
+        if was_on && !settings.on {
+            let mut fingers = [0u8; crate::arpeggio::KEYS];
+            let count = self.arpeggiator.fingers().zip(&mut fingers).map(|(key, place)| *place = key).count();
+            for &key in fingers.get(..count).unwrap_or(&[]) {
+                self.press(key, halves);
+            }
+        }
+        self.hold();
+    }
+
+    /// A system real-time message (DEC-7904 item 11): the timing clock,
+    /// start, continue and stop drive the arpeggio, whether it plays or
+    /// not; any other is passed over and counted.
+    pub fn real_time(&mut self, byte: u8) -> Outcome {
+        let step = match byte {
+            status::TIMING_CLOCK => self.arpeggiator.clock(),
+            status::START => self.arpeggiator.start(),
+            status::CONTINUE => {
+                self.arpeggiator.resume();
+                Step::NONE
+            }
+            status::STOP => self.arpeggiator.stop(),
+            _ => {
+                self.ignore();
+                return Outcome::PassedOver;
+            }
+        };
+        self.play(step);
+        Outcome::Applied
     }
 
     /// Sets the split point: in [`KeyMode::Split`] the keys from it up
@@ -765,8 +872,12 @@ impl Synth8 {
     /// 13, "Hold Selectors"), which the architecture's one rule for every
     /// synthesizer's pedal replaces (DEC-6465 answer 37).
     fn hold(&mut self) {
-        for assigner in &mut self.assigners {
-            assigner.hold(self.pedal);
+        // While the arpeggio plays, the pedal holds its keys and not the
+        // voices it plays them on.
+        let arpeggio = self.arpeggio_halves();
+        let on = self.arpeggiator.on();
+        for (assigner, arpeggiated) in self.assigners.iter_mut().zip(arpeggio) {
+            assigner.hold(self.pedal && !(on && arpeggiated));
         }
     }
 
@@ -896,6 +1007,8 @@ impl Synth8 {
             Action::NoteOff { key, .. } => self.key_up(key),
             Action::Sustain { down } => {
                 self.pedal = down;
+                let step = self.arpeggiator.hold(down);
+                self.play(step);
                 self.hold();
             }
             Action::AllNotesOff => {
@@ -903,6 +1016,8 @@ impl Synth8 {
                 for assigner in &mut self.assigners {
                     assigner.keys_up();
                 }
+                let step = self.arpeggiator.fingers_up();
+                self.play(step);
             }
             // The sound goes out over the 5.3 ms a volume's gain takes,
             // and the voices are cut and the keys let go when it has
@@ -949,6 +1064,8 @@ impl Synth8 {
         self.wheel = 0;
         self.expression = EXPRESSION_FULL;
         self.pedal = false;
+        let step = self.arpeggiator.hold(false);
+        self.play(step);
         self.hold();
         self.bend = 0;
         for channel in (0..=crate::midi::CHANNEL_MASK).filter(|&channel| channel != from) {
@@ -969,6 +1086,9 @@ impl Synth8 {
             }
             KEY_MODE => self.key_mode_message(value),
             SPLIT_POINT => self.split_message(value),
+            ARPEGGIO | ARPEGGIO_MODE | ARPEGGIO_RANGE | ARPEGGIO_RATE | ARPEGGIO_CLOCK => {
+                self.arpeggio_message(number, value);
+            }
             _ => {
                 let Some(param) = Param::of_controller(number) else { return Outcome::PassedOver };
                 if channel >= HALF_CHANNELS {
@@ -981,11 +1101,23 @@ impl Synth8 {
     }
 
     fn key_down(&mut self, key: u8) {
+        if self.arpeggio_takes(key) {
+            let step = self.arpeggiator.key_down(key);
+            if self.arpeggiator.on() {
+                self.play(step);
+                return;
+            }
+        }
         let halves = match self.key_mode {
             KeyMode::Whole => [true, false],
             KeyMode::Dual => [true, true],
             KeyMode::Split => [key >= self.split, key < self.split],
         };
+        self.press(key, halves);
+    }
+
+    /// `key` goes down in the halves `halves` marks.
+    fn press(&mut self, key: u8, halves: [bool; HALVES]) {
         for ((assigner, lfo), plays) in self.assigners.iter_mut().zip(&mut self.lfos).zip(halves) {
             if plays {
                 // The oscillator's delay starts with a key when no other
@@ -1000,10 +1132,22 @@ impl Synth8 {
     }
 
     fn key_up(&mut self, key: u8) {
+        if self.arpeggio_takes(key) {
+            let step = self.arpeggiator.key_up(key);
+            if self.arpeggiator.on() {
+                self.play(step);
+                return;
+            }
+        }
         // Both halves: the split point may have moved since the key went
-        // down, and a half that does not hold the key ignores it (S8-4).
-        for assigner in &mut self.assigners {
-            assigner.key_up(key);
+        // down, and a half that does not hold the key ignores it (S8-4);
+        // while the arpeggio plays, only those it does not play.
+        let arpeggio = self.arpeggio_halves();
+        let on = self.arpeggiator.on();
+        for (assigner, arpeggiated) in self.assigners.iter_mut().zip(arpeggio) {
+            if !(on && arpeggiated) {
+                assigner.key_up(key);
+            }
         }
     }
 
@@ -1015,6 +1159,7 @@ impl Synth8 {
         for assigner in &mut self.assigners {
             assigner.release_all();
         }
+        let _ = self.arpeggiator.clear();
         self.hold();
         for index in 0..VOICES {
             let (half, _) = self.place(index);
@@ -1052,6 +1197,8 @@ impl Synth8 {
         for assigner in &mut self.assigners {
             assigner.release_all();
         }
+        let _ = self.arpeggiator.clear();
+        let _ = self.arpeggiator.hold(false);
         self.hold();
     }
 
@@ -1149,7 +1296,32 @@ impl Synth8 {
     /// Renders the next `out.len()` samples: 16 bits, mono, 48,000 a
     /// second. The work of a sample is at most that of eight voices,
     /// whatever messages came.
-    pub fn render(&mut self, out: &mut [i16]) {
+    pub fn render(&mut self, mut out: &mut [i16]) {
+        // Rendered up to each instant of the arpeggio's own clock, where
+        // what it does is played; a step due now before any sample, even
+        // of an empty render.
+        loop {
+            let due = self.arpeggiator.until();
+            if due == Some(0) {
+                let step = self.arpeggiator.elapse(0);
+                self.play(step);
+                continue;
+            }
+            if out.is_empty() {
+                return;
+            }
+            let length = due.map_or(out.len(), |due| out.len().min(usize::try_from(due).unwrap_or(usize::MAX)));
+            let (now, later) = core::mem::take(&mut out).split_at_mut(length);
+            self.render_samples(now);
+            if due.is_some() {
+                let step = self.arpeggiator.elapse(u32::try_from(length).unwrap_or(u32::MAX));
+                self.play(step);
+            }
+            out = later;
+        }
+    }
+
+    fn render_samples(&mut self, out: &mut [i16]) {
         let mut volume = crate::analog::volume::wanted(self.volume);
         let mut expression = crate::analog::volume::wanted(self.expression);
         let mut wanted = Self::shares(self.balance, self.key_mode);
