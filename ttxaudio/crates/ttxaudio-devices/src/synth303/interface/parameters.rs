@@ -33,7 +33,9 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("resonance", 0, 127).group(TONE_CONTROL_SECTION),
     PatchField::range("env_mod", 0, 127).group(TONE_CONTROL_SECTION),
     PatchField::range("decay", 0, 127).group(TONE_CONTROL_SECTION),
-    PatchField::range("accent", 0, 127).group(TONE_CONTROL_SECTION),
+    // ACCENT is `accent_level`, so that the knob is never taken for a
+    // step's accent flag (DEC-7904 item 1g); its number is unchanged.
+    PatchField::range("accent_level", 0, 127).group(TONE_CONTROL_SECTION),
     PatchField::choice("waveform", &["sawtooth", "square"]).group(TONE_CONTROL_SECTION),
     PatchField::range("volume", 0, 127).group(VOLUME),
 ];

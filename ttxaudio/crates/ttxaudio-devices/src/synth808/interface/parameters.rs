@@ -68,7 +68,10 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("oh_level", 0, KNOB_MOST).group(OPEN_HI_HAT),
     PatchField::range("oh_decay", 0, KNOB_MOST).group(OPEN_HI_HAT),
     PatchField::range("ch_level", 0, KNOB_MOST).group(CLOSED_HI_HAT),
-    PatchField::range("accent", 0, KNOB_MOST).group(ACCENT),
+    // ACCENT LEVEL by its panel name, so that the knob is never taken
+    // for a step's accent flag (DEC-7904 item 1g); its number is
+    // unchanged.
+    PatchField::range("accent_level", 0, KNOB_MOST).group(ACCENT),
 ];
 
 /// The value of setting `number` in `patch`; `None` past the table.
