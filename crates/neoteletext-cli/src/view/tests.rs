@@ -1150,14 +1150,15 @@ fn a_level_2_5_page_asks_for_its_table_then_its_object_pages_once() {
     assert_eq!(other.prefetched, [0x1A0, 0x1A1]);
 }
 
-/// PAR-7, PAR-1: the viewer that shows pictures offers both picture
-/// languages in HELLO, beside SELECT; one of characters alone offers
-/// SELECT only, and is sent the server's mosaic page.
+/// PAR-7, PAR-1: the viewer that shows pictures offers ReGIS in HELLO,
+/// beside SELECT, and never the retired NAPLPS bit 24 (DEC-7716 item 8);
+/// one of characters alone offers SELECT only, and is sent the server's
+/// mosaic page.
 #[test]
-fn hello_offers_the_picture_languages_where_pictures_are_shown() {
-    use neoteletext_input::caps::{NAPLPS_CAP, REGIS_CAP, SELECT_CAP};
+fn hello_offers_regis_where_pictures_are_shown() {
+    use neoteletext_input::caps::{REGIS_CAP, SELECT_CAP};
     use neoteletext_input::event::{Event, Item, read_message};
-    for (pictures, expected) in [(true, SELECT_CAP | REGIS_CAP | NAPLPS_CAP), (false, SELECT_CAP)] {
+    for (pictures, expected) in [(true, SELECT_CAP | REGIS_CAP), (false, SELECT_CAP)] {
         let mut source = Recorded::default();
         let mut typing = Typing::new(pictures);
         typing.connection(&mut source, true, 0);

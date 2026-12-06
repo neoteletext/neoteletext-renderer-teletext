@@ -12,7 +12,7 @@ use neoteletext_audio::record::{RecordError, framed_length, record_length, split
 use neoteletext_core::packet::Packet;
 
 use crate::TOKEN_BYTES;
-use crate::caps::{ALL_CAPS, RESUME_CAP, RETIRED_ECHO_BIT, RETIRED_MODE_BITS, agreeable};
+use crate::caps::{ALL_CAPS, RESUME_CAP, RETIRED_ECHO_BIT, RETIRED_MODE_BITS, RETIRED_NAPLPS_BIT, agreeable};
 use crate::carriage::input_record;
 use crate::event::{EVENT, FIRST_EXTENSION, LAST_EXTENSION};
 use crate::wire::{Reader, WireError, Writer};
@@ -110,9 +110,9 @@ pub fn read_body(body: &[u8]) -> Result<Control<'_>, ControlError> {
     let control = match kind {
         WELCOME => {
             let version = reader.uv()?;
-            // An older channel may still agree the input modes' bits and
-            // echo's.
-            let caps = reader.uv()? & !(RETIRED_MODE_BITS | RETIRED_ECHO_BIT);
+            // An older channel may still agree the input modes' bits,
+            // echo's and the old NAPLPS capability's (DEC-7716 item 8).
+            let caps = reader.uv()? & !(RETIRED_MODE_BITS | RETIRED_ECHO_BIT | RETIRED_NAPLPS_BIT);
             // A bit no capability is, or SNAPSHOT agreed with magazine
             // music (REQ-6927 item 4).
             if caps & !ALL_CAPS != 0 || !agreeable(caps) {
@@ -241,7 +241,7 @@ pub fn from_packet<'b>(
 )]
 mod tests {
     use super::*;
-    use crate::caps::{CURSOR_CAP, NAPLPS_CAP, REGIS_CAP};
+    use crate::caps::{CURSOR_CAP, REGIS_CAP};
 
     // REQ-INT-111.
     #[test]
@@ -257,22 +257,38 @@ mod tests {
         }
     }
 
-    // Renderer parity PAR-1 (REQ-6761): WELCOME agreeing each picture bit
+    // Renderer parity PAR-1 (REQ-6761): WELCOME agreeing ReGIS's bit
     // round-trips; bit 27, which no capability is, is refused (bit 25 is
     // SNAPSHOT's, REQ-6879, and bit 26 magazine music's, REQ-6927).
     #[test]
-    fn welcome_agrees_the_picture_bits_and_refuses_bit_27() {
-        for caps in [REGIS_CAP, NAPLPS_CAP, REGIS_CAP | NAPLPS_CAP | CURSOR_CAP] {
+    fn welcome_agrees_the_regis_bit_and_refuses_bit_27() {
+        for caps in [REGIS_CAP, REGIS_CAP | CURSOR_CAP] {
             let control = Control::Welcome { version: 3, caps, resume: None };
             let mut body = [0; MAX_BODY];
             let length = write_body(&control, &mut body).unwrap();
             assert_eq!(read_body(&body[..length]), Ok(control), "{caps:#x}");
         }
+        assert_eq!(read_body(&[0xFF, WELCOME, 3, 0x80, 0x80, 0x80, 0x40]), Err(ControlError::BadValue("caps")));
+    }
+
+    // DEC-7716 item 8: a channel built when bit 24 was NAPLPS's capability
+    // may still agree it; the WELCOME is read and the bit dropped, so no
+    // receiver takes it for a capability, and the bit is no capability.
+    #[test]
+    fn the_retired_naplps_bit_is_ignored() {
+        use crate::caps::RETIRED_NAPLPS_BIT;
+        assert_eq!(RETIRED_NAPLPS_BIT, 1 << 24);
+        assert_eq!(ALL_CAPS & RETIRED_NAPLPS_BIT, 0);
+        // Bits 23 and 24: 0x0180_0000.
         assert_eq!(
             read_body(&[0xFF, WELCOME, 3, 0x80, 0x80, 0x80, 0x0C]),
-            Ok(Control::Welcome { version: 3, caps: REGIS_CAP | NAPLPS_CAP, resume: None })
+            Ok(Control::Welcome { version: 3, caps: REGIS_CAP, resume: None })
         );
-        assert_eq!(read_body(&[0xFF, WELCOME, 3, 0x80, 0x80, 0x80, 0x40]), Err(ControlError::BadValue("caps")));
+        // Bit 24 alone: 0x0100_0000.
+        assert_eq!(
+            read_body(&[0xFF, WELCOME, 3, 0x80, 0x80, 0x80, 0x08]),
+            Ok(Control::Welcome { version: 3, caps: 0, resume: None })
+        );
     }
 
     // REQ-6927 items 1 and 4: bit 26 is MAGAZINE_SOUND_CAP, 67,108,864, a
@@ -281,13 +297,13 @@ mod tests {
     #[test]
     fn welcome_agrees_magazine_sound_at_bit_26_but_never_with_snapshot() {
         use crate::caps::{
-            MAGAZINE_SOUND_CAP, RETIRED_ECHO_BIT, RETIRED_MODE_BITS, RETIRED_PAGE_BIT, SELECT_CAP, SNAPSHOT_CAP,
-            SNAPSHOT_OFFER, caps_of,
+            MAGAZINE_SOUND_CAP, RETIRED_ECHO_BIT, RETIRED_MODE_BITS, RETIRED_NAPLPS_BIT, RETIRED_PAGE_BIT, SELECT_CAP,
+            SNAPSHOT_CAP, SNAPSHOT_OFFER, caps_of,
         };
         assert_eq!(MAGAZINE_SOUND_CAP, 67_108_864);
         assert_eq!(MAGAZINE_SOUND_CAP, 1 << 26);
         assert_eq!(ALL_CAPS & MAGAZINE_SOUND_CAP, MAGAZINE_SOUND_CAP);
-        assert_eq!(ALL_CAPS & (RETIRED_MODE_BITS | RETIRED_ECHO_BIT | RETIRED_PAGE_BIT), 0);
+        assert_eq!(ALL_CAPS & (RETIRED_MODE_BITS | RETIRED_ECHO_BIT | RETIRED_PAGE_BIT | RETIRED_NAPLPS_BIT), 0);
         assert_eq!(SNAPSHOT_OFFER & MAGAZINE_SOUND_CAP, 0);
         // Version 11 has it and version 10 has not (REQ-6927 item 2).
         assert_eq!(caps_of(11), ALL_CAPS);

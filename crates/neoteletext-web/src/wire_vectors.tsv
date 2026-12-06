@@ -81,8 +81,10 @@
 # Renderer parity (docs/renderer-parity.md PAR-44) adds rows the engine
 # writes with the same command, for page 101, sub-code 0001:
 # - `input hello_pictures` and `record welcome_pictures`: HELLO offering, and
-#   WELCOME agreeing, REGIS_CAP (bit 23) and NAPLPS_CAP (bit 24) with the
-#   bits of the `hello` row (PAR-1).
+#   WELCOME agreeing, REGIS_CAP (bit 23) with the bits of the `hello` row
+#   (PAR-1). NAPLPS has no capability: its record types, 38 and 39, say
+#   what it is, and bit 24, its capability until DEC-7716 item 8, is
+#   retired, never set, and ignored in a WELCOME that still agrees it.
 # - `records drawing_links` and `records regis_cursor`: DRAWING_LINKS
 #   (type 15) and REGIS_CURSOR (type 16) for a NAPLPS sub-page, naming its
 #   object 301. Their bytes are those for a ReGIS sub-page naming drawing
@@ -103,7 +105,7 @@
 # engine writes with the same command, for page 100 as a whole:
 # - `input hello_snapshot`: the snapshot request, one input message of two
 #   items, HELLO offering SNAPSHOT_OFFER (SNAPSHOT_CAP, bit 25, with
-#   SELECT_CAP, REGIS_CAP and NAPLPS_CAP; no agent) then SELECT of page 100
+#   SELECT_CAP and REGIS_CAP; no agent) then SELECT of page 100
 #   with no sub-code and no query, as `neoteletext_input::snapshot` writes
 #   it.
 # - `record welcome_snapshot`: WELCOME agreeing exactly SNAPSHOT_OFFER.
@@ -136,8 +138,8 @@ close	unnamed_retry	4150	retry
 close	normal	1000	retry
 close	above_the_ranges	4200	retry
 input	hello	ff090b80808802	hello version=11 caps=4325376
-input	hello_pictures	ff090b8080880e	hello version=11 caps=29491200
-input	hello_snapshot	ff090b8080801eff4003313030	hello version=11 caps=62914560, select 100
+input	hello_pictures	ff090b80808806	hello version=11 caps=12713984
+input	hello_snapshot	ff090b80808016ff4003313030	hello version=11 caps=46137344, select 100
 input	hello_magazine	ff090b80808822	hello version=11 caps=71434240
 input	select_page	ff4003333032	select 302
 input	select_sub_page	ff40083330322f30303032	select 302/0002
@@ -161,8 +163,8 @@ refused	select_query_alone	ff4004613d3132	a query with no page
 refused	select_query_not_pairs	ff40053330323f78	a query that is not pairs
 refused	not_shortest_varint	ff09870080808802	a varint longer than it need be
 record	welcome	a1ead05e000002050007ff010b80808802e085bc200000000000000000000000000000000000000089e2	welcome version=11 caps=4325376 record=0
-record	welcome_pictures	a1ead05e000002050007ff010b8080880ee933f00b000000000000000000000000000000000000002d85	welcome version=11 caps=29491200 record=0
-record	welcome_snapshot	a1ead05e000002050007ff010b8080801e3c5d6a6700000000000000000000000000000000000000d17e	welcome version=11 caps=62914560 record=0
+record	welcome_pictures	a1ead05e000002050007ff010b80808806e7e8783900000000000000000000000000000000000000ea3f	welcome version=11 caps=12713984 record=0
+record	welcome_snapshot	a1ead05e000002050007ff010b808080163286e2550000000000000000000000000000000000000016c4	welcome version=11 caps=46137344 record=0
 record	welcome_magazine	a1ead05e000002050007ff010b80808822dbeb9ce80000000000000000000000000000000000000090b9	welcome version=11 caps=71434240 record=0
 record	cursor_acknowledges	a1ead05e01000204000801000001ff000000b320a6b5000000000000000000000000000000000000bc7c	cursor page=100 acked=1 none record=1
 record	denied_not_found	a1ead05e0000020c000a01943330322f303030325aa8b1e400000000000000000000000000000000014c	denied 404 302/0002 record=0

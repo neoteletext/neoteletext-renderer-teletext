@@ -72,8 +72,8 @@ mod tests {
 
     use super::*;
     use crate::MAX_MESSAGE;
-    use crate::caps::{AGENT, ALL_CAPS, CURSOR_CAP, NAPLPS_CAP, REGIS_CAP, RESUME_CAP, SELECT_CAP, TOUCH_CAP};
-    use crate::caps::{RETIRED_ECHO_BIT, RETIRED_MODE_BITS, RETIRED_PAGE_BIT};
+    use crate::caps::{AGENT, ALL_CAPS, CURSOR_CAP, REGIS_CAP, RESUME_CAP, SELECT_CAP, TOUCH_CAP};
+    use crate::caps::{RETIRED_ECHO_BIT, RETIRED_MODE_BITS, RETIRED_NAPLPS_BIT, RETIRED_PAGE_BIT};
     use crate::control::{Control, read_body, write_body};
     use crate::event::read_message;
 
@@ -90,9 +90,10 @@ mod tests {
         assert_eq!(SNAPSHOT_CAP, 33_554_432);
         assert_eq!(SNAPSHOT_CAP, 1 << 25);
         assert_ne!(ALL_CAPS & SNAPSHOT_CAP, 0);
-        assert_eq!(ALL_CAPS & (RETIRED_MODE_BITS | RETIRED_ECHO_BIT | RETIRED_PAGE_BIT), 0);
-        // REQ-6879 item 2: exactly SNAPSHOT, SELECT and the picture languages.
-        assert_eq!(SNAPSHOT_OFFER, SNAPSHOT_CAP | SELECT_CAP | REGIS_CAP | NAPLPS_CAP);
+        assert_eq!(ALL_CAPS & (RETIRED_MODE_BITS | RETIRED_ECHO_BIT | RETIRED_PAGE_BIT | RETIRED_NAPLPS_BIT), 0);
+        // REQ-6879 item 2: exactly SNAPSHOT, SELECT and ReGIS; NAPLPS has no
+        // capability since DEC-7716 item 8.
+        assert_eq!(SNAPSHOT_OFFER, SNAPSHOT_CAP | SELECT_CAP | REGIS_CAP);
         assert_eq!(SNAPSHOT_OFFER & (CURSOR_CAP | TOUCH_CAP | RESUME_CAP | AGENT), 0);
     }
 
@@ -131,7 +132,7 @@ mod tests {
     // REQ-6879 item 4.
     #[test]
     fn a_welcome_without_snapshot_does_not_agree_it() {
-        assert!(!welcome_agrees_snapshot(SELECT_CAP | REGIS_CAP | NAPLPS_CAP));
+        assert!(!welcome_agrees_snapshot(SELECT_CAP | REGIS_CAP));
         assert!(!welcome_agrees_snapshot(0));
         assert!(welcome_agrees_snapshot(SNAPSHOT_OFFER));
         assert!(welcome_agrees_snapshot(SNAPSHOT_CAP));

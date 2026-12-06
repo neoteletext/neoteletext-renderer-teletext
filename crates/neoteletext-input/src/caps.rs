@@ -38,26 +38,24 @@ pub const SELECT_CAP: u32 = 1 << 22;
 /// server agrees it only when offered; a receiver that does not offer it is
 /// given the mosaic fallback for ReGIS pictures (PAR-24).
 pub const REGIS_CAP: u32 = 1 << 23;
-/// Capability: the receiver draws a sub-page's NAPLPS from the NAPLPS record
-/// (type 38; type 17 is retired), with `NAPLPS_OBJECTS` (type 39; type 25
-/// is retired), `DRAWING_LINKS` and `REGIS_CURSOR` for its objects, on the
-/// picture's own raster of 960 by 540 dots with square units, every
-/// NeoTeletext coordinate of the page being a dot of that raster
-/// (DEC-7716 items 1 and 11): neoteletext-common `docs/naplps-raster.md`
-/// RAS-9, renderer parity PAR-1, REQ-6761. A receiver drops the NAPLPS and
-/// `NAPLPS_OBJECTS` records on a connection whose WELCOME did not agree it.
-/// DEC-7716 item 11 retires this capability; it stays until the HELLO and
-/// WELCOME wire vectors and the browser change with it (TODO-7722).
-pub const NAPLPS_CAP: u32 = 1 << 24;
+/// Bit 24 was the capability of NAPLPS until DEC-7716 item 8: a server that
+/// agreed it with the meaning of the old raster (record types 17 and 25) was
+/// deployed, and static channels exchange no capabilities, so NAPLPS on the
+/// 960 by 540 raster is told apart by its record types, 38 and 39, and has
+/// no capability. Reserved, never set and never given another meaning, and
+/// ignored when a peer still sets it, so an older channel's WELCOME is not
+/// refused for agreeing it.
+pub const RETIRED_NAPLPS_BIT: u32 = 1 << 24;
 /// Capability: the receiver asks for one page as a stranger sees it and
 /// nothing else (REQ-6879 item 1, DEC-6875 item 3; neoteletext-common
 /// `docs/tab-thumbnails.md` section 3). A channel that agrees it creates no
 /// viewer, sends no viewer-state challenge, tells its program no connection
 /// exists (the program may be asked to draw the page for no one in
 /// particular, a request that names no connection and no viewer), answers
-/// one SELECT with that page or DENIED, and closes. The lowest free bit:
-/// 23 and 24 are the picture languages'. A receiver that offers it closes
-/// at once, with a normal close, when WELCOME does not agree it
+/// one SELECT with that page or DENIED, and closes. It was the lowest free
+/// bit when chosen: 23 is ReGIS's and 24 was NAPLPS's. A receiver that
+/// offers it closes at once, with a normal close, when WELCOME does not
+/// agree it
 /// ([`crate::snapshot::welcome_agrees_snapshot`]), so a channel that does
 /// not know the bit, and so never agrees it, makes no viewer of it.
 pub const SNAPSHOT_CAP: u32 = 1 << 25;
@@ -71,19 +69,12 @@ pub const SNAPSHOT_CAP: u32 = 1 << 25;
 /// ([`agreeable`]).
 pub const MAGAZINE_SOUND_CAP: u32 = 1 << 26;
 /// What a snapshot receiver offers (REQ-6879 item 2): SNAPSHOT, SELECT and
-/// both picture languages; never CURSOR, TOUCH, RESUME or AGENT, so that
+/// ReGIS; never CURSOR, TOUCH, RESUME or AGENT, so that
 /// HELLO carries no user agent text and nothing can be resumed.
-pub const SNAPSHOT_OFFER: u32 = SNAPSHOT_CAP | SELECT_CAP | REGIS_CAP | NAPLPS_CAP;
+pub const SNAPSHOT_OFFER: u32 = SNAPSHOT_CAP | SELECT_CAP | REGIS_CAP;
 /// Every capability defined.
-pub const ALL_CAPS: u32 = CURSOR_CAP
-    | AGENT
-    | TOUCH_CAP
-    | RESUME_CAP
-    | SELECT_CAP
-    | REGIS_CAP
-    | NAPLPS_CAP
-    | SNAPSHOT_CAP
-    | MAGAZINE_SOUND_CAP;
+pub const ALL_CAPS: u32 =
+    CURSOR_CAP | AGENT | TOUCH_CAP | RESUME_CAP | SELECT_CAP | REGIS_CAP | SNAPSHOT_CAP | MAGAZINE_SOUND_CAP;
 
 /// The capabilities protocol version `version` defines (DEC-6953 item 3):
 /// every one for [`VERSION`](crate::VERSION), and every one but
@@ -107,7 +98,7 @@ pub const fn agreeable(caps: u32) -> bool {
     caps & SNAPSHOT_CAP == 0 || caps & MAGAZINE_SOUND_CAP == 0
 }
 // A retired bit is never a capability.
-const _: () = assert!(ALL_CAPS & (RETIRED_MODE_BITS | RETIRED_ECHO_BIT | RETIRED_PAGE_BIT) == 0);
+const _: () = assert!(ALL_CAPS & (RETIRED_MODE_BITS | RETIRED_ECHO_BIT | RETIRED_PAGE_BIT | RETIRED_NAPLPS_BIT) == 0);
 // A snapshot receiver offers nothing that identifies or resumes it
 // (REQ-6879 item 2).
 const _: () = assert!(SNAPSHOT_OFFER & (CURSOR_CAP | TOUCH_CAP | RESUME_CAP | AGENT) == 0);

@@ -7,7 +7,7 @@
 use super::*;
 use crate::MAX_MESSAGE;
 use crate::caps::AGENT;
-use crate::caps::{CURSOR_CAP, NAPLPS_CAP, REGIS_CAP, RETIRED_PAGE_BIT, SELECT_CAP};
+use crate::caps::{CURSOR_CAP, REGIS_CAP, RETIRED_NAPLPS_BIT, RETIRED_PAGE_BIT, SELECT_CAP};
 use crate::keys::code;
 use std::borrow::ToOwned;
 use std::format;
@@ -143,10 +143,8 @@ fn every_event_round_trips() {
         Event::Compose { on: ON, cursor: 0, text: "" },
         Event::Hello { version: crate::VERSION, caps: CURSOR_CAP, agent: None },
         Event::Hello { version: crate::VERSION, caps: AGENT, agent: Some("NeoTeletext/0.1 (macOS)") },
-        // Renderer parity PAR-1 (REQ-6761): each picture language's bit.
+        // Renderer parity PAR-1 (REQ-6761): ReGIS's bit.
         Event::Hello { version: crate::VERSION, caps: SELECT_CAP | REGIS_CAP, agent: None },
-        Event::Hello { version: crate::VERSION, caps: SELECT_CAP | NAPLPS_CAP, agent: None },
-        Event::Hello { version: crate::VERSION, caps: SELECT_CAP | REGIS_CAP | NAPLPS_CAP, agent: None },
         Event::Extension { kind: 0x41, payload: &[1, 2, 3] },
     ];
     for event in events {
@@ -540,14 +538,24 @@ fn focus_and_session_events_carry_no_stamp() {
     assert_eq!(RETIRED_PAGE_BIT, 65_536);
 }
 
-// Renderer parity PAR-1 (REQ-6761): the picture bits are bits 23 and 24, and
-// HELLO's reader reads past a bit it does not know, so a server built before
-// them reads a HELLO offering them.
+// Renderer parity PAR-1 (REQ-6761): ReGIS's bit is bit 23, and HELLO's
+// reader reads past a bit it does not know, so a server built before it
+// reads a HELLO offering it. Bit 24, NAPLPS's until DEC-7716 item 8, is
+// retired, and a HELLO from a receiver built before then that still offers
+// it is read, not refused.
 #[test]
-fn hello_offers_the_picture_bits_at_23_and_24() {
-    assert_eq!((REGIS_CAP, NAPLPS_CAP), (1 << 23, 1 << 24));
-    let hello = Item::Event(Event::Hello { version: crate::VERSION, caps: REGIS_CAP | NAPLPS_CAP, agent: None });
-    assert_eq!(bytes(&hello), [0xFF, 0x09, crate::VERSION.try_into().unwrap(), 0x80, 0x80, 0x80, 0x0C]);
+fn hello_offers_the_regis_bit_at_23_and_is_read_with_the_retired_bit_24() {
+    assert_eq!((REGIS_CAP, RETIRED_NAPLPS_BIT), (1 << 23, 1 << 24));
+    let hello = Item::Event(Event::Hello { version: crate::VERSION, caps: REGIS_CAP, agent: None });
+    assert_eq!(bytes(&hello), [0xFF, 0x09, crate::VERSION.try_into().unwrap(), 0x80, 0x80, 0x80, 0x04]);
+    let older = [0xFF, 0x09, 0x03, 0x80, 0x80, 0x80, 0x0C];
+    assert_eq!(
+        read(&older),
+        Ok(Some((
+            Item::Event(Event::Hello { version: 3, caps: REGIS_CAP | RETIRED_NAPLPS_BIT, agent: None }),
+            older.len()
+        )))
+    );
     let unknown = [0xFF, 0x09, 0x03, 0x80, 0x80, 0x80, 0x40];
     assert_eq!(
         read(&unknown),

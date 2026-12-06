@@ -4,7 +4,7 @@
 //! the viewer, then one end.
 
 use super::*;
-use neoteletext_input::caps::{NAPLPS_CAP, REGIS_CAP, SELECT_CAP, SNAPSHOT_OFFER};
+use neoteletext_input::caps::{REGIS_CAP, SELECT_CAP, SNAPSHOT_OFFER};
 use neoteletext_input::control::{Control, packet_of};
 use neoteletext_web::agent::{SnapshotEnd, SnapshotTarget};
 use neoteletext_web::consts::{CLOSE_NORMAL, SNAPSHOT_TIME_LIMIT_US};
@@ -91,7 +91,7 @@ fn a_snapshot_of_a_live_channel_sends_hello_and_select_and_nothing_more() {
         "the request, then the close answered"
     );
     // HELLO, then SELECT 100: the wire vector `input hello_snapshot`.
-    assert_eq!(request(target), [0xFF, 0x09, 0x0B, 0x80, 0x80, 0x80, 0x1E, 0xFF, 0x40, 3, b'1', b'0', b'0']);
+    assert_eq!(request(target), [0xFF, 0x09, 0x0B, 0x80, 0x80, 0x80, 0x16, 0xFF, 0x40, 3, b'1', b'0', b'0']);
     let delivered = pages(&records);
     assert_eq!(delivered.len(), 2, "{records:?}");
     assert!(matches!(delivered[1], Rec::Page { source: Source::Push, bytes, .. } if *bytes == a_page()));
@@ -106,7 +106,7 @@ fn a_snapshot_of_a_live_channel_sends_hello_and_select_and_nothing_more() {
 // after it, the page included, is given on.
 #[test]
 fn a_snapshot_closes_when_welcome_does_not_agree_it() {
-    let mut frames = server_frame(0x2, &welcome(SELECT_CAP | REGIS_CAP | NAPLPS_CAP));
+    let mut frames = server_frame(0x2, &welcome(SELECT_CAP | REGIS_CAP));
     frames.extend(server_frame(0x2, &a_page()));
     let (mut harness, records) = live_snapshot(whole_page(), frames);
     assert_eq!(ends(&records), [ended(SnapshotEnd::NotOffered).as_str()]);

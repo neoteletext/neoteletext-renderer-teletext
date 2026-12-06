@@ -1,6 +1,6 @@
 //! The rows renderer parity adds to the wire vectors (neoteletext-common's
 //! `docs/renderer-parity.md` PAR-44): HELLO offering and WELCOME agreeing
-//! the picture languages' bits (PAR-1); `DRAWING_LINKS` and `REGIS_CURSOR`
+//! ReGIS's bit (PAR-1); `DRAWING_LINKS` and `REGIS_CURSOR`
 //! for a NAPLPS sub-page, whose bytes are those for a ReGIS one (PAR-2);
 //! the four picture commands a rule table's group holds, and a table whose
 //! group holds a NAPLPS picture's links and cursor (PAR-20, RULE-119); and
@@ -9,7 +9,7 @@
 
 use neoteletext_core::packet::Packet;
 use neoteletext_input::VERSION;
-use neoteletext_input::caps::{CURSOR_CAP, NAPLPS_CAP, REGIS_CAP, SELECT_CAP};
+use neoteletext_input::caps::{CURSOR_CAP, REGIS_CAP, SELECT_CAP};
 use neoteletext_input::control::{Control, packet_of};
 use neoteletext_input::event::{Event, Item};
 use neoteletext_rules::command::{TYPE_DRAWING_LINKS, TYPE_REGIS_CURSOR};
@@ -20,8 +20,9 @@ use neoteletext_web::records::{body_check, drawing_links, regis_cursor, rules};
 use super::{PAGE, RECORD_ID, Row, SERVICE, SUB, hexadecimal, message, packets, place};
 
 /// The capabilities of the parity HELLO: those of the table's `hello` row
-/// (`CURSOR_CAP` and `SELECT_CAP`) and both picture languages (PAR-1).
-pub const PICTURE_CAPS: u32 = CURSOR_CAP | SELECT_CAP | REGIS_CAP | NAPLPS_CAP;
+/// (`CURSOR_CAP` and `SELECT_CAP`) and ReGIS's (PAR-1). NAPLPS has no
+/// capability: its bit 24 is retired (DEC-7716 item 8).
+pub const PICTURE_CAPS: u32 = CURSOR_CAP | SELECT_CAP | REGIS_CAP;
 
 /// The NAPLPS object of the links and cursor vectors, as the
 /// `naplps_objects` rows' object: an example value.
@@ -43,19 +44,19 @@ pub const GREEK: (&str, &str) = ("Καλημέρα", "el");
 /// The Arabic text part, as a program gives it (PAR-21): an example value.
 pub const ARABIC: (&str, &str) = ("مرحبا", "ar");
 
-/// HELLO offering both picture languages (PAR-1, PAR-44).
+/// HELLO offering ReGIS (PAR-1, PAR-44).
 pub fn hello(rows: &mut Vec<Row>) -> Result<(), String> {
     let hello = Item::Event(Event::Hello { version: VERSION, caps: PICTURE_CAPS, agent: None });
     rows.push(Row {
         kind: "input",
         name: "hello_pictures",
         value: message(&hello)?,
-        meaning: "hello version=11 caps=29491200",
+        meaning: "hello version=11 caps=12713984",
     });
     Ok(())
 }
 
-/// WELCOME agreeing both picture languages (PAR-1, PAR-44).
+/// WELCOME agreeing ReGIS (PAR-1, PAR-44).
 pub fn welcome(rows: &mut Vec<Row>) -> Result<(), String> {
     let welcome = Control::Welcome { version: VERSION, caps: PICTURE_CAPS, resume: None };
     let packet =
@@ -64,7 +65,7 @@ pub fn welcome(rows: &mut Vec<Row>) -> Result<(), String> {
         kind: "record",
         name: "welcome_pictures",
         value: hexadecimal(&packet.bytes),
-        meaning: "welcome version=11 caps=29491200 record=0",
+        meaning: "welcome version=11 caps=12713984 record=0",
     });
     Ok(())
 }

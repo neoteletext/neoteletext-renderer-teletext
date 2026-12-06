@@ -20,10 +20,11 @@ use crate::page_rules::PageRules;
 /// pages and says which with SELECT; it draws no cursor and no echo.
 const OFFERED: u32 = neoteletext_input::caps::SELECT_CAP;
 /// What it offers besides where it shows pictures (renderer parity PAR-1,
-/// PAR-7): it draws the ReGIS and NAPLPS pictures it is sent. A viewer of
-/// characters alone cannot show a picture, so it does not offer them and is
-/// sent the server's mosaic page instead (PAR-25).
-const PICTURES_OFFERED: u32 = neoteletext_input::caps::REGIS_CAP | neoteletext_input::caps::NAPLPS_CAP;
+/// PAR-7): it draws the ReGIS pictures it is sent. NAPLPS has no capability
+/// (DEC-7716 item 8): its record types, 38 and 39, say what it is. A viewer
+/// of characters alone cannot show a picture, so it does not offer ReGIS and
+/// is sent the server's mosaic page instead (PAR-25).
+const PICTURES_OFFERED: u32 = neoteletext_input::caps::REGIS_CAP;
 
 /// What the viewer offers in HELLO: [`OFFERED`], and [`PICTURES_OFFERED`]
 /// when it shows pictures.
