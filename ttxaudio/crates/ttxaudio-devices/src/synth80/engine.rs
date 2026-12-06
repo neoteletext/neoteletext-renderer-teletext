@@ -45,7 +45,8 @@ const CENTS_PER_OCTAVE: i64 = 1_200;
 /// The least share of a frequency the ribbon leaves, as a position of its
 /// 14 bits over [`interface::RIBBON_CENTRE`]: 1/256, eight octaves down.
 ///
-/// Source: own choice of the floor, where the law reaches nothing at the
+/// Source: S80-48 holds the ribbon at "the floor the instrument held
+/// before this revision", this one, where the law reaches nothing at the
 /// ribbon's far left. Owner's manual, page 14, item [19]: "you can move
 /// the highest note on the keyboard down to a sub-audio frequency"; eight
 /// octaves below the CS-80's highest key at 2' (4,186 Hz) is 16 Hz.
@@ -373,8 +374,8 @@ const fn sine_level(phase: u32) -> i32 {
 /// [19]). It adds to and takes from the frequency in a straight line: a
 /// position of `p` makes every frequency `p ÷ 8,192` of itself, twice at
 /// the top (8,191 ÷ 8,192 of an octave short, as a pitch bend's top is) and
-/// nothing at the foot, which is held at [`RIBBON_FLOOR`] (DEC-7904 item
-/// 2).
+/// nothing at the foot, which is held at [`RIBBON_FLOOR`] (S80-48: the
+/// frequency multiplied by `1 + p`, linear in frequency; DEC-7904 item 2).
 ///
 /// Where a finger first touches it is its centre ("It makes no difference
 /// where you first touch the ribbon; you just move up or down from that
@@ -857,9 +858,12 @@ impl Synth80 {
 
     /// Input was lost (S80-39, MIDI-102): every key released, the pedal up
     /// and no parameter selected; the panel, the wheel, the bend and its
-    /// range, the volume and the tuning stay.
+    /// range, the volume and the tuning stay. The ribbon goes to rest
+    /// (S80-48: "after a lost block (S80-39) the ribbon MUST be at rest"),
+    /// since the finger that held it may have lifted in what was lost.
     pub fn lost(&mut self) {
         self.release_all();
+        self.set_ribbon(interface::RIBBON_CENTRE);
     }
 
     fn pass_over(&mut self) -> Outcome {
@@ -926,7 +930,7 @@ impl Synth80 {
             // bend, cleared the parameter selection and the pressure; here
             // the wheel goes to 0, the pedal up, every key's pressure to 0
             // and the ribbon to its centre, as the bend's other half
-            // (DEC-7904 item 2). The volume, the patch, the tuning and the
+            // (S80-48). The volume, the patch, the tuning and the
             // bend range stay.
             Action::ResetAllControllers => {
                 self.wheel = 0;
@@ -979,9 +983,11 @@ impl Synth80 {
     fn control_change(&mut self, number: u8, value: u8) {
         match number {
             controller::MODULATION => self.wheel = value,
-            // MIDI 1.0 4.2, printed page 11: "When an MSB is received, the
-            // receiver should set its concept of the LSB to zero"; so the
-            // ribbon's coarse controller alone carries seven bits.
+            // S80-48: "A change of controller 14 MUST set the high seven
+            // bits and clear the low seven; a change of controller 15 MUST
+            // set the low seven and leave the high", as MIDI 1.0 4.2,
+            // printed page 11, has it: "When an MSB is received, the
+            // receiver should set its concept of the LSB to zero".
             interface::RIBBON => self.set_ribbon(u16::from(value) << RIBBON_FINE_BITS),
             interface::RIBBON_FINE => {
                 let coarse = self.ribbon & !((1 << RIBBON_FINE_BITS) - 1);
@@ -1162,11 +1168,11 @@ impl Synth80 {
             tuned = tuned.saturating_add(tuning.octaves());
         }
         let controls = Controls { sub, pwm, bend: tuned, wheel: law::share(law::cents(WHEEL_CENTS), self.wheel) };
-        // Owner's manual, page 14, item [19]: "When the CS-80 is in
-        // SUSTAIN I mode, the ribbon only changes the pitch while you are
-        // holding down a key. In SUSTAIN II mode, the ribbon will also
-        // change the pitch during the sustain (after you let go of the
-        // keys)." A key the pedal holds is held (S80-26, MIDI-87).
+        // S80-48, from the owner's manual, page 14, item [19]: "When the
+        // CS-80 is in SUSTAIN I mode, the ribbon only changes the pitch
+        // while you are holding down a key. In SUSTAIN II mode, the ribbon
+        // will also change the pitch during the sustain (after you let go
+        // of the keys)." A key the pedal holds is held (S80-26, MIDI-87).
         let sustain_follows = patch.on(Global::SustainMode);
         let ribbon = self.ribbon_octaves;
         for (index, (((voice, key), seen), held)) in

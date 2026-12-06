@@ -68,8 +68,8 @@
 //!   adopted interface's COARSE and FINE PITCH, controllers 93 and 94, add
 //!   ±500 and ±100 cents outside the patch (S80-47). The filters follow
 //!   both as they follow the keys.
-//! - **The ribbon** is its own control beside the bend (DEC-7904 item 2):
-//!   this project's controllers 9 and 14, the most and least significant
+//! - **The ribbon** is its own control beside the bend (S80-48, DEC-7904
+//!   item 2): controllers 14 and 15, the most and least significant
 //!   seven bits of a position centred at 8,192, outside the patch. It is
 //!   linear in frequency, an octave up at its top and down to sub-audio
 //!   frequencies at its foot, as the owner's manual has it (page 14, item
@@ -85,7 +85,7 @@
 //! - **The common messages** are `midi-architecture.md`'s: reset all
 //!   controllers by RP-015 (S80-28), all notes off and the mode messages
 //!   (S80-28), all sound off (S80-29), and after a lost block every key
-//!   released and the pedal up (S80-39).
+//!   released, the pedal up and the ribbon at rest (S80-39, S80-48).
 //!
 //! [`interface`] holds the interface without the synthesis: which
 //! messages are taken, the patch's packer and check, the bank's builder

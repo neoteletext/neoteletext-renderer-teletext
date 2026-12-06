@@ -284,10 +284,10 @@ fn changes(synth80: &Synth80) -> Vec<Change<Synth80>> {
     all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth80: &mut Synth80, value: i32| {
         synth80.event(PITCH_BEND, (value & 0x7f) as u8, (value >> 7) as u8);
     }));
-    // DEC-7904 item 2: the ribbon, its coarse then its fine controller.
-    all.extend(continuous("ribbon (9 and 14)", (0, 0x3fff), 0x2000, |synth80: &mut Synth80, value: i32| {
-        synth80.event(CONTROL, 9, (value >> 7) as u8);
-        synth80.event(CONTROL, 14, (value & 0x7f) as u8);
+    // S80-48: the ribbon, its coarse then its fine controller.
+    all.extend(continuous("ribbon (14 and 15)", (0, 0x3fff), 0x2000, |synth80: &mut Synth80, value: i32| {
+        synth80.event(CONTROL, 14, (value >> 7) as u8);
+        synth80.event(CONTROL, 15, (value & 0x7f) as u8);
     }));
     // S80-47: coarse and fine pitch slide as a lever does.
     all.extend(continuous("coarse pitch (93)", (0, 127), 64, controller(93)));
