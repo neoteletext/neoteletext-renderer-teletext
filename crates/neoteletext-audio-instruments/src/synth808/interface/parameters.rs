@@ -40,7 +40,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("oh_level", 0, KNOB_MOST),
     PatchField::range("oh_decay", 0, KNOB_MOST),
     PatchField::range("ch_level", 0, KNOB_MOST),
-    PatchField::range("accent", 0, KNOB_MOST),
+    PatchField::range("accent_level", 0, KNOB_MOST),
 ];
 
 /// The present value of field `number`: the knob's byte as last moved, or

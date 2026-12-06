@@ -22,7 +22,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("resonance", 0, 127),
     PatchField::range("env_mod", 0, 127),
     PatchField::range("decay", 0, 127),
-    PatchField::range("accent", 0, 127),
+    PatchField::range("accent_level", 0, 127),
     PatchField::choice("waveform", &["sawtooth", "square"]),
     PatchField::range("volume", 0, 127),
 ];

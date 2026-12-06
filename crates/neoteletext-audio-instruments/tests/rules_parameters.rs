@@ -240,7 +240,7 @@ fn synth303s_fields_read_the_patch_as_it_stands() {
     assert_eq!(kind.code, family::SYNTH303);
     let table = fields(kind.code, kind.variant).unwrap();
     let names: Vec<&str> = table.iter().map(|field| field.name).collect();
-    assert_eq!(names, ["tuning", "cutoff", "resonance", "env_mod", "decay", "accent", "waveform", "volume"]);
+    assert_eq!(names, ["tuning", "cutoff", "resonance", "env_mod", "decay", "accent_level", "waveform", "volume"]);
     assert_eq!(table[6].values, ["sawtooth", "square"]);
     assert!(table.iter().enumerate().all(|(number, field)| number == 6 || (field.least, field.greatest) == (0, 127)));
     let reads = |watched: &Watched, banks: &Banks<'_>, part: u8| -> Vec<i32> {

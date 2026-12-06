@@ -480,7 +480,7 @@ fn synth303_reading(field: &str) -> String {
 /// decoder takes; a name synth303 lacks is refused.
 #[test]
 fn synth303_and_its_field_names_resolve() {
-    for field in ["tuning", "cutoff", "resonance", "env_mod", "decay", "accent", "waveform", "volume"] {
+    for field in ["tuning", "cutoff", "resonance", "env_mod", "decay", "accent_level", "waveform", "volume"] {
         let output = run_json(&format!("rules_run_json_synth303_{field}"), &synth303_reading(field), "");
         assert!(output.status.success(), "{field}: {}", String::from_utf8_lossy(&output.stderr));
     }
@@ -526,7 +526,7 @@ fn synth808_and_its_field_names_resolve() {
         "oh_level",
         "oh_decay",
         "ch_level",
-        "accent",
+        "accent_level",
     ];
     for field in fields {
         let output = run_json(&format!("rules_run_json_synth808_{field}"), &synth808_reading(field), "");
