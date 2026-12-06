@@ -326,6 +326,36 @@ pub fn parameter(voice: &Patch, functions: &Functions, operators_on: u8, number:
     Some(i32::from(value))
 }
 
+/// Sets setting `number` to `value` in a part's voice `voice` or its
+/// function parameters `functions`, as a parameter change of the voice or
+/// function parameter the setting is would (S7-43, S7-44): a voice
+/// parameter, the operator switch among them, changes the voice, and a
+/// function parameter the functions (S7-33). A voice's single-voice dump
+/// carries voice parameters 0 to 154 (S7-38); the operator switch and the
+/// function parameters are the part's, and no dump carries them.
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range.
+pub fn set_parameter(
+    voice: &mut Patch,
+    functions: &mut Functions,
+    number: u16,
+    value: i32,
+) -> Result<(), SettingError> {
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    match parameter_of(number).ok_or(SettingError::NoSuchSetting)? {
+        Parameter::Voice(parameter) => {
+            *voice = voice.with_parameter(parameter, value).map_err(|_| SettingError::OutOfRange)?;
+        }
+        Parameter::Function(function) => {
+            functions.set(function, value).map_err(|_| SettingError::OutOfRange)?;
+        }
+    }
+    Ok(())
+}
+
 /// The value setting `number` takes when nothing sets it: its value in the
 /// default patch, which is the one place the default is defined; `None`
 /// past the table.

@@ -4,7 +4,7 @@
 //! the control registers of identifiers 22 to 24 (S6581-11). A number is
 //! never reused or reordered, and new settings are added at the end.
 
-use super::{ADDRESS_OF_ID, FRAME_BYTES, MOST_MESSAGE_BYTES, REGISTER_DATA_FIXED, REGISTER_IDS, RegisterData};
+use super::{ADDRESS_OF_ID, FRAME_BYTES, MOST_MESSAGE_BYTES, Patch, REGISTER_DATA_FIXED, REGISTER_IDS, RegisterData};
 use crate::midi::{MOST_SETTING_EXCLUSIVE_BYTES, PatchField, SettingError, SettingMessages, Unit};
 
 // The sections are the data sheet's, as its register description heads
@@ -70,17 +70,38 @@ pub fn register_of_parameter(number: u16) -> Option<u8> {
     ADDRESS_OF_ID.get(usize::from(number)).copied()
 }
 
+/// The value of setting `number` in `patch`: its register's value, which
+/// the patch's full register update writes (S6581-50); `None` past the
+/// table. A second write to a control register (identifiers 25 to 27) is
+/// no part of a patch, and reads the register's first write.
+#[must_use]
+pub fn parameter(patch: &Patch, number: u16) -> Option<i32> {
+    let address = register_of_parameter(number)?;
+    let first = ADDRESS_OF_ID.iter().position(|&each| each == address)?;
+    Some(i32::from(*patch.values.get(first)?))
+}
+
+/// Sets setting `number` of `patch` to `value`: the register's value in
+/// the patch's full register update (S6581-50).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table, and for a second write
+/// to a control register (identifiers 25 to 27), which a patch, one write
+/// of each register, has no place for (S6581-11);
+/// [`SettingError::OutOfRange`] for a value outside the setting's range.
+pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), SettingError> {
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    *patch.values.get_mut(usize::from(number)).ok_or(SettingError::NoSuchSetting)? = value;
+    Ok(())
+}
+
 /// The value setting `number` takes when nothing sets it: its register's
 /// value in the default patch, which is the one place the default is
 /// defined; `None` past the table.
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
-    // A second write to a control register (identifiers 25 to 27) is no
-    // part of a patch: its default is the register's, as the patch's first
-    // write gives it.
-    let address = register_of_parameter(number)?;
-    let first = ADDRESS_OF_ID.iter().position(|&each| each == address)?;
-    Some(i32::from(*super::Patch::default().values.get(first)?))
+    parameter(&Patch::default(), number)
 }
 
 /// A register data message carrying one register, every byte after its
