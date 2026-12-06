@@ -29,6 +29,9 @@
 //! **The work** is fixed: for each of 40 cells, each of the [`STATES`]
 //! states of the row (mode, hold, foreground, background) is relaxed over
 //! the cell's glyph and the attributes, with no division and no allocation.
+//! What does not depend on a state is worked out once a column: the glyph
+//! of each mode and pair of colours, and an attribute's error with no
+//! mosaic held; a state's held mosaic has its sixels counted once.
 //! The held mosaic is not a state: each state keeps the one of its own best
 //! row, so the row written is exact for what it shows, and is the best of
 //! the rows this search visits rather than of every row there is.
@@ -156,6 +159,92 @@ impl Look {
     }
 }
 
+/// One column's look, worked out once for the column rather than once
+/// for each of the [`STATES`] states that meet it: the glyph of every mode,
+/// foreground and background, and what an attribute's cell costs in each
+/// pair of colours with no mosaic held.
+struct Column {
+    /// [`Look::glyph`] for each mode, foreground and background, by
+    /// [`Column::at`]: the code, the error, and the mosaic held (bit
+    /// [`HOLDS`] set) or none.
+    glyphs: [(u8, u32, u16); 2 * CLUT_ENTRIES * CLUT_ENTRIES],
+    /// [`Look::attribute`] with nothing held, by background: with nothing
+    /// held the foreground draws nothing, and with the two colours the
+    /// same the held mosaic draws in the one colour, so this is also the
+    /// cost of an attribute whose colours are both `background`.
+    plain: [u32; CLUT_ENTRIES],
+    look: Look,
+}
+
+/// The flag of a held mosaic in [`Column::glyphs`].
+const HOLDS: u16 = 1 << u8::BITS;
+
+impl Column {
+    fn of(look: Look) -> Self {
+        let mut glyphs = [(SPACE, 0, 0); 2 * CLUT_ENTRIES * CLUT_ENTRIES];
+        for (index, glyph) in glyphs.iter_mut().enumerate() {
+            let (code, error, holds) =
+                look.glyph(index & MOSAIC_GLYPH != 0, index >> BACKGROUND_BITS & COLOUR_MASK, index & COLOUR_MASK);
+            *glyph = (code, error, holds.map_or(0, |held| HOLDS | u16::from(held)));
+        }
+        let plain = core::array::from_fn(|background| look.attribute(0, background, background));
+        Self { glyphs, plain, look }
+    }
+
+    /// The index of a mode, foreground and background in [`Column::glyphs`].
+    const fn at(mosaic: bool, foreground: usize, background: usize) -> usize {
+        (if mosaic { MOSAIC_GLYPH } else { 0 }) | foreground << BACKGROUND_BITS | background
+    }
+}
+
+/// The mode's bit in [`Column::glyphs`]' index.
+const MOSAIC_GLYPH: usize = 1 << COLOUR_BITS;
+
+/// [`Look::attribute`] for one held mosaic: its sixels counted once, then
+/// the cost in any two colours.
+enum Held {
+    Sixels { to_background: [u32; CLUT_ENTRIES], to_foreground: [u32; CLUT_ENTRIES], counts: [u32; 4] },
+    Text,
+}
+
+impl Held {
+    fn of(look: &Look, held: u8) -> Self {
+        match *look {
+            Look::Sixels { to_background, to_foreground, pattern } => {
+                let count = |sixels: u8| (sixels & FULL).count_ones();
+                Self::Sixels {
+                    to_background,
+                    to_foreground,
+                    counts: [
+                        count(pattern & held),
+                        count(pattern & !held),
+                        count(!pattern & held),
+                        count(!pattern & !held),
+                    ],
+                }
+            }
+            Look::Text { .. } => Self::Text,
+        }
+    }
+
+    #[allow(
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        reason = "colours of three bits index tables of eight; counts of at most six sixels times distances of at most 675"
+    )]
+    fn attribute(&self, foreground: usize, background: usize) -> u32 {
+        match *self {
+            Self::Sixels { to_background, to_foreground, counts: [on_held, on_not, off_held, off_not] } => {
+                on_held * to_foreground[foreground]
+                    + on_not * to_foreground[background]
+                    + off_held * to_background[foreground]
+                    + off_not * to_background[background]
+            }
+            Self::Text => TEXT_MISSING,
+        }
+    }
+}
+
 /// The search's front: each state's least cost and the mosaic held on the
 /// row that has it.
 struct Front {
@@ -187,7 +276,7 @@ pub fn encode(asks: &[Ask; COLUMNS], palette: &Palette) -> [u8; COLUMNS] {
     let mut from = [[0u8; STATES]; COLUMNS];
     let mut written = [[SPACE; STATES]; COLUMNS];
     for (column, ask) in asks.iter().enumerate() {
-        let look = Look::of(ask, palette);
+        let look = Column::of(Look::of(ask, palette));
         // An alphanumeric colour is of use only before a character.
         let text_ahead = last_text.is_some_and(|last| column < last);
         let mut next = Front { cost: [UNREACHED; STATES], held: [0; STATES] };
@@ -213,26 +302,42 @@ pub fn encode(asks: &[Ask; COLUMNS], palette: &Palette) -> [u8; COLUMNS] {
             let (foreground, background) = (state >> BACKGROUND_BITS & COLOUR_MASK, state & COLOUR_MASK);
             let held = front.held[state];
             let shown = if mosaic && hold { held } else { 0 };
-            let attribute = |held: u8, foreground: usize, background: usize| {
-                cost + (look.attribute(held, foreground, background) << ERROR_SHIFT) + 1
+            let charge = |error: u32| cost + (error << ERROR_SHIFT) + 1;
+            // What an attribute's cell shows in colours of its own: the
+            // mosaic in force, held or none.
+            let showing = (shown != 0).then(|| Held::of(&look.look, shown));
+            let attribute = |foreground: usize, background: usize| match &showing {
+                Some(showing) => showing.attribute(foreground, background),
+                None => look.plain[background],
             };
-            let (code, error, holds) = look.glyph(mosaic, foreground, background);
-            relax(state, cost + (error << ERROR_SHIFT), holds.unwrap_or(held), state, code);
+            let (code, error, holds) = look.glyphs[Column::at(mosaic, foreground, background)];
+            relax(
+                state,
+                cost + (error << ERROR_SHIFT),
+                if holds & HOLDS != 0 { holds as u8 } else { held },
+                state,
+                code,
+            );
             if !hold {
                 // Set-at: its own cell already repeats the held mosaic.
-                let repeated = if mosaic { held } else { 0 };
-                relax(state | HOLD_BIT, attribute(repeated, foreground, background), held, state, HOLD_MOSAICS);
+                let error = if mosaic && held != 0 {
+                    Held::of(&look.look, held).attribute(foreground, background)
+                } else {
+                    look.plain[background]
+                };
+                relax(state | HOLD_BIT, charge(error), held, state, HOLD_MOSAICS);
             }
             if background != usize::from(COLOUR_BLACK) {
                 let to = state & !COLOUR_MASK;
-                relax(to, attribute(shown, foreground, usize::from(COLOUR_BLACK)), held, state, BLACK_BACKGROUND);
+                relax(to, charge(attribute(foreground, usize::from(COLOUR_BLACK))), held, state, BLACK_BACKGROUND);
             }
             if background != foreground {
                 let to = state & !COLOUR_MASK | foreground;
-                relax(to, attribute(shown, foreground, foreground), held, state, NEW_BACKGROUND);
+                // Both colours the foreground: whatever is held draws in it.
+                relax(to, charge(look.plain[foreground]), held, state, NEW_BACKGROUND);
             }
             let group = (state >> COLOUR_BITS) << BACKGROUND_BITS | background;
-            let leave = attribute(shown, foreground, background);
+            let leave = charge(attribute(foreground, background));
             if leave < leaving[group].0 {
                 leaving[group] = (leave, state);
             }
