@@ -30,6 +30,13 @@ target/release/ttxaudio effect tapeecho vocal.wav --set time=375 -o echo.wav
 target/release/ttxaudio help render
 ```
 
+`describe` lists every setting under the section of the real
+instrument's panel it sits on, with its range, its unit and its default;
+`describe DEVICE --json` gives the same as data. Most settings are a
+knob's position, 0 to 127, which the device's own curve turns into hertz
+or seconds; the curves are in each device's design document in
+`docs/design/`.
+
 The devices are the `no_std` library `crates/ttxaudio-devices`: no
 allocation, no floating point, no dependencies. The command is
 `crates/ttxaudio`, which uses the standard library alone.

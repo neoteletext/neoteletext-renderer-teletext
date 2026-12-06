@@ -1,6 +1,6 @@
 //! The channel vocoder's silence, idle state and change of band count
 //! against its design (DEC-7772; `~/devel/synthesizer-reference/vocoder/design.md`
-//! sections 8 and 10, section 11 item 8; effects.md section 8 item 2): a
+//! sections 8 and 10, section 11 item 8; effect-path.md section 8 item 2): a
 //! silent modulator gives exact zero within twenty release times; then,
 //! with no carrier note, the kernel is idle; a change of the band count
 //! while it sounds crossfades through silence over 5 ms.

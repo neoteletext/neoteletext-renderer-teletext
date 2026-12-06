@@ -32,7 +32,7 @@
 //! An input's 16-bit sample is widened to an `i32` with [`FRACTION_BITS`]
 //! bits of fraction, so full scale is [`FULL_SCALE`], 2²³, inside the
 //! analogue blocks' [`crate::analog::LEVEL`] and [`crate::analog::LIMIT`]
-//! (effects.md section 8). Gains are Q28. Every product on a path inside
+//! (effect-path.md section 8). Gains are Q28. Every product on a path inside
 //! a loop rounds toward zero ([`fixed::amplify_toward_zero`]), so that
 //! every decay ends at exact zero and an idle effect is known exactly.
 //!
@@ -44,7 +44,7 @@
 //!
 //! [`Effect::render`] processes at most [`PULLED_BLOCK_SAMPLES`] at a
 //! time, whose time (2,667 µs at 48,000 Hz) is the budget the designs'
-//! ceilings are set against (effects.md section 9). An effect whose inputs
+//! ceilings are set against (effect-path.md section 9). An effect whose inputs
 //! are silent and whose kernel is idle costs its input stage and a check,
 //! and its kernel nothing.
 
@@ -70,7 +70,7 @@ use crate::midi::{ChannelMessage, Meter, Outcome};
 
 /// An effect's inputs, each with its level and its bit of the take mask.
 ///
-/// Source: effects.md section 1: four, the input level controllers 20 to
+/// Source: effect-path.md section 1: four, the input level controllers 20 to
 /// 23.
 pub const CHANNELS: usize = 4;
 
@@ -85,12 +85,12 @@ const _: () = assert!(CHANNELS <= u8::BITS as usize);
 /// start, and a player that mixes the effect with its inputs gives it the
 /// inputs one pulled block late.
 ///
-/// Source: effects.md section 2 and REQ-6535 (128 samples, 2.67 ms).
+/// Source: effect-path.md section 2 and REQ-6535 (128 samples, 2.67 ms).
 pub const PULLED_BLOCK_SAMPLES: usize = 128;
 
 /// Bits of fraction an effect's signal carries below a 16-bit sample.
 ///
-/// Source: effects.md section 8 ("a tap sample is widened to `i32` with
+/// Source: effect-path.md section 8 ("a tap sample is widened to `i32` with
 /// 8 fraction bits"): room for the products of quiet tails, inside the
 /// analogue blocks' level.
 pub const FRACTION_BITS: u32 = 8;
@@ -112,7 +112,7 @@ pub const fn signal_of(sample: i16) -> i32 {
 
 /// The 16-bit sample of a signal, rounded to the nearest, a half up, and
 /// held to a sample's range. A channel's gain and a limiter, the
-/// caller's, come after it (effects.md section 2 item 1).
+/// caller's, come after it (effect-path.md section 2 item 1).
 #[inline]
 #[must_use]
 pub const fn sample_of(signal: i32) -> i16 {
@@ -140,7 +140,7 @@ const REFERENCE_MEMORY_MEBIBYTES: usize = 3_290;
 /// The share of the reference machine's memory the effects of the whole
 /// instrument process may hold, in per cent.
 ///
-/// Source: own choice (DEC-7769 item 10, effects.md section 10): one per
+/// Source: own choice (DEC-7769 item 10, effect-path.md section 10): one per
 /// cent leaves the machine's memory to everything else, and is still more
 /// than the heaviest effects need (an echo of the longest tape,
 /// 1,674,340 bytes, its spring, 20,192, and a reverb, 265,080, are
@@ -153,7 +153,7 @@ const PERCENT: usize = 100;
 /// The most bytes of memory the effects of one instrument process may
 /// hold together, their storage counted as [`Storage::bytes`] at their
 /// start: a start that would pass it is refused, and its sources play dry
-/// (effects.md section 10).
+/// (effect-path.md section 10).
 ///
 /// REQ-7743 item 2, memory: one per cent of oldvga's 3,290
 /// MiB, 32.9 MiB, rounded down to a power of two, 32 MiB. It is the one
@@ -169,7 +169,7 @@ const _: () = {
 };
 
 /// The memory a kernel needs, fixed at its start by its family and setup
-/// (effects.md section 10): cells of 16 bits and words of 32 bits, which
+/// (effect-path.md section 10): cells of 16 bits and words of 32 bits, which
 /// its caller allocates and hands to it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Storage {
@@ -240,7 +240,7 @@ impl<'a> Inputs<'a> {
     }
 }
 
-/// The idle test's counter (effects.md section 8 item 2; each device
+/// The idle test's counter (effect-path.md section 8 item 2; each device
 /// design's "Bound and silence"): the samples since a kernel last heard a
 /// sound or wrote one into its memory. Once they pass the longest time a
 /// sound stays in that memory, every cell is zero, and the kernel does
@@ -288,7 +288,7 @@ impl Idle {
 }
 
 /// An effect family's processing, behind the common controllers that
-/// [`Effect`] keeps (effects.md section 3): a kernel sees its inputs
+/// [`Effect`] keeps (effect-path.md section 3): a kernel sees its inputs
 /// already at their levels and gives its processed output, the wet sound;
 /// the dry path, the mix, the return level and the fade are the path's.
 ///
@@ -323,7 +323,7 @@ pub trait Kernel: Sized {
 
     /// Takes a control change of a controller the path does not keep
     /// (every one but 7, 20 to 25 and 120 to 127): the family's own,
-    /// from 102 (effects.md section 3), and the vocoder's sustain pedal.
+    /// from 102 (effect-path.md section 3), and the vocoder's sustain pedal.
     /// A value is 0 to 127.
     fn control(&mut self, controller: u8, value: u8) -> Outcome;
 
@@ -355,7 +355,7 @@ pub trait Kernel: Sized {
     /// The most samples after which silent inputs give exact silence from
     /// the kernel's present settings; `None` where the settings sustain a
     /// sound by themselves (a frozen reverb, an echo fed back at 100 % or
-    /// more, a held note), which is the author's choice (effects.md
+    /// more, a held note), which is the author's choice (effect-path.md
     /// section 10).
     fn tail(&self) -> Option<u32>;
 

@@ -18,6 +18,11 @@ recordings. MIT. Its requirements, decisions and work owed are rdm records
 - `crates/ttxaudio`: the command, standard library only. `smf`, `syx`,
   `wav` and `score` read outside files; `devices` names the devices and
   prepares them; `render` plays them.
+- `docs/design/`: each device's design document, cut to the device
+  (`SOURCES.tsv` says where each came from); the code cites their clauses
+  (`S7-28`, `MIDI-9`, `EFX-3`) and file names. Documents in
+  `synthesizer-reference/` (manuals, papers, measurements) are cited by
+  their path in that repository.
 - `fuzz/`: a fuzz target for every reader, a workspace of its own on the
   nightly pinned in `scripts/tools.sh`.
 

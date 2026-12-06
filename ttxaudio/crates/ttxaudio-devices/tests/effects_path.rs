@@ -34,7 +34,7 @@ const PROBE: i32 = 1 << 28;
 const TOP: u8 = 127;
 /// A pulled block, as a length.
 const BLOCK: usize = PULLED_BLOCK_SAMPLES;
-/// The input level from channel 0 (effects.md section 3).
+/// The input level from channel 0 (effect-path.md section 3).
 const LEVEL_0: u8 = 20;
 /// The take mask.
 const TAKE: u8 = 24;
@@ -51,7 +51,7 @@ const LOCAL_CONTROL: u8 = 122;
 /// All notes off.
 const ALL_NOTES_OFF: u8 = 123;
 
-/// The mix's dry and wet gains for `value`, Q28, as effects.md section 3
+/// The mix's dry and wet gains for `value`, Q28, as effect-path.md section 3
 /// words the law: `min(1, 2 (1 − m))` and `min(1, 2 m)`, `m = v ÷ 127`,
 /// cut to a whole Q28 unit.
 fn mix_law(value: u8) -> (i32, i32) {
@@ -179,7 +179,7 @@ fn spied() -> Effect<Spy> {
     Effect::new(Spy::new(&(), [], []).unwrap())
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 3): at start
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 3): at start
 // every input level is 0, the take mask 0 (a send), the mix 127 (dry gain 0,
 // wet gain one) and the return level 127 (gain one), each gain standing
 // where its setting is.
@@ -200,7 +200,7 @@ fn the_common_settings_at_start() {
     assert_eq!((0..CHANNELS).map(|channel| level.input(channel, PROBE)).collect::<Vec<_>>(), [0; CHANNELS]);
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 3; MIDI-82): the
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 3; MIDI-82): the
 // input levels 20 to 23 and the return level 7 follow the square law, and
 // set before the first sample is rendered (the setup) they stand at
 // once.
@@ -224,7 +224,7 @@ fn levels_follow_the_square_law_and_stand_at_once_before_the_first_sample() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 3; MIDI-82,
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 3; MIDI-82,
 // MIDI-83): once a sample has been rendered, a level slews toward its new
 // gain by at most VOLUME_SLEW_Q28 a sample and arrives exactly.
 #[test]
@@ -260,7 +260,7 @@ fn levels_slew_once_a_sample_has_been_rendered() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 3): controller 24
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 3): controller 24
 // keeps its value's low four bits, one for each channel: 31 is mask 15.
 #[test]
 fn the_take_mask_keeps_the_low_four_bits() {
@@ -271,7 +271,7 @@ fn the_take_mask_keeps_the_low_four_bits() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 3): controller 25's
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 3): controller 25's
 // law, dry `min(1, 2 (1 − m))` and wet `min(1, 2 m)` with `m = v ÷ 127`, at
 // 0, 63, 64, 65 and 127; at 64 the dry gain is 126/127, not exactly one, as
 // the law gives.
@@ -298,7 +298,7 @@ fn the_mix_law_at_its_points() {
     assert!(mix_law(64).0 < ONE);
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 3; MIDI-8,
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 3; MIDI-8,
 // MIDI-9): a value above 127 and controller 122 (local control, never
 // carried) are passed over and change nothing; 121 changes no common
 // setting.
@@ -321,7 +321,7 @@ fn values_above_127_local_control_and_reset_change_no_setting() {
     assert_eq!(common, before, "reset all controllers resets no setting of an effect (MIDI-9, RP-015)");
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 3): through an
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 3): through an
 // effect, 121 reaches the kernel's reset, 123 and the mode messages 124 to
 // 127 its notes_off, every controller the path does not keep its control,
 // and notes and bend its note; program changes and data above 127 are
@@ -363,7 +363,7 @@ fn which_messages_reach_the_kernel() {
     assert_eq!(effect.kernel().clears, 0);
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 4): after an all
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 4): after an all
 // sound off the output falls to zero within FADE_SAMPLES (240) samples,
 // no step larger than one step of the fade; the kernel's memory is emptied
 // at the foot; and the output rises back over 240 samples.
@@ -407,7 +407,7 @@ fn all_sound_off_fades_out_empties_and_fades_back_in() {
     assert!(heard[rising + full..].iter().all(|&sample| sample == level));
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 4): the memory is
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 4): the memory is
 // emptied at the fade's foot: a pass-through of four blocks of delay holding
 // a sound when all sound off comes gives nothing of it afterwards, though
 // without the clear its line would still hold 512 samples of it.
@@ -434,7 +434,7 @@ fn all_sound_off_empties_the_kernels_memory() {
     assert_eq!(&after[..4 * BLOCK], &tone[1_000 - 4 * BLOCK..]);
 }
 
-// Verifies DEC-7769, effects.md section 2 (TODO-7797 item 5): with input
+// Verifies DEC-7769, effect-path.md section 2 (TODO-7797 item 5): with input
 // level 127 on channel 0, take mask 1 and mix 127, the pass-through's output
 // is channel 0's tap samples exactly, delayed by its DELAY_BLOCKS × 128
 // samples; a channel at level 0 is not heard.
@@ -454,7 +454,7 @@ fn the_pass_through_gives_its_input_exactly_after_its_delay() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 2 item 2 (TODO-7797 item 5): taps
+// Verifies DEC-7769, effect-path.md section 2 item 2 (TODO-7797 item 5): taps
 // are aligned at their end with the samples rendered, so a tap shorter than
 // the render is silence at its start, and one longer is read at its end.
 #[test]
@@ -475,7 +475,7 @@ fn taps_are_aligned_at_their_end() {
     assert_eq!(&out[..], &input[200..]);
 }
 
-// Verifies DEC-7769, effects.md section 2 item 3 (TODO-7797 item 5): at mix
+// Verifies DEC-7769, effect-path.md section 2 item 3 (TODO-7797 item 5): at mix
 // 0 the output is the dry path, the taken channels' inputs, exactly and
 // undelayed; a channel heard but not taken adds nothing to it.
 #[test]
@@ -489,7 +489,7 @@ fn at_mix_0_the_output_is_the_taken_input() {
     assert_eq!(out, taken);
 }
 
-// Verifies DEC-7769, effects.md section 9 (TODO-7797 item 5): renders of 1,
+// Verifies DEC-7769, effect-path.md section 9 (TODO-7797 item 5): renders of 1,
 // 127, 128, 129 and 1,000 samples give the same samples as one render of the
 // whole length, each given its own part of the taps: the cut into pulled
 // blocks is invisible, slews and fades included.
@@ -551,7 +551,7 @@ fn the_cut_into_renders_is_invisible() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 7 item 2 (TODO-7797 item 6):
+// Verifies DEC-7769, effects.md EFX-2 and EFX-4 (TODO-7797 item 6):
 // `reads` names the channels whose input level is set or whose gain is
 // still slewing down to nothing, and only those the kernel reads; `take` is
 // controller 24's low four bits.
@@ -585,7 +585,7 @@ fn reads_and_take() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 10 (TODO-7797 item 7): the
+// Verifies DEC-7769, effect-path.md section 10 (TODO-7797 item 7): the
 // pass-through's storage is no cells and a word a sample of its delay: 0,
 // 128 and 16,256 words for 0, 1 and 127 blocks; a delay set after the setup
 // changes nothing.
@@ -602,7 +602,7 @@ fn the_pass_throughs_storage() {
     assert_eq!(effect.midi(&control(DELAY_BLOCKS, 1)), Outcome::Applied);
 }
 
-// Verifies DEC-7769, effects.md section 10 (TODO-7797 item 7): every family
+// Verifies DEC-7769, effect-path.md section 10 (TODO-7797 item 7): every family
 // of the build is made over storage of exactly the size its setup asks,
 // through AnyEffect::new, and refused with a cell or a word one too many
 // or one too few.
@@ -632,7 +632,7 @@ fn storage_of_any_other_size_is_refused() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 10 (TODO-7797 item 7; REQ-7743 item
+// Verifies DEC-7769, effect-path.md section 10 (TODO-7797 item 7; REQ-7743 item
 // 2): a storage's bytes are counted without wrapping, `None` past a usize;
 // MOST_EFFECT_BYTES is 32 MiB.
 #[test]
@@ -646,7 +646,7 @@ fn storage_bytes_never_wrap_and_the_bound_is_32_mebibytes() {
     assert_eq!(Storage { cells: usize::MAX / 2, words: 0 }.bytes(), Some(usize::MAX - 1));
 }
 
-// Verifies DEC-7769, effects.md sections 8 item 2 and 9 (TODO-7797 item 8):
+// Verifies DEC-7769, effect-path.md sections 8 item 2 and 9 (TODO-7797 item 8):
 // after silent taps for the pass-through's tail, its output is exactly zero;
 // while a gain still slews the effect is not idle and renders its zeros by
 // the full path; once settled it is idle and renders the same zeros by the
@@ -687,7 +687,7 @@ fn the_idle_test() {
     assert!(!effect.is_idle());
 }
 
-// Verifies DEC-7769, effects.md section 13 step 1 (TODO-7797 item 9): an
+// Verifies DEC-7769, effects.md EFX-3 (TODO-7797 item 9): an
 // effect made for a setup and given the setup's messages before any
 // sample: it reads and takes by its settings, its meter is idle, its render
 // from silent taps gives the line's last sound and then silence, and

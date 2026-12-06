@@ -214,7 +214,7 @@ const Q28_REMAINDER: u32 = (1 << Q28_BITS) - 1;
 /// (Dattorro 1997, "Effect Design, Part 1", section 1.3.4: magnitude
 /// truncation "makes the reverberator output eventually go to absolute
 /// zero"). The effects use it on every path inside a loop
-/// (`effects.md` section 8).
+/// (`effect-path.md` section 8).
 #[inline]
 #[must_use]
 pub const fn amplify_toward_zero(value: i32, gain: i32) -> i32 {

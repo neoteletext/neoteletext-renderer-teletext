@@ -1,6 +1,6 @@
 //! The two pieces of arithmetic the effect path added to the analogue
 //! blocks (rdm DEC-7769, TODO-7797 items 1 and 2;
-//! `effects.md` section 8): the product that
+//! `effect-path.md` section 8): the product that
 //! rounds toward zero, by which every decay inside an effect's loop ends at
 //! exact zero, and a volume gain set where it stands, by which an effect's
 //! input levels start at nothing.
@@ -59,7 +59,7 @@ const EDGE_VALUES: [i32; 12] =
 /// negative ones, with the smallest gains of either sign.
 const EDGE_GAINS: [i32; 10] = [0, 1, -1, ONE, -ONE, ONE - 1, JUST_UNDER_EIGHT, -JUST_UNDER_EIGHT, i32::MIN, ONE / 3];
 
-// Verifies DEC-7769, effects.md section 8 (TODO-7797 item 1):
+// Verifies DEC-7769, effect-path.md section 8 (TODO-7797 item 1):
 // `amplify_toward_zero` is the exact product `value × gain ÷ 2²⁸` rounded
 // toward zero and held to the analogue blocks' LIMIT either way, at the edge
 // values and gains.
@@ -72,7 +72,7 @@ fn the_product_is_exact_and_rounded_toward_zero_at_the_edges() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 8 (TODO-7797 item 1): the same over
+// Verifies DEC-7769, effect-path.md section 8 (TODO-7797 item 1): the same over
 // a million random values and gains, of every magnitude: whole words, and
 // words shifted down so that small signals and small gains are drawn as
 // often as large ones.
@@ -86,7 +86,7 @@ fn the_product_is_exact_and_rounded_toward_zero_for_random_values() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 8 (TODO-7797 item 1, "on both the
+// Verifies DEC-7769, effect-path.md section 8 (TODO-7797 item 1, "on both the
 // 64-bit and the halves path"): `amplify_toward_zero` takes its upper word
 // from `mul_high`, which on a processor without a 64-bit product is
 // `mul_high_halves`; the rest of it is the same on both. The halves give
@@ -107,7 +107,7 @@ fn the_halves_path_gives_the_same_upper_word() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 8 item 2 (TODO-7797 item 1; Dattorro
+// Verifies DEC-7769, effect-path.md section 8 item 2 (TODO-7797 item 1; Dattorro
 // 1997 Part 1 section 1.3.4): a negative signal fed back under any gain
 // below one decays to exactly 0, where `amplify`, rounding down, stops at a
 // negative value it keeps for ever. TODO-7797 item 1 says `amplify` "stays
@@ -150,7 +150,7 @@ fn a_negative_tail_under_any_gain_below_one_ends_at_zero() {
     assert_eq!(positive, 0);
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 2): a gain made
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 2): a gain made
 // with `VolumeGain::at` stands where it was set, and `now` reads it.
 #[test]
 fn a_gain_set_where_it_stands_reads_back() {
@@ -163,7 +163,7 @@ fn a_gain_set_where_it_stands_reads_back() {
     assert_eq!((given, gain.now()), (VOLUME_SLEW, VOLUME_SLEW));
 }
 
-// Verifies DEC-7769, effects.md section 3 (TODO-7797 item 2; MIDI-82): from
+// Verifies DEC-7769, effect-path.md section 3 (TODO-7797 item 2; MIDI-82): from
 // `at(0)` the gain reaches any target from nothing to one in at most 256
 // samples, and stays there.
 #[test]

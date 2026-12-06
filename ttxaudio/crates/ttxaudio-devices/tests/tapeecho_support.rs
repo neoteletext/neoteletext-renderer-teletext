@@ -29,7 +29,7 @@ use ttxaudio_devices::midi::{ChannelMessage, Message, Outcome, status};
 
 /// The output rate, in hertz.
 pub const RATE: f64 = 48_000.0;
-/// Full scale of the effect's signal (effects.md section 8), in f64.
+/// Full scale of the effect's signal (effect-path.md section 8), in f64.
 pub const FULL: f64 = FULL_SCALE as f64;
 
 /// An echo over storage of its own.
@@ -234,14 +234,14 @@ pub fn cycle_frequencies(samples: &[f64]) -> Vec<(f64, f64)> {
 /// An echo through the effect path: the family made for a setup that
 /// hears channel 0 at full with the settings given, the setup's messages
 /// given before any sample, rendered from channel 0's taps one pulled
-/// block late (effects.md section 2).
+/// block late (effect-path.md section 2).
 pub struct PathEcho {
     effect: AnyEffect<Vec<i16>, Vec<i32>>,
     /// Channel 0's last block, its taps for the next.
     heard: Vec<i16>,
 }
 
-/// The input level from channel 0 (effects.md section 3).
+/// The input level from channel 0 (effect-path.md section 3).
 pub const INPUT_LEVEL_FROM_CHANNEL_0: u8 = 20;
 
 impl PathEcho {
