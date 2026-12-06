@@ -70,6 +70,13 @@ impl<'a> PageStore<'a> {
         }
     }
 
+    /// The slots, given back to the caller, who may lend them to a new
+    /// store (REQ-GEN-003).
+    #[must_use]
+    pub fn into_slots(self) -> &'a mut [StoredPage] {
+        self.pages
+    }
+
     /// All slots.
     #[must_use]
     pub fn pages(&self) -> &[StoredPage] {

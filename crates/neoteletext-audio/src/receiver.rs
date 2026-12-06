@@ -457,6 +457,18 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
         &self.store
     }
 
+    /// The arena the receiver was made with, given back to the caller, as
+    /// [`Store::take_arena`] gives it: every sound forgotten and none kept
+    /// after. A port that made it once for a process can lend it to the
+    /// next receiver instead of making another. It takes the receiver by
+    /// reference, not by value, because a receiver with every instrument
+    /// compiled in is about 190 KB, which a port keeps on the heap and
+    /// should not have to move onto the stack to give the arena back.
+    #[must_use]
+    pub fn take_arena(&mut self) -> &'a mut [u8] {
+        self.store.take_arena()
+    }
+
     /// Follows broadcast audio service `service` (0 to 7) instead, forgetting
     /// everything of the one before.
     pub fn follow_service(&mut self, service: u8, sink: &mut dyn VoiceSink) {

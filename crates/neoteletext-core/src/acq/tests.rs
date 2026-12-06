@@ -353,6 +353,37 @@ fn enhancement_pages_are_stored_as_received() {
     assert!(decoder.enhancement_lookup().sub_page(mag(1), PageNumber(0xA0), 0).is_none());
 }
 
+/// REQ-GEN-003: a decoder gives back the very storage it was lent, with
+/// what it stored, and a decoder lent it next starts with nothing stored.
+#[test]
+fn a_decoder_gives_its_storage_back_for_the_next() {
+    let mut slots = std::vec![StoredPage::EMPTY; 8];
+    let mut memory = EnhancementMemory::new(8, 100);
+    let lent = (slots.as_ptr(), memory.sub_pages.as_ptr(), memory.packets.as_ptr());
+    let mut decoder = Decoder::with_enhancement_store(&mut slots, memory.store(), Config::default());
+    let mut events = Vec::new();
+    let table_packet = encode::nibble_packet(mag(1), 19, &table_with_pop_link(1, 0xA0));
+    feed(
+        &mut decoder,
+        &[header(1, 0xFE, 25 << 8, 0), table_packet, header(1, 0x00, 0, 0), encode::row(mag(1), 1, &text(b"ONE"))],
+        &mut events,
+    );
+    feed(&mut decoder, &[header(1, 0x01, 0, 0)], &mut events);
+    let page = PageAddress::from_mpp(0x100).unwrap();
+    assert!(decoder.store().contains(page));
+    assert!(decoder.enhancement_lookup().magazine_organization_table(mag(1)).is_some());
+
+    let (pages, enhancement) = decoder.into_storage();
+    assert!(pages.iter().any(|slot| slot.key.address == page), "the slots hold what the decoder stored");
+    let (sub_pages, packets) = enhancement.into_parts();
+    assert_eq!((pages.as_ptr(), sub_pages.as_ptr(), packets.as_ptr()), lent, "the same memory");
+    assert_eq!((pages.len(), sub_pages.len(), packets.len()), (8, 8, 100));
+
+    let next = Decoder::with_enhancement_store(pages, EnhancementStore::new(sub_pages, packets), Config::default());
+    assert!(!next.store().contains(page), "the next decoder starts empty");
+    assert!(next.enhancement_lookup().magazine_organization_table(mag(1)).is_none());
+}
+
 /// REQ-ACQ-016: a page that becomes an enhancement page after it was
 /// first stored is stored as received from its next reception on, both
 /// when an X/27/4 link names it and when its X/28/0 says so.

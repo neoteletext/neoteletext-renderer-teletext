@@ -109,3 +109,25 @@ fn a_paint_record_is_left_alone_and_not_refused() {
     let (_, statistics) = hear(&[record(36, &paint)]);
     assert_eq!(statistics.records_refused, 1, "the instrument counts what it does not take");
 }
+
+/// A receiver gives back the very arena it was lent, its full length, so a
+/// port that made it once can lend it to the next receiver; it keeps
+/// neither the sounds it held nor room for more.
+#[test]
+fn a_receiver_gives_its_arena_back() {
+    let mut arena = std::vec![0_u8; 4096];
+    let lent = (arena.as_ptr(), arena.len());
+    let mut receiver = Receiver::<4, 2>::new(&mut arena);
+    let mut sink = Counter::default();
+    for record in sound(0, &[0x10; 100], 50) {
+        receiver.push_record(&record, &mut sink);
+    }
+    // A build without PCM16 refuses the sound rather than store it.
+    let held = usize::from(cfg!(feature = "pcm16"));
+    assert_eq!(receiver.store().entries().count(), held, "a sound held where its codec is built");
+    let arena = receiver.take_arena();
+    assert_eq!((arena.as_ptr(), arena.len()), lent);
+    assert_eq!((receiver.store().entries().count(), receiver.limits().store_bytes), (0, 0), "nothing kept");
+    let next = Receiver::<4, 2>::new(arena);
+    assert_eq!(next.limits().store_bytes, lent.1);
+}

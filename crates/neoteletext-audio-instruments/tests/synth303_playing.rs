@@ -311,7 +311,10 @@ const BLOCK: usize = 128;
 const BUFFERS: [usize; 3] = [128, 256, 480];
 
 #[test]
-#[cfg_attr(debug_assertions, ignore = "it measures a release build: run it with --release")]
+#[cfg_attr(
+    any(debug_assertions, all(target_os = "linux", not(target_arch = "x86_64"))),
+    ignore = "it measures a release build run natively: run it with --release on the machine itself; the full gate runs the Arm and RISC-V Linux targets' tests under qemu-user (scripts/build-targets.sh), whose wall time measures the emulator"
+)]
 fn a_held_note_renders_well_within_the_buffers_time() {
     // synth303 is one voice; it is held, accented, with the filter's
     // resonance and envelope at work, and rendered in blocks of 128.

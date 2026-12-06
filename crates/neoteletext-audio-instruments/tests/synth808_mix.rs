@@ -360,7 +360,10 @@ const BUFFERS: [usize; 3] = [128, 256, 480];
 // 50 ms, within the shortest's 100 ms to rest), rendered in blocks of 128, the mean time of each
 // device buffer is under a quarter of the buffer's own time.
 #[test]
-#[cfg_attr(debug_assertions, ignore = "it measures a release build: run it with --release")]
+#[cfg_attr(
+    any(debug_assertions, all(target_os = "linux", not(target_arch = "x86_64"))),
+    ignore = "it measures a release build run natively: run it with --release on the machine itself; the full gate runs the Arm and RISC-V Linux targets' tests under qemu-user (scripts/build-targets.sh), whose wall time measures the emulator"
+)]
 fn dec_7774_every_circuit_sounding_renders_well_within_the_buffers_time() {
     let mut synth808 = instrument(&with(byte::CY_DECAY, 127).with(byte::OH_DECAY, 127).with(byte::BD_DECAY, 127));
     println!("frames  buffer(us)  mean(us)  longest(us)  mean share");
