@@ -2,10 +2,11 @@
 //! RULE-60, RULE-62): the instrument of any synthesizer family, made from
 //! what a local sound's start names (the family's codec code, its variant
 //! and its option), started with the sound's banks and its setup block,
-//! and then played a message at a time as a page's rules send them. The
-//! synth6581 family, which has no notes, is played by ASID's register data
-//! messages alone (`synth6581-synth8580.md`, S6581-2, S6581-52), each a
-//! system exclusive message given through [`Instrument::midi`].
+//! and then played a message at a time as a page's rules and scripts send
+//! them: a channel message ([`Local::channel_message`]) or one system
+//! exclusive message ([`Local::system_exclusive`]). The synth6581 family,
+//! which has no notes, is played by ASID's register data messages alone
+//! (`synth6581-synth8580.md`, S6581-2, S6581-52).
 //!
 //! It is what a receiver's sound output stage holds for each local sound
 //! and renders in its audio callback: [`Local`] is an
@@ -22,6 +23,7 @@
 
 #[cfg(feature = "effects")]
 use crate::effects;
+use crate::midi::block::whole_system_exclusive;
 use crate::midi::{Banks, Instrument, Message, Meter, Outcome, Played, play_block, rule_message};
 #[cfg(feature = "synth7")]
 use crate::synth7;
@@ -256,6 +258,25 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
             Some(message) => self.midi(&Message::Channel(message), banks),
             None => Outcome::PassedOver,
         }
+    }
+
+    /// Gives the instrument one system exclusive message of its family's
+    /// adopted interface (RULE-60; `neoteletext-common/docs/script-api.md`
+    /// sections 3.5.4 and 3.5.5): synth7's voice and parameter messages, the
+    /// synth106 family's patch and manual messages, the synth53 family's
+    /// dumps, or the synth6581 family's ASID register data. `bytes` are
+    /// every byte after the message's `0xF0`, as a block's system exclusive
+    /// event holds them (MIDI-27): 1 to
+    /// [`crate::midi::MOST_SYSTEM_EXCLUSIVE_BYTES`] bytes, the last `0xF7`
+    /// and every other a data byte. Bytes that are not one whole message
+    /// are passed over and change nothing; a whole message is given to the
+    /// instrument as a block's would be, and one its family does not take
+    /// is passed over there.
+    pub fn system_exclusive(&mut self, bytes: &[u8], banks: &Banks<'_>) -> Outcome {
+        if !whole_system_exclusive(bytes) {
+            return Outcome::PassedOver;
+        }
+        self.midi(&Message::SystemExclusive(bytes), banks)
     }
 
     /// Releases every note, lifts the sustain pedal on every part and

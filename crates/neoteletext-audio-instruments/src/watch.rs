@@ -13,7 +13,7 @@
 //! turns a field's name into its number, reads the same tables through
 //! [`fields`].
 
-use crate::midi::block::{Events, Read};
+use crate::midi::block::{Events, Read, whole_system_exclusive};
 use crate::midi::{Banks, Message, PatchField, Performance, class, family, rule_message};
 
 use crate::effects::interface as effect;
@@ -79,6 +79,36 @@ pub fn fields(code: u8, variant: u8) -> Option<&'static [PatchField]> {
         (family::SYNTH808, 0) => Some(&synth808::PARAMETERS),
         (code, 0) => effect::parameters(code),
         _ => None,
+    }
+}
+
+/// Whether the family of codec code `code` and variant `variant` acts on
+/// `message`, by its own interface's check: the check the server makes of
+/// every event (`server.md`, SRV-24), and a page's script of every message
+/// before it is sent to a local sound (`neoteletext-common/docs/
+/// script-api.md` section 3.5.1). A system exclusive message is every
+/// byte after its `0xF0` (MIDI-27). False for a code that is no family's
+/// or effect's, a variant the family does not have, and every message of a
+/// family this build leaves out.
+#[must_use]
+pub fn accepts(code: u8, variant: u8, message: &Message<'_>) -> bool {
+    if fields(code, variant).is_none() {
+        return false;
+    }
+    match code {
+        family::SYNTH6581 => synth6581::accepts(message).is_ok(),
+        family::SYNTH7 => synth7::accepts(message),
+        family::SYNTH106 => {
+            let model = if variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
+            synth106::accepts(model, message)
+        }
+        family::SYNTHD => synthd::accepts(message),
+        family::SYNTH53 => synth53::accepts(message),
+        family::SYNTH8 => synth8::accepts(message).is_ok(),
+        family::SYNTH80 => synth80::accepts(message),
+        family::SYNTH303 => synth303::accepts(message),
+        family::SYNTH808 => synth808::accepts(message),
+        code => effect::accepts(code, message),
     }
 }
 
@@ -200,6 +230,20 @@ impl Watched {
         }
         if let Some(message) = rule_message(status, data1, data2) {
             self.take(&Message::Channel(message), banks);
+        }
+    }
+
+    /// Takes one system exclusive message given to a local sound
+    /// (`local::Local::system_exclusive`): `bytes` are every byte after its
+    /// `0xF0` (MIDI-27). Bytes that are not one whole message change
+    /// nothing, as the instrument passes them over.
+    pub fn system_exclusive(&mut self, bytes: &[u8], banks: &Banks<'_>) {
+        // What is given follows the setup, as for a channel message.
+        if let Tracker::Effect(tracker) = &mut self.tracker {
+            tracker.start();
+        }
+        if whole_system_exclusive(bytes) {
+            self.take(&Message::SystemExclusive(bytes), banks);
         }
     }
 
