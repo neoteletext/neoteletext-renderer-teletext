@@ -5,6 +5,14 @@
 //! the start, and the tracker that follows them through the setup block
 //! and the messages given afterwards.
 //!
+//! The table from a field to the controller that sets it is public
+//! ([`settings`], [`setting`], [`set_messages`]), so that a page's script
+//! sets an effect by its field's name in the field's own scale
+//! (`neoteletext-common/docs/script-api.md` section 3.5.6, `Effect.set`;
+//! DEC-7830 choice 6) and finds here the control change, or for the tape
+//! echo's time the pair, that carries it; and [`accepts`] says which
+//! messages an effect takes, as each synthesizer family's interface does.
+//!
 //! It builds under the feature `interface` alone, as every family's
 //! interface does (`server.md` SRV-88), so that a page's rules and the
 //! server read the same tables with no effect kernel built; where a kernel
@@ -17,7 +25,8 @@
 //! number is its place in its family's table and is never reused or
 //! reordered; new fields are added at the end.
 
-use crate::midi::{ChannelMessage, DATA_MAX, PatchField, family, status};
+use crate::midi::controller::{ALL_NOTES_OFF, ALL_SOUND_OFF, OMNI_OFF, POLY_ON, RESET_ALL_CONTROLLERS};
+use crate::midi::{ChannelMessage, DATA_MAX, Message, PatchField, family, status};
 
 /// The return level (effects.md section 3; MIDI-82's square law).
 pub const RETURN_LEVEL: u8 = crate::midi::controller::VOLUME;
@@ -58,24 +67,41 @@ const VALUE_MOST: i32 = DATA_MAX as i32;
 /// 3): the return level, the four input levels, the take mask and the mix.
 const COMMON_FIELDS: usize = 7;
 
-/// Where a field's value comes from.
+/// Where a field's value comes from: the controller or controllers that
+/// set it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Source {
-    /// One controller's value.
+pub enum Source {
+    /// One controller's value, 0 to 127, the field's own scale.
     Controller(u8),
-    /// The tape echo's time, controllers 27 and 59 as a 14-bit pair.
+    /// The tape echo's time in milliseconds, 0 to 16,383: controllers
+    /// [`ECHO_TIME_COARSE`] (the seven high bits, which also clears the
+    /// low seven) and then [`ECHO_TIME_FINE`] (the low seven), as a 14-bit
+    /// pair (MIDI-75; `tapeecho.md`, TE-3).
     Time,
-    /// The tape echo's tape length, controller 119, from the setup block
-    /// alone.
+    /// The tape echo's tape length, controller [`ECHO_TAPE_LENGTH`], 0 to
+    /// [`ECHO_TAPE_LENGTH_MOST`]: read from the setup block alone, so that
+    /// after the start it sets nothing.
     Tape,
 }
 
 /// One readable setting of a family: where it comes from and its value at
-/// the start.
+/// the start. A field's number is its place in its family's [`settings`],
+/// the same place as in its [`parameters`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct Setting {
-    source: Source,
-    start: u16,
+pub struct Setting {
+    /// The controller or controllers that set it.
+    pub source: Source,
+    /// Its value at the start, in the field's own scale.
+    pub start: u16,
+}
+
+impl Setting {
+    /// Whether a message after the start still sets it: every setting but
+    /// the tape length, which only the setup block sets.
+    #[must_use]
+    pub const fn settable_after_start(self) -> bool {
+        !matches!(self.source, Source::Tape)
+    }
 }
 
 /// A setting of one controller.
@@ -382,13 +408,96 @@ pub const fn parameters(code: u8) -> Option<&'static [PatchField]> {
     }
 }
 
-/// The settings of the effect family of codec code `code`.
-const fn settings(code: u8) -> &'static [Setting] {
+/// The settings of the effect family of codec code `code`, field by
+/// field in the order of its [`parameters`]: the table from each field to
+/// the controller that sets it. Empty for a code that is no effect's.
+#[must_use]
+pub const fn settings(code: u8) -> &'static [Setting] {
     match code {
         family::TAPEECHO => &TAPEECHO,
         family::HALLREVERB => &HALLREVERB,
         family::BANDVOCODER => &BANDVOCODER,
         _ => &[],
+    }
+}
+
+/// The number and setting of the field named `name` of the effect family of
+/// codec code `code`; `None` for a name the family does not have or a code
+/// that is no effect's.
+#[must_use]
+pub fn setting(code: u8, name: &str) -> Option<(u16, Setting)> {
+    let fields = parameters(code)?;
+    let place = fields.iter().position(|field| field.name == name)?;
+    let setting = *settings(code).get(place)?;
+    Some((u16::try_from(place).ok()?, setting))
+}
+
+/// The most control changes one setting takes: the tape echo's time, a
+/// coarse and a fine controller.
+pub const MOST_SET_MESSAGES: usize = 2;
+
+/// The control changes, in order, that set field `number` of the effect
+/// family of codec code `code` to `value`, in the field's own scale (the
+/// range its [`parameters`] give): one control change, or for the tape
+/// echo's time the coarse controller with the seven high bits and then the
+/// fine one with the low seven. Each is on MIDI channel 1, since every
+/// channel addresses an effect (effects.md section 3). `None` for a field
+/// past the family's table, a value outside the field's range, and a code
+/// that is no effect's. The tape length is given too, for a setup block:
+/// after the start the effect passes it over
+/// ([`Setting::settable_after_start`]).
+#[must_use]
+pub fn set_messages(code: u8, number: u16, value: i32) -> Option<([ChannelMessage; MOST_SET_MESSAGES], usize)> {
+    let place = usize::from(number);
+    let field = parameters(code)?.get(place)?;
+    if value < field.least || value > field.greatest {
+        return None;
+    }
+    let value = u16::try_from(value).ok()?;
+    let control = |controller: u8, value: u16| -> Option<ChannelMessage> {
+        Some(ChannelMessage { status: status::CONTROL_CHANGE, data1: controller, data2: u8::try_from(value).ok()? })
+    };
+    let unused = ChannelMessage { status: status::CONTROL_CHANGE, data1: 0, data2: 0 };
+    match settings(code).get(place)?.source {
+        Source::Controller(controller) => Some(([control(controller, value)?, unused], 1)),
+        Source::Tape => Some(([control(ECHO_TAPE_LENGTH, value)?, unused], 1)),
+        Source::Time => {
+            let coarse = control(ECHO_TIME_COARSE, value >> FINE_BITS)?;
+            let fine = control(ECHO_TIME_FINE, value & FINE_MASK)?;
+            Some(([coarse, fine], MOST_SET_MESSAGES))
+        }
+    }
+}
+
+/// Whether the effect family of codec code `code` acts on `message`
+/// (effects.md section 3, and each effect's document): on any MIDI
+/// channel, a control change of a setting's controller ([`settings`]: the
+/// common ones, 7 and 20 to 25, and the family's own from
+/// [`FAMILY_FIRST`], with the tape echo's time pair and tape length), or
+/// of the channel mode messages 120, 121 and 123 to 127 (MIDI-84 to
+/// MIDI-86), every data byte at most 127; and for the channel vocoder its
+/// own carrier's note off, note on and pitch bend (`bandvocoder.md`,
+/// BV-2). A system exclusive message, a program change, a pressure and
+/// every other controller are not taken; neither is anything for a code
+/// that is no effect's.
+#[must_use]
+pub fn accepts(code: u8, message: &Message<'_>) -> bool {
+    let Message::Channel(message) = *message else { return false };
+    if parameters(code).is_none() || message.data1 > DATA_MAX || message.data2 > DATA_MAX {
+        return false;
+    }
+    match message.kind() {
+        status::CONTROL_CHANGE => {
+            let controller = message.data1;
+            matches!(controller, ALL_SOUND_OFF | RESET_ALL_CONTROLLERS | ALL_NOTES_OFF | OMNI_OFF..=POLY_ON)
+                || settings(code).iter().any(|setting| match setting.source {
+                    Source::Controller(own) => own == controller,
+                    Source::Time => controller == ECHO_TIME_COARSE || controller == ECHO_TIME_FINE,
+                    Source::Tape => controller == ECHO_TAPE_LENGTH,
+                })
+        }
+        status::NOTE_OFF | status::NOTE_ON | status::PITCH_BEND => code == family::BANDVOCODER,
+        _ => false,
     }
 }
 
