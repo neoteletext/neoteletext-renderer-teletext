@@ -479,7 +479,7 @@ impl Synth8 {
             decimator: Decimator::sharp(),
             ignored: 0,
             controls: Live::DEFAULT,
-            arpeggiator: Arpeggiator::new(Order::Played, ARPEGGIO_KEYS, Live::DEFAULT.arpeggio()),
+            arpeggiator: Arpeggiator::new(Order::Played, ARPEGGIO_KEYS, arpeggio(Live::DEFAULT)),
         };
         synth8.apply();
         synth8
@@ -494,7 +494,7 @@ impl Synth8 {
         fresh.key_mode = self.key_mode;
         fresh.split = self.split;
         fresh.controls = self.controls;
-        fresh.arpeggiator = Arpeggiator::new(Order::Played, ARPEGGIO_KEYS, self.controls.arpeggio());
+        fresh.arpeggiator = Arpeggiator::new(Order::Played, ARPEGGIO_KEYS, arpeggio(self.controls));
         fresh.balance = self.balance;
         fresh.performance = self.performance;
         fresh.patches = self.patches;
@@ -726,7 +726,7 @@ impl Synth8 {
     /// lets its key go and gives the keys under the fingers back.
     fn arpeggio_message(&mut self, number: u8, value: u8) {
         let _ = self.controls.set(number, value);
-        let settings = self.controls.arpeggio();
+        let settings = arpeggio(self.controls);
         let was_on = self.arpeggiator.on();
         let halves = self.arpeggio_halves();
         if !was_on && settings.on {
@@ -1357,6 +1357,11 @@ impl Synth8 {
             *sample = to_sample(amplify(gained, OUTPUT_GAIN));
         }
     }
+}
+
+/// The arpeggio's controls as `live` has them, its rate by the law.
+fn arpeggio(live: Live) -> crate::arpeggio::Settings {
+    live.arpeggio(law::arpeggio_millihertz(live.get(ARPEGGIO_RATE).unwrap_or(0)))
 }
 
 #[cfg(test)]

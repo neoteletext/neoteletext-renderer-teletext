@@ -81,7 +81,7 @@ pub const ARPEGGIO_MODE: u8 = 114;
 /// selector of four.
 pub const ARPEGGIO_RANGE: u8 = 115;
 /// The arpeggio's RATE knob: a knob's travel (S8-21 item 1), 1 Hz to 20
-/// Hz ([`super::law::arpeggio_millihertz`]).
+/// Hz by the instrument's law.
 pub const ARPEGGIO_RATE: u8 = 116;
 /// What steps the arpeggio (printed page 13): a selector of four, the
 /// internal clock (the RATE knob), or MIDI's timing clock at an eighth
@@ -214,10 +214,11 @@ impl Live {
     }
 
     /// The arpeggio's controls for the arpeggiator, each read by S8-21:
-    /// the switch on from 64, the selectors by their bands, the rate by
-    /// its law.
+    /// the switch on from 64, the selectors by their bands; the internal
+    /// clock's rate is `millihertz`, which the instrument's law gives from
+    /// the RATE knob ([`ARPEGGIO_RATE`]'s value).
     #[must_use]
-    pub fn arpeggio(&self) -> crate::arpeggio::Settings {
+    pub fn arpeggio(&self, millihertz: u32) -> crate::arpeggio::Settings {
         let value = |number| self.get(number).unwrap_or(0);
         let band = |number, positions: usize| position(value(number), u8::try_from(positions).unwrap_or(u8::MAX));
         crate::arpeggio::Settings {
@@ -227,7 +228,7 @@ impl Live {
                 .copied()
                 .unwrap_or(crate::arpeggio::Mode::Up),
             octaves: band(ARPEGGIO_RANGE, usize::from(ARPEGGIO_OCTAVES)).saturating_add(1),
-            millihertz: super::law::arpeggio_millihertz(value(ARPEGGIO_RATE)),
+            millihertz,
             clock: ARPEGGIO_CLOCKS
                 .get(usize::from(band(ARPEGGIO_CLOCK, ARPEGGIO_CLOCKS.len())))
                 .copied()
