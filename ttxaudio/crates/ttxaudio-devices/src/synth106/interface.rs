@@ -1039,4 +1039,6 @@ const _: () = assert!(SLIDER_MAX == DATA_MAX);
 // path from the crate root (lib.rs).
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETERS, SYNTH60_PARAMETERS, default_value, parameter, parameters, set_parameter};
+pub use parameters::{
+    PARAMETERS, SYNTH60_PARAMETERS, default_value, parameter, parameters, set_parameter, setting_messages,
+};

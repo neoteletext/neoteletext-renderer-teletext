@@ -5,8 +5,8 @@
 //! source) and its sub-oscillator switch (S106-31). A number is never
 //! reused or reordered, and new settings are added at the end.
 
-use super::{ChorusMode, Model, Patch, PwmSource, Range};
-use crate::midi::{PatchField, SettingError, Unit};
+use super::{ChorusMode, Control, Model, Patch, PwmSource, Range, Switch, canonical, panel_control};
+use crate::midi::{DATA_MAX, PatchField, SettingError, SettingMessages, Unit, control_change};
 use crate::synth106::patch::SLIDERS;
 
 /// The settings that are sliders: numbers 0 to 15.
@@ -49,7 +49,8 @@ const CHORUS_SECTION: &str = "CHORUS";
 /// TRANSPOSE switch, which synth60's range is (Juno-60 manual, page 18).
 const CONTROLLERS_SECTION: &str = "CONTROLLERS";
 
-/// synth106's settings.
+/// synth106's settings. The main controls are the filter, the envelope's
+/// attack and release, and the chorus that names the instrument's sound.
 ///
 /// Every slider is a [`Unit::Position`]: `law.rs` carries each to its
 /// hertz, seconds or level along a curve of its own (S106-13). The
@@ -62,21 +63,21 @@ pub const PARAMETERS: [PatchField; SUB_SWITCH as usize] = [
     PatchField::range("dco_lfo", 0, 127).group(DCO_SECTION),
     PatchField::range("dco_pwm", 0, 127).group(DCO_SECTION),
     PatchField::range("noise_level", 0, 127).group(DCO_SECTION),
-    PatchField::range("vcf_frequency", 0, 127).group(VCF_SECTION),
-    PatchField::range("vcf_resonance", 0, 127).group(VCF_SECTION),
-    PatchField::range("vcf_envelope", 0, 127).group(VCF_SECTION),
+    PatchField::range("vcf_frequency", 0, 127).group(VCF_SECTION).main(),
+    PatchField::range("vcf_resonance", 0, 127).group(VCF_SECTION).main(),
+    PatchField::range("vcf_envelope", 0, 127).group(VCF_SECTION).main(),
     PatchField::range("vcf_lfo", 0, 127).group(VCF_SECTION),
     PatchField::range("vcf_keyboard", 0, 127).group(VCF_SECTION),
     PatchField::range("vca_level", 0, 127).group(VCA_SECTION),
-    PatchField::range("attack", 0, 127).group(ENV_SECTION),
+    PatchField::range("attack", 0, 127).group(ENV_SECTION).main(),
     PatchField::range("decay", 0, 127).group(ENV_SECTION),
     PatchField::range("sustain", 0, 127).group(ENV_SECTION),
-    PatchField::range("release", 0, 127).group(ENV_SECTION),
+    PatchField::range("release", 0, 127).group(ENV_SECTION).main(),
     PatchField::range("sub_level", 0, 127).group(DCO_SECTION),
     PatchField::choice("range", &["feet_16", "feet_8", "feet_4"]).group(DCO_SECTION),
     PatchField::choice("pulse", &["false", "true"]).group(DCO_SECTION),
     PatchField::choice("sawtooth", &["false", "true"]).group(DCO_SECTION),
-    PatchField::choice("chorus", &["off", "one", "two"]).group(CHORUS_SECTION),
+    PatchField::choice("chorus", &["off", "one", "two"]).group(CHORUS_SECTION).main(),
     PatchField::choice("pwm", &["lfo", "manual"]).group(DCO_SECTION),
     PatchField::choice("envelope_polarity", &["positive", "negative"]).group(VCF_SECTION),
     PatchField::choice("vca", &["envelope", "gate"]).group(VCA_SECTION),
@@ -92,21 +93,21 @@ pub const SYNTH60_PARAMETERS: [PatchField; SUB_SWITCH as usize + 1] = [
     PatchField::range("dco_lfo", 0, 127).group(DCO_SECTION),
     PatchField::range("dco_pwm", 0, 127).group(DCO_SECTION),
     PatchField::range("noise_level", 0, 127).group(DCO_SECTION),
-    PatchField::range("vcf_frequency", 0, 127).group(VCF_SECTION),
-    PatchField::range("vcf_resonance", 0, 127).group(VCF_SECTION),
-    PatchField::range("vcf_envelope", 0, 127).group(VCF_SECTION),
+    PatchField::range("vcf_frequency", 0, 127).group(VCF_SECTION).main(),
+    PatchField::range("vcf_resonance", 0, 127).group(VCF_SECTION).main(),
+    PatchField::range("vcf_envelope", 0, 127).group(VCF_SECTION).main(),
     PatchField::range("vcf_lfo", 0, 127).group(VCF_SECTION),
     PatchField::range("vcf_keyboard", 0, 127).group(VCF_SECTION),
     PatchField::range("vca_level", 0, 127).group(VCA_SECTION),
-    PatchField::range("attack", 0, 127).group(ENV_SECTION),
+    PatchField::range("attack", 0, 127).group(ENV_SECTION).main(),
     PatchField::range("decay", 0, 127).group(ENV_SECTION),
     PatchField::range("sustain", 0, 127).group(ENV_SECTION),
-    PatchField::range("release", 0, 127).group(ENV_SECTION),
+    PatchField::range("release", 0, 127).group(ENV_SECTION).main(),
     PatchField::range("sub_level", 0, 127).group(DCO_SECTION),
     PatchField::choice("range", &["feet_16", "feet_8", "feet_4"]).group(CONTROLLERS_SECTION),
     PatchField::choice("pulse", &["false", "true"]).group(DCO_SECTION),
     PatchField::choice("sawtooth", &["false", "true"]).group(DCO_SECTION),
-    PatchField::choice("chorus", &["off", "one", "two", "both"]).group(CHORUS_SECTION),
+    PatchField::choice("chorus", &["off", "one", "two", "both"]).group(CHORUS_SECTION).main(),
     PatchField::choice("pwm", &["lfo", "manual", "envelope"]).group(DCO_SECTION),
     PatchField::choice("envelope_polarity", &["positive", "negative"]).group(VCF_SECTION),
     PatchField::choice("vca", &["envelope", "gate"]).group(VCA_SECTION),
@@ -198,4 +199,50 @@ fn position<T: Copy>(positions: &[T], value: i32) -> Result<T, SettingError> {
 #[must_use]
 pub fn default_value(model: Model, number: u16) -> Option<i32> {
     parameter(model, &Patch::default_for(model), number)
+}
+
+/// The switches, in the order of their settings after the sliders: the
+/// setting `SLIDERS + k` is switch `k`.
+const SWITCHES: [Switch; (SUB_SWITCH + 1 - RANGE) as usize] = [
+    Switch::Range,
+    Switch::Pulse,
+    Switch::Sawtooth,
+    Switch::Chorus,
+    Switch::PwmSource,
+    Switch::Polarity,
+    Switch::Vca,
+    Switch::Hpf,
+    Switch::Sub,
+];
+
+/// The message that sets setting `number` of `model` to `value` on part
+/// `part`, the MIDI channel 0 to 15: the control change of the JU-06A
+/// controller that moves the control (S106-25), a slider's value
+/// unchanged (S106-23) and a switch's the canonical value of its position,
+/// the lowest of its band (S106-24).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the model's table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 15.
+pub fn setting_messages(model: Model, part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let field = parameters(model).get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let (control, byte) = match number.checked_sub(RANGE) {
+        None => {
+            let slider = u8::try_from(number).map_err(|_| SettingError::NoSuchSetting)?;
+            let moves = |control: Control| matches!(control, Control::Slider(moved) if moved as u8 == slider);
+            (moves_of(moves)?, byte)
+        }
+        Some(at) => {
+            let switch = *SWITCHES.get(usize::from(at)).ok_or(SettingError::NoSuchSetting)?;
+            (switch.controller(), canonical(byte, switch.positions()))
+        }
+    };
+    SettingMessages::channel(&[control_change(part, control, byte)?]).ok_or(SettingError::NoSuchSetting)
+}
+
+/// The JU-06A controller whose panel control `moves` picks (S106-25).
+fn moves_of(moves: impl Fn(Control) -> bool) -> Result<u8, SettingError> {
+    (0..=DATA_MAX).find(|&number| panel_control(number).is_some_and(&moves)).ok_or(SettingError::NoSuchSetting)
 }

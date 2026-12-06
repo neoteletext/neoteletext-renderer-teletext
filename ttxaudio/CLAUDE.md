@@ -10,10 +10,13 @@ recordings. MIT. Its requirements, decisions and work owed are rdm records
 - `crates/ttxaudio-devices`: the devices. `no_std`, no allocation, no
   dependencies, integer arithmetic only. Each family is a feature; its MIDI
   interface (`midi::Instrument`), its patch and bank packers and checkers,
-  and its settings table (`PARAMETERS`, with `parameter` and
-  `set_parameter`) are public. Other programs pin it at a commit.
+  and its settings table (`PARAMETERS`, with `parameter`,
+  `set_parameter` and `setting_messages`, the messages that set one
+  setting while it plays) are public. Other programs pin it at a commit.
   Every setting has a unit and the panel section of the real device it
-  sits in (`midi::Unit`, `PatchField::group`), and each family's
+  sits in (`midi::Unit`, `PatchField::group`), whether it is settable while
+  playing and whether it is inert, its priority (`midi::Priority`) and its
+  integer law where its document states one (`midi::Law`), and each family's
   `default_value` reads its default from the default patch, its one home.
 - `crates/ttxaudio`: the command, standard library only. `smf`, `syx`,
   `wav` and `score` read outside files; `devices` names the devices and

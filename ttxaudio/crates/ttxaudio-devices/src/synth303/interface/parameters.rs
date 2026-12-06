@@ -3,8 +3,8 @@
 //! position (S303-19). A number is never reused or reordered, and new
 //! settings are added at the end.
 
-use super::{PATCH_BYTES, Patch};
-use crate::midi::{PatchField, SettingError};
+use super::{CONTROLLERS, PATCH_BYTES, Patch, canonical};
+use crate::midi::{PatchField, SettingError, SettingMessages, control_change};
 
 // The panel sections are the owner's manual's "CONTROLS AND SELECTORS"
 // (specifications, printed page 89) and the labels over the controls on
@@ -21,7 +21,8 @@ const TUNING: &str = "TUNING";
 /// the panel (page 8).
 const VOLUME: &str = "VOLUME";
 
-/// The settings, in the patch's byte order.
+/// The settings, in the patch's byte order. The main controls are the
+/// five that shape the line's sound, the TONE CONTROL SECTION's knobs.
 ///
 /// Every knob is a [`crate::midi::Unit::Position`]: each is a pot of taper
 /// A or B whose law `law.rs` follows (S303-15), and TUNING's 64 is its
@@ -29,11 +30,13 @@ const VOLUME: &str = "VOLUME";
 /// amount.
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("tuning", 0, 127).group(TUNING),
-    PatchField::range("cutoff", 0, 127).group(TONE_CONTROL_SECTION),
-    PatchField::range("resonance", 0, 127).group(TONE_CONTROL_SECTION),
-    PatchField::range("env_mod", 0, 127).group(TONE_CONTROL_SECTION),
-    PatchField::range("decay", 0, 127).group(TONE_CONTROL_SECTION),
-    PatchField::range("accent", 0, 127).group(TONE_CONTROL_SECTION),
+    PatchField::range("cutoff", 0, 127).group(TONE_CONTROL_SECTION).main(),
+    PatchField::range("resonance", 0, 127).group(TONE_CONTROL_SECTION).main(),
+    PatchField::range("env_mod", 0, 127).group(TONE_CONTROL_SECTION).main(),
+    PatchField::range("decay", 0, 127).group(TONE_CONTROL_SECTION).main(),
+    // ACCENT is `accent_level`, so that the knob is never taken for a
+    // step's accent flag (DEC-7904 item 1g); its number is unchanged.
+    PatchField::range("accent_level", 0, 127).group(TONE_CONTROL_SECTION).main(),
     PatchField::choice("waveform", &["sawtooth", "square"]).group(TONE_CONTROL_SECTION),
     PatchField::range("volume", 0, 127).group(VOLUME),
 ];
@@ -68,4 +71,22 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
     parameter(&Patch::default(), number)
+}
+
+/// The message that sets setting `number` to `value` on part `part`, the
+/// MIDI channel 0 to 15: the control's control change (S303-15), the
+/// WAVEFORM switch at its canonical value, 0 for the sawtooth and 127 for
+/// the square wave (S303-17).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 15.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let place = usize::from(number);
+    let field = PARAMETERS.get(place).ok_or(SettingError::NoSuchSetting)?;
+    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let controller = *CONTROLLERS.get(place).ok_or(SettingError::NoSuchSetting)?;
+    let message = control_change(part, controller, canonical(place, byte))?;
+    SettingMessages::channel(&[message]).ok_or(SettingError::NoSuchSetting)
 }

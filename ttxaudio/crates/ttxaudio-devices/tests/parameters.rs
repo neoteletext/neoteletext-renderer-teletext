@@ -222,7 +222,7 @@ fn the_synth6581_familys_settings_are_its_registers() {
 fn synth303s_settings_are_its_patch_bytes() {
     use synth303::interface::{Patch, Waveform};
     let names: Vec<&str> = fields(KINDS[11]).iter().map(|field| field.name).collect();
-    assert_eq!(names, ["tuning", "cutoff", "resonance", "env_mod", "decay", "accent", "waveform", "volume"]);
+    assert_eq!(names, ["tuning", "cutoff", "resonance", "env_mod", "decay", "accent_level", "waveform", "volume"]);
     let patch = Patch {
         tuning: 1,
         cutoff: 2,
@@ -235,4 +235,16 @@ fn synth303s_settings_are_its_patch_bytes() {
     };
     let read: Vec<i32> = (0..8).map(|number| synth303::interface::parameter(&patch, number).unwrap()).collect();
     assert_eq!(read, [1, 2, 3, 4, 5, 6, 1, 7]);
+}
+
+// Verifies DEC-7904 item 1g: the TB-303's ACCENT knob and the TR-808's
+// ACCENT LEVEL knob are both `accent_level`, at the numbers they had, so
+// that neither is taken for a step's accent flag; no setting is `accent`.
+#[test]
+fn dec_7904_the_accent_knobs_are_accent_level() {
+    assert_eq!(fields(KINDS[11])[5].name, "accent_level");
+    assert_eq!(fields(KINDS[12])[21].name, "accent_level");
+    for kind in KINDS {
+        assert!(fields(kind).iter().all(|field| field.name != "accent"), "{}", kind.name);
+    }
 }

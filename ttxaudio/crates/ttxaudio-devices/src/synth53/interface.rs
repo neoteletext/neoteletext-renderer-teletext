@@ -1683,7 +1683,9 @@ impl Part {
 // path from the crate root (lib.rs).
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETER_COUNT, PARAMETERS, default_value, parameter, program_parameter, set_parameter};
+pub use parameters::{
+    PARAMETER_COUNT, PARAMETERS, default_value, parameter, program_parameter, set_parameter, setting_messages,
+};
 
 // Named by its path so that it is found both where the module is a file of
 // its own and where the feature `interface` alone reads it through a path
