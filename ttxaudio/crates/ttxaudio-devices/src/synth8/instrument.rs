@@ -128,7 +128,8 @@ use super::assign::Assigner;
 pub use super::assign::VOICES;
 pub use super::interface::BALANCE_CENTRE;
 use super::interface::{
-    self, BALANCE, BEND_DEFAULT_CENTS, BEND_MOST_CENTS, BEND_PITCH, HALF_CHANNELS, PORTAMENTO_SWITCH, PORTAMENTO_TIME,
+    self, BALANCE, BEND_DEFAULT_CENTS, BEND_MOST_CENTS, BEND_PITCH, HALF_CHANNELS, KEY_MODE, KEY_MODES, Live,
+    PORTAMENTO_SWITCH, PORTAMENTO_TIME, SPLIT_POINT,
 };
 use super::law;
 use super::panel::Panel;
@@ -179,6 +180,16 @@ impl KeyMode {
             interface::KEY_MODE_DUAL => Some(Self::Dual),
             interface::KEY_MODE_SPLIT => Some(Self::Split),
             _ => None,
+        }
+    }
+
+    /// The number that names the key mode (S8-18).
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Whole => interface::KEY_MODE_WHOLE,
+            Self::Dual => interface::KEY_MODE_DUAL,
+            Self::Split => interface::KEY_MODE_SPLIT,
         }
     }
 }
@@ -261,15 +272,10 @@ impl Default for Performance {
 }
 
 /// The key the keyboard splits at when the instrument is made: keys
-/// from it up play the upper patch.
-///
-/// Source: owner's manual, printed page 11: "The keyboard is split into
-/// two octaves for the Lower section and three octaves for the Upper,
-/// marked by an arrow", two octaves above the lowest C, which [`law`]
-/// places on key 36 (S8-18). A variable split point is the service
+/// from it up play the upper patch. A variable split point is the service
 /// notes' later instruments (page 32: the first had a "fixed key split
 /// point") and this project's own (S8-18).
-pub const SPLIT_DEFAULT: u8 = 60;
+pub use super::interface::SPLIT_DEFAULT;
 
 /// The pitch bend value that bends nothing (MIDI-91).
 const PITCH_BEND_CENTRE: i32 = crate::midi::PITCH_BEND_CENTRE as i32;
@@ -603,6 +609,61 @@ impl Synth8 {
         self.key_mode
     }
 
+    /// The split point.
+    #[must_use]
+    pub const fn split(&self) -> u8 {
+        self.split
+    }
+
+    /// The key mode and the split point as their controllers' values
+    /// (S8-18): the canonical value of the key mode (S8-21 item 4) and
+    /// the key.
+    #[must_use]
+    pub fn live(&self) -> Live {
+        let mut live = Live::DEFAULT;
+        let _ = live.set(KEY_MODE, interface::canonical(self.key_mode.code(), KEY_MODES));
+        let _ = live.set(SPLIT_POINT, self.split);
+        live
+    }
+
+    /// A key mode controller's value (S8-18): the key mode of its band
+    /// (S8-21 item 4). A change lets every voice go into its release, those
+    /// the hold kept too, the pedal still standing: the owner's manual
+    /// says nothing of the notes sounding when a KEY MODE button is
+    /// pressed (printed page 11), so they end as their keys' going up
+    /// would end them, whatever half the change gives each voice. The key
+    /// mode already standing changes nothing (MIDI-97).
+    fn key_mode_message(&mut self, value: u8) {
+        let code = interface::position(value, KEY_MODES);
+        if let Some(key_mode) = KeyMode::from_code(code)
+            && key_mode != self.key_mode
+        {
+            self.let_go();
+            self.set_key_mode(key_mode);
+        }
+    }
+
+    /// A split point controller's value (S8-18). In split, a change lets
+    /// every voice go into its release as a change of key mode does; in
+    /// whole and dual, where the split point divides nothing, and for the
+    /// point already standing, nothing is released.
+    fn split_message(&mut self, key: u8) {
+        if key != self.split && self.key_mode == KeyMode::Split {
+            self.let_go();
+        }
+        self.set_split(key);
+    }
+
+    /// Every voice into its release, as its key going up would put it,
+    /// those the hold kept too; the pedal still stands, and holds what is
+    /// played after.
+    fn let_go(&mut self) {
+        for assigner in &mut self.assigners {
+            assigner.release_all();
+        }
+        self.hold();
+    }
+
     /// Sets the split point: in [`KeyMode::Split`] the keys from it up
     /// play the upper patch. A key above 127 is taken as 127.
     pub const fn set_split(&mut self, key: u8) {
@@ -906,6 +967,8 @@ impl Synth8 {
             PORTAMENTO_SWITCH => {
                 self.performance.portamento = if value >= SWITCH_ON { Portamento::On } else { Portamento::Off };
             }
+            KEY_MODE => self.key_mode_message(value),
+            SPLIT_POINT => self.split_message(value),
             _ => {
                 let Some(param) = Param::of_controller(number) else { return Outcome::PassedOver };
                 if channel >= HALF_CHANNELS {

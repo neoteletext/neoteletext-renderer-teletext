@@ -15,8 +15,9 @@ pub struct Midi {
 }
 
 impl Midi {
-    /// `synth`, its key mode and split point already set (S8-18), to be
-    /// played.
+    /// `synth`, its key mode and split point as they stand at the start
+    /// (S8-18), to be played; controllers 111 and 112 change them while it
+    /// plays.
     #[must_use]
     pub const fn new(synth: Synth8) -> Self {
         Self { synth }

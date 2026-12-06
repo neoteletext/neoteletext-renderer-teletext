@@ -42,7 +42,7 @@ enum Settable {
     Synth106(synth106::Model, synth106::Patch),
     SynthD([u8; synthd::interface::PATCH_BYTES]),
     Synth53(synth53::interface::Program),
-    Synth8(synth8::Patch),
+    Synth8(synth8::Patch, synth8::interface::Live),
     Synth80(synth80::Patch),
     Synth303(synth303::Patch),
     Synth808(synth808::Patch),
@@ -59,7 +59,7 @@ impl Settable {
             Family::Synth53 => Self::Synth53(synth53::interface::Program::default_for(
                 synth53::interface::Variant::from_tag(kind.variant).unwrap(),
             )),
-            Family::Synth8 => Self::Synth8(synth8::Patch::DEFAULT),
+            Family::Synth8 => Self::Synth8(synth8::Patch::DEFAULT, synth8::interface::Live::DEFAULT),
             Family::Synth80 => Self::Synth80(synth80::Patch::DEFAULT),
             Family::Synth303 => Self::Synth303(synth303::Patch::DEFAULT),
             Family::Synth808 => Self::Synth808(synth808::Patch::DEFAULT),
@@ -71,7 +71,9 @@ impl Settable {
             Self::Synth106(model, patch) => synth106::interface::parameter(*model, patch, number),
             Self::SynthD(patch) => synthd::interface::parameter(patch, number),
             Self::Synth53(program) => synth53::interface::parameter(program, number),
-            Self::Synth8(patch) => synth8::interface::parameter(patch, number),
+            Self::Synth8(patch, live) => {
+                synth8::interface::parameter(patch, number).or_else(|| synth8::interface::live_parameter(live, number))
+            }
             Self::Synth80(patch) => synth80::interface::parameter(patch, number),
             Self::Synth303(patch) => synth303::interface::parameter(patch, number),
             Self::Synth808(patch) => synth808::interface::parameter(patch, number),
@@ -83,7 +85,10 @@ impl Settable {
             Self::Synth106(model, patch) => synth106::interface::set_parameter(*model, patch, number, value),
             Self::SynthD(patch) => synthd::interface::set_parameter(patch, number, value),
             Self::Synth53(program) => synth53::interface::set_parameter(program, number, value),
-            Self::Synth8(patch) => synth8::interface::set_parameter(patch, number, value),
+            Self::Synth8(patch, live) => match synth8::interface::live_controller(number) {
+                Some(_) => synth8::interface::set_live_parameter(live, number, value),
+                None => synth8::interface::set_parameter(patch, number, value),
+            },
             Self::Synth80(patch) => synth80::interface::set_parameter(patch, number, value),
             Self::Synth303(patch) => synth303::interface::set_parameter(patch, number, value),
             Self::Synth808(patch) => synth808::interface::set_parameter(patch, number, value),
@@ -96,7 +101,7 @@ impl Settable {
 // an enumeration read as its values' ordinals. synth808.md S808-21.
 #[test]
 fn each_family_publishes_one_table_of_named_ranges() {
-    let counts = [28, 28, 170, 24, 25, 42, 66, 66, 66, 42, 85, 8, 22];
+    let counts = [28, 28, 170, 24, 25, 42, 66, 66, 66, 44, 85, 8, 22];
     for (kind, count) in KINDS.into_iter().zip(counts) {
         let table = fields(kind);
         assert_eq!(table.len(), count, "{}", kind.name);

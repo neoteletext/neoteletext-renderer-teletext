@@ -17,7 +17,7 @@
 use crate::midi::common::{CENTS_PER_SEMITONE, DataEntry};
 use crate::midi::{DATA_MAX, Message, controller, status};
 
-pub use super::patch::{PATCH_BYTES, Param, Patch, PatchError, VCO2_RANGE_LOW_FREQUENCY};
+pub use super::patch::{PATCH_BYTES, Param, Patch, PatchError, VCO2_RANGE_LOW_FREQUENCY, canonical, position};
 
 /// The channel, counted from 0, of the upper half's panel controls and
 /// program changes: MIDI channel 1 (S8-2 item 4).
@@ -46,6 +46,25 @@ const _: () = assert!(MOST_PATCHES <= crate::midi::MOST_BANK_PATCHES);
 /// select (S8-12, MIDI-64).
 pub const BANK_INDEX: usize = 0;
 
+/// The key modes, in the order of their codes (S8-18): whole, dual,
+/// split.
+pub const KEY_MODES: u8 = 3;
+const _: () = assert!(KEY_MODE_SPLIT + 1 == KEY_MODES);
+
+/// The KEY MODE buttons (owner's manual, printed page 11: "DUAL SPLIT
+/// WHOLE"): a selector of three on the bands of S8-21 item 4, in the order
+/// of S8-18's codes, whole 0 to 42, dual 43 to 85, split 86 to 127.
+///
+/// The chart has no controller for the key mode (S8-18); 111 is the first
+/// controller after 107 and 108 (S8-16) that MIDI 1.0 leaves undefined
+/// and the chart does not use (MIDI 1.0 4.2, Table III, PDF 102: 102 to
+/// 119 "Undefined"). This project's own, as 107 and 108 are (section 13
+/// item 7).
+pub const KEY_MODE: u8 = 111;
+/// The split point, a MIDI key of 0 to 127 (S8-18): in split, the keys
+/// from it up play the upper patch. The next undefined controller after
+/// [`KEY_MODE`], this project's own.
+pub const SPLIT_POINT: u8 = 112;
 /// Portamento time (S8-15; MIDI 1.0 4.2, Table III, PDF 102).
 pub const PORTAMENTO_TIME: u8 = 5;
 /// Balance of the two halves (S8-10; MIDI 1.0 4.2, Table III).
@@ -66,6 +85,76 @@ pub const BEND_FINE_MOST: u8 = 99;
 /// The balance before controller 8 arrives (S8-10).
 pub const BALANCE_CENTRE: u8 = 64;
 
+/// The controllers of the settings no patch holds, in the order of the
+/// settings that follow the patch's 42 in the table ([`PARAMETERS`]): each
+/// such setting is its controller's value, as a patch's are (S8-21).
+pub const LIVE_CONTROLLERS: [u8; LIVE_SETTINGS] = [KEY_MODE, SPLIT_POINT];
+/// How many settings no patch holds.
+pub const LIVE_SETTINGS: usize = 2;
+
+/// The settings of the instrument that no patch holds, each as its
+/// controller's value 0 to 127 ([`LIVE_CONTROLLERS`]): the key mode and the
+/// split point. A program change leaves them; their controllers set them
+/// on any channel (S8-2 item 2).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Live {
+    /// The values, in the order of [`LIVE_CONTROLLERS`].
+    pub values: [u8; LIVE_SETTINGS],
+}
+
+impl Live {
+    /// Before any message: whole, the split point at key 60 (S8-18).
+    pub const DEFAULT: Self = Self { values: [canonical(KEY_MODE_WHOLE, KEY_MODES), SPLIT_DEFAULT] };
+
+    /// The value of controller `number`, if it is one of these settings'.
+    #[must_use]
+    pub fn get(&self, number: u8) -> Option<u8> {
+        let place = LIVE_CONTROLLERS.iter().position(|&each| each == number)?;
+        self.values.get(place).copied()
+    }
+
+    /// Sets the value of controller `number`, a value above 127 taken as
+    /// 127; answers whether it is one of these settings'.
+    pub fn set(&mut self, number: u8, value: u8) -> bool {
+        let place = LIVE_CONTROLLERS.iter().position(|&each| each == number);
+        match place.and_then(|place| self.values.get_mut(place)) {
+            Some(kept) => {
+                *kept = value.min(DATA_MAX);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The key mode's code (S8-18): the position of the key mode
+    /// controller's value among [`KEY_MODES`] (S8-21 item 4).
+    #[must_use]
+    pub fn key_mode_code(&self) -> u8 {
+        position(self.get(KEY_MODE).unwrap_or(0), KEY_MODES)
+    }
+
+    /// The split point.
+    #[must_use]
+    pub fn split_point(&self) -> u8 {
+        self.get(SPLIT_POINT).unwrap_or(SPLIT_DEFAULT)
+    }
+}
+
+impl Default for Live {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// The key the keyboard splits at before any message: keys from it up
+/// play the upper patch (S8-18).
+///
+/// Source: owner's manual, printed page 11: "The keyboard is split into
+/// two octaves for the Lower section and three octaves for the Upper,
+/// marked by an arrow", two octaves above the lowest C, key 36 (S8-5,
+/// S8-18).
+pub const SPLIT_DEFAULT: u8 = 60;
+
 /// The controllers that act on the whole instrument on any channel (S8-2
 /// item 2): the performance controls, the registered parameter
 /// controllers and the common layer's 120, 121 and 123 to 127.
@@ -81,6 +170,8 @@ pub const fn is_performance_controller(number: u8) -> bool {
             | BEND_PITCH
             | controller::SUSTAIN
             | PORTAMENTO_SWITCH
+            | KEY_MODE
+            | SPLIT_POINT
             | controller::DATA_ENTRY
             | controller::DATA_ENTRY_FINE
             | controller::DATA_INCREMENT
@@ -308,4 +399,7 @@ pub const fn patch_number_of_program(program: u8) -> Option<u8> {
 // path from the crate root (lib.rs).
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETERS, default_value, param_of, parameter, program_patch, set_parameter};
+pub use parameters::{
+    PARAMETERS, default_value, live_controller, live_parameter, param_of, parameter, program_patch, set_live_parameter,
+    set_parameter,
+};

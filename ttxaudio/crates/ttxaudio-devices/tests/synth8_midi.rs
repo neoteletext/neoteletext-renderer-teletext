@@ -160,8 +160,11 @@ fn s8_16_each_controller_moves_exactly_its_control() {
     // Every controller no requirement names is counted.
     let named = |number: u8| {
         Param::of_controller(number).is_some()
-            || [1, 5, 6, 7, 8, 11, 38, 41, 64, 96, 97, 98, 99, 100, 101, 118, 120, 121, 123, 124, 125, 126, 127]
-                .contains(&number)
+            || [
+                1, 5, 6, 7, 8, 11, 38, 41, 64, 96, 97, 98, 99, 100, 101, 111, 112, 118, 120, 121, 123, 124, 125, 126,
+                127,
+            ]
+            .contains(&number)
     };
     for number in (0..=127).filter(|&number| !named(number)) {
         let image = bank(1);
@@ -454,6 +457,90 @@ fn s8_10_the_balance_does_nothing_in_whole() {
     for balance in [0u8, 32, 96, 127] {
         assert_eq!(run(balance), centre, "balance {balance}");
     }
+}
+
+/// The key mode controller (S8-18 as amended, DEC-7904 item 11).
+const KEY_MODE: u8 = 111;
+/// The split point controller.
+const SPLIT_POINT: u8 = 112;
+
+// Verifies S8-18 as amended by DEC-7904 item 11: controller 111 sets the
+// key mode by the bands of a selector of three in the order of S8-18's
+// codes, and controller 112 the split point, on every channel.
+#[test]
+fn s8_18_controllers_111_and_112_set_the_key_mode_and_the_split_point() {
+    use ttxaudio_devices::midi::MeterStage;
+    let image = bank(1);
+    let mut midi = started(KeyMode::Whole, &image);
+    let bands = [
+        (0, KeyMode::Whole),
+        (42, KeyMode::Whole),
+        (43, KeyMode::Dual),
+        (85, KeyMode::Dual),
+        (86, KeyMode::Split),
+        (127, KeyMode::Split),
+    ];
+    for (value, wanted) in bands {
+        for channel in [0, 1, 9, 15] {
+            let change = message(CONTROL, channel, KEY_MODE, value);
+            assert!(accepts(&change).is_ok());
+            assert_eq!(send(&mut midi, &image, &change), Outcome::Applied, "{value} on {channel}");
+            assert_eq!(midi.synth().key_mode(), wanted, "{value} on {channel}");
+        }
+    }
+    assert_eq!(midi.synth().split(), 60);
+    assert_eq!(send(&mut midi, &image, &message(CONTROL, 6, SPLIT_POINT, 70)), Outcome::Applied);
+    assert_eq!(midi.synth().split(), 70);
+    // Key 65, below the new point, plays the lower half alone.
+    let _ = send(&mut midi, &image, &message(NOTE_ON, 0, 65, 100));
+    let _ = play(&mut midi, 0.01);
+    assert_eq!(midi.synth().meter(0).stage, MeterStage::Idle);
+    assert_ne!(midi.synth().meter(1).stage, MeterStage::Idle);
+    assert_eq!(midi.synth().live().values, [86, 70]);
+}
+
+// Verifies DEC-7904 item 11: a change of the key mode or, in split, of the
+// split point lets the sounding notes go as their keys' going up would;
+// the key mode or the point already standing changes nothing heard.
+#[test]
+fn s8_18_a_change_of_key_mode_releases_the_notes_and_the_same_one_changes_nothing() {
+    let image = bank(1);
+    // A held key, then a message at 0.1 s, then 0.4 s more.
+    let run = |messages: &[Message<'static>]| {
+        let mut midi = started(KeyMode::Whole, &image);
+        let _ = send(&mut midi, &image, &message(NOTE_ON, 0, A2, 100));
+        let mut out = play(&mut midi, 0.1);
+        for each in messages {
+            let _ = send(&mut midi, &image, each);
+        }
+        out.extend(play(&mut midi, 0.4));
+        out
+    };
+    let to = |value| message(CONTROL, 3, KEY_MODE, value);
+    let key_up = message(NOTE_OFF, 0, A2, 0);
+    // Whole to dual, and whole to split: as the key's going up.
+    assert_eq!(run(&[to(43)]), run(&[key_up, to(43)]));
+    assert_eq!(run(&[to(100)]), run(&[key_up, to(100)]));
+    assert_ne!(run(&[to(43)]), run(&[]));
+    // Whole again: nothing.
+    assert_eq!(run(&[to(20)]), run(&[]));
+    // In split, a new split point lets go; the same one does not; in
+    // whole, a split point divides nothing and lets nothing go.
+    let in_split = |messages: &[Message<'static>]| {
+        let mut midi = started(KeyMode::Split, &image);
+        let _ = send(&mut midi, &image, &message(NOTE_ON, 0, A2, 100));
+        let mut out = play(&mut midi, 0.1);
+        for each in messages {
+            let _ = send(&mut midi, &image, each);
+        }
+        out.extend(play(&mut midi, 0.4));
+        out
+    };
+    let point = |key| message(CONTROL, 0, SPLIT_POINT, key);
+    assert_eq!(in_split(&[point(72)]), in_split(&[key_up, point(72)]));
+    assert_ne!(in_split(&[point(72)]), in_split(&[]));
+    assert_eq!(in_split(&[point(60)]), in_split(&[]));
+    assert_eq!(run(&[point(72)]), run(&[]));
 }
 
 #[test]
