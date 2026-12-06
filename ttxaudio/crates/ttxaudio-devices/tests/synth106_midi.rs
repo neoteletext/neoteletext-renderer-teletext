@@ -471,3 +471,76 @@ fn the_arpeggio_off_changes_nothing() {
         }
     }
 }
+
+// Verifies synth106's portamento (DEC-7904 item 11; Juno-106 manual,
+// printed page 23): with controller 65 on and controller 5 at its top, a
+// voice's pitch glides from its last key to its new one at a steady rate,
+// an octave in 3 s by the own law (`law::portamento_step`), and stays
+// there; and a voice that has had no key starts at its own.
+#[test]
+fn synth106_portamento_glides_at_its_law() {
+    let model = Model::Synth106;
+    let patch = flat(model, square());
+    let (from, to) = (57, 69);
+    // The six voices take A3 and the five keys above it, the first voice
+    // A3; let go, then A4 at 0.5 s, which goes to the first voice again
+    // (S106-34).
+    let mut score: Vec<(usize, Vec<Message<'static>>)> =
+        vec![(0, vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 127)])];
+    score.push((1, (from..from + 6).map(|key| note_on(key, 100)).collect()));
+    score.push((TENTH, (from..from + 6).map(|key| note_on(key, 0)).collect()));
+    let start = samples(0.5);
+    score.push((start, vec![note_on(to, 100)]));
+    let out = as_float(&play(model, &patch, &score, start + samples(3.5)));
+    let reference = pitch(&as_float(&play(model, &patch, &[(0, vec![note_on(from, 100)])], samples(0.5)))[TENTH..]);
+    let window = samples(0.05);
+    let heard = |seconds: f64| {
+        let at = start + samples(seconds);
+        cents(reference, pitch(&out[at - window / 2..at + window / 2]))
+    };
+    for (seconds, wanted) in [(0.75, 300.0), (1.5, 600.0), (2.25, 900.0), (3.3, 1_200.0)] {
+        let found = heard(seconds);
+        assert!((found - wanted).abs() < 15.0, "at {seconds} s: {found} cents, {wanted} wanted");
+    }
+    // A fresh instrument's first key does not glide.
+    let first = as_float(&play(
+        model,
+        &patch,
+        &[(0, vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 127), note_on(to, 100)])],
+        samples(0.3),
+    ));
+    assert!((cents(reference, pitch(&first[TENTH..])) - 1_200.0).abs() < 5.0);
+}
+
+// Verifies that the portamento off changes nothing: its knob moved with
+// the switch off, or the switch on with the knob at 0, renders as no
+// portamento; and synth60, which has none, counts both controllers.
+#[test]
+fn the_portamento_off_changes_nothing() {
+    for model in MODELS {
+        let patch = flat(model, square());
+        let notes = |extra: Vec<Message<'static>>| -> Vec<(usize, Vec<Message<'static>>)> {
+            let mut score = vec![(0, extra)];
+            for (index, key) in [57u8, 64, 69, 60, 72, 48, 55, 67].into_iter().enumerate() {
+                score.push((index * 2_000 + 1, vec![note_on(key, 100)]));
+                score.push((index * 2_000 + 1_500, vec![note_on(key, 0)]));
+            }
+            score
+        };
+        let plain = play(model, &patch, &notes(vec![]), 4 * TENTH);
+        let knob = notes(vec![cc(ju06a::PORTAMENTO_TIME, 127)]);
+        assert_eq!(play(model, &patch, &knob, 4 * TENTH), plain, "{model:?}");
+        let switch = notes(vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 0)]);
+        assert_eq!(play(model, &patch, &switch, 4 * TENTH), plain, "{model:?}");
+        let image = bank(model, &patch);
+        let banks = Banks::new(&[&image]);
+        let mut midi = started(model, &image);
+        let wanted = if model == Model::Synth60 { Outcome::PassedOver } else { Outcome::Applied };
+        assert_eq!(midi.midi(&cc(ju06a::PORTAMENTO_SWITCH, 127), &banks), wanted);
+        assert_eq!(midi.midi(&cc(ju06a::PORTAMENTO_TIME, 127), &banks), wanted);
+        if model == Model::Synth60 {
+            let glided = notes(vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 127)]);
+            assert_eq!(play(model, &patch, &glided, 4 * TENTH), plain);
+        }
+    }
+}

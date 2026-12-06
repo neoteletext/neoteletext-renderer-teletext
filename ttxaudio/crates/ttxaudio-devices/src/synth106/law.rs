@@ -241,10 +241,57 @@ pub fn arpeggio_millihertz(knob: u8) -> u32 {
     exponential(ARPEGGIO_RATE.0, ARPEGGIO_RATE.1, knob)
 }
 
+/// synth106's portamento: the time its pitch takes to glide an octave
+/// with the PORTAMENTO knob at its top, in thousandths of a second.
+///
+/// Source: own choice. The Juno-106 manual says only that the knob
+/// "determines the time required to change pitches" (printed page 23),
+/// and the service notes only that the divide data sums the key with the
+/// portamento (page 8): no time is published. Three seconds an octave
+/// puts the knob's top at a slow slide across the keyboard.
+pub const PORTAMENTO_LONGEST_MILLISECONDS: u64 = 3_000;
+
+/// synth106's frames a second: its processor's cycle of 4.17 ms.
+const FRAMES_PER_SECOND: u64 = (super::voice::TICK_RATE / super::voice::FRAME_TICKS) as u64;
+
+/// How far synth106's portamento moves the pitch in a frame, in octaves
+/// (Q24), at its PORTAMENTO knob's `knob` (0 to 127, above as 127):
+/// `i32::MAX`, no glide, at 0.
+///
+/// Own law: the glide moves at a steady rate in octaves, as a processor
+/// stepping its divide data towards the key's would, and its time an
+/// octave is the longest times the square of the knob's travel, `T(v) =
+/// 3 s × (v ÷ 127)²`, so that the lower half of the knob, under 0.75 s an
+/// octave, has room for the short glides most played.
+#[must_use]
+pub fn portamento_step(knob: u8) -> i32 {
+    let travel = u64::from(knob.min(SLIDER_MAX));
+    let full = u64::from(SLIDER_MAX).pow(2);
+    // OCTAVE ÷ (frames a second × T in seconds), T = longest × travel² ÷ full.
+    let per_second = u64::from(OCTAVE.cast_unsigned()).saturating_mul(THOUSANDTHS).saturating_mul(full);
+    let frames = FRAMES_PER_SECOND.saturating_mul(PORTAMENTO_LONGEST_MILLISECONDS).saturating_mul(travel.pow(2));
+    per_second.checked_div(frames).map_or(i32::MAX, |step| i32::try_from(step.max(1)).unwrap_or(i32::MAX))
+}
+
+/// Thousandths in a whole.
+const THOUSANDTHS: u64 = 1_000;
+
 #[cfg(test)]
 #[allow(clippy::cast_precision_loss, clippy::arithmetic_side_effects, reason = "a test, in f64")]
 mod tests {
-    use super::{arpeggio_millihertz, cubic};
+    use super::{OCTAVE, arpeggio_millihertz, cubic, portamento_step};
+
+    // Verifies the portamento's own law: at the top, an octave in 3 s, a
+    // step of the 240 frames a second; at half travel a quarter of that
+    // time; at 0, no glide.
+    #[test]
+    fn the_portamento_law() {
+        let seconds = |knob| f64::from(OCTAVE) / f64::from(portamento_step(knob)) / 240.0;
+        assert!((seconds(127) - 3.0).abs() < 1e-3, "{}", seconds(127));
+        let half = 3.0 * (64.0f64 / 127.0).powi(2);
+        assert!((seconds(64) / half - 1.0).abs() < 1e-3, "{}", seconds(64));
+        assert_eq!(portamento_step(0), i32::MAX);
+    }
 
     // Verifies the arpeggio's rate keeps the specification's ends, 1.5 Hz
     // and 50 Hz, to a thousandth.

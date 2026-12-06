@@ -111,8 +111,13 @@ pub const CONFIG: Config = Config {
 pub mod ju06a {
     /// LFO RATE.
     pub const LFO_RATE: u8 = 3;
-    /// PORTAMENTO TIME: counted as ignored (S106-25).
+    /// PORTAMENTO TIME: synth106's PORTAMENTO knob (Juno-106 manual,
+    /// printed page 23), a slider (S106-23); counted as ignored on synth60,
+    /// which has none (DEC-7904 item 11).
     pub const PORTAMENTO_TIME: u8 = 5;
+    /// PORTAMENTO SW: synth106's portamento switch, a switch of two
+    /// (S106-24); counted as ignored on synth60.
+    pub const PORTAMENTO_SWITCH: u8 = 65;
     /// LFO DELAY.
     pub const LFO_DELAY: u8 = 9;
     /// DCO RANGE: 16′, 8′, 4′.
@@ -842,6 +847,7 @@ pub const fn takes_controller(model: Model, number: u8) -> bool {
         ju06a::DCO_SUB_SWITCH | arpeggio::ON | arpeggio::MODE | arpeggio::RANGE | arpeggio::RATE | arpeggio::CLOCK => {
             matches!(model, Model::Synth60)
         }
+        ju06a::PORTAMENTO_TIME | ju06a::PORTAMENTO_SWITCH => matches!(model, Model::Synth106),
         _ => panel_control(number).is_some(),
     }
 }
@@ -947,16 +953,41 @@ impl Default for Arpeggio {
     }
 }
 
+/// synth106's portamento, which no patch holds: its switch and its
+/// PORTAMENTO knob (Juno-106 manual, printed page 23).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Portamento {
+    /// The switch.
+    pub on: bool,
+    /// The knob, 0 to 127.
+    pub time: u8,
+}
+
+impl Portamento {
+    /// Off, the knob at 0.
+    ///
+    /// Source: own choice: the Juno-106 keeps neither in memory.
+    pub const DEFAULT: Self = Self { on: false, time: 0 };
+}
+
+impl Default for Portamento {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
 /// The settings of an instrument of this family that no patch holds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Live {
     /// synth60's arpeggio; synth106 has none and leaves it as it is.
     pub arpeggio: Arpeggio,
+    /// synth106's portamento; synth60 has none and leaves it as it is.
+    pub portamento: Portamento,
 }
 
 impl Live {
     /// Before any message.
-    pub const DEFAULT: Self = Self { arpeggio: Arpeggio::DEFAULT };
+    pub const DEFAULT: Self = Self { arpeggio: Arpeggio::DEFAULT, portamento: Portamento::DEFAULT };
 }
 
 /// Whether the system real-time message `byte` is taken by `model`:
@@ -1000,6 +1031,8 @@ pub enum Effect {
     Panel,
     /// The arpeggio's controls moved: [`Tracker::live`] (synth60).
     Arpeggio,
+    /// The portamento's controls moved: [`Tracker::live`] (synth106).
+    Portamento,
     /// A system real-time message synth60's arpeggio follows: its byte.
     RealTime(u8),
 }
@@ -1160,6 +1193,14 @@ impl Tracker {
                 if self.model == Model::Synth60 && self.live.arpeggio.control(controller, value) =>
             {
                 applied(Effect::Arpeggio)
+            }
+            Action::Control { controller: ju06a::PORTAMENTO_TIME, value } if self.model == Model::Synth106 => {
+                self.live.portamento.time = value.min(DATA_MAX);
+                applied(Effect::Portamento)
+            }
+            Action::Control { controller: ju06a::PORTAMENTO_SWITCH, value } if self.model == Model::Synth106 => {
+                self.live.portamento.on = position(value, TWO) != 0;
+                applied(Effect::Portamento)
             }
             Action::Control { controller, value } => {
                 if set_control(&mut self.panel, self.model, controller, value) {

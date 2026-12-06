@@ -292,6 +292,9 @@ pub struct Controls {
     pub lfo: i32,
     /// Octaves the bender and the modulation wheel move the pitch.
     pub pitch: i32,
+    /// synth106's portamento: `None` off, or the octaves its glide moves
+    /// in this frame ([`law::portamento_step`]).
+    pub glide: Option<i32>,
 }
 
 /// The time constant of a fall that takes a time, in millionths of a
@@ -334,6 +337,11 @@ pub struct Voice {
     analogue: RcEnvelope,
     key: u8,
     gate: bool,
+    /// Whether the voice has had a key since it was made or emptied, and
+    /// the octaves its pitch stands from its key's while the portamento
+    /// glides it there.
+    sounded: bool,
+    glide: i32,
     /// synth60's divisor for the key, fixed while it sounds.
     divisor: u32,
     sawtooth_gain: i32,
@@ -373,6 +381,8 @@ impl Voice {
             analogue: RcEnvelope::new(),
             key: A4.1,
             gate: false,
+            sounded: false,
+            glide: 0,
             divisor: 1,
             sawtooth_gain: ENVELOPE_ONE,
             cutoff: Smoothed::new(),
@@ -426,8 +436,13 @@ impl Voice {
         }
     }
 
-    /// A key for this voice: the envelope starts again.
-    pub fn start(&mut self, key: u8, settings: &Settings) {
+    /// A key for this voice: the envelope starts again. With `glides`,
+    /// synth106's portamento on, the pitch goes on from where the voice's
+    /// last key left it and glides to the new key's; a voice that has had
+    /// no key since it was made or emptied starts at its key.
+    pub fn start(&mut self, key: u8, settings: &Settings, glides: bool) {
+        self.glide = if glides && self.sounded { self.glide.saturating_add(law::keys(key, self.key)) } else { 0 };
+        self.sounded = true;
         if self.amplifier == Amplifier::Closing {
             // A key before the amplifier has closed: the envelope starts
             // from rest, as that of a voice that was silenced does, and
@@ -516,7 +531,15 @@ impl Voice {
             }
         };
         let lfo = controls.lfo;
-        let pitch = controls.pitch.saturating_add(mul_high(settings.pitch_lfo, lfo) << 2);
+        // The glide closes on the key by its step, from either side.
+        self.glide = match controls.glide {
+            None => 0,
+            Some(step) => {
+                let step = step.max(0);
+                self.glide.saturating_sub(self.glide.clamp(step.saturating_neg(), step))
+            }
+        };
+        let pitch = controls.pitch.saturating_add(mul_high(settings.pitch_lfo, lfo) << 2).saturating_add(self.glide);
         match self.model {
             Model::Synth106 => self.divide_106(pitch, settings.range),
             Model::Synth60 => self.divide_60(pitch),

@@ -110,7 +110,7 @@ impl Settable {
 // an enumeration read as its values' ordinals. synth808.md S808-21.
 #[test]
 fn each_family_publishes_one_table_of_named_ranges() {
-    let counts = [28, 28, 170, 24, 30, 42, 66, 66, 66, 49, 85, 8, 22];
+    let counts = [28, 28, 170, 26, 30, 42, 66, 66, 66, 49, 85, 8, 22];
     for (kind, count) in KINDS.into_iter().zip(counts) {
         let table = fields(kind);
         assert_eq!(table.len(), count, "{}", kind.name);

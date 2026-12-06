@@ -4,10 +4,12 @@
 //! synth60 alone has (chorus I+II, the envelope as the pulse width's
 //! source) and its sub-oscillator switch (S106-31). A number is never
 //! reused or reordered, and new settings are added at the end. After
-//! them come the settings no patch holds ([`Live`]): synth60's arpeggio.
+//! them come the settings no patch holds ([`Live`]): synth106's portamento
+//! and synth60's arpeggio.
 
 use super::{
-    ARPEGGIO_CLOCKS, ARPEGGIO_MODES, ARPEGGIO_OCTAVES, Arpeggio, ChorusMode, Live, Model, Patch, PwmSource, Range,
+    ARPEGGIO_CLOCKS, ARPEGGIO_MODES, ARPEGGIO_OCTAVES, Arpeggio, ChorusMode, Live, Model, Patch, Portamento, PwmSource,
+    Range,
 };
 use crate::midi::{PatchField, SettingError, Unit};
 use crate::synth106::patch::SLIDERS;
@@ -30,6 +32,9 @@ const ARPEGGIO_MODE: u16 = ARPEGGIO + 1;
 const ARPEGGIO_RANGE: u16 = ARPEGGIO_MODE + 1;
 const ARPEGGIO_RATE: u16 = ARPEGGIO_RANGE + 1;
 const ARPEGGIO_CLOCK: u16 = ARPEGGIO_RATE + 1;
+/// synth106's portamento, after its high-pass switch: no patch holds it.
+const PORTAMENTO: u16 = HPF + 1;
+const PORTAMENTO_TIME: u16 = PORTAMENTO + 1;
 
 // The panel sections are the names printed over the panel's sections on
 // both instruments, and the headings of their owner's manuals' chapter II,
@@ -55,7 +60,9 @@ const ENV_SECTION: &str = "ENV";
 /// CHORUS: Juno-106 manual, the panel fold-out; Juno-60 manual, page 22.
 const CHORUS_SECTION: &str = "CHORUS";
 /// CONTROLLERS, beside the keyboard, where the Juno-60 has its OCTAVE
-/// TRANSPOSE switch, which synth60's range is (Juno-60 manual, page 18).
+/// TRANSPOSE switch, which synth60's range is (Juno-60 manual, page 18),
+/// and the Juno-106 its PORTAMENTO knob and switch (Juno-106 manual, page
+/// 23).
 const CONTROLLERS_SECTION: &str = "CONTROLLERS";
 /// ARPEGGIO: Juno-60 manual, page 19.
 const ARPEGGIO_SECTION: &str = "ARPEGGIO";
@@ -67,7 +74,7 @@ const ARPEGGIO_SECTION: &str = "ARPEGGIO";
 /// high-pass filter is the four-step slider printed 0 to 3 on both panels
 /// (Juno-106 manual, page 18; Juno-60 manual, page 14), its number the
 /// printed one, so [`Unit::Shown`].
-pub const PARAMETERS: [PatchField; SUB_SWITCH as usize] = [
+pub const PARAMETERS: [PatchField; PORTAMENTO_TIME as usize + 1] = [
     PatchField::range("lfo_rate", 0, 127).group(LFO_SECTION),
     PatchField::range("lfo_delay", 0, 127).group(LFO_SECTION),
     PatchField::range("dco_lfo", 0, 127).group(DCO_SECTION),
@@ -92,6 +99,8 @@ pub const PARAMETERS: [PatchField; SUB_SWITCH as usize] = [
     PatchField::choice("envelope_polarity", &["positive", "negative"]).group(VCF_SECTION),
     PatchField::choice("vca", &["envelope", "gate"]).group(VCA_SECTION),
     PatchField::range("hpf", 0, 3).unit(Unit::Shown).group(HPF_SECTION),
+    PatchField::choice("portamento", &["false", "true"]).group(CONTROLLERS_SECTION),
+    PatchField::range("portamento_time", 0, 127).group(CONTROLLERS_SECTION),
 ];
 
 /// synth60's settings, in synth106's units and sections but for the range,
@@ -146,6 +155,9 @@ pub const fn parameters(model: Model) -> &'static [PatchField] {
 #[must_use]
 pub fn parameter(model: Model, panel: &Patch, number: u16) -> Option<i32> {
     let field = parameters(model).get(usize::from(number))?;
+    if is_live(model, number) {
+        return None;
+    }
     let value = match number {
         RANGE => match panel.range {
             Range::Sixteen => 0,
@@ -169,7 +181,6 @@ pub fn parameter(model: Model, panel: &Patch, number: u16) -> Option<i32> {
         VCA => i32::from(panel.vca_gate),
         HPF => i32::from(panel.hpf),
         SUB_SWITCH => i32::from(panel.sub),
-        number if is_live(model, number) => return None,
         slider => i32::from(panel.parameter(u8::try_from(slider).ok()?)?),
     };
     Some(field.hold(value))
@@ -179,7 +190,7 @@ pub fn parameter(model: Model, panel: &Patch, number: u16) -> Option<i32> {
 #[must_use]
 pub fn is_live(model: Model, number: u16) -> bool {
     match model {
-        Model::Synth106 => false,
+        Model::Synth106 => (PORTAMENTO..=PORTAMENTO_TIME).contains(&number),
         Model::Synth60 => (ARPEGGIO..=ARPEGGIO_CLOCK).contains(&number),
     }
 }
@@ -191,13 +202,15 @@ pub fn live_parameter(model: Model, live: &Live, number: u16) -> Option<i32> {
     if !is_live(model, number) {
         return None;
     }
-    let arpeggio = &live.arpeggio;
-    Some(match number {
-        ARPEGGIO => i32::from(arpeggio.on),
-        ARPEGGIO_MODE => i32::from(arpeggio.mode),
-        ARPEGGIO_RANGE => i32::from(arpeggio.octaves),
-        ARPEGGIO_RATE => i32::from(arpeggio.rate),
-        ARPEGGIO_CLOCK => i32::from(arpeggio.clock),
+    let (arpeggio, portamento) = (&live.arpeggio, &live.portamento);
+    Some(match (model, number) {
+        (Model::Synth106, PORTAMENTO) => i32::from(portamento.on),
+        (Model::Synth106, PORTAMENTO_TIME) => i32::from(portamento.time),
+        (Model::Synth60, ARPEGGIO) => i32::from(arpeggio.on),
+        (Model::Synth60, ARPEGGIO_MODE) => i32::from(arpeggio.mode),
+        (Model::Synth60, ARPEGGIO_RANGE) => i32::from(arpeggio.octaves),
+        (Model::Synth60, ARPEGGIO_RATE) => i32::from(arpeggio.rate),
+        (Model::Synth60, ARPEGGIO_CLOCK) => i32::from(arpeggio.clock),
         _ => return None,
     })
 }
@@ -214,12 +227,15 @@ pub fn set_live_parameter(model: Model, live: &mut Live, number: u16, value: i32
     let field = parameters(model).get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
     let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
     let arpeggio: &mut Arpeggio = &mut live.arpeggio;
-    match number {
-        ARPEGGIO => arpeggio.on = value != 0,
-        ARPEGGIO_MODE => arpeggio.mode = value,
-        ARPEGGIO_RANGE => arpeggio.octaves = value,
-        ARPEGGIO_RATE => arpeggio.rate = value,
-        ARPEGGIO_CLOCK => arpeggio.clock = value,
+    let portamento: &mut Portamento = &mut live.portamento;
+    match (model, number) {
+        (Model::Synth106, PORTAMENTO) => portamento.on = value != 0,
+        (Model::Synth106, PORTAMENTO_TIME) => portamento.time = value,
+        (Model::Synth60, ARPEGGIO) => arpeggio.on = value != 0,
+        (Model::Synth60, ARPEGGIO_MODE) => arpeggio.mode = value,
+        (Model::Synth60, ARPEGGIO_RANGE) => arpeggio.octaves = value,
+        (Model::Synth60, ARPEGGIO_RATE) => arpeggio.rate = value,
+        (Model::Synth60, ARPEGGIO_CLOCK) => arpeggio.clock = value,
         _ => return Err(SettingError::NoSuchSetting),
     }
     Ok(())

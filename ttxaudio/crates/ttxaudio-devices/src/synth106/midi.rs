@@ -175,6 +175,10 @@ impl Instrument for Midi {
                 self.engine.reset_controllers();
             }
             Effect::Arpeggio => self.arpeggio_moved(),
+            Effect::Portamento => {
+                let portamento = self.tracker.live().portamento;
+                self.engine.set_portamento(portamento.on, portamento.time);
+            }
             Effect::RealTime(byte) => self.real_time(byte),
             Effect::Bend(value) => self.engine.set_bend(value),
             Effect::BendRange(cents) => self.engine.set_bend_range_cents(cents),
