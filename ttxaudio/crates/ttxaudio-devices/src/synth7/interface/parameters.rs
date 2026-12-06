@@ -6,11 +6,11 @@
 //! number is never reused or reordered, and new settings are added at the
 //! end.
 
-use crate::midi::{PatchField, Unit};
+use crate::midi::{CHANNEL_MASK, MOST_SETTING_EXCLUSIVE_BYTES, PatchField, SettingError, SettingMessages, Unit};
 use crate::synth7::Functions;
 use crate::synth7::functions::{FIRST_FUNCTION_PARAMETER, FUNCTION_PARAMETERS};
 use crate::synth7::patch::{OPERATOR_PARAMETERS, OPERATOR_SWITCH_PARAMETER, OPERATORS, Patch, VOICE_PARAMETERS};
-use crate::synth7::sysex::Parameter;
+use crate::synth7::sysex::{PARAMETER_CHANGE_BYTES, Parameter, ParameterChange, parameter_change};
 
 /// The settings of the operators: the voice parameters before the
 /// voice's own.
@@ -311,4 +311,28 @@ pub fn parameter(voice: &Patch, functions: &Functions, operators_on: u8, number:
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
     parameter(&Patch::DEFAULT, &Functions::DEFAULT, crate::synth7::patch::ALL_OPERATORS_ON, number)
+}
+
+// A parameter change after its `F0` is a setting's one message.
+const _: () = assert!(PARAMETER_CHANGE_BYTES - 1 <= MOST_SETTING_EXCLUSIVE_BYTES);
+
+/// The message that sets setting `number` to `value` on part `part`, the
+/// MIDI channel 0 to 15: the parameter change of the voice or function
+/// parameter the setting is (S7-43), every byte after its `F0`.
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 15.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    if part > CHANNEL_MASK {
+        return Err(SettingError::NoSuchPart);
+    }
+    let parameter = parameter_of(number).ok_or(SettingError::NoSuchSetting)?;
+    let message =
+        parameter_change(ParameterChange { channel: part, parameter, value }).ok_or(SettingError::OutOfRange)?;
+    let (_, after_start) = message.split_first().ok_or(SettingError::NoSuchSetting)?;
+    SettingMessages::exclusive(after_start).ok_or(SettingError::NoSuchSetting)
 }

@@ -436,6 +436,7 @@ fn setting_error(device: Device, error: SettingError, number: u16) -> DeviceErro
         },
         SettingError::NoSuchSetting => DeviceError::NoSuchSetting(name),
         SettingError::OutOfRange => DeviceError::Refused { name, reason: "the device does not take this value here" },
+        SettingError::NoSuchPart => DeviceError::Refused { name, reason: "the device has no such part" },
     }
 }
 

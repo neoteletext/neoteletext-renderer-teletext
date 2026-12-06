@@ -2,8 +2,8 @@
 //! each its byte, 0 to 127. A number is never reused or reordered, and new
 //! settings are added at the end.
 
-use super::{PATCH_BYTES, Patch};
-use crate::midi::{DATA_MAX, PatchField, SettingError};
+use super::{CONTROLLERS, PATCH_BYTES, Patch};
+use crate::midi::{DATA_MAX, PatchField, SettingError, SettingMessages, control_change};
 
 /// The greatest value of a knob.
 const KNOB_MOST: i32 = DATA_MAX as i32;
@@ -104,4 +104,20 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
     parameter(&Patch::default(), number)
+}
+
+/// The message that sets setting `number` to `value` on part `part`, the
+/// MIDI channel 0 to 15: the knob's control change, its value the knob's
+/// byte (S808-12, S808-17).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 15.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let place = usize::from(number);
+    let field = PARAMETERS.get(place).ok_or(SettingError::NoSuchSetting)?;
+    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let controller = *CONTROLLERS.get(place).ok_or(SettingError::NoSuchSetting)?;
+    SettingMessages::channel(&[control_change(part, controller, byte)?]).ok_or(SettingError::NoSuchSetting)
 }

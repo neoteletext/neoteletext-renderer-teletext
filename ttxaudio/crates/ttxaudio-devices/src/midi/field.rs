@@ -152,6 +152,45 @@ pub enum SettingError {
     NoSuchSetting,
     /// The value is outside the setting's range.
     OutOfRange,
+    /// The part is not one the family has: above 15, the last MIDI
+    /// channel, or past a family's own last part (synth8's two halves).
+    NoSuchPart,
+}
+
+// Only the families whose settings are control changes use these.
+#[cfg(any(
+    feature = "interface",
+    feature = "synth53",
+    feature = "synth80",
+    feature = "synth303",
+    feature = "synth808"
+))]
+/// The MIDI channels a part is, 0 to 15 for channels 1 to 16: a family's
+/// part is the channel its messages are sent on (MIDI 1.0 4.2, Table I,
+/// PDF 100).
+const MOST_PART: u8 = super::CHANNEL_MASK;
+
+#[cfg(any(
+    feature = "interface",
+    feature = "synth53",
+    feature = "synth80",
+    feature = "synth303",
+    feature = "synth808"
+))]
+/// The control change on part `part`'s channel that moves `controller` to
+/// `value`: the message most settings are set by.
+///
+/// # Errors
+/// [`SettingError::NoSuchPart`] for a part above 15;
+/// [`SettingError::OutOfRange`] for a value above 127.
+pub(crate) fn control_change(part: u8, controller: u8, value: u8) -> Result<super::ChannelMessage, SettingError> {
+    if part > MOST_PART {
+        return Err(SettingError::NoSuchPart);
+    }
+    if value > super::DATA_MAX {
+        return Err(SettingError::OutOfRange);
+    }
+    Ok(super::ChannelMessage::new(super::status::CONTROL_CHANGE, part, controller, value))
 }
 
 impl PatchField {

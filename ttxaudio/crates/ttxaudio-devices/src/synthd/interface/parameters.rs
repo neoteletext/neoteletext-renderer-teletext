@@ -4,7 +4,7 @@
 //! settings are added at the end.
 
 use super::{LAYOUT, PATCH_BYTES, Role, byte, pair, pair_bytes};
-use crate::midi::{PatchField, SettingError, Unit};
+use crate::midi::{MOST_SETTING_CHANNEL_MESSAGES, PatchField, SettingError, SettingMessages, Unit, control_change};
 
 // The panel sections are those printed on the front panel and headed in
 // the owner's manual ("A guide to the operation of the Mini Moog Model
@@ -175,4 +175,36 @@ pub fn set_parameter(values: &mut [u8; PATCH_BYTES], number: u16, value: i32) ->
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
     parameter(&super::DEFAULT_PATCH, number)
+}
+
+/// The messages of a pair: its coarse and its fine controller (SD-18).
+const PAIR_MESSAGES: usize = 2;
+const _: () = assert!(PAIR_MESSAGES <= MOST_SETTING_CHANNEL_MESSAGES);
+
+/// The messages that set setting `number` to `value` on part `part`, the
+/// MIDI channel 0 to 15: for a control of a pair, its coarse controller
+/// with the seven high bits, which also clears the fine part, and then its
+/// fine controller with the seven low bits (SD-18); for any other control,
+/// its one controller with the value (SD-19, SD-20).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 15.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let value = u16::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let place = *PLACES.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let messages = match *LAYOUT.get(place).ok_or(SettingError::NoSuchSetting)? {
+        (coarse, Role::Coarse) => {
+            let (fine, _) = *LAYOUT.get(place.saturating_add(1)).ok_or(SettingError::NoSuchSetting)?;
+            let [high, low] = pair_bytes(value);
+            [control_change(part, coarse, high)?, control_change(part, fine, low)?]
+        }
+        (single, Role::Single | Role::Fine) => {
+            let byte = u8::try_from(value).map_err(|_| SettingError::OutOfRange)?;
+            return SettingMessages::channel(&[control_change(part, single, byte)?]).ok_or(SettingError::NoSuchSetting);
+        }
+    };
+    SettingMessages::channel(&messages).ok_or(SettingError::NoSuchSetting)
 }

@@ -209,4 +209,4 @@ pub fn portamento_time(value: u8) -> u8 {
 // path from the crate root (lib.rs).
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETER_COUNT, PARAMETERS, default_value, parameter, parameter_of};
+pub use parameters::{PARAMETER_COUNT, PARAMETERS, default_value, parameter, parameter_of, setting_messages};

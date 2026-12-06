@@ -7,7 +7,10 @@
 //! the end.
 
 use super::{PROGRAM_RANGES, Program};
-use crate::midi::{PatchField, SettingError, Unit};
+use crate::midi::{
+    DATA_MAX, MOST_SETTING_CHANNEL_MESSAGES, PatchField, SettingError, SettingMessages, Unit, control_change,
+    controller,
+};
 
 /// How many settings: every program parameter but parameter 20.
 pub const PARAMETER_COUNT: usize = PROGRAM_RANGES.len() - 1;
@@ -171,4 +174,40 @@ pub fn set_parameter(program: &mut Program, number: u16, value: i32) -> Result<(
 #[must_use]
 pub fn default_value(variant: super::Variant, number: u16) -> Option<i32> {
     parameter(&Program::default_for(variant), number)
+}
+
+/// The bits of a data byte: a 14-bit number's coarse part is its value
+/// shifted down by them, its fine part its value masked to them (MIDI 1.0
+/// 4.2, Table III, PDF 102).
+const DATA_BITS: u32 = 7;
+/// The messages that set a program parameter: the non-registered number's
+/// two parts and the value's two (S53-22, S53-23).
+const PARAMETER_MESSAGES: usize = 4;
+// The longest of any family's: the bound of every setting's messages.
+const _: () = assert!(PARAMETER_MESSAGES == MOST_SETTING_CHANNEL_MESSAGES);
+
+/// The messages that set setting `number` to `value` on part `part`, the
+/// MIDI channel 0 to 15: controllers 99 and 98 select its program
+/// parameter's non-registered number (S53-22), then controllers 6 and 38
+/// carry the value, coarse then fine (S53-23). The coarse part is sent,
+/// though every value fits the fine part, because controller 6 clears the
+/// fine part and so leaves nothing of an earlier value behind (S53-23).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 15.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let value = u16::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let parameter = u16::from(program_parameter(number).ok_or(SettingError::NoSuchSetting)?);
+    let coarse = |number: u16| u8::try_from(number >> DATA_BITS).map_err(|_| SettingError::OutOfRange);
+    let fine = |number: u16| u8::try_from(number & u16::from(DATA_MAX)).map_err(|_| SettingError::OutOfRange);
+    let messages: [_; PARAMETER_MESSAGES] = [
+        control_change(part, controller::NRPN_COARSE, coarse(parameter)?)?,
+        control_change(part, controller::NRPN_FINE, fine(parameter)?)?,
+        control_change(part, controller::DATA_ENTRY, coarse(value)?)?,
+        control_change(part, controller::DATA_ENTRY_FINE, fine(value)?)?,
+    ];
+    SettingMessages::channel(&messages).ok_or(SettingError::NoSuchSetting)
 }

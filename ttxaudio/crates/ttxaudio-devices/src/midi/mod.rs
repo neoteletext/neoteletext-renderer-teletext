@@ -9,7 +9,8 @@
 //!   by [`common::Common`].
 //! - [`Instrument`]: the one trait every family is played through, with
 //!   the banks its program changes choose from ([`Banks`]).
-//! - [`PatchField`]: one named setting of a family's table of settings.
+//! - [`PatchField`]: one named setting of a family's table of settings,
+//!   and [`SettingMessages`]: the messages that set one.
 //!
 //! Everything here is `no_std`, integer-only and allocation-free, and reads
 //! untrusted bytes: every bound is a named constant below.
@@ -17,9 +18,19 @@
 pub mod common;
 mod field;
 mod instrument;
+mod setting;
 
+#[cfg(any(
+    feature = "interface",
+    feature = "synth53",
+    feature = "synth80",
+    feature = "synth303",
+    feature = "synth808"
+))]
+pub(crate) use field::control_change;
 pub use field::{PatchField, SettingError, Unit};
 pub use instrument::{Banks, Instrument, METER_FULL, Meter, MeterStage, Outcome, meter_level};
+pub use setting::{MOST_SETTING_CHANNEL_MESSAGES, MOST_SETTING_EXCLUSIVE_BYTES, SettingMessages};
 
 /// The most bytes of a system exclusive message after its `0xF0`
 /// (MIDI-28): the DX7's single-voice dump, the longest timed message of

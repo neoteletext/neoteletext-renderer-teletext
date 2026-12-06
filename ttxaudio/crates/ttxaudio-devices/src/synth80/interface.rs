@@ -218,4 +218,4 @@ pub fn preset(name: &str) -> Option<Tone> {
 // path from the crate root (lib.rs).
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETERS, default_value, parameter, place_of_parameter, set_parameter};
+pub use parameters::{PARAMETERS, default_value, parameter, place_of_parameter, set_parameter, setting_messages};

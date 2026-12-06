@@ -4,8 +4,8 @@
 //! the control registers of identifiers 22 to 24 (S6581-11). A number is
 //! never reused or reordered, and new settings are added at the end.
 
-use super::{ADDRESS_OF_ID, REGISTER_IDS};
-use crate::midi::{PatchField, Unit};
+use super::{ADDRESS_OF_ID, FRAME_BYTES, MOST_MESSAGE_BYTES, REGISTER_DATA_FIXED, REGISTER_IDS, RegisterData};
+use crate::midi::{MOST_SETTING_EXCLUSIVE_BYTES, PatchField, SettingError, SettingMessages, Unit};
 
 // The sections are the data sheet's, as its register description heads
 // them: "VOICE 1", "VOICE 2", "VOICE 3" and "FILTER" (MOS 6581 data
@@ -79,4 +79,30 @@ pub fn default_value(number: u16) -> Option<i32> {
     let address = register_of_parameter(number)?;
     let first = ADDRESS_OF_ID.iter().position(|&each| each == address)?;
     Some(i32::from(*super::Patch::default().values.get(first)?))
+}
+
+/// A register data message carrying one register, every byte after its
+/// `F0`: the frame but its `F0`, the mask and most-significant-bit bytes,
+/// and one data byte (S6581-10).
+const ONE_REGISTER_BYTES: usize = FRAME_BYTES - 1 + REGISTER_DATA_FIXED + 1;
+// The longest of any family's one message: the bound of every setting's.
+const _: () = assert!(ONE_REGISTER_BYTES == MOST_SETTING_EXCLUSIVE_BYTES);
+
+/// The message that sets setting `number` to `value`: a register data
+/// message carrying the one register identifier the setting is, every
+/// byte after its `F0` (S6581-10, S6581-11). The family has one part, the
+/// chip, and its messages no channel.
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range.
+pub fn setting_messages(number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let mut data = RegisterData::empty();
+    data.set(u8::try_from(number).map_err(|_| SettingError::NoSuchSetting)?, value);
+    let mut message = [0; MOST_MESSAGE_BYTES];
+    let length = data.write_midi(&mut message);
+    let after_start = message.get(1..length).ok_or(SettingError::NoSuchSetting)?;
+    SettingMessages::exclusive(after_start).ok_or(SettingError::NoSuchSetting)
 }

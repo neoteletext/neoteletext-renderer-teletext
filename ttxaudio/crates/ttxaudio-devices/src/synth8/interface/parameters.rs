@@ -3,7 +3,7 @@
 //! reordered, and new settings are added at the end.
 
 use super::{BANK_INDEX, MOST_PATCHES, PATCH_BYTES, Param, Patch};
-use crate::midi::{Banks, PatchField, SettingError, Unit};
+use crate::midi::{Banks, PatchField, SettingError, SettingMessages, Unit, control_change};
 
 /// The low-frequency oscillator's section, by its label on the panel
 /// (owner's manual, printed page 17).
@@ -138,4 +138,28 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
 #[must_use]
 pub fn default_value(number: u16) -> Option<i32> {
     parameter(&Patch::DEFAULT, number)
+}
+
+/// The parts whose panel controls a control change moves: part 0, MIDI
+/// channel 1, the upper half, and part 1, channel 2, the lower; on
+/// channels 3 to 16 a panel control is counted as ignored (S8-2 items 3
+/// and 4).
+pub const PARTS: u8 = 2;
+
+/// The message that sets setting `number` to `value` on part `part`, the
+/// half's MIDI channel, 0 the upper and 1 the lower (S8-2): the control
+/// change of the control's controller, its value the control's (S8-16).
+///
+/// # Errors
+/// [`SettingError::NoSuchSetting`] past the table;
+/// [`SettingError::OutOfRange`] for a value outside the setting's range;
+/// [`SettingError::NoSuchPart`] for a part above 1, which no half is.
+pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
+    if part >= PARTS {
+        return Err(SettingError::NoSuchPart);
+    }
+    let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
+    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let param = param_of(number).ok_or(SettingError::NoSuchSetting)?;
+    SettingMessages::channel(&[control_change(part, param.controller(), byte)?]).ok_or(SettingError::NoSuchSetting)
 }
