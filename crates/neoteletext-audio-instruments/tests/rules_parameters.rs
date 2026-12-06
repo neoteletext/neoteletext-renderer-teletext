@@ -99,7 +99,11 @@ fn each_family_publishes_one_table_of_named_ranges() {
     for (code, variant) in [
         (11, 0),
         (19, 0),
-        (22, 0),
+        // The effects' codes 22 to 24 have fields (appendix A.11 to A.13,
+        // `effects_rules.rs`); 25 is the first code with none, and an
+        // effect has no variant but 0.
+        (25, 0),
+        (family::TAPEECHO, 1),
         (family::SYNTH7, 1),
         (family::SYNTH106, 2),
         (family::SYNTH53, 3),

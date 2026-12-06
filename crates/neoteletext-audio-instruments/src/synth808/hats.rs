@@ -11,7 +11,7 @@
 //! open hat as a fade with a time constant of 47 ms, not at once.
 
 use crate::analog::filter::{OnePole, StateVariable};
-use crate::analog::fixed::accumulate;
+use crate::analog::fixed::{self, accumulate, mul_high};
 
 use super::law::{self, Discharge, RAIL, SoftClip, Taper, VOLT, attenuate, gain, millivolts, ratio_q24, swing};
 use super::metal::Metal;
@@ -60,11 +60,115 @@ const C60_MICROFARADS: i64 = 10;
 /// transistors' turning on.
 const TURN_ON: (i32, i32) = (millivolts(420), millivolts(570));
 /// The open hat's amplifier is fed from C62 through the buffer Q29 and
-/// D13: two drops.
+/// D13, two junctions in series: the feed is `w ln(1 + e^((C62 - d) / w))`
+/// of a drop `d` and a bend `w`, nothing far below the drop, C62 less the
+/// drop far above it, and an exponential tail between. A hard drop left a
+/// cut hat silent once C62 had fallen to it (1.2 V, 45 to 65 ms after the
+/// closed hat), where the circuit's output fades on below it (TODO-7868;
+/// synth808.md S808-11).
 ///
-/// Source: specification section 11 (Q29, D13); the validation's open hat
-/// falling silent while C62 still holds about 0.9 V after a cut.
-const OPEN_FEED_DROP: i32 = millivolts(1_200);
+/// Source: own fit to the output against C62 of validation
+/// `hi-hats/results/envelope-oh_v4.3_decay0.csv`, `decay0.5.csv`,
+/// `decay1.csv` and `envelope-choke_v4.3_decay1.csv`, their 334 windows of
+/// 0.8 mV and more. Alone, the curve fits best at a drop of 0.92 V and a
+/// bend of 55 mV (a root mean square error of 0.15 in the logarithm; 0.30
+/// at the values taken), but with this engine's hit, whose swing is scaled
+/// once at the strike ([`OPEN_SWING`]), it holds the open hat at OH DECAY
+/// full to a tenth for 0.615 s against the reference's 0.556 s. At 1.05 V
+/// and 80 mV the open hat is a tenth in 0.090, 0.395 and 0.595 s at OH
+/// DECAY 0, half and full (the reference's 0.088, 0.390 and 0.556 s), and
+/// a hat cut 100 ms after it is struck (`envelope-choke_v4.3_decay1.csv`)
+/// stands -25.6, -41.1, -44.6 and -53.9 dB 60, 80, 100 and 150 ms after
+/// the closed hat, where the reference stands -25.0, -35.9, -42.6 and
+/// -53.6 dB. The bend is about three thermal voltages over the two
+/// junctions.
+const OPEN_FEED_DROP: i32 = millivolts(1_050);
+/// See [`OPEN_FEED_DROP`].
+const OPEN_FEED_BEND: i32 = millivolts(80);
+/// Beyond this many bends from the drop the feed is the straight line,
+/// or nothing, to the last unit of [`VOLT`]: the tail `w e^-13` is below
+/// one, as the bend in units is below e^13.
+const OPEN_FEED_REACH: i32 = 13;
+/// e^13, rounded down.
+const E_TO_THE_REACH: i32 = 442_413;
+const _: () = assert!(OPEN_FEED_BEND < E_TO_THE_REACH, "the tail beyond the reach is below a unit");
+/// The feed is below [`QUIET`], 15 µV, this far under the drop: `w e^-9`
+/// is 9.9 µV, and `w e^-8` 27 µV.
+const OPEN_FEED_SILENT: i32 = OPEN_FEED_DROP.saturating_sub(OPEN_FEED_BEND.saturating_mul(9));
+/// log₂ e = 1 / ln 2 = 1.442 695 040 888 963 4, in Q30.
+const LOG2_E_Q30: i64 = 1_549_082_005;
+/// ln 2 = 0.693 147 180 559 945 3, in Q31.
+const LN2_Q31: i32 = 1_488_522_236;
+const _: () = assert!(
+    ((LOG2_E_Q30 * LN2_Q31 as i64) >> 31).abs_diff(1 << 30) <= 1,
+    "log₂ e and ln 2 are each other's reciprocals"
+);
+/// `2⁴⁸ log₂ e / w`: [`mul_high`] of it and a distance `v` from the
+/// drop, in [`VOLT`] units shifted up [`FEED_SHIFT`] places, is `v / w`
+/// in powers of two (`v log₂ e / w`), with [`POWER_FRACTION_BITS`] bits
+/// of fraction.
+const FEED_POWERS: i32 = {
+    let value = (LOG2_E_Q30 << 18) / OPEN_FEED_BEND as i64;
+    assert!(value <= i32::MAX as i64, "the factor fits a word");
+    value as i32
+};
+/// See [`FEED_POWERS`].
+const FEED_SHIFT: u32 = 8;
+/// See [`FEED_POWERS`]: the shift, and 48 less the product's 32.
+const POWER_FRACTION_BITS: u32 = FEED_SHIFT + 16;
+const _: () = assert!(
+    (OPEN_FEED_BEND as i64 * OPEN_FEED_REACH as i64) << FEED_SHIFT <= i32::MAX as i64,
+    "the reach, shifted, fits a word"
+);
+/// e^-x's Taylor series to its sixth power, by Horner's rule from the
+/// last term: `1 / k` in Q30 for k from 6 down to 1. For x below ln 2 it
+/// is within 2·10⁻⁵ of e^-x.
+const EXPONENTIAL_TERMS: [i32; 6] =
+    [law::ONE_Q30 / 6, law::ONE_Q30 / 5, law::ONE_Q30 / 4, law::ONE_Q30 / 3, law::ONE_Q30 / 2, law::ONE_Q30];
+/// ln(1 + y) = 2 artanh(s) = 2 (s + s³/3 + s⁵/5 + …) for s = y / (2 + y),
+/// to its ninth power, by Horner's rule from the last term: `1 / k` in
+/// Q30 for k from 9 down to 1 by twos. For y up to one, s is up to a
+/// third, and the sum is within 10⁻⁶.
+const LOGARITHM_TERMS: [i32; 5] =
+    [law::ONE_Q30 / 9, law::ONE_Q30 / 7, law::ONE_Q30 / 5, law::ONE_Q30 / 3, law::ONE_Q30];
+
+/// What the open hat's amplifier is fed from C62: `w ln(1 + e^((C62 - d) / w))`
+/// ([`OPEN_FEED_DROP`]), in [`VOLT`] units.
+fn feed(c62: i32) -> i32 {
+    let above = c62.saturating_sub(OPEN_FEED_DROP);
+    let reach = OPEN_FEED_BEND.saturating_mul(OPEN_FEED_REACH);
+    if above >= reach {
+        return above;
+    }
+    if above <= reach.saturating_neg() {
+        return 0;
+    }
+    // ln(1 + e^(-|v| / w)) is the tail either side: the feed is it below
+    // the drop, and v plus it above.
+    let powers = mul_high(above.unsigned_abs().cast_signed() << FEED_SHIFT, FEED_POWERS);
+    let whole = powers >> POWER_FRACTION_BITS;
+    let fraction = powers & ((1 << POWER_FRACTION_BITS) - 1);
+    // 2^-fraction as e^-(fraction ln 2).
+    let exponent = mul_high(fraction << (31 - POWER_FRACTION_BITS), LN2_Q31);
+    let mut falling = law::ONE_Q30;
+    for reciprocal in EXPONENTIAL_TERMS {
+        falling = law::ONE_Q30.saturating_sub(attenuate(attenuate(falling, exponent), reciprocal));
+    }
+    let tail_exponential = falling.checked_shr(whole.cast_unsigned()).unwrap_or(0);
+    // ln(1 + y) = 2 (s + s³/3 + s⁵/5 + …) for s = y / (2 + y).
+    let argument = (fixed::ratio(
+        tail_exponential.cast_unsigned(),
+        law::ONE_Q30.cast_unsigned().saturating_mul(2).saturating_add(tail_exponential.cast_unsigned()),
+    ) >> 2)
+        .cast_signed();
+    let square = attenuate(argument, argument);
+    let mut series = 0;
+    for reciprocal in LOGARITHM_TERMS {
+        series = reciprocal.saturating_add(attenuate(series, square));
+    }
+    let tail = attenuate(OPEN_FEED_BEND, attenuate(argument, series).saturating_mul(2));
+    above.max(0).saturating_add(tail)
+}
 
 /// The closed hat's envelope C63: charged to the voicing board's trigger
 /// less 0.6 V (6.18 V at 6.78 V, 13.39 V at 14.04 V), falling fast with
@@ -106,10 +210,10 @@ const CLOSED_COUPLING: (u32, u32) = (33_000, 470);
 /// The buffer's gain from each, Q24.
 ///
 /// Source: own calibration to validation `hi-hats/results/transient-summary.csv`
-/// at 4.3 V: the open hat 4.23 Vpp at OH DECAY 0.5, the closed hat 3.2 Vpp,
+/// at 4.3 V, through [`feed`]: the open hat 4.23 Vpp at OH DECAY 0.5, the closed hat 3.2 Vpp,
 /// with each amplifier's swing limited by [`OPEN_SWING`] and
 /// [`CLOSED_SWING`].
-const OPEN_GAIN: i32 = ratio_q24(619, 1_000);
+const OPEN_GAIN: i32 = ratio_q24(596, 1_000);
 /// See [`OPEN_GAIN`].
 const CLOSED_GAIN: i32 = ratio_q24(968, 1_000);
 /// How far each swing-type amplifier's swing follows its envelope. In
@@ -127,9 +231,9 @@ const CLOSED_GAIN: i32 = ratio_q24(968, 1_000);
 ///
 /// Source: own calibration to validation `hi-hats/results/transient-summary.csv`:
 /// `L` solves the accented to unaccented ratio of `output_pp_max_v`,
-/// 7.943 ÷ 4.227 for the open hat (OH DECAY 0.5) and 5.118 ÷ 3.205 for
-/// the closed hat, with the envelope peaks above.
-const OPEN_SWING: SoftClip = SoftClip::new(millivolts(10_995));
+/// 7.943 ÷ 4.227 for the open hat (OH DECAY 0.5), with the envelope
+/// peaks above through [`feed`], and 5.118 ÷ 3.205 for the closed hat.
+const OPEN_SWING: SoftClip = SoftClip::new(millivolts(11_973));
 /// See [`OPEN_SWING`].
 const CLOSED_SWING: SoftClip = SoftClip::new(millivolts(8_784));
 
@@ -253,7 +357,7 @@ impl OpenHat {
     pub fn strike(&mut self, millivolts_level: i32) {
         let peak = millivolts(millivolts_level).saturating_sub(OPEN_DROP);
         self.c62 = self.c62.max(peak);
-        self.swing = swing_share(&OPEN_SWING, peak.saturating_sub(OPEN_FEED_DROP));
+        self.swing = swing_share(&OPEN_SWING, feed(peak));
         self.timer = 0;
     }
 
@@ -273,7 +377,7 @@ impl OpenHat {
             cutting,
         ));
         self.c62 = self.c62.saturating_sub(fallen).max(0);
-        let top = attenuate(self.c62.saturating_sub(OPEN_FEED_DROP), self.swing);
+        let top = attenuate(feed(self.c62), self.swing);
         let output = self.coupling.high_pass(self.high_pass.tick(swing(metal.band_two, top)).high);
         attenuate(OUTPUT_CLIP.apply(gain(output, OPEN_GAIN)), settings.open_level)
     }
@@ -281,7 +385,7 @@ impl OpenHat {
     /// Whether nothing sounds.
     #[must_use]
     pub fn idle(&self) -> bool {
-        self.c62 < OPEN_FEED_DROP.saturating_add(QUIET)
+        self.c62 < OPEN_FEED_SILENT
     }
 
     /// Empties it.
@@ -342,5 +446,30 @@ impl ClosedHat {
 /// `value × share` for a share in Q30 below two.
 #[inline]
 fn attenuate_long(value: i32, share: i32) -> i32 {
-    crate::analog::fixed::mul_high(value, share).saturating_mul(1 << 2)
+    mul_high(value, share).saturating_mul(1 << 2)
+}
+
+#[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, reason = "a test, in f64")]
+mod tests {
+    use super::{OPEN_FEED_BEND, OPEN_FEED_DROP, OPEN_FEED_SILENT, QUIET, VOLT, feed};
+
+    // Verifies that the feed is `w ln(1 + e^((C62 - d) / w))` to within a
+    // tenth of a millivolt, or a thousandth of itself, from silence to
+    // well above the drop, and nothing below the silent level.
+    #[test]
+    fn the_feed_is_the_soft_drop_it_is_fitted_as() {
+        let volts = |value: i32| f64::from(value) / f64::from(VOLT);
+        let (drop, bend) = (volts(OPEN_FEED_DROP), volts(OPEN_FEED_BEND));
+        for millivolts in 0..3_000 {
+            let c62 = millivolts * VOLT / 1_000;
+            let exact = bend * ((volts(c62) - drop) / bend).exp().ln_1p();
+            let built = volts(feed(c62));
+            assert!(
+                (built - exact).abs() <= (exact / 1_000.0).max(1e-4),
+                "at {millivolts} mV: built {built}, exact {exact}"
+            );
+        }
+        assert!(feed(OPEN_FEED_SILENT) < QUIET, "silent below {}", volts(OPEN_FEED_SILENT));
+    }
 }

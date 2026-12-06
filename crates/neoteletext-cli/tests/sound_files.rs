@@ -397,3 +397,88 @@ fn the_commands_refuse_what_a_browser_would() {
     assert_eq!(short.status.code(), Some(INPUT));
     assert!(stderr(&short).contains("fewer blocks than the stream's length"), "{}", stderr(&short));
 }
+
+/// A setup block of control changes at tick 0 (MIDI-23: a delta of 0,
+/// then a control change on channel 1).
+fn effect_setup(controls: &[(u8, u8)]) -> Vec<u8> {
+    /// A control change on MIDI channel 1.
+    const CONTROL_CHANGE: u8 = 0xB0;
+    controls.iter().flat_map(|&(controller, value)| [0, CONTROL_CHANGE, controller, value]).collect()
+}
+
+// DEC-7769 item 4 and TODO-7019 step 8: `sound pack --local` writes an
+// effect of each family as a local sound that names no bank
+// (`LABEL=EFFECT,FILE`), which the receiver reads as codec 22, 23 or 24,
+// local; `sound check` names each; an effect given a bank, a bank of an
+// effect and an effect as an event sound are refused (effects.md section
+// 4 items 1 and 2).
+#[test]
+fn an_effect_of_each_family_packs_as_a_local_sound_with_no_bank() {
+    use neoteletext_audio::Codec;
+
+    let folder = folder("sound-pack-effects");
+    // The echo's time at 250 ms (27 and 59), input level 127 from channel
+    // 0, take mask 1; the reverb's decay; the vocoder's 32 bands.
+    let setups = [
+        ("echo", "tapeecho", effect_setup(&[(20, 127), (24, 1), (27, 1), (59, 122)])),
+        ("hall", "hallreverb", effect_setup(&[(20, 127), (102, 80)])),
+        ("voice", "bandvocoder", effect_setup(&[(20, 127), (24, 3), (104, 127)])),
+    ];
+    let mut arguments = vec!["sound".to_owned(), "pack".to_owned(), text(&folder.join("effects.ttau")).to_owned()];
+    for (label, family, setup) in &setups {
+        let file = folder.join(format!("{label}.mid"));
+        std::fs::write(&file, setup).unwrap();
+        arguments.push("--local".to_owned());
+        arguments.push(format!("{label}={family},{}", text(&file)));
+    }
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let packed = run(&arguments);
+    assert!(packed.status.success(), "{}", stderr(&packed));
+
+    let output = folder.join("effects.ttau");
+    let file = std::fs::read(&output).unwrap();
+    let mut arena = vec![0; ARENA];
+    let mut receiver = Receiver::<8, 1>::new(&mut arena);
+    assert_eq!(receiver.push_file(&file, &mut Silent), End::Complete);
+    let codecs: Vec<(u8, Codec, bool, Vec<u8>)> = receiver
+        .store()
+        .entries()
+        .map(|entry| (entry.sound.handle, entry.codec, entry.local, entry.banks().to_vec()))
+        .collect();
+    assert_eq!(
+        codecs,
+        [
+            (1, Codec::TapeEcho, true, vec![]),
+            (2, Codec::HallReverb, true, vec![]),
+            (3, Codec::BandVocoder, true, vec![])
+        ]
+    );
+
+    let checked = run(&["sound", "check", text(&output)]);
+    assert!(checked.status.success(), "{}", stderr(&checked));
+    let listing = String::from_utf8_lossy(&checked.stdout);
+    for line in ["echo: tapeecho, local", "hall: hallreverb, local", "voice: bandvocoder, local"] {
+        assert!(listing.contains(line), "{line}: {listing}");
+    }
+
+    let setup = folder.join("echo.mid");
+    let refused = [
+        (
+            vec!["--bank".to_owned(), format!("tape=tapeecho,{}", text(&setup))],
+            "tapeecho is an effect, which has no bank",
+        ),
+        (vec!["--local".to_owned(), format!("echo=tapeecho,kit,{}", text(&setup))], "kit,"),
+        (
+            vec!["--events".to_owned(), format!("echo=tapeecho,{}", text(&setup))],
+            "an effect is a local sound only, never an event sound",
+        ),
+    ];
+    let refused_output = folder.join("refused.ttau");
+    for (given, why) in refused {
+        let mut arguments = vec!["sound", "pack", text(&refused_output)];
+        arguments.extend(given.iter().map(String::as_str));
+        let output = run(&arguments);
+        assert!(!output.status.success(), "{given:?}");
+        assert!(stderr(&output).contains(why), "{given:?}: {}", stderr(&output));
+    }
+}

@@ -16,6 +16,7 @@
 use crate::midi::block::{Events, Read};
 use crate::midi::{Banks, Message, PatchField, Performance, class, family, rule_message};
 
+use crate::effects::interface as effect;
 use crate::synth7::interface as synth7;
 use crate::synth8::interface as synth8;
 use crate::synth53::interface as synth53;
@@ -55,6 +56,8 @@ enum Tracker {
     Synth303(synth303::Tracker),
     /// synth808: one panel.
     Synth808(synth808::Tracker),
+    /// An effect (effects.md): its settings.
+    Effect(effect::Tracker),
 }
 
 /// The readable patch fields of the family of codec code `code` and variant
@@ -74,6 +77,7 @@ pub fn fields(code: u8, variant: u8) -> Option<&'static [PatchField]> {
         (family::SYNTH80, 0) => Some(&synth80::PARAMETERS),
         (family::SYNTH303, 0) => Some(&synth303::PARAMETERS),
         (family::SYNTH808, 0) => Some(&synth808::PARAMETERS),
+        (code, 0) => effect::parameters(code),
         _ => None,
     }
 }
@@ -113,7 +117,7 @@ impl Watched {
             family::SYNTH80 => Tracker::Synth80(synth80::Tracker::new()),
             family::SYNTH303 => Tracker::Synth303(synth303::Tracker::new()),
             family::SYNTH808 => Tracker::Synth808(synth808::Tracker::new()),
-            _ => return None,
+            code => Tracker::Effect(effect::Tracker::new(code)?),
         };
         Some(Self { code, variant, performance: Performance::new(), tracker })
     }
@@ -163,6 +167,11 @@ impl Watched {
             Tracker::Synth80(tracker) => tracker.take(message),
             Tracker::Synth303(tracker) => tracker.take(message),
             Tracker::Synth808(tracker) => tracker.take(message),
+            Tracker::Effect(tracker) => {
+                if let Message::Channel(channel) = message {
+                    tracker.take(*channel);
+                }
+            }
         }
     }
 
@@ -184,6 +193,11 @@ impl Watched {
     /// (`local::Local::channel_message`). Bytes that are none of
     /// the messages a rule may send change nothing.
     pub fn channel_message(&mut self, status: u8, data1: u8, data2: u8, banks: &Banks<'_>) {
+        // What a rule sends follows the setup: an effect's tape length is
+        // read from the setup alone.
+        if let Tracker::Effect(tracker) = &mut self.tracker {
+            tracker.start();
+        }
         if let Some(message) = rule_message(status, data1, data2) {
             self.take(&Message::Channel(message), banks);
         }
@@ -217,6 +231,7 @@ impl Watched {
             Tracker::Synth80(tracker) => synth80::read_parameter(tracker, banks, number),
             Tracker::Synth303(tracker) => synth303::read_parameter(tracker, banks, number),
             Tracker::Synth808(tracker) => synth808::read_parameter(tracker, banks, number),
+            Tracker::Effect(tracker) => tracker.read(number),
         }
     }
 

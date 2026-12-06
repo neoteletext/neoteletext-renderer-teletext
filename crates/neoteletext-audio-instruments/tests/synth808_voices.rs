@@ -33,8 +33,8 @@ use neoteletext_audio_instruments::synth808::patch::byte;
 use neoteletext_audio_instruments::synth808::{Circuit, Patch};
 use synth808_support::{
     FULL_VELOCITY, NOTE_ON, PLAIN, RATE, WINDOW, circuit, cycle_decay_to_tenth, cycle_frequency_near, cycles,
-    decay_to_tenth, decibels, hit, instrument, key, near, peak_to_peak, power_at, probes, samples, spectral_peak,
-    windows, with,
+    decay_to_tenth, decibels, hit, instrument, key, near, peak_to_peak, power_at, probes, render, samples,
+    spectral_peak, windows, with,
 };
 
 /// The middle of a knob, as the reference's settings of 0.5 (64 of 127:
@@ -468,11 +468,11 @@ fn dec_7774_the_cymbals_tone_shortens_it_and_raises_it() {
 // --- hi-hats (validation hi-hats/) ---------------------------------------------------
 
 // Verifies DEC-7774 against hi-hats/: the open hat falls to a tenth in
-// 88, 390 and 556 ms at OH DECAY 0, half and full (built 85, 395 and
-// 575 ms, within 10 %) and is 4.2 to 4.3 V peak to peak (built 4.17 to
+// 88, 390 and 556 ms at OH DECAY 0, half and full (built 90, 395 and
+// 595 ms, within 10 %) and is 4.2 to 4.3 V peak to peak (built 4.17 to
 // 4.25 V, within 5 %); the closed hat falls in 38 ms (built 35 ms, within
 // one window) and is 3.2 V (within 5 %). Accented, the reference's
-// 7.9 V open and 5.1 V closed are built 7.90 and 5.11 V (within 5 %;
+// 7.9 V open and 5.1 V closed are built 7.98 and 5.11 V (within 5 %;
 // TODO-7783 item 3, each hit's swing scaled as the circuit's limits it);
 // the closed hat's accented 44 ms is built 40 ms, and the open hat's
 // accented 416 ms (OH DECAY half) 420 ms.
@@ -498,8 +498,8 @@ fn dec_7774_the_hi_hats_against_the_simulation() {
 // the validation's hi-hats/ shows: a fade through R134, not an instant
 // stop"): an open hat at OH DECAY full, cut by a closed hat 100 ms after
 // it, falls to a tenth of its level 54 ms after the closed hat in the
-// reference (a time constant of 47 ms); built 50 to 55 ms, held within 47
-// to 60 ms. In the first 10 ms after the cut it still stands above half
+// reference (a time constant of 47 ms); built 60 ms (55 ms before the
+// soft drop of TODO-7868), held within 47 to 60 ms. In the first 10 ms after the cut it still stands above half
 // its level; uncut, it stands above half its level at 200 ms.
 // synth808.md S808-11.
 #[test]
@@ -523,6 +523,37 @@ fn dec_7774_the_closed_hat_cuts_the_open_hat_as_a_47_to_54_ms_fade() {
     // The closed hat itself sounds through the cut.
     let closed = peak_to_peak(&circuit(&heard, Circuit::ClosedHat)[samples(0.1)..]);
     assert!(closed > 2.5, "the closed hat {closed} V");
+}
+
+// Verifies S808-11 and DEC-7774 at the instrument's output, not its
+// probe (TODO-7868): an open hat at OH DECAY full, alone in the output
+// with CH LEVEL at 0, cut by a closed hat 100 ms after it is struck, as
+// the reference's `hi-hats/results/envelope-choke_v4.3_decay1.csv` cuts
+// it. Against the 20 ms before the cut, the reference's output stands
+// -25.0, -35.9, -42.6 and -53.6 dB 60, 80, 100 and 150 ms after the
+// closed hat: a fade, not a stop. Built -29.0, -42.0, -44.3 and -58.2 dB
+// in the 5 ms window starting then, held within 7 dB: the 6.1 dB miss at
+// 80 ms, where the reference's closed hat lets go of C62, is among
+// synth808's weak fits, TODO-7783. The hard 1.2 V drop of 3f3b3c8b left
+// the output silent from 65 ms.
+#[test]
+fn dec_7774_the_cut_open_hat_fades_out_at_the_output_as_the_reference_does() {
+    let patch = with(byte::OH_DECAY, 127).with(byte::OH_LEVEL, 127).with(byte::CH_LEVEL, 0);
+    let mut synth808 = instrument(&patch);
+    synth808.event(NOTE_ON, key::OPEN_HAT, PLAIN);
+    let mut heard = render(&mut synth808, 0.1);
+    synth808.event(NOTE_ON, key::CLOSED_HAT, PLAIN);
+    heard.extend(render(&mut synth808, 0.2));
+    let open = windows(&heard, WINDOW);
+    let cut = (0.1 / WINDOW).round() as usize;
+    let before = open[cut - 4..cut].iter().sum::<f64>() / 4.0;
+    for (after, reference) in [(0.060, -25.0), (0.080, -35.9), (0.100, -42.6), (0.150, -53.6)] {
+        let level = decibels(open[cut + (after / WINDOW).round() as usize] / before);
+        assert!(
+            (level - reference).abs() <= 7.0,
+            "{after} s after the closed hat the open hat stands {level:.1} dB, the reference {reference} dB"
+        );
+    }
 }
 
 // Verifies decibels' use above: a ratio of ten is 20 dB.
