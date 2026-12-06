@@ -43,18 +43,19 @@ pub const FINE_CENTS: u16 = 100;
 /// (S80-47).
 pub const TUNING_CENTRE: u8 = super::patch::LEVER_CENTRE;
 /// The RIBBON CONTROLLER [19]'s position, its most significant seven
-/// bits: this project's own number, a performance controller outside the
-/// patch (DEC-7904 item 2, S80-7 as amended). Controller 9 is the lowest
-/// of the three numbers synth80's rules leave free (section 6.2, rules 1
-/// to 3 and 5: 9, 14 and 15).
-pub const RIBBON: u8 = 9;
-/// The ribbon's least significant seven bits: the next of those free
-/// numbers. MIDI 1.0's own partner of controller 9, controller 41, is
-/// channel I's tone control in the adopted table (S80-22).
-pub const RIBBON_FINE: u8 = 14;
+/// bits, a performance controller outside the patch (S80-48, S80-7 as
+/// amended, DEC-7904 item 2). Section 6.2, rule 6: the ribbon takes 14
+/// and 15, the one pair of consecutive numbers its rules 1 to 3 leave free,
+/// as a coarse and a fine controller; 9 stays free and is counted as
+/// ignored (S80-1).
+pub const RIBBON: u8 = 14;
+/// The ribbon's least significant seven bits (S80-48). MIDI 1.0's own
+/// partner of controller 14, controller 46, is channel I's tone control in
+/// the adopted table (S80-22).
+pub const RIBBON_FINE: u8 = 15;
 /// The ribbon's position before any arrives, and where its controllers'
 /// 14 bits move nothing: its centre, coded as a pitch bend's (controller
-/// 9 at 64 and 14 at 0).
+/// 14 at 64 and 15 at 0; S80-48).
 pub const RIBBON_CENTRE: u16 = crate::midi::PITCH_BEND_CENTRE;
 /// The bytes of a bank of the most patches: 128 × 85 = 10,880 (S80-41
 /// (a)).
@@ -74,7 +75,7 @@ pub const CONFIG: Config = Config {
 
 /// Whether a controller that the common layer hands on moves something of
 /// synth80: the modulation wheel (S80-24), coarse and fine pitch (S80-47),
-/// the ribbon (DEC-7904 item 2) or a control of the patch (S80-10, S80-11,
+/// the ribbon (S80-48) or a control of the patch (S80-10, S80-11,
 /// S80-18, S80-20).
 #[must_use]
 pub fn moves(number: u8) -> bool {
@@ -84,9 +85,9 @@ pub fn moves(number: u8) -> bool {
 
 /// Whether synth80 acts on a message (S80-1): note off and on, both pressures,
 /// program change and pitch bend; a control change of the controllers
-/// S80-7, S80-10, S80-11, S80-18, S80-20, S80-24 to S80-29, S80-36 and
-/// S80-47 name, and the ribbon's two (DEC-7904 item 2); and never a system exclusive message (S80-9) or a data
-/// byte above 127.
+/// S80-7, S80-10, S80-11, S80-18, S80-20, S80-24 to S80-29, S80-36,
+/// S80-47 and S80-48 name; and never a system exclusive message (S80-9)
+/// or a data byte above 127.
 #[must_use]
 pub fn accepts(message: &Message<'_>) -> bool {
     let Message::Channel(message) = message else { return false };

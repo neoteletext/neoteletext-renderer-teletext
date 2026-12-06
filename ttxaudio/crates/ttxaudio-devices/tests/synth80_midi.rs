@@ -79,8 +79,10 @@ const fn bend(value: u16) -> Message<'static> {
 }
 
 /// The controllers S80-1 does not name: counted and changing nothing.
+/// Controller 9 is among them: section 6.2, rule 6, leaves it free when
+/// the ribbon takes 14 and 15 (S80-48).
 fn not_taken(number: u8) -> bool {
-    matches!(number, 2 | 4 | 10..=13 | 15..=19 | 32..=37 | 39 | 74 | 122)
+    matches!(number, 2 | 4 | 9..=13 | 16..=19 | 32..=37 | 39 | 74 | 122)
 }
 
 #[test]
@@ -206,10 +208,14 @@ fn s80_7_registered_parameter_0_sets_the_bend_range_and_nothing_else_does() {
     assert_eq!(synth80.common().channel(0).bend_range_cents, 300);
 }
 
+/// S80-48: "controller 14's value × 128 + controller 15's value".
+const RIBBON: u8 = 14;
+const RIBBON_FINE: u8 = 15;
+
 /// The ribbon at a 14-bit position: its coarse controller, then its
-/// fine (DEC-7904 item 2).
+/// fine (S80-48).
 fn ribbon(position: u16) -> [Message<'static>; 2] {
-    [cc(interface::RIBBON, (position >> 7) as u8), cc(interface::RIBBON_FINE, (position & 0x7F) as u8)]
+    [cc(RIBBON, (position >> 7) as u8), cc(RIBBON_FINE, (position & 0x7F) as u8)]
 }
 
 /// The ratio of two frequencies in cents.
@@ -217,7 +223,7 @@ fn ratio_cents(ratio: f64) -> f64 {
     1_200.0 * ratio.log2()
 }
 
-// Verifies DEC-7904 item 2's law, from the CS-80 owner's manual, page 14,
+// Verifies S80-48's law, from the CS-80 owner's manual, page 14,
 // item [19]: the ribbon is linear in frequency, a position p making every
 // frequency p ÷ 8,192 of itself: its top an octave up (8,191 ÷ 8,192 of
 // it), its centre nothing, a quarter of the way from the foot an octave
@@ -246,8 +252,12 @@ fn the_ribbon_is_linear_in_frequency_an_octave_up_and_far_down() {
     assert_eq!(still(&ribbon(interface::RIBBON_CENTRE)), still(&[]));
     // Coarse alone: the fine bits go to 0.
     let mut synth80 = Synth80::new();
-    give(&mut synth80, &[cc(interface::RIBBON_FINE, 100), cc(interface::RIBBON, 96)], &Banks::none());
+    give(&mut synth80, &[cc(RIBBON_FINE, 100), cc(RIBBON, 96)], &Banks::none());
     assert_eq!(synth80.ribbon(), 96 << 7);
+    // The fine controller alone leaves the high bits.
+    give(&mut synth80, &[cc(RIBBON_FINE, 100)], &Banks::none());
+    assert_eq!(synth80.ribbon(), 96 * 128 + 100);
+    assert_eq!((interface::RIBBON, interface::RIBBON_FINE), (RIBBON, RIBBON_FINE));
     // The foot: eight octaves down, for key 81 (880 Hz) 3.4 Hz.
     let mut synth80 = Synth80::new();
     synth80.set_patch(&panel(&SINE));
@@ -258,7 +268,7 @@ fn the_ribbon_is_linear_in_frequency_an_octave_up_and_far_down() {
     assert!((ratio_cents(found / 880.0) + 9_600.0).abs() < 1.0, "{found} Hz");
 }
 
-// Verifies DEC-7904 item 2's SUSTAIN behaviour, from the CS-80 owner's
+// Verifies S80-48's SUSTAIN behaviour, from the CS-80 owner's
 // manual, page 14, item [19]: "When the CS-80 is in SUSTAIN I mode, the
 // ribbon only changes the pitch while you are holding down a key. In
 // SUSTAIN II mode, the ribbon will also change the pitch during the
@@ -314,11 +324,11 @@ fn the_ribbon_moves_a_released_note_in_sustain_ii_alone() {
     assert!((found - fifth).abs() < 0.1, "{found}");
 }
 
-// Verifies DEC-7904 item 2 with S80-21 and S80-28: the ribbon is outside
-// the patch, so a program change leaves it, and reset all controllers
-// centres it as it centres the bend.
+// Verifies S80-48 with S80-21, S80-28 and S80-39: the ribbon is outside
+// the patch, so a program change leaves it; reset all controllers centres
+// it as it centres the bend; and after a lost block it is at rest.
 #[test]
-fn the_ribbon_is_a_performance_control() {
+fn s80_48_the_ribbon_is_a_performance_control_at_rest_after_a_reset_or_a_lost_block() {
     let mut synth80 = Synth80::new();
     give(&mut synth80, &ribbon(0x0123), &Banks::none());
     assert_eq!(synth80.ribbon(), 0x0123);
@@ -326,6 +336,28 @@ fn the_ribbon_is_a_performance_control() {
     assert_eq!(synth80.ribbon(), 0x0123);
     give(&mut synth80, &[cc(121, 0)], &Banks::none());
     assert_eq!(synth80.ribbon(), interface::RIBBON_CENTRE);
+    let mut midi = Midi::new(Synth80::new());
+    for message in ribbon(0x0123) {
+        midi.midi(&message, &Banks::none());
+    }
+    assert_eq!(midi.synth80().ribbon(), 0x0123);
+    midi.lost();
+    assert_eq!(midi.synth80().ribbon(), interface::RIBBON_CENTRE);
+}
+
+// Verifies S80-48: "The ribbon's change MUST combine with the bend's and
+// with coarse and fine pitch (S80-47) by multiplication of their frequency
+// ratios": the ribbon at 1.5 times the frequency and a bend of half the
+// default 3 semitones up sound 701.955 + 150 cents together.
+#[test]
+fn s80_48_the_ribbon_and_the_bend_multiply() {
+    let rest = pitch_after(&[]);
+    let mut both = ribbon(0x3000).to_vec();
+    both.push(bend(0x3000));
+    let found = cents(rest, pitch_after(&both));
+    let wanted = ratio_cents(1.5) + 150.0;
+    println!("ribbon and bend: {found:.3} cents for {wanted:.3}");
+    assert!((found - wanted).abs() < 0.1, "{found} cents for {wanted}");
 }
 
 #[test]
