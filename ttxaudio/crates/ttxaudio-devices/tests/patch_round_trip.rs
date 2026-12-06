@@ -35,6 +35,17 @@ fn named(table: &'static [PatchField], default: impl Fn(u16) -> Option<i32>) -> 
     [far, between]
 }
 
+/// `settings` less those no patch holds, which `live` names by number:
+/// synth8's key mode, split point and arpeggio, synth106's portamento and
+/// synth60's arpeggio, set by their messages alone (DEC-7904 item 11).
+fn held(
+    settings: Vec<(&'static str, i32)>,
+    table: &[PatchField],
+    live: impl Fn(u16) -> bool,
+) -> Vec<(&'static str, i32)> {
+    settings.into_iter().filter(|&(name, _)| !live(number(table, name))).collect()
+}
+
 /// The number of the setting named `name` in `table`.
 fn number(table: &[PatchField], name: &str) -> u16 {
     u16::try_from(table.iter().position(|field| field.name == name).unwrap()).unwrap()
@@ -94,7 +105,9 @@ fn the_patches_of_one_byte_a_setting_go_both_ways() {
             s808::parameter,
         );
     }
-    for settings in named(&s8::PARAMETERS, s8::default_value) {
+    for settings in named(&s8::PARAMETERS, s8::default_value)
+        .map(|settings| held(settings, &s8::PARAMETERS, |number| s8::live_controller(number).is_some()))
+    {
         let through = |patch: &synth8::Patch| s8::check_patch(&s8::pack_patch(patch)).unwrap();
         round_trip(
             "synth8",
@@ -122,7 +135,9 @@ fn the_packed_patches_go_both_ways() {
     use ttxaudio_devices::{synth53::interface as s53, synth106::interface as s106, synthd::interface as sd};
     for model in [synth106::Model::Synth106, synth106::Model::Synth60] {
         let table = s106::parameters(model);
-        for settings in named(table, |number| s106::default_value(model, number)) {
+        for settings in named(table, |number| s106::default_value(model, number))
+            .map(|settings| held(settings, table, |number| s106::is_live(model, number)))
+        {
             let through = |patch: &synth106::Patch| {
                 let mut out = [0; s106::MOST_PATCH_BYTES];
                 let length = s106::pack_patch(model, patch, 0, 0, &mut out);
