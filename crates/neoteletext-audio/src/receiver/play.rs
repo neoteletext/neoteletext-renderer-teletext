@@ -147,20 +147,26 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
     /// the setup block, in place of a stream. The play is refused and
     /// counted when it names no page (a local sound belongs to a page, and
     /// ends when that page is no longer open), when it is looped or waits
-    /// for the current sound (it has no end to loop at or to follow), or
-    /// when [`crate::MOST_LOCAL_SOUNDS`] already play on other channels.
-    /// An effect is started as a local sound and is refused as one, but is
-    /// not counted toward that bound, nor counts toward it (effects.md
-    /// section 10): effects are bounded by the channels and the memory of
-    /// the port that runs them.
+    /// for the current sound (it has no end to loop at or to follow), or,
+    /// on a port with no clock, when its charge and those of the local
+    /// sounds on the other channels would pass the port's capacity
+    /// (DEC-7888 item 2; [`crate::local_charge`]). An effect is started as
+    /// a local sound and is refused as one; it is charged as any is. A
+    /// port that measures its audio thread's time refuses no start for
+    /// what it costs: its sound helper holds the thread to its budget.
     fn start_local(&mut self, index: u8, play: Play, entry: &Entry, sink: &mut dyn VoiceSink) {
-        let others = self
-            .local
-            .iter()
-            .zip(0..CHANNELS)
-            .filter(|&(sound, channel)| channel != index && sound.is_some_and(|sound| !self.is_effect(sound)))
-            .count();
-        let crowded = !entry.codec.is_effect() && others >= crate::MOST_LOCAL_SOUNDS;
+        let crowded = self.local_capacity.is_some_and(|capacity| {
+            let others = self
+                .local
+                .iter()
+                .zip(0..CHANNELS)
+                .filter(|&(_, channel)| channel != index)
+                .filter_map(|(sound, _)| *sound)
+                .map(|sound| self.charge(sound))
+                .fold(0_u64, u64::saturating_add);
+            // A codec with no charge is no local sound's: past any capacity.
+            others.saturating_add(crate::local_charge(entry.codec).unwrap_or(u64::MAX)) > capacity
+        });
         if play.page.is_none() || play.looped || play.after_current || crowded {
             if let Some(channel) = self.channels.get_mut(usize::from(index)) {
                 channel.waiting = None;
@@ -214,8 +220,14 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
     }
 
     /// Whether `sound` is an effect's, as the store holds it.
-    fn is_effect(&self, sound: crate::port::SoundId) -> bool {
-        self.store.entry(sound.handle).is_some_and(|entry| entry.sound == sound && entry.codec.is_effect())
+    /// What local sound `sound` costs ([`crate::local_charge`]); none
+    /// once its entry is gone.
+    fn charge(&self, sound: crate::port::SoundId) -> u64 {
+        self.store
+            .entry(sound.handle)
+            .filter(|entry| entry.sound == sound)
+            .and_then(|entry| crate::local_charge(entry.codec))
+            .unwrap_or(0)
     }
 
     /// Channel `index` plays a local sound no longer (RULE-60).

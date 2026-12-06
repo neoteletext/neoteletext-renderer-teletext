@@ -26,7 +26,7 @@ use neoteletext_audio::receiver::Receiver;
 use neoteletext_audio::record::{
     LOCAL_SOUND, Record, RecordError, TAG_BANKS, TAG_LOCAL, TAG_TOTAL_BYTES, TYPE_OBJECT, parse,
 };
-use neoteletext_audio::{Codec, INSTRUMENT_BLOCK_SAMPLES, INSTRUMENT_RATE, MOST_LOCAL_SOUNDS, rate_code};
+use neoteletext_audio::{Codec, INSTRUMENT_BLOCK_SAMPLES, INSTRUMENT_RATE, local_charge, rate_code};
 
 /// The three effects, by code and name (effects.md section 4 item 1).
 const EFFECTS: [(Codec, u8); 3] = [(Codec::TapeEcho, 22), (Codec::HallReverb, 23), (Codec::BandVocoder, 24)];
@@ -261,15 +261,14 @@ fn a_play_of_an_effect_starts_it_as_a_local_sound() {
     }
 }
 
-// Verifies DEC-7769, effects.md section 10 (TODO-7797 item 11; RULE-60):
-// effects are neither counted toward MOST_LOCAL_SOUNDS nor refused by it:
-// with two instruments playing on other channels an effect still starts,
-// and with an effect playing two instruments still start; a third
-// instrument is refused as before.
+// Verifies DEC-7769, effects.md section 10 (TODO-7797 item 11; RULE-60)
+// with DEC-7888 item 2 (gap M6): on a port that measures its thread no
+// local sound is refused for its number: two instruments and two effects
+// start. On a port with no clock an effect is charged as an instrument is,
+// and a start past the port's capacity is refused.
 #[test]
-fn effects_are_not_counted_among_the_local_sounds() {
-    assert_eq!(MOST_LOCAL_SOUNDS, 2);
-    // Two instruments, then an effect.
+fn local_sounds_are_bounded_by_their_charges() {
+    // Two instruments, then two effects.
     let mut arena = vec![0_u8; 128 * 1024];
     let mut sink = Recorder::default();
     let mut receiver = receiver_with_bank(&mut arena, &mut sink);
@@ -287,19 +286,22 @@ fn effects_are_not_counted_among_the_local_sounds() {
     assert_eq!(channels, [(0, 20), (1, 20), (2, 22), (3, 23)]);
     assert_eq!(receiver.statistics().local_refused, 0);
 
-    // An effect first, then two instruments, then a third refused.
+    // A clockless port with room for an echo and two instruments: an effect
+    // first, then two instruments, then a third refused.
     let mut arena = vec![0_u8; 128 * 1024];
     let mut sink = Recorder::default();
     let mut receiver = receiver_with_bank(&mut arena, &mut sink);
+    let charge = |codec| local_charge(codec).unwrap();
+    receiver.set_local_capacity(Some(charge(Codec::TapeEcho) + 2 * charge(Codec::Synth303)));
     for sound in [&first, &second, &third, &echo] {
         push(&mut receiver, sound, &mut sink);
     }
     receiver.push_record(&play(3, 1, &echo, Some(PAGE), 0), &mut sink);
     receiver.push_record(&play(0, 1, &first, Some(PAGE), 0), &mut sink);
     receiver.push_record(&play(1, 1, &second, Some(PAGE), 0), &mut sink);
-    assert_eq!(receiver.statistics().local_refused, 0, "the effect is not counted");
+    assert_eq!(receiver.statistics().local_refused, 0, "within the capacity");
     receiver.push_record(&play(2, 1, &third, Some(PAGE), 0), &mut sink);
-    assert_eq!(receiver.statistics().local_refused, 1, "a third instrument is");
+    assert_eq!(receiver.statistics().local_refused, 1, "past the capacity");
     assert_eq!(receiver.local_sound(2), None);
     assert_eq!(sink.locals.len(), 3);
 }

@@ -103,15 +103,53 @@ pub const OPUS_DECODERS: usize = 2;
 /// 2026). With every instrument the four are 136,032 bytes.
 pub const INSTRUMENT_LANES: usize = CHANNELS as usize;
 
-/// The most local sounds (page-rules.md, RULE-60) that play at once in a
-/// view: a play of a third is refused and counted. Each is an instrument
-/// the receiver's sound output stage renders on its audio thread, so their
-/// number bounds that thread's work. An effect, which is a local sound
-/// too, is not counted (`neoteletext-common/docs/audio/effects.md`
-/// section 10): it is bounded by the view's channels and by the effect
-/// memory of the port that runs it.
-pub const MOST_LOCAL_SOUNDS: usize = 2;
-const _: () = assert!(MOST_LOCAL_SOUNDS <= CHANNELS as usize);
+/// What one local sound (page-rules.md, RULE-60) of `codec` costs the
+/// thread that renders it: its family's measured worst case, in
+/// user-mode instructions a pulled block of 128 samples at 48 kHz, with
+/// default patches and the heaviest settings tried (DEC-7888, accepted by
+/// DEC-7904 item 7; `script-api.md`, `LOCAL_RENDER_SHARE`). Measured on 6
+/// December 2026 with `perf stat` on foundintelquiet4060, the same binary
+/// counting identical instructions on oldvga. `None` for a codec that is
+/// no local sound's.
+///
+/// It replaces the count of two local sounds a view (`MOST_LOCAL_SOUNDS`,
+/// withdrawn by DEC-7904 item 14), which bounded neither the audio
+/// thread's total nor what each sound costs. A port that measures its
+/// audio thread's time (a desktop) uses the charges only to place sounds
+/// and to share the machine fairly, and refuses no start for them; a port
+/// with no clock refuses a start that would take the sum past its
+/// [`ReceiverLimits::local_capacity`].
+#[must_use]
+pub const fn local_charge(codec: crate::Codec) -> Option<u64> {
+    use crate::Codec;
+    Some(match codec {
+        // synth808, all eleven circuits struck every block.
+        Codec::Synth808 => 3_532_773,
+        // synth8, eight voices.
+        Codec::Synth8 => 2_975_954,
+        // synth106 and synth60, six voices.
+        Codec::Synth106 => 2_104_000,
+        // The synth53 family, five voices.
+        Codec::Synth53 => 2_053_000,
+        // bandvocoder, 32 bands and eight carrier notes.
+        Codec::BandVocoder => 1_596_907,
+        // synthd, as costly idle.
+        Codec::SynthD => 1_352_000,
+        // synth303, as costly idle.
+        Codec::Synth303 => 1_253_000,
+        // synth80, eight voices.
+        Codec::Synth80 => 900_180,
+        // hallreverb, at its heaviest.
+        Codec::HallReverb => 857_889,
+        // synth7, sixteen notes.
+        Codec::Synth7 => 764_666,
+        // The synth6581 family, three voices, always about this.
+        Codec::Synth6581 => 752_000,
+        // tapeecho, at its heaviest, with the spring.
+        Codec::TapeEcho => 734_994,
+        Codec::Pcm16 | Codec::ImaAdpcm | Codec::Opus | Codec::Bank => return None,
+    })
+}
 
 /// The least lead, in blocks of 20 ms, a playing synthesizer sound's stream
 /// is kept rendered ahead of what is heard (integration.md, INT-34): 40 ms,
@@ -143,10 +181,19 @@ pub struct ReceiverLimits {
     pub objects: usize,
     /// Records reassembled at once (REQ-AUD-007).
     pub records_in_flight: usize,
+    /// The most a port with no clock renders of local sounds at once, as
+    /// the sum of their [`local_charge`]s, in instructions a pulled block
+    /// of 128 samples: a start that would pass it is refused and counted
+    /// (DEC-7888 item 2). `None` for a port that measures its audio
+    /// thread's time instead (a desktop), which refuses no start for what
+    /// it costs. The port sets it from its own processor
+    /// (`Receiver::set_local_capacity`).
+    pub local_capacity: Option<u64>,
 }
 
 impl ReceiverLimits {
-    /// True when every figure is at least `minimum`'s.
+    /// True when every figure is at least `minimum`'s. A level sets no
+    /// minimum on [`Self::local_capacity`], which is the port's processor.
     #[must_use]
     pub const fn meets(&self, minimum: &Self) -> bool {
         self.store_bytes >= minimum.store_bytes
@@ -158,10 +205,11 @@ impl ReceiverLimits {
 /// The least a microcontroller receiver, Level A, holds (REQ-AUD-017;
 /// `docs/spec/design/audio.md` section 12): 16 KB of sounds, about four
 /// seconds of IMA ADPCM at 8 kHz, 8 objects and 2 records in flight.
-pub const LEVEL_A_MINIMUM: ReceiverLimits = ReceiverLimits { store_bytes: 16 * KIB, objects: 8, records_in_flight: 2 };
+pub const LEVEL_A_MINIMUM: ReceiverLimits =
+    ReceiverLimits { store_bytes: 16 * KIB, objects: 8, records_in_flight: 2, local_capacity: None };
 
 /// The least a desktop receiver, Level B, holds (REQ-AUD-017;
 /// `docs/spec/design/audio.md` section 12): 4 MB of sounds, 256 objects and
 /// 8 records in flight.
 pub const LEVEL_B_MINIMUM: ReceiverLimits =
-    ReceiverLimits { store_bytes: 4 * KIB * KIB, objects: 256, records_in_flight: 8 };
+    ReceiverLimits { store_bytes: 4 * KIB * KIB, objects: 256, records_in_flight: 8, local_capacity: None };

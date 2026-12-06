@@ -1349,11 +1349,13 @@ fn synth6581_write() -> Vec<u8> {
     block[3..3 + length].to_vec()
 }
 
-// Verifies RULE-60 (REQ-6527): at most two local sounds play at once, a
-// third play is refused and counted; so is a play with no page, a looped
-// one and one that waits for the current sound.
+// Verifies RULE-60 (REQ-6527) as DEC-7888 item 2 measures it (gap M6): a
+// play with no page, a looped one and one that waits for the current sound
+// are refused and counted; a port that measures its thread refuses no
+// local sound for its number, and a port with no clock refuses one that
+// would take the sum of the charges past its capacity.
 #[test]
-fn a_third_local_sound_and_a_play_with_no_page_are_refused_and_counted() {
+fn a_local_sound_past_a_clockless_capacity_and_a_play_with_no_page_are_refused() {
     let family = &families()[1];
     let mut arena = vec![0_u8; 128 * 1024];
     let mut receiver: Receiver<'_, 8, 2> = Receiver::new(&mut arena);
@@ -1364,7 +1366,9 @@ fn a_third_local_sound_and_a_play_with_no_page_are_refused_and_counted() {
     for sound in &sounds {
         push(&mut receiver, sound, &mut sink);
     }
-    assert_eq!(neoteletext_audio::MOST_LOCAL_SOUNDS, 2);
+    // Room for two of this family's charge, and not three.
+    let charge = neoteletext_audio::local_charge(family.codec).unwrap();
+    receiver.set_local_capacity(Some(2 * charge));
     receiver.push_record(&play_on(0, 1, &sounds[0], None), &mut sink);
     assert_eq!((sink.locals.len(), receiver.statistics().local_refused), (0, 1), "a local sound belongs to a page");
     for (flags, sequence) in [(2, 2), (4, 3)] {

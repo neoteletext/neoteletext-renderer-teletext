@@ -96,8 +96,9 @@ pub struct Statistics {
     /// reserve. These also count in `records`, as they were read.
     pub reserved_refused: u32,
     /// Plays of a local sound refused (page-rules.md, RULE-60): a play
-    /// with no page, looped or waiting for the current sound, or a third
-    /// while [`crate::MOST_LOCAL_SOUNDS`] play.
+    /// with no page, looped or waiting for the current sound, or one that
+    /// would take a port with no clock past its capacity
+    /// ([`crate::ReceiverLimits::local_capacity`], DEC-7888).
     pub local_refused: u32,
     /// Music refused (REQ-6925 item 2, REQ-6927 item 3, REQ-6938 item 2): a
     /// CONTROL record naming the channel's music or a magazine's, or a
@@ -150,8 +151,11 @@ pub struct Receiver<'a, const OBJECTS: usize, const SLOTS: usize> {
     /// report (REQ-AUD-013).
     progress: [Option<loss::Progress>; CHANNELS as usize],
     /// The local sound each channel plays at the sink, if it plays one
-    /// (RULE-60): at most [`crate::MOST_LOCAL_SOUNDS`] at once.
+    /// (RULE-60).
     local: [Option<SoundId>; CHANNELS as usize],
+    /// The port's capacity for local sounds, if it has no clock
+    /// ([`crate::ReceiverLimits::local_capacity`]).
+    local_capacity: Option<u64>,
     /// The handles reserved for the port's own sounds ([`Receiver::reserve`]),
     /// `None` while none are.
     reserved: Option<RangeInclusive<u8>>,
@@ -191,8 +195,18 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             heard: [play::Heard::Idle; CHANNELS as usize],
             progress: [None; CHANNELS as usize],
             local: [None; CHANNELS as usize],
+            local_capacity: None,
             reserved: None,
         }
+    }
+
+    /// Sets the port's capacity for local sounds: `Some` for a port with
+    /// no clock to measure its audio thread by, which then refuses a start
+    /// that would take the sum of the local sounds' charges past it
+    /// (DEC-7888 item 2); `None`, as a receiver starts, for a port that
+    /// measures (a desktop), which refuses none for what it costs.
+    pub const fn set_local_capacity(&mut self, capacity: Option<u64>) {
+        self.local_capacity = capacity;
     }
 
     /// The port's time, in milliseconds from any start: a live sound with no
@@ -448,7 +462,12 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
     /// objects and the records in flight it was built with.
     #[must_use]
     pub fn limits(&self) -> crate::ReceiverLimits {
-        crate::ReceiverLimits { store_bytes: self.store.capacity(), objects: OBJECTS, records_in_flight: SLOTS }
+        crate::ReceiverLimits {
+            store_bytes: self.store.capacity(),
+            objects: OBJECTS,
+            records_in_flight: SLOTS,
+            local_capacity: self.local_capacity,
+        }
     }
 
     /// The store, for diagnostics.
