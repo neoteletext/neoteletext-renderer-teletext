@@ -60,10 +60,14 @@ pub const TYPE_REDIRECT: u8 = 11;
 /// leaves it alone.
 pub const TYPE_DENIED: u8 = 12;
 
-/// Record type: bytes of a sub-page's ReGIS (DEC-6335), read by the web
-/// agent's record reader for the ReGIS renderer; this receiver leaves it
-/// alone. Type 13 is kept for the CHANNEL record (REQ-3581).
-pub const TYPE_REGIS: u8 = 14;
+// Type 13 is kept for the CHANNEL record (REQ-3581).
+/// Type 14, the REGIS record of ReGIS drawn on the VT340's 800 by 480
+/// screen (DEC-6335), retired with that screen and never reused (DEC-7792
+/// item 8): a ReGIS stream states no screen, so a picture drawn for the
+/// old one under the new screen's type would draw uncentred without an
+/// error. Every reader refuses it, naming `neottx regis-convert`, and the
+/// audio receiver counts it refused.
+pub const RETIRED_TYPE_REGIS: u8 = 14;
 
 /// Record type: the numbered drawings of a sub-page's ReGIS picture, or the
 /// objects of its NAPLPS picture (ANIM-11), that are links, and where each
@@ -78,10 +82,11 @@ pub const TYPE_DRAWING_LINKS: u8 = 15;
 /// read by the web agent's record reader; this receiver leaves it alone.
 pub const TYPE_REGIS_CURSOR: u8 = 16;
 
-/// Record type: bytes of a sub-page's NAPLPS (REQ-6408 item 2), read by
-/// the web agent's record reader for the NAPLPS renderer; this receiver
-/// leaves it alone.
-pub const TYPE_NAPLPS: u8 = 17;
+/// Type 17, the NAPLPS record of pictures drawn on the 480 by 460 display
+/// area of the teletext raster (REQ-6408 item 2), retired with that raster
+/// and never reused (DEC-7716 item 8): refused by every reader, naming
+/// `neottx naplps-convert`, and counted refused by the audio receiver.
+pub const RETIRED_TYPE_NAPLPS: u8 = 17;
 
 /// Record type: a viewer-state challenge (DEC-6471, VS-204), read by the
 /// web agent's record reader (`neoteletext_web::records::state`); this
@@ -106,8 +111,10 @@ pub const TYPE_RULES_QUERY: u8 = 22;
 pub const TYPE_ANIMATE: u8 = 23;
 /// Record type: a sub-page's teletext sprites (ANIM-7).
 pub const TYPE_SPRITES: u8 = 24;
-/// Record type: a sub-page's NAPLPS objects (ANIM-11).
-pub const TYPE_NAPLPS_OBJECTS: u8 = 25;
+/// Type 25, the `NAPLPS_OBJECTS` record of objects on the 480 by 500
+/// teletext raster (ANIM-11), retired with it and never reused (DEC-7716
+/// item 8), as [`RETIRED_TYPE_NAPLPS`] is.
+pub const RETIRED_TYPE_NAPLPS_OBJECTS: u8 = 25;
 /// Record type: bytes of a page's sprite sheet (ANIM-17).
 pub const TYPE_SHEET: u8 = 26;
 /// Record type: the begin or the end of an atomic frame (ANIM-2).
@@ -147,6 +154,24 @@ const _: () = assert!(TYPE_PAINT != TYPE_PAGE_MUSIC);
 /// DEC-7255; DEC-7287 item 10), read by neoteletext-web's record reader;
 /// this receiver leaves it alone.
 pub const TYPE_SCRIPT_REF: u8 = 37;
+/// Record type: bytes of a sub-page's NAPLPS on its 960 by 540 raster
+/// (DEC-7715; DEC-7716 item 8), in the form of [`TYPE_REGIS`]'s body, read
+/// by neoteletext-web's record reader for the NAPLPS renderer; this
+/// receiver leaves it alone. The next free type after [`TYPE_SCRIPT_REF`]
+/// on every engine branch on 6 December 2026.
+pub const TYPE_NAPLPS: u8 = 38;
+/// Record type: a sub-page's NAPLPS objects on the 960 by 540 raster
+/// (ANIM-11; DEC-7716 item 8).
+pub const TYPE_NAPLPS_OBJECTS: u8 = 39;
+/// Record type: bytes of a sub-page's ReGIS on the 960 by 540 screen
+/// (DEC-6335; DEC-7789; DEC-7792 item 8), read by neoteletext-web's record
+/// reader for the ReGIS renderer; this receiver leaves it alone.
+pub const TYPE_REGIS: u8 = 40;
+// Each picture type of the 960 by 540 screens is new: none reuses a
+// retired type or another record's.
+const _: () = assert!(
+    TYPE_NAPLPS > TYPE_SCRIPT_REF && TYPE_NAPLPS_OBJECTS == TYPE_NAPLPS + 1 && TYPE_REGIS == TYPE_NAPLPS_OBJECTS + 1
+);
 
 /// Whether a record type belongs to the input profile, which shares this
 /// profile's carriage and is left alone by the audio receiver.
@@ -161,7 +186,8 @@ pub const fn is_input_type(kind: u8) -> bool {
 /// of the page rule table and animation, the six commands, PAINT
 /// (DEC-7031 item 1) and `SCRIPT_REF` (DEC-7287 item 10). The audio
 /// receiver leaves every one alone, and
-/// counts none as refused.
+/// counts none as refused. The retired picture types 14, 17 and 25 are
+/// none of them (DEC-7716 item 8, DEC-7792 item 8).
 #[must_use]
 pub const fn is_channel_type(kind: u8) -> bool {
     is_input_type(kind)

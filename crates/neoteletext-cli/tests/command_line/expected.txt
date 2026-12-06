@@ -7,26 +7,28 @@ neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 
 Usage: neottx <COMMAND>
 
 Commands:
-  list          List the pages and sub-pages found, with counts and error statistics
-  show          Display one page in the terminal
-  view          Browse pages interactively in the terminal
-  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
-  render        Write one page, or all, as image files
-  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
-  text          Write one page, or all, as UTF-8 text
-  convert       Convert between formats
-  slice         Convert raw sampled video to T42 with quality statistics
-  services      List the teletext streams, languages and subtitle pages of a transport stream
-  service-info  Print the broadcast service data of packet 8/30
-  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
-  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
-  check         Check TTI page files for authoring problems
-  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
-  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
-  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
-  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
-  font          Work with loaded fonts (area FNT)
-  help          Print this message or the help of the given subcommand(s)
+  list            List the pages and sub-pages found, with counts and error statistics
+  show            Display one page in the terminal
+  view            Browse pages interactively in the terminal
+  probe           Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render          Write one page, or all, as image files
+  rules-run       Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text            Write one page, or all, as UTF-8 text
+  convert         Convert between formats
+  slice           Convert raw sampled video to T42 with quality statistics
+  services        List the teletext streams, languages and subtitle pages of a transport stream
+  service-info    Print the broadcast service data of packet 8/30
+  contents        Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html            Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check           Check TTI page files for authoring problems
+  write-text      Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  regis-convert   Convert a ReGIS picture drawn for the VT340's 800 by 480 screen to the 960 by 540 screen, by the ReGIS renderer's own conversion (DEC-7789, DEC-7792 items 1 to 6): a picture file, or a `.t42` file whose REGIS records of the retired type 14 become type 40
+  naplps-convert  Convert a NAPLPS picture drawn on the unit screen as PP3 showed it to the 960 by 540 raster, by the NAPLPS renderer's own conversion, and verify it by drawing both (DEC-7715, DEC-7716 item 15): a picture file, or a `.t42` file whose NAPLPS records of the retired type 17 become type 38. A file carrying NAPLPS objects of the retired type 25 is refused: they are given again on the 960 by 540 raster
+  sound           Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr              Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard        Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font            Work with loaded fonts (area FNT)
+  help            Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help
@@ -39,26 +41,28 @@ neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 
 Usage: neottx <COMMAND>
 
 Commands:
-  list          List the pages and sub-pages found, with counts and error statistics
-  show          Display one page in the terminal
-  view          Browse pages interactively in the terminal
-  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
-  render        Write one page, or all, as image files
-  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
-  text          Write one page, or all, as UTF-8 text
-  convert       Convert between formats
-  slice         Convert raw sampled video to T42 with quality statistics
-  services      List the teletext streams, languages and subtitle pages of a transport stream
-  service-info  Print the broadcast service data of packet 8/30
-  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
-  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
-  check         Check TTI page files for authoring problems
-  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
-  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
-  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
-  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
-  font          Work with loaded fonts (area FNT)
-  help          Print this message or the help of the given subcommand(s)
+  list            List the pages and sub-pages found, with counts and error statistics
+  show            Display one page in the terminal
+  view            Browse pages interactively in the terminal
+  probe           Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render          Write one page, or all, as image files
+  rules-run       Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text            Write one page, or all, as UTF-8 text
+  convert         Convert between formats
+  slice           Convert raw sampled video to T42 with quality statistics
+  services        List the teletext streams, languages and subtitle pages of a transport stream
+  service-info    Print the broadcast service data of packet 8/30
+  contents        Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html            Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check           Check TTI page files for authoring problems
+  write-text      Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  regis-convert   Convert a ReGIS picture drawn for the VT340's 800 by 480 screen to the 960 by 540 screen, by the ReGIS renderer's own conversion (DEC-7789, DEC-7792 items 1 to 6): a picture file, or a `.t42` file whose REGIS records of the retired type 14 become type 40
+  naplps-convert  Convert a NAPLPS picture drawn on the unit screen as PP3 showed it to the 960 by 540 raster, by the NAPLPS renderer's own conversion, and verify it by drawing both (DEC-7715, DEC-7716 item 15): a picture file, or a `.t42` file whose NAPLPS records of the retired type 17 become type 38. A file carrying NAPLPS objects of the retired type 25 is refused: they are given again on the 960 by 540 raster
+  sound           Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr              Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard        Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font            Work with loaded fonts (area FNT)
+  help            Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help
@@ -72,26 +76,28 @@ neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 
 Usage: neottx <COMMAND>
 
 Commands:
-  list          List the pages and sub-pages found, with counts and error statistics
-  show          Display one page in the terminal
-  view          Browse pages interactively in the terminal
-  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
-  render        Write one page, or all, as image files
-  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
-  text          Write one page, or all, as UTF-8 text
-  convert       Convert between formats
-  slice         Convert raw sampled video to T42 with quality statistics
-  services      List the teletext streams, languages and subtitle pages of a transport stream
-  service-info  Print the broadcast service data of packet 8/30
-  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
-  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
-  check         Check TTI page files for authoring problems
-  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
-  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
-  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
-  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
-  font          Work with loaded fonts (area FNT)
-  help          Print this message or the help of the given subcommand(s)
+  list            List the pages and sub-pages found, with counts and error statistics
+  show            Display one page in the terminal
+  view            Browse pages interactively in the terminal
+  probe           Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render          Write one page, or all, as image files
+  rules-run       Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text            Write one page, or all, as UTF-8 text
+  convert         Convert between formats
+  slice           Convert raw sampled video to T42 with quality statistics
+  services        List the teletext streams, languages and subtitle pages of a transport stream
+  service-info    Print the broadcast service data of packet 8/30
+  contents        Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html            Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check           Check TTI page files for authoring problems
+  write-text      Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  regis-convert   Convert a ReGIS picture drawn for the VT340's 800 by 480 screen to the 960 by 540 screen, by the ReGIS renderer's own conversion (DEC-7789, DEC-7792 items 1 to 6): a picture file, or a `.t42` file whose REGIS records of the retired type 14 become type 40
+  naplps-convert  Convert a NAPLPS picture drawn on the unit screen as PP3 showed it to the 960 by 540 raster, by the NAPLPS renderer's own conversion, and verify it by drawing both (DEC-7715, DEC-7716 item 15): a picture file, or a `.t42` file whose NAPLPS records of the retired type 17 become type 38. A file carrying NAPLPS objects of the retired type 25 is refused: they are given again on the 960 by 540 raster
+  sound           Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr              Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard        Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font            Work with loaded fonts (area FNT)
+  help            Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help
@@ -115,26 +121,28 @@ neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 
 Usage: neottx <COMMAND>
 
 Commands:
-  list          List the pages and sub-pages found, with counts and error statistics
-  show          Display one page in the terminal
-  view          Browse pages interactively in the terminal
-  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
-  render        Write one page, or all, as image files
-  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
-  text          Write one page, or all, as UTF-8 text
-  convert       Convert between formats
-  slice         Convert raw sampled video to T42 with quality statistics
-  services      List the teletext streams, languages and subtitle pages of a transport stream
-  service-info  Print the broadcast service data of packet 8/30
-  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
-  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
-  check         Check TTI page files for authoring problems
-  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
-  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
-  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
-  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
-  font          Work with loaded fonts (area FNT)
-  help          Print this message or the help of the given subcommand(s)
+  list            List the pages and sub-pages found, with counts and error statistics
+  show            Display one page in the terminal
+  view            Browse pages interactively in the terminal
+  probe           Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render          Write one page, or all, as image files
+  rules-run       Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text            Write one page, or all, as UTF-8 text
+  convert         Convert between formats
+  slice           Convert raw sampled video to T42 with quality statistics
+  services        List the teletext streams, languages and subtitle pages of a transport stream
+  service-info    Print the broadcast service data of packet 8/30
+  contents        Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html            Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check           Check TTI page files for authoring problems
+  write-text      Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  regis-convert   Convert a ReGIS picture drawn for the VT340's 800 by 480 screen to the 960 by 540 screen, by the ReGIS renderer's own conversion (DEC-7789, DEC-7792 items 1 to 6): a picture file, or a `.t42` file whose REGIS records of the retired type 14 become type 40
+  naplps-convert  Convert a NAPLPS picture drawn on the unit screen as PP3 showed it to the 960 by 540 raster, by the NAPLPS renderer's own conversion, and verify it by drawing both (DEC-7715, DEC-7716 item 15): a picture file, or a `.t42` file whose NAPLPS records of the retired type 17 become type 38. A file carrying NAPLPS objects of the retired type 25 is refused: they are given again on the 960 by 540 raster
+  sound           Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr              Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard        Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font            Work with loaded fonts (area FNT)
+  help            Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help
@@ -1228,8 +1236,8 @@ Options:
 
           Possible values:
           - teletext: A teletext page: 480 by 500 dots, positions in cells of 12 by 20
-          - regis:    A ReGIS picture: 800 by 480 pixels
-          - naplps:   A NAPLPS picture: the teletext raster's 480 by 500 dots, positions in dots (RAS-5, DEC-6853)
+          - regis:    A ReGIS picture: the screen's 960 by 540 pixels (DEC-7789)
+          - naplps:   A NAPLPS picture: its raster's 960 by 540 dots, positions in dots (RAS-5, DEC-7716)
           
           [default: teletext]
 
@@ -2414,7 +2422,7 @@ Options:
       --language <LANGUAGE>  The language instead of a set, as a BCP 47 tag such as ru, sr-Latn or ja-Latn, from the engine's table of languages (REQ-2181)
       --level <LEVEL>        The presentation level the page is written for: neoteletext (NeoTeletext's own receivers, with row set triplets) or 3.5 (Level 3.5 and below, the standard's means only) (REQ-2151) [default: neoteletext] [possible values: neoteletext, 3.5]
       --page <PAGE>          The page number, 100 to 8FF
-      --picture <PICTURE>    Write a ReGIS or NAPLPS picture of the text instead of a TTI page: 40 columns on rows 1 to 23, each line wrapped as for a page, in `--language`'s provided set (renderer parity PAR-10) [possible values: regis, naplps]
+      --picture <PICTURE>    Write a ReGIS or NAPLPS picture of the text instead of a TTI page, each line wrapped as for a page, in `--language`'s provided set, on the picture's rows 0 to 26: 60 columns of ReGIS or 80 of NAPLPS (renderer parity PAR-10; DEC-7716 item 4, DEC-7792 item 9) [possible values: regis, naplps]
       --to <TO>              With `--picture`, write a static channel's sub-page instead of a picture file: OUTPUT is the channel's folder, and `--page` names the page and sub-code, e.g. 200/0001 (PAR-10, PAR-8) [possible values: channel]
       --no-sandbox           Run without the operating-system sandbox (REQ-SEC-017)
   -h, --help                 Print help (see more with '--help')
@@ -2450,7 +2458,7 @@ Options:
           The page number, 100 to 8FF
 
       --picture <PICTURE>
-          Write a ReGIS or NAPLPS picture of the text instead of a TTI page: 40 columns on rows 1 to 23, each line wrapped as for a page, in `--language`'s provided set (renderer parity PAR-10)
+          Write a ReGIS or NAPLPS picture of the text instead of a TTI page, each line wrapped as for a page, in `--language`'s provided set, on the picture's rows 0 to 26: 60 columns of ReGIS or 80 of NAPLPS (renderer parity PAR-10; DEC-7716 item 4, DEC-7792 item 9)
 
           Possible values:
           - regis:  ReGIS
@@ -3390,26 +3398,28 @@ neoteletext: a software teletext receiver (ETSI EN 300 706 Levels 1.0, 1.5, 2.5 
 Usage: neottx <COMMAND>
 
 Commands:
-  list          List the pages and sub-pages found, with counts and error statistics
-  show          Display one page in the terminal
-  view          Browse pages interactively in the terminal
-  probe         Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
-  render        Write one page, or all, as image files
-  rules-run     Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
-  text          Write one page, or all, as UTF-8 text
-  convert       Convert between formats
-  slice         Convert raw sampled video to T42 with quality statistics
-  services      List the teletext streams, languages and subtitle pages of a transport stream
-  service-info  Print the broadcast service data of packet 8/30
-  contents      Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
-  html          Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
-  check         Check TTI page files for authoring problems
-  write-text    Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
-  sound         Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
-  qr            Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
-  keyboard      Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
-  font          Work with loaded fonts (area FNT)
-  help          Print this message or the help of the given subcommand(s)
+  list            List the pages and sub-pages found, with counts and error statistics
+  show            Display one page in the terminal
+  view            Browse pages interactively in the terminal
+  probe           Open a channel as a receiver does and report how it answers: the entry file, the handshake, the input protocol and how each sample selection ended. The exit status is non-zero on a fault
+  render          Write one page, or all, as image files
+  rules-run       Evaluate a page rule table against timed inputs, and write the animation operations its groups' commands make as the script of an image sequence (`render --frames --script`, and the ReGIS and NAPLPS renderers' programs); reports and every other command are written as comment lines
+  text            Write one page, or all, as UTF-8 text
+  convert         Convert between formats
+  slice           Convert raw sampled video to T42 with quality statistics
+  services        List the teletext streams, languages and subtitle pages of a transport stream
+  service-info    Print the broadcast service data of packet 8/30
+  contents        Write a channel's contents.txt, to standard output, from a folder of page files (REQ-CLI-008)
+  html            Write a static channel's pages for a web browser into its folder: `index.html`, and `NNN/index.html` for each page. A page shows nothing of itself unless `--public` names it
+  check           Check TTI page files for authoring problems
+  write-text      Write a TTI page from a UTF-8 text file in one of neoteletext's own character sets (REQ-CLI-010, REQ-CHR-012)
+  regis-convert   Convert a ReGIS picture drawn for the VT340's 800 by 480 screen to the 960 by 540 screen, by the ReGIS renderer's own conversion (DEC-7789, DEC-7792 items 1 to 6): a picture file, or a `.t42` file whose REGIS records of the retired type 14 become type 40
+  naplps-convert  Convert a NAPLPS picture drawn on the unit screen as PP3 showed it to the 960 by 540 raster, by the NAPLPS renderer's own conversion, and verify it by drawing both (DEC-7715, DEC-7716 item 15): a picture file, or a `.t42` file whose NAPLPS records of the retired type 17 become type 38. A file carrying NAPLPS objects of the retired type 25 is refused: they are given again on the 960 by 540 raster
+  sound           Write a sound as the audio profile's broadcast packets, with the command that plays it on a page (REQ-CLI-011, area AUD)
+  qr              Write text, such as a qrkeyboard join address, as a QR code in a TTI page's mosaics (REQ-CLI-012)
+  keyboard        Make a phone the keyboard of a channel that takes input, through qrkeyboard's relay: the phone's keys go to the channel's push WebSocket as key records, as a browser would send them (REQ-CLI-013). It holds the network
+  font            Work with loaded fonts (area FNT)
+  help            Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help     Print help
@@ -3865,3 +3875,38 @@ error: the following required arguments were not provided:
 Usage: neottx sound pack <OUTPUT>
 
 For more information, try '--help'.
+=== regis-convert	--help
+status 0
+--- stdout
+Convert a ReGIS picture drawn for the VT340's 800 by 480 screen to the 960 by 540 screen, by the ReGIS renderer's own conversion (DEC-7789, DEC-7792 items 1 to 6): a picture file, or a `.t42` file whose REGIS records of the retired type 14 become type 40
+
+Usage: neottx regis-convert [OPTIONS] <INPUT> <OUTPUT>
+
+Arguments:
+  <INPUT>   The picture, or a `.t42` file
+  <OUTPUT>  The converted picture or `.t42` file, written only when converted
+
+Options:
+      --max-bytes <N>  Refuse a result longer than this many bytes: at most, and by default, the largest picture stream a channel carries (PAR-8)
+      --report <FILE>  Write the report here, one `name: value` line each, converted or refused; without it the report goes to standard output
+      --no-sandbox     Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help           Print help
+--- stderr
+=== naplps-convert	--help
+status 0
+--- stdout
+Convert a NAPLPS picture drawn on the unit screen as PP3 showed it to the 960 by 540 raster, by the NAPLPS renderer's own conversion, and verify it by drawing both (DEC-7715, DEC-7716 item 15): a picture file, or a `.t42` file whose NAPLPS records of the retired type 17 become type 38. A file carrying NAPLPS objects of the retired type 25 is refused: they are given again on the 960 by 540 raster
+
+Usage: neottx naplps-convert [OPTIONS] <INPUT> <OUTPUT>
+
+Arguments:
+  <INPUT>   The picture, or a `.t42` file
+  <OUTPUT>  The converted picture or `.t42` file, written only when converted
+
+Options:
+      --crop            Paint the side bands in the page's background after everything the picture draws, for a picture whose composition ends at the old screen's edge
+      --crop-entry <N>  Paint the side bands in this colour-map entry instead, for a picture whose cleared background PP3 never showed
+      --report <FILE>   Write the report here, one `name: value` line each, converted or refused; without it the report goes to standard output
+      --no-sandbox      Run without the operating-system sandbox (REQ-SEC-017)
+  -h, --help            Print help
+--- stderr

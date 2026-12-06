@@ -36,8 +36,11 @@ pub const TYPE_REGIS_CURSOR: u8 = 16;
 pub const TYPE_ANIMATE: u8 = 23;
 /// Record type `SPRITES` (ANIM-7).
 pub const TYPE_SPRITES: u8 = 24;
-/// Record type `NAPLPS_OBJECTS` (ANIM-11).
-pub const TYPE_NAPLPS_OBJECTS: u8 = 25;
+/// Record type `NAPLPS_OBJECTS` (ANIM-11): the objects of a NAPLPS picture
+/// on its 960 by 540 raster, type 39 since type 25's raster was retired
+/// (DEC-7716 item 8). A group holding type 25 is refused as holding any
+/// type it cannot is.
+pub const TYPE_NAPLPS_OBJECTS: u8 = 39;
 /// Record type `LOCAL_MIDI` (RULE-21).
 pub const TYPE_LOCAL_MIDI: u8 = 28;
 /// Record type `VARIABLE` (RULE-99).

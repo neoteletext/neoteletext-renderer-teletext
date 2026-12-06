@@ -62,11 +62,11 @@ embedded-io = { version = "0.7.1", default-features = false }
 # the application crates' picture drawing. Pinned at commits of their
 # `livedevelopment` through `file://` sources until those are pushed, then
 # at the same commits on GitHub (TODO-6786).
-regis = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "b67335ee67edcd3a324c91634753a61135c32ca8" }
-regis-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "b67335ee67edcd3a324c91634753a61135c32ca8" }
-regis-minify = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "b67335ee67edcd3a324c91634753a61135c32ca8" }
-naplps = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "80d2d26dcc3867f54286d09d9bc47779c4b41827" }
-naplps-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "80d2d26dcc3867f54286d09d9bc47779c4b41827" }
+regis = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "be38aa84978c5844558a4377ededfb6efdc990f2" }
+regis-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "be38aa84978c5844558a4377ededfb6efdc990f2" }
+regis-minify = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "be38aa84978c5844558a4377ededfb6efdc990f2" }
+naplps = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "a245b0025f965b9522ba732177a313f986638efa" }
+naplps-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "a245b0025f965b9522ba732177a313f986638efa" }
 
 [workspace.lints.rust]
 # REQ-SEC-015: only the C interface crate (REQ-GEN-018) may contain unsafe

@@ -141,7 +141,9 @@ impl<R: RandomSource> UserAgent<'_, R> {
     fn read_record(&mut self, packet: &Packet, sink: &mut Sink<'_>) -> usize {
         let (record, packets) = match self.records.push_counted(packet) {
             (Read::Nothing, _) => return 0,
-            (Read::Invalid(packets), _) => return packets,
+            // A retired picture type is refused (DEC-7716 item 8, DEC-7792
+            // item 8), its packets counted invalid as any refused record's.
+            (Read::Invalid(packets) | Read::Retired { packets, .. }, _) => return packets,
             (Read::Record(record), packets) => (record, packets),
         };
         if self.config.snapshot.is_some() && !self.snapshot.record(&record) {

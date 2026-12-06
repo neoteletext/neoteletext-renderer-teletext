@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 const SHOWN_IMAGE: u32 = 1;
 
 /// A file's bytes, refused past `bound`.
-fn read_bounded(path: &Path, bound: usize) -> Result<Vec<u8>, Failure> {
+pub(super) fn read_bounded(path: &Path, bound: usize) -> Result<Vec<u8>, Failure> {
     let file = std::fs::File::open(path).map_err(|error| io_failure(path, error))?;
     let mut bytes = Vec::new();
     let limit = u64::try_from(bound).unwrap_or(u64::MAX).saturating_add(1);
@@ -89,7 +89,8 @@ pub fn t42_picture(
         return Ok(None);
     }
     let bytes = read_bounded(path, MAX_PICTURED_PAGE_FILE)?;
-    Ok(picture_of(crate::picture::pictures_in_t42(&bytes), page, subcode))
+    let pictures = crate::picture::pictures_in_t42(&bytes).map_err(|why| io_failure(path, why))?;
+    Ok(picture_of(pictures, page, subcode))
 }
 
 /// The picture of `page`, `subcode` among `pictures`: the sub-page's own,
@@ -110,50 +111,28 @@ pub fn picture_of(
 }
 
 /// `neottx render` of a sub-page's picture, under the sandbox: one image of
-/// it, its NAPLPS objects composed, with `fonts` read before the sandbox.
-/// A NAPLPS picture is drawn on the 480 by 500 teletext raster with rows 0
-/// and 24 of the sub-page's teletext page, `page`, on its lines 0 to 19 and
-/// 480 to 499 (PAR-7: "rows 0 and 24 the teletext page's own"; DEC-7682
-/// item 5); a ReGIS picture alone, at 800 by 480.
+/// it, its NAPLPS objects composed, with `fonts` read before the sandbox:
+/// the bare 960 by 540 picture of either language (DEC-7716 item 9,
+/// DEC-7792 item 10).
 pub fn render_source(
     source: &PictureSource,
     fonts: &Fonts,
-    page: &Raster,
     output: &Path,
     raster_args: &RasterArgs,
     image: ImageFormat,
 ) -> Result<(), Failure> {
-    write_raster(&rendered(source, fonts, page)?.0, output, raster_args, image)
+    write_raster(&rendered(source, fonts)?.0, output, raster_args, image)
 }
 
-/// A sub-page's picture as `neottx render` and `html` draw it: a NAPLPS
-/// picture framed by its page's rows 0 and 24, a ReGIS picture alone
-/// (PAR-7, PAR-8), with the picture's title where it has one.
+/// A sub-page's picture as `neottx render` and `html` draw it: the bare 960
+/// by 540 picture of either language (PAR-7, PAR-8), with the picture's
+/// title where it has one.
 ///
 /// # Errors
 /// A picture that does not draw.
-pub fn rendered(source: &PictureSource, fonts: &Fonts, page: &Raster) -> Result<(Raster, Option<String>), Failure> {
+pub fn rendered(source: &PictureSource, fonts: &Fonts) -> Result<(Raster, Option<String>), Failure> {
     let (raster, _, title) = draw_source(source, fonts).map_err(|why| (exit::INPUT, why))?;
-    let raster = match source.language {
-        Some(Language::Naplps) => framed(Language::Naplps, &raster, page),
-        _ => raster,
-    };
     Ok((raster, title))
-}
-
-/// The teletext page `key` of `session` as one dot a pixel, the page that
-/// frames a picture (PAR-31).
-///
-/// # Errors
-/// A page the session does not hold.
-pub fn page_raster(
-    session: &mut neoteletext_app::session::Session,
-    key: neoteletext_core::fsm::PageKey,
-    reveal: bool,
-) -> Result<Raster, Failure> {
-    let frame = crate::frame::Frame::still(session.decoder().config(), reveal);
-    let grid = super::grid_of(session, key)?;
-    Ok(crate::image::raster(&grid, frame, Scale { x: 1, y: 1, aspect: false }, Rgba::opaque(0, 0, 0)))
 }
 
 /// The folder an output file is written in.
@@ -260,16 +239,16 @@ pub fn show_setup(raster_args: &RasterArgs, graphics: GraphicsChoice) -> Result<
 
 /// `neottx show` of a `.t42` sub-page's picture, under the sandbox: the
 /// picture with row 0 of the sub-page's teletext page, `page`, drawn whole,
-/// above it and row 24 beneath (PAR-7, PAR-31).
+/// above it and, when `keyed`, row 24 beneath (PAR-7, PAR-31, layout H2).
 pub fn show_framed(
     source: &PictureSource,
     setup: &ShowSetup,
     page: &Raster,
+    keyed: bool,
     raster_args: &RasterArgs,
 ) -> Result<(), Failure> {
     let (raster, _, _) = draw_source(source, &setup.fonts).map_err(|why| (exit::INPUT, why))?;
-    let language = source.language.unwrap_or(Language::Regis);
-    show_raster(&framed(language, &raster, page), raster_args, setup.area, setup.shown)
+    show_raster(&framed(&raster, page, keyed), raster_args, setup.area, setup.shown)
 }
 
 /// Writes a picture to the terminal as an image, scaled to fit `area`.
@@ -318,9 +297,10 @@ pub fn check(language: Language, path: &Path, bytes: &[u8]) -> Result<bool, Fail
     Ok(findings.refused)
 }
 
-/// The largest text file `write-text --picture` reads: as for a page
-/// (23 rows of 40 cells at most six UTF-8 bytes a character, with room for
-/// long lines that are refused).
+/// The largest text file `write-text --picture` reads: as for a teletext
+/// page, 16 KiB; a picture's page of 27 rows of 80 cells at most six UTF-8
+/// bytes a character is 12,960 bytes, with room for long lines that are
+/// refused.
 const TEXT_MAX_FILE_BYTES: usize = 16 * 1024;
 
 /// `neottx write-text --picture`: a ReGIS or NAPLPS picture of the text
@@ -348,10 +328,14 @@ pub fn write_picture(
         sandbox_closed(no_sandbox)?;
         Some(file)
     };
-    let rows = crate::picture::wrap(&text, language).map_err(|why| io_failure(input, why))?;
-    let (written, kind) = match picture {
-        super::PictureChoice::Regis => (crate::picture::regis_page(&rows), Language::Regis),
-        super::PictureChoice::Naplps => (crate::picture::naplps_page(&rows), Language::Naplps),
+    let kind = match picture {
+        super::PictureChoice::Regis => Language::Regis,
+        super::PictureChoice::Naplps => Language::Naplps,
+    };
+    let rows = crate::picture::wrap(&text, language, kind.text_grid()).map_err(|why| io_failure(input, why))?;
+    let written = match kind {
+        Language::Regis => crate::picture::regis_page(&rows),
+        Language::Naplps => crate::picture::naplps_page(&rows),
     };
     let written = written.map_err(|why| io_failure(input, why))?;
     if let Some(out) = out.as_mut() {

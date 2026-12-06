@@ -31,21 +31,22 @@ fn stretched(colours: u8) -> PictureOptions {
     PictureOptions { options: Options { fit: Fit::Stretch, smooth: Smooth::Area, ..Options::default() }, colours }
 }
 
-const NAPLPS_WIDEN: f64 = NAPLPS_DOT_WIDE / NAPLPS_DOT_HIGH;
-
 // PAR-9: four coloured quarters give exactly four rectangles in each
 // language, and each draws back to the same pixels.
 #[test]
 fn four_quarters_are_four_rectangles_in_each_language() {
-    let regis_canvas = indexed(&quarters(400, 240), &stretched(4), REGIS_WIDTH, REGIS_HEIGHT, 1.0).unwrap();
+    // Both canvases are 960 by 540 (DEC-7716 item 16, DEC-7789), so the
+    // quarters are half of each side and the filter doubles them exactly.
+    assert_eq!((REGIS_WIDTH, REGIS_HEIGHT, NAPLPS_WIDTH, NAPLPS_HEIGHT), (960, 540, 960, 540));
+    let regis_canvas = indexed(&quarters(480, 270), &stretched(4), REGIS_WIDTH, REGIS_HEIGHT).unwrap();
     assert_eq!(rectangles(&regis_canvas).len(), 4);
-    let regis = to_regis(&quarters(400, 240), &stretched(4)).unwrap();
+    let regis = to_regis(&quarters(480, 270), &stretched(4)).unwrap();
     assert!(regis_draws(&regis, &regis_canvas));
     let regis_text = String::from_utf8_lossy(&regis);
     assert_eq!(regis_text.matches("F(").count(), 4, "{regis_text}");
-    let naplps_canvas = indexed(&quarters(240, 230), &stretched(4), NAPLPS_WIDTH, NAPLPS_HEIGHT, NAPLPS_WIDEN).unwrap();
+    let naplps_canvas = indexed(&quarters(480, 270), &stretched(4), NAPLPS_WIDTH, NAPLPS_HEIGHT).unwrap();
     assert_eq!(rectangles(&naplps_canvas).len(), 4);
-    let naplps = to_naplps(&quarters(240, 230), &stretched(4)).unwrap();
+    let naplps = to_naplps(&quarters(480, 270), &stretched(4)).unwrap();
     assert!(naplps_draws(&naplps, &naplps_canvas));
     // RAS-6: SO, then DOMAIN selecting six-byte operands and its pel (0, 0).
     assert_eq!(naplps[..9], [0x0E, 0x21, 0x54, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40]);
@@ -60,11 +61,10 @@ fn four_quarters_are_four_rectangles_in_each_language() {
 #[test]
 fn thin_rectangles_draw() {
     let options = stretched(2);
-    let lines = png(800, 480, |x, y| if x == 10 || y == 20 { [255, 255, 255] } else { [0, 0, 0] });
-    let canvas = indexed(&lines, &options, REGIS_WIDTH, REGIS_HEIGHT, 1.0).unwrap();
+    let lines = png(960, 540, |x, y| if x == 10 || y == 20 { [255, 255, 255] } else { [0, 0, 0] });
+    let canvas = indexed(&lines, &options, REGIS_WIDTH, REGIS_HEIGHT).unwrap();
     assert!(regis_draws(&regis_of(&canvas), &canvas));
-    let lines = png(480, 460, |x, y| if x == 10 || y == 20 { [255, 255, 255] } else { [0, 0, 0] });
-    let canvas = indexed(&lines, &options, NAPLPS_WIDTH, NAPLPS_HEIGHT, NAPLPS_WIDEN).unwrap();
+    let canvas = indexed(&lines, &options, NAPLPS_WIDTH, NAPLPS_HEIGHT).unwrap();
     assert!(naplps_draws(&naplps_of(&canvas), &canvas));
 }
 
@@ -100,17 +100,19 @@ fn a_photograph_fits_the_output_bound_in_both_languages() {
 
 /// The mean squared error, per colour component on 0 to 255, of the
 /// photograph's ReGIS and NAPLPS against the picture as fitted, before its
-/// colours were reduced (PAR-9): measured on 19 November 2026 with the
-/// default options and sixteen colours, rounded up to a whole level. The
-/// error is the colour reduction's, since each output draws exactly the
-/// reduced picture; a change of the quantiser or the fit that makes it
-/// worse fails here, and one that makes it better lowers the baseline.
-const REGIS_PHOTOGRAPH_MSE: u64 = 54;
-/// See [`REGIS_PHOTOGRAPH_MSE`]. Measured again on 19 November 2026 when
-/// the NAPLPS canvas became 480 by 460 (DEC-6857): 76, from 74 on 480 by
-/// 462, the fitted picture two lines shorter and so quantised a little
-/// differently; the output still draws the reduced picture exactly.
-const NAPLPS_PHOTOGRAPH_MSE: u64 = 76;
+/// colours were reduced (PAR-9), with the default options and sixteen
+/// colours, rounded up to a whole level. The error is the colour
+/// reduction's, since each output draws exactly the reduced picture; a
+/// change of the quantiser or the fit that makes it worse fails here, and
+/// one that makes it better lowers the baseline. Measured again on 6
+/// December 2026 when both pictures became 960 by 540 with square dots
+/// (DEC-7716 item 1, DEC-7789): ReGIS 58, from 54 on 800 by 480, the
+/// photograph fitted larger and so quantised a little differently.
+const REGIS_PHOTOGRAPH_MSE: u64 = 58;
+/// See [`REGIS_PHOTOGRAPH_MSE`]. NAPLPS 54 on 960 by 540 with square dots,
+/// measured the same day, from 76 on 480 by 460 with dots 16/13 as wide as
+/// high.
+const NAPLPS_PHOTOGRAPH_MSE: u64 = 54;
 
 /// The mean squared error, per component, of `drawn`'s colours against
 /// `fitted`'s, rounded up.
@@ -135,7 +137,7 @@ fn a_photograph_draws_within_its_measured_error() {
     let options = PictureOptions::default();
     let photograph = photograph();
     let picture = decode::decode(&photograph, &options.options).unwrap();
-    let regis_fitted = fitted(&picture, &options.options, REGIS_WIDTH, REGIS_HEIGHT, 1.0);
+    let regis_fitted = fitted(&picture, &options.options, REGIS_WIDTH, REGIS_HEIGHT, SQUARE);
     let regis = to_regis(&photograph, &options).unwrap();
     let mut screen = regis::Screen::new();
     let mut terminal = regis::Terminal::new();
@@ -145,9 +147,10 @@ fn a_photograph_draws_within_its_measured_error() {
     let regis_error = mean_squared_error(&regis_fitted, REGIS_WIDTH, REGIS_HEIGHT, |x, y| {
         terminal.palette().colour(shown.pixel(x as u32, y as u32).unwrap())
     });
-    let naplps_fitted = fitted(&picture, &options.options, NAPLPS_WIDTH, NAPLPS_HEIGHT, NAPLPS_WIDEN);
+    let naplps_fitted = fitted(&picture, &options.options, NAPLPS_WIDTH, NAPLPS_HEIGHT, SQUARE);
     let naplps = to_naplps(&photograph, &options).unwrap();
-    let mut canvas = naplps::Canvas::new(NAPLPS_WIDTH as u32, NAPLPS_HEIGHT as u32).unwrap();
+    let mut canvas =
+        naplps::Canvas::new(NAPLPS_WIDTH as u32, NAPLPS_HEIGHT as u32, naplps::UnitScreenView::NEOTELETEXT).unwrap();
     let mut terminal = naplps::Terminal::new(NAPLPS_PALETTE_BITS);
     terminal.feed(&mut canvas, &naplps);
     terminal.finish(&mut canvas);

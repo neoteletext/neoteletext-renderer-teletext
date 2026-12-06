@@ -147,7 +147,7 @@ fn a_malformed_record_is_discarded_and_counted() {
     let invalid: usize = packets
         .iter()
         .map(|packet| match reader.push(packet) {
-            Read::Invalid(count) => count,
+            Read::Invalid(count) | Read::Retired { packets: count, .. } => count,
             Read::Record(_) => panic!("a malformed record was taken"),
             Read::Nothing => 0,
         })

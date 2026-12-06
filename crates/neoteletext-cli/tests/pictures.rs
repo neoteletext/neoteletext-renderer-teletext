@@ -35,35 +35,13 @@ fn ppm_pixels(bytes: &[u8]) -> (usize, usize, &[u8]) {
     (fields[1].parse().unwrap(), fields[2].parse().unwrap(), &bytes[at..])
 }
 
-/// The NAPLPS raster's lines, and the lines its picture is drawn on, 20 to
-/// 479, between the page's rows 0 and 24 (PAR-7, RAS-11).
-#[cfg(feature = "live")]
-const NAPLPS_RASTER_LINES: usize = 500;
-#[cfg(feature = "live")]
-const NAPLPS_PICTURE_LINES: std::ops::Range<usize> = 20..480;
-
-/// The bytes of a rendered PPM that are the picture itself: all of a ReGIS
-/// picture, and a NAPLPS picture's lines between its page's rows 0 and 24,
-/// which a sub-page's render frames with that page's rows and a picture
-/// file's does not (DEC-7682 item 5).
-#[cfg(feature = "live")]
-fn picture_part(bytes: &[u8], language: &str) -> Vec<u8> {
-    let (width, height, pixels) = ppm_pixels(bytes);
-    if language == "regis" {
-        return pixels.to_vec();
-    }
-    let line = width * 3;
-    let scale = height / NAPLPS_RASTER_LINES;
-    pixels[NAPLPS_PICTURE_LINES.start * scale * line..NAPLPS_PICTURE_LINES.end * scale * line].to_vec()
-}
-
 // PAR-7: one file of each language renders, at its own size.
 #[test]
 fn a_picture_file_of_each_language_renders_at_its_size() {
     let folder = common::folder("pictures-render");
     for (name, bytes, size) in [
-        ("p.regis", &b"S(E)W(I2)P[10,10]F(V[100,10][100,100][10,100])"[..], (800, 480)),
-        ("p.naplps", &[0x0E, 0x31, 0x50, 0x40, 0x40][..], (480, 500)),
+        ("p.regis", &b"S(E)W(I2)P[10,10]F(V[100,10][100,100][10,100])"[..], (960, 540)),
+        ("p.naplps", &[0x0E, 0x31, 0x50, 0x40, 0x40][..], (960, 540)),
     ] {
         let (input, output) = (folder.join(name), folder.join(format!("{name}.png")));
         fs::write(&input, bytes).unwrap();
@@ -185,7 +163,7 @@ fn a_picture_carried_in_a_channel_reads_back_and_renders_as_its_file() {
         assert!(neottx(&arguments).status.success());
         let (channel_image, file_image) = (fs::read(&from_channel).unwrap(), fs::read(&from_file).unwrap());
         assert_eq!(ppm_pixels(&channel_image).0, ppm_pixels(&file_image).0, "{flag}");
-        assert_eq!(picture_part(&channel_image, flag), picture_part(&file_image, flag), "{flag}");
+        assert_eq!(ppm_pixels(&channel_image).2, ppm_pixels(&file_image).2, "{flag}");
     }
     // A picture larger than MAX_PICTURE_STREAM_BYTES is refused.
     let large = folder.join("large.regis");
@@ -387,33 +365,126 @@ fn check_reports_a_failed_regis_commit() {
     assert!(passed.status.success(), "{}", String::from_utf8_lossy(&passed.stdout));
 }
 
-// PAR-7, DEC-7682 item 5: `render` of a sub-page that carries a NAPLPS
-// picture draws its teletext page's row 24 on the raster's last 20 lines,
-// so a page's prompts there are seen; the picture's own lines are as the
-// picture file draws them.
+// PAR-7, DEC-7716 item 9, DEC-7792 item 10: `render` of a sub-page that
+// carries a picture gives the bare 960 by 540 picture of either language,
+// the same image as the picture file's, with none of its teletext page's
+// rows, prompts and all.
 #[cfg(feature = "live")]
 #[test]
-fn a_naplps_sub_page_renders_with_its_pages_row_24() {
-    let folder = common::folder("pictures-naplps-row-24");
+fn a_sub_pages_picture_renders_bare() {
+    let folder = common::folder("pictures-bare");
     let page = folder.join("page.tti");
-    // Its four coloured links, which the receiver draws as row 24's
-    // prompts in their keys' colours (REQ-NAV-011).
+    // Its four coloured links, which a framed picture would draw as row
+    // 24's prompts in their keys' colours (REQ-NAV-011).
     let links = "LN,R,101,News\nLN,G,140,Sport\nLN,Y,300,Weather\nLN,C,190,TV\n";
     fs::write(&page, format!("PN,20000\nSC,0001\nOL,1,Hello\n{links}")).unwrap();
-    let naplps = folder.join("p.nap");
-    fs::write(&naplps, [0x0E, 0x31, 0x50, 0x40, 0x40]).unwrap();
-    let file = convert_picture(&page, &folder.join("channel"), &["--naplps", naplps.to_str().unwrap()]);
-    let output = folder.join("framed.ppm");
-    let ran = neottx(&["render", file.to_str().unwrap(), "200/0001", "--image", "ppm", "-o", output.to_str().unwrap()]);
-    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
-    let image = fs::read(&output).unwrap();
-    let (width, height, pixels) = ppm_pixels(&image);
-    let line = width * 3;
-    let scale = height / NAPLPS_RASTER_LINES;
-    let row_24 = &pixels[NAPLPS_PICTURE_LINES.end * scale * line..];
-    let colours: std::collections::BTreeSet<&[u8]> = row_24.chunks(3).collect();
-    for colour in [&[255, 0, 0][..], &[0, 255, 0], &[255, 255, 0], &[0, 255, 255]] {
-        assert!(colours.contains(colour), "row 24 draws {colour:?}: {colours:?}");
+    for (flag, name, bytes) in [
+        ("--naplps", "p.nap", &[0x0E, 0x31, 0x50, 0x40, 0x40][..]),
+        ("--regis", "p.regis", &b"S(E)W(I2)P[10,10]F(V[100,10][100,100][10,100])"[..]),
+    ] {
+        let picture = folder.join(name);
+        fs::write(&picture, bytes).unwrap();
+        let file = convert_picture(&page, &folder.join(format!("channel{flag}")), &[flag, picture.to_str().unwrap()]);
+        let (framed, alone) = (folder.join(format!("{name}-sub-page.ppm")), folder.join(format!("{name}.ppm")));
+        let ran =
+            neottx(&["render", file.to_str().unwrap(), "200/0001", "--image", "ppm", "-o", framed.to_str().unwrap()]);
+        assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+        let ran =
+            neottx(&["render", picture.to_str().unwrap(), "100", "--image", "ppm", "-o", alone.to_str().unwrap()]);
+        assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+        let (sub_page, file_image) = (fs::read(&framed).unwrap(), fs::read(&alone).unwrap());
+        let (width, height, pixels) = ppm_pixels(&sub_page);
+        assert_eq!((width, height), (960, 540), "{flag}");
+        assert_eq!(pixels, ppm_pixels(&file_image).2, "{flag}");
+        let colours: std::collections::BTreeSet<&[u8]> = pixels.chunks(3).collect();
+        for colour in [&[0, 255, 0][..], &[255, 255, 0], &[0, 255, 255]] {
+            assert!(!colours.contains(colour), "{flag}: no prompt drawn in {colour:?}");
+        }
+    }
+}
+
+/// `stream` as one record of the retired type `kind` (14 or 17) for
+/// 200/0001, generation 1, as the engine wrote pictures before DEC-7716
+/// and DEC-7792: the REGIS record's body.
+#[cfg(feature = "live")]
+fn retired_record(kind: u8, stream: &[u8]) -> Vec<u8> {
+    let mut body = Vec::new();
+    for field in [0x200_u16, 1, 1, 0, 0] {
+        body.extend_from_slice(&field.to_be_bytes());
+    }
+    body.extend_from_slice(stream);
+    let mut out = Vec::new();
+    neoteletext_web::records::write_packets(kind, &body, 0, 0, &mut |packet| out.extend_from_slice(&packet.bytes))
+        .unwrap();
+    out
+}
+
+// TODO-7720's acceptance (DEC-7716 item 8, DEC-7792 item 8): a sub-page
+// whose picture is in a record of a retired type, 14 or 17, is refused by
+// `render` with the message naming the convert command; the command turns
+// the file into one with type 40 or 38 that renders the picture as the
+// command converts the picture file, at 960 by 540.
+#[cfg(feature = "live")]
+#[test]
+fn a_retired_picture_record_is_refused_and_converts() {
+    use neoteletext_core::consts::PACKET_BYTES;
+    let folder = common::folder("pictures-retired");
+    let page = folder.join("page.tti");
+    fs::write(&page, "PN,20000\nSC,0001\nOL,1,Hello\n").unwrap();
+    for (command, kind, name, picture) in [
+        ("regis-convert", 14, "p.regis", &b"S(E)W(I2)P[10,10]F(V[700,10][700,400][10,400])"[..]),
+        ("naplps-convert", 17, "p.nap", &[0x0E, 0x31, 0x50, 0x40, 0x40][..]),
+    ] {
+        let channel = folder.join(command);
+        let teletext = convert_picture(&page, &channel, &[]);
+        // The page's teletext packets, then the picture in the old record.
+        let mut old = fs::read(&teletext).unwrap();
+        assert!(old.as_chunks::<PACKET_BYTES>().0.iter().all(|packet| {
+            neoteletext_audio::idl::fragment(&neoteletext_core::packet::Packet { bytes: *packet }).is_none()
+        }));
+        old.extend(retired_record(kind, picture));
+        let old_file = folder.join(format!("{command}-old.t42"));
+        fs::write(&old_file, &old).unwrap();
+        let image = folder.join(format!("{command}.ppm"));
+        let refused = neottx(&[
+            "render",
+            old_file.to_str().unwrap(),
+            "200/0001",
+            "--image",
+            "ppm",
+            "-o",
+            image.to_str().unwrap(),
+        ]);
+        let said = String::from_utf8_lossy(&refused.stderr);
+        assert!(!refused.status.success() && said.contains(&format!("neottx {command}")), "{command}: {said}");
+        // Converted, the sub-page renders as the converted picture file does.
+        let new_file = channel.join("200.t42");
+        let report = folder.join(format!("{command}-report.txt"));
+        let ran = neottx(&[
+            command,
+            "--report",
+            report.to_str().unwrap(),
+            old_file.to_str().unwrap(),
+            new_file.to_str().unwrap(),
+        ]);
+        assert!(ran.status.success(), "{command}: {}", String::from_utf8_lossy(&ran.stderr));
+        assert!(fs::read_to_string(&report).unwrap().contains("result: converted"));
+        let (picture_file, converted_file) = (folder.join(name), folder.join(format!("converted-{name}")));
+        fs::write(&picture_file, picture).unwrap();
+        let ran = neottx(&[command, picture_file.to_str().unwrap(), converted_file.to_str().unwrap()]);
+        assert!(ran.status.success(), "{command}: {}", String::from_utf8_lossy(&ran.stderr));
+        let alone = folder.join(format!("{command}-alone.ppm"));
+        let arguments =
+            ["render", converted_file.to_str().unwrap(), "100", "--image", "ppm", "-o", alone.to_str().unwrap()];
+        assert!(neottx(&arguments).status.success());
+        let arguments =
+            ["render", new_file.to_str().unwrap(), "200/0001", "--image", "ppm", "-o", image.to_str().unwrap()];
+        let ran = neottx(&arguments);
+        assert!(ran.status.success(), "{command}: {}", String::from_utf8_lossy(&ran.stderr));
+        let (sub_page, file_image) = (fs::read(&image).unwrap(), fs::read(&alone).unwrap());
+        let (width, height, pixels) = ppm_pixels(&sub_page);
+        assert_eq!((width, height), (960, 540), "{command}");
+        assert_eq!(pixels, ppm_pixels(&file_image).2, "{command}");
     }
 }
 
@@ -421,7 +492,7 @@ fn a_naplps_sub_page_renders_with_its_pages_row_24() {
 /// golden images with `NEOTELETEXT_UPDATE_GOLDEN=1` (DEVELOPMENT.md
 /// section 8).
 #[cfg(feature = "live")]
-const PICTURE_FORMAT_VERSION: u32 = 5;
+const PICTURE_FORMAT_VERSION: u32 = 6;
 
 // PAR-7: one file of each language, and a `.t42` carrying each record
 // kind, render to the golden images.
@@ -432,10 +503,12 @@ fn pictures_render_to_the_golden_images() {
     let page = folder.join("page.tti");
     fs::write(&page, "PN,20000\nSC,0001\nOL,1,Hello\n").unwrap();
     let (regis, naplps) = (folder.join("p.regis"), folder.join("p.nap"));
-    // Two colours, a line, a filled polygon and text in a provided set.
+    // Two colours, a line, a filled polygon, text in a provided set, and a
+    // line to the 960 by 540 screen's last pixel (DEC-7789).
     fs::write(
         &regis,
-        "S(E)W(I2)P[10,10]F(V[300,10][300,200][10,200])W(I5)P[400,300]V[700,450]P[20,400]T(A101)\"Hello\"T(A0)",
+        "S(E)W(I2)P[10,10]F(V[300,10][300,200][10,200])W(I5)P[400,300]V[700,450]P[20,400]T(A101)\"Hello\"T(A0)\
+        P[800,480]V[959,539]",
     )
     .unwrap();
     // A filled rectangle.
@@ -525,7 +598,7 @@ fn write_text_writes_a_picture_into_a_channel() {
             ["render", file.to_str().unwrap(), "100", "--image", "ppm", "-o", from_file.to_str().unwrap()];
         assert!(neottx(&file_arguments).status.success());
         let (channel_image, file_image) = (fs::read(&from_channel).unwrap(), fs::read(&from_file).unwrap());
-        assert_eq!(picture_part(&channel_image, language), picture_part(&file_image, language), "{language}");
+        assert_eq!(ppm_pixels(&channel_image).2, ppm_pixels(&file_image).2, "{language}");
     }
 }
 

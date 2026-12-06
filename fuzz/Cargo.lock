@@ -468,12 +468,12 @@ dependencies = [
 [[package]]
 name = "naplps"
 version = "0.1.0"
-source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=80d2d26dcc3867f54286d09d9bc47779c4b41827#80d2d26dcc3867f54286d09d9bc47779c4b41827"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=a245b0025f965b9522ba732177a313f986638efa#a245b0025f965b9522ba732177a313f986638efa"
 
 [[package]]
 name = "naplps-fonts"
 version = "0.1.0"
-source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=80d2d26dcc3867f54286d09d9bc47779c4b41827#80d2d26dcc3867f54286d09d9bc47779c4b41827"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=a245b0025f965b9522ba732177a313f986638efa#a245b0025f965b9522ba732177a313f986638efa"
 
 [[package]]
 name = "neoteletext-app"
@@ -821,17 +821,17 @@ dependencies = [
 [[package]]
 name = "regis"
 version = "0.1.0"
-source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=b67335ee67edcd3a324c91634753a61135c32ca8#b67335ee67edcd3a324c91634753a61135c32ca8"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=be38aa84978c5844558a4377ededfb6efdc990f2#be38aa84978c5844558a4377ededfb6efdc990f2"
 
 [[package]]
 name = "regis-fonts"
 version = "0.1.0"
-source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=b67335ee67edcd3a324c91634753a61135c32ca8#b67335ee67edcd3a324c91634753a61135c32ca8"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=be38aa84978c5844558a4377ededfb6efdc990f2#be38aa84978c5844558a4377ededfb6efdc990f2"
 
 [[package]]
 name = "regis-minify"
 version = "0.1.0"
-source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=b67335ee67edcd3a324c91634753a61135c32ca8#b67335ee67edcd3a324c91634753a61135c32ca8"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-regis?rev=be38aa84978c5844558a4377ededfb6efdc990f2#be38aa84978c5844558a4377ededfb6efdc990f2"
 dependencies = [
  "regis",
 ]

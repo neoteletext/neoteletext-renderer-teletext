@@ -41,8 +41,7 @@ pub(super) type DrawnState = (Grid, Option<Frame>, bool, neoteletext_core::level
 
 /// What draws the page: a grid at a flash phase, the whole page or what
 /// changed, and the picture shown in its place, if any.
-pub(super) type Paint<'a> = dyn FnMut(&Grid, Frame, bool, Option<(&crate::image::Raster, crate::picture::Language)>) -> std::io::Result<()>
-    + 'a;
+pub(super) type Paint<'a> = dyn FnMut(&Grid, Frame, bool, Option<&crate::image::Raster>) -> std::io::Result<()> + 'a;
 
 impl ViewState {
     /// Runs turns until the user quits. `paint` draws a grid at a flash
@@ -102,7 +101,7 @@ impl ViewState {
             let picture = if display == Display::Text { None } else { self.picture_on(on) };
             let state = drawn_state(&self.grid, display, frame, reveal, picture);
             if self.last_drawn.as_ref() != Some(&state) {
-                let drawn = picture.and(self.picture.as_ref()).map(|(_, raster, language)| (raster, *language));
+                let drawn = picture.and(self.picture.as_ref()).map(|(_, raster)| raster);
                 paint(&self.grid, frame, core::mem::take(&mut self.repaint_whole), drawn)?;
                 self.last_drawn = Some(state);
             }

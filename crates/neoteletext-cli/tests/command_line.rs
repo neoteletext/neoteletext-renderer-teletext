@@ -8,8 +8,11 @@
 //! same arguments. Each case is `=== ` and the arguments separated by tabs,
 //! then `status N`, then `--- stdout` and `--- stderr`, each followed by
 //! what was written. Since then `sound`'s help also lists its commands
-//! `pack`, `stream` and `check` (neoteletext-common's DEC-7649), whose
-//! own cases follow the others.
+//! `pack`, `stream` and `check` (neoteletext-common's DEC-7649), and the
+//! program lists `regis-convert` and `naplps-convert` (DEC-7792 items 5
+//! and 6, DEC-7716 item 15), whose own cases follow the others; and the
+//! pictures' sizes in `rules-run` and `write-text` are 960 by 540
+//! (DEC-7789, DEC-7716).
 
 mod common;
 

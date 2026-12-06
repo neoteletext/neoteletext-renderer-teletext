@@ -716,8 +716,7 @@ fn sixel_sends_only_the_rows_that_changed() {
         depth: ColourDepth::TrueColour,
         mosaics: MosaicStyle::Unicode16,
         text_row_pixels: Some(TEXT_ROW_PIXELS),
-        regis_scale: Scale { x: 1, y: 1, aspect: false },
-        naplps_scale: Scale { x: 1, y: 1, aspect: false },
+        picture_scale: Scale { x: 1, y: 1, aspect: false },
     };
     let mut drawer = Drawer::new(look);
     let frame = Frame::still(&neoteletext_core::config::Config::default(), false);
@@ -1198,8 +1197,9 @@ fn the_viewer_keeps_the_picture_the_channel_sends() {
     assert!(typing.pictures().picture(page, subcode.value()).is_none());
 }
 
-/// PAR-7, PAR-31: a picture is drawn in the page's place, at its own
-/// scale, with the page's rows 0 and 24 around it.
+/// PAR-7, PAR-31, layout H2 (DEC-7792 item 10): a picture is drawn in the
+/// page's place, at its own scale, with the page's row 0 above it; a page
+/// without prompts has no row 24 beneath.
 #[test]
 fn the_viewer_draws_a_picture_in_the_page_place() {
     use super::{Drawer, Look, Scale};
@@ -1213,8 +1213,7 @@ fn the_viewer_draws_a_picture_in_the_page_place() {
         depth: ColourDepth::TrueColour,
         mosaics: MosaicStyle::Unicode16,
         text_row_pixels: None,
-        regis_scale: one,
-        naplps_scale: one,
+        picture_scale: one,
     };
     let frame = Frame::still(&neoteletext_core::config::Config::default(), false);
     let grid = grid_showing(5, b"ALPHA");
@@ -1226,14 +1225,15 @@ fn the_viewer_draws_a_picture_in_the_page_place() {
     .unwrap();
     let (mut page, mut shown) = (Vec::new(), Vec::new());
     Drawer::new(look).draw(&mut page, &grid, frame, true, None).unwrap();
-    Drawer::new(look).draw(&mut shown, &grid, frame, true, Some((&picture, crate::picture::Language::Regis))).unwrap();
+    Drawer::new(look).draw(&mut shown, &grid, frame, true, Some(&picture)).unwrap();
     // A Sixel image's raster attributes give its size: "Pan;Pad;Ph;Pv.
     let size = |out: &[u8]| {
         let text = String::from_utf8_lossy(out);
         let attributes = text.split('"').nth(1).unwrap().split(['#', '-']).next().unwrap().to_owned();
         attributes.split(';').skip(2).map(|side| side.trim().parse::<usize>().unwrap()).collect::<Vec<_>>()
     };
-    let (width, height) = crate::picture::REGIS_FRAMED_SIZE;
-    assert_eq!(size(&shown), [width, height]);
+    let (width, height) = crate::picture::FRAMED_SIZE;
+    assert_eq!((width, height), (960, 580));
+    assert_eq!(size(&shown), [width, height - crate::picture::ROW_LINES], "row 0 above, no row 24");
     assert_ne!(size(&page), size(&shown));
 }

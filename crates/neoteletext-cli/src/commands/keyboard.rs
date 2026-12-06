@@ -128,7 +128,7 @@ impl Channel {
                     match self.records.push(&packet) {
                         Read::Record(ChannelRecord::StateChallenge(_)) => challenged = true,
                         Read::Record(record) => self.rules.record(&record, now_us),
-                        Read::Nothing | Read::Invalid(_) => {}
+                        Read::Nothing | Read::Invalid(_) | Read::Retired { .. } => {}
                     }
                     let mut buffer = [0; control::FRAGMENT_DATA];
                     if let Some(Ok(control)) = control::from_packet(&packet, &mut buffer) {

@@ -290,7 +290,7 @@ fn regis_text_draws_the_provided_glyphs_of_every_set() {
         .flat_map(|y| (0..REGIS_DISPLAY_WIDTH).map(move |x| (x, y)))
         .find(|&origin| regis_expected(LATIN_ENGLISH, b"H", origin) == drawn)
         .expect("text at P[0,0] draws H's glyph");
-    // A row of the screen holds 88 cells; each half of a set is a run.
+    // A row of the screen holds 106 cells; each half of a set is a run.
     for set in 0..u8::try_from(FONT_SET_COUNT).unwrap() {
         let all: Vec<u8> = (FIRST_CODE..LAST_CODE).collect();
         for codes in all.chunks(48) {
@@ -303,12 +303,14 @@ fn regis_text_draws_the_provided_glyphs_of_every_set() {
 }
 
 /// `bytes` drawn by the NAPLPS renderer with set `set` given (blank, or
-/// the engine's glyphs) on the receiver's canvas of 480 by 460 (RAS-11,
-/// DEC-6857): the canvas and the diagnostics.
+/// the engine's glyphs) on the receiver's canvas of 960 by 540 (RAS-11,
+/// DEC-7716 item 1): the canvas and the diagnostics.
 fn naplps_drawn(set: u8, blank: bool, bytes: &[u8]) -> (Vec<u8>, naplps::Diagnostics) {
     use naplps::limits::{RECEIVER_CANVAS_HEIGHT, RECEIVER_CANVAS_WIDTH};
     let glyphs = GlyphSet::noto_teletext();
-    let mut canvas = naplps::Canvas::new(RECEIVER_CANVAS_WIDTH, RECEIVER_CANVAS_HEIGHT).unwrap();
+    let mut canvas =
+        naplps::Canvas::new(RECEIVER_CANVAS_WIDTH, RECEIVER_CANVAS_HEIGHT, naplps::UnitScreenView::NEOTELETEXT)
+            .unwrap();
     let mut terminal = naplps::Terminal::new(4);
     terminal.set_teletext_set(set, bitmap(&glyphs, set, blank)).unwrap();
     if set != G2_LATIN {

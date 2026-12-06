@@ -32,19 +32,22 @@ pub const RESUME_CAP: u32 = 1 << 21;
 /// one sub-page selected, never a page's sub-pages together (DEC-1500).
 pub const SELECT_CAP: u32 = 1 << 22;
 /// Capability: the receiver draws a sub-page's ReGIS from the REGIS record
-/// (type 14), with `DRAWING_LINKS` and `REGIS_CURSOR`, as REQ-6341 and the
-/// ReGIS repository's `docs/regis-v2.md` say (renderer parity PAR-1,
-/// REQ-6761). A server agrees it only when offered; a receiver that does not
-/// offer it is given the mosaic fallback for ReGIS pictures (PAR-24).
+/// (type 40; type 14 is retired, DEC-7789), on the 960 by 540 screen, with
+/// `DRAWING_LINKS` and `REGIS_CURSOR`, as REQ-6341 and the ReGIS
+/// repository's `docs/regis-v2.md` say (renderer parity PAR-1, REQ-6761). A
+/// server agrees it only when offered; a receiver that does not offer it is
+/// given the mosaic fallback for ReGIS pictures (PAR-24).
 pub const REGIS_CAP: u32 = 1 << 23;
 /// Capability: the receiver draws a sub-page's NAPLPS from the NAPLPS record
-/// (type 17), with `NAPLPS_OBJECTS`, `DRAWING_LINKS` and `REGIS_CURSOR` for
-/// its objects, on the 480 by 460 dots from line 20 of the teletext raster
-/// (REQ-5819, DEC-6857), every NeoTeletext coordinate of the page being a
-/// dot of that raster (DEC-6853): neoteletext-common
-/// `docs/naplps-raster.md` RAS-9, renderer parity PAR-1, REQ-6761. A
-/// receiver drops the NAPLPS and `NAPLPS_OBJECTS` records on a connection
-/// whose WELCOME did not agree it.
+/// (type 38; type 17 is retired), with `NAPLPS_OBJECTS` (type 39; type 25
+/// is retired), `DRAWING_LINKS` and `REGIS_CURSOR` for its objects, on the
+/// picture's own raster of 960 by 540 dots with square units, every
+/// NeoTeletext coordinate of the page being a dot of that raster
+/// (DEC-7716 items 1 and 11): neoteletext-common `docs/naplps-raster.md`
+/// RAS-9, renderer parity PAR-1, REQ-6761. A receiver drops the NAPLPS and
+/// `NAPLPS_OBJECTS` records on a connection whose WELCOME did not agree it.
+/// DEC-7716 item 11 retires this capability; it stays until the HELLO and
+/// WELCOME wire vectors and the browser change with it (TODO-7722).
 pub const NAPLPS_CAP: u32 = 1 << 24;
 /// Capability: the receiver asks for one page as a stranger sees it and
 /// nothing else (REQ-6879 item 1, DEC-6875 item 3; neoteletext-common

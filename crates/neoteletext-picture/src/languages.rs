@@ -25,20 +25,17 @@ pub const MIN_PICTURE_COLOURS: u8 = 2;
 /// NeoTeletext's receivers give the renderer.
 pub const MAX_PICTURE_COLOURS: u8 = 16;
 
-/// The ReGIS canvas: the VT340's screen, square pixels.
-const REGIS_WIDTH: usize = 800;
-const REGIS_HEIGHT: usize = 480;
-const _: () = assert!(REGIS_WIDTH == regis::SCREEN_WIDTH as usize && REGIS_HEIGHT == regis::SCREEN_HEIGHT as usize);
-/// The NAPLPS canvas: the receiver's 480 dots and 460 lines, the display
-/// area on lines 20 to 479 of the teletext raster (neoteletext-common
-/// `docs/naplps-raster.md` RAS-11; DEC-6857, REQ-5819), each dot 16/13 as
-/// wide as it is high (DEC-2049). Canvas pixel (x, y) is raster dot
-/// (x, y + [`NAPLPS_FIRST_LINE`]).
+/// The ReGIS canvas: the renderer's screen, 960 by 540 square pixels
+/// (DEC-7789).
+const REGIS_WIDTH: usize = regis::SCREEN_WIDTH as usize;
+const REGIS_HEIGHT: usize = regis::SCREEN_HEIGHT as usize;
+/// The NAPLPS canvas: the receiver's canvas, a NAPLPS page's raster of 960
+/// by 540 square dots (DEC-7715; DEC-7716 items 1, 2 and 16), canvas pixel
+/// (x, y) being raster dot (x, y).
 const NAPLPS_WIDTH: usize = naplps::limits::RECEIVER_CANVAS_WIDTH as usize;
 const NAPLPS_HEIGHT: usize = naplps::limits::RECEIVER_CANVAS_HEIGHT as usize;
-const NAPLPS_FIRST_LINE: usize = naplps::limits::DISPLAY_FIRST_LINE as usize;
-const NAPLPS_DOT_WIDE: f64 = 16.0;
-const NAPLPS_DOT_HIGH: f64 = 13.0;
+/// Both canvases' dots are square: the fit keeps the image's own aspect.
+const SQUARE: f64 = 1.0;
 /// The NAPLPS colour map the output is checked with: four bits, sixteen
 /// entries.
 const NAPLPS_PALETTE_BITS: u32 = 4;
@@ -83,9 +80,9 @@ struct Indexed {
     palette: Vec<[u8; 3]>,
 }
 
-/// The picture fitted to a canvas of `width` by `height` whose dot is
-/// `widen` as wide as high, reduced to `colours` colours.
-fn indexed(bytes: &[u8], options: &PictureOptions, width: usize, height: usize, widen: f64) -> Result<Indexed, Error> {
+/// The picture fitted to a canvas of `width` by `height` square dots,
+/// reduced to `colours` colours.
+fn indexed(bytes: &[u8], options: &PictureOptions, width: usize, height: usize) -> Result<Indexed, Error> {
     if !(MIN_PICTURE_COLOURS..=MAX_PICTURE_COLOURS).contains(&options.colours) {
         return Err(Error::Conflict("a picture has 2 to 16 colours"));
     }
@@ -96,7 +93,7 @@ fn indexed(bytes: &[u8], options: &PictureOptions, width: usize, height: usize, 
             .ok_or(Error::CropOutside { width: picture.width(), height: picture.height() })?,
         None => picture,
     };
-    let canvas: Raster = fitted(&picture, &options.options, width, height, widen);
+    let canvas: Raster = fitted(&picture, &options.options, width, height, SQUARE);
     let pixels: Vec<Px> = (0..height)
         .flat_map(|y| (0..width).map(move |x| (x, y)))
         .map(|(x, y)| canvas.pixel(x, y).unwrap_or_default())
@@ -262,8 +259,8 @@ fn regis_draws(bytes: &[u8], picture: &Indexed) -> bool {
     pixels_match && colours_match
 }
 
-/// Converts the picture in `bytes` to ReGIS (PAR-9): fitted to the VT340's
-/// 800 by 480 screen, reduced to `options.colours` colours of the colour
+/// Converts the picture in `bytes` to ReGIS (PAR-9): fitted to the
+/// renderer's 960 by 540 screen (DEC-7789), reduced to `options.colours` colours of the colour
 /// map, written as filled rectangles, shortened by the ReGIS repository's
 /// minifier and checked by drawing; the minified form is kept only when it
 /// draws the same.
@@ -276,7 +273,7 @@ fn regis_draws(bytes: &[u8], picture: &Indexed) -> bool {
 /// [`MAX_PICTURE_OUTPUT_BYTES`].
 pub fn to_regis(bytes: &[u8], options: &PictureOptions) -> Result<Vec<u8>, Error> {
     options.options.check()?;
-    let picture = indexed(bytes, options, REGIS_WIDTH, REGIS_HEIGHT, 1.0)?;
+    let picture = indexed(bytes, options, REGIS_WIDTH, REGIS_HEIGHT)?;
     let written = regis_of(&picture);
     let minified = regis_minify::minify(&written, regis_minify::Level::Exact);
     if regis_draws(&minified, &picture) {
@@ -336,11 +333,11 @@ fn colour_operand([red, green, blue]: [u8; 3], out: &mut Vec<u8>) {
 }
 
 /// The operand's axis values of canvas pixel `x`, `y` (from the top left),
-/// the raster dot (x, y + 20), by the renderer's own mapping (RAS-2),
-/// rounded to the nearest step (RAS-6).
+/// the raster dot (x, y), by the renderer's own mapping (RAS-2), rounded to
+/// the nearest step (RAS-6).
 fn dot_values(x: usize, y: usize) -> (i64, i64) {
     let to = |value: usize| i64::try_from(value).unwrap_or(i64::MAX);
-    naplps::dot_steps(to(x), to(y.saturating_add(NAPLPS_FIRST_LINE)), 1, MULTI_BYTES, naplps::Rounding::Nearest)
+    naplps::dot_steps(to(x), to(y), 1, MULTI_BYTES, naplps::Rounding::Nearest)
 }
 
 /// The entry of a colour map of [`NAPLPS_PALETTE_BITS`] bits that the
@@ -389,7 +386,9 @@ fn naplps_of(picture: &Indexed) -> Vec<u8> {
 /// six-byte colour operand carries each primary's eight bits.
 fn naplps_draws(bytes: &[u8], picture: &Indexed) -> bool {
     let (Ok(width), Ok(height)) = (u32::try_from(picture.width), u32::try_from(picture.height)) else { return false };
-    let Ok(mut canvas) = naplps::Canvas::new(width, height) else { return false };
+    let Ok(mut canvas) = naplps::Canvas::new(width, height, naplps::UnitScreenView::NEOTELETEXT) else {
+        return false;
+    };
     let mut terminal = naplps::Terminal::new(NAPLPS_PALETTE_BITS);
     terminal.feed(&mut canvas, bytes);
     terminal.finish(&mut canvas);
@@ -398,18 +397,17 @@ fn naplps_draws(bytes: &[u8], picture: &Indexed) -> bool {
     canvas.pixels() == picture.indices.as_slice() && colours_match
 }
 
-/// Converts the picture in `bytes` to NAPLPS (PAR-9): fitted to the 480 by
-/// 460 display area of the teletext raster a NAPLPS picture is drawn on
-/// (RAS-11), whose dot is 16/13 as
-/// wide as it is high, reduced to `options.colours` entries of colour mode
-/// 1, written as filled rectangles and checked by drawing.
+/// Converts the picture in `bytes` to NAPLPS (PAR-9): fitted to a NAPLPS
+/// page's raster of 960 by 540 square dots (DEC-7716 item 16), reduced to
+/// `options.colours` entries of colour mode 1, written as filled rectangles
+/// and checked by drawing.
 ///
 /// # Errors
 ///
 /// As [`to_regis`].
 pub fn to_naplps(bytes: &[u8], options: &PictureOptions) -> Result<Vec<u8>, Error> {
     options.options.check()?;
-    let picture = indexed(bytes, options, NAPLPS_WIDTH, NAPLPS_HEIGHT, NAPLPS_DOT_WIDE / NAPLPS_DOT_HIGH)?;
+    let picture = indexed(bytes, options, NAPLPS_WIDTH, NAPLPS_HEIGHT)?;
     let written = naplps_of(&picture);
     if !naplps_draws(&written, &picture) {
         return Err(Error::Unchecked("the NAPLPS does not draw the picture it was written for"));

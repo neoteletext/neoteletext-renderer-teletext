@@ -363,15 +363,22 @@ fn the_channel_record_types_are_exactly_these() {
     // and 28 to 33, the commands (RULE-114), and 35, PAINT (DEC-7031,
     // DEC-7074 item 3); 34 is PAGE_MUSIC, which this receiver reads. And 37,
     // SCRIPT_REF (neoteletext-common's DEC-7287 item 10); 36 is left
-    // unassigned, so it is no channel record.
+    // unassigned, so it is no channel record. And 38 to 40, NAPLPS, its
+    // objects and ReGIS on the 960 by 540 screens, in place of 17, 25 and
+    // 14, which are retired and so no channel record (DEC-7716 item 8,
+    // DEC-7792 item 8).
     assert_eq!(
         channel,
         [
-            4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
-            35, 37
+            4, 5, 6, 7, 9, 10, 11, 12, 15, 16, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 35, 37, 38,
+            39, 40
         ]
     );
     assert_eq!(TYPE_SCRIPT_REF, 37);
+    assert_eq!((TYPE_NAPLPS, TYPE_NAPLPS_OBJECTS, TYPE_REGIS), (38, 39, 40));
+    for retired in [RETIRED_TYPE_REGIS, RETIRED_TYPE_NAPLPS, RETIRED_TYPE_NAPLPS_OBJECTS] {
+        assert!(!is_channel_type(retired), "type {retired}");
+    }
 }
 
 /// An effect's OBJECT (effects.md section 4 item 2) of `codec`: handle 3,

@@ -5,10 +5,12 @@
 //! `STATE_CHALLENGE`, `STATE_END` and `STATE_KEEP_OFFER` (types 18 to 20),
 //! and those of the page rule table and animation (neoteletext-common's
 //! page-rules.md and animation.md): RULES (type 21), `RULES_QUERY` (22),
-//! ANIMATE (23), SPRITES (24), `NAPLPS_OBJECTS` (25), SHEET (26), FRAME
+//! ANIMATE (23), SPRITES (24), SHEET (26), FRAME
 //! (27), the six commands `LOCAL_MIDI`, VARIABLE, TIMER, REPORT, RUN and
-//! SEQUENCE (28 to 33), PAINT (35; DEC-7031), and `SCRIPT_REF` (37;
-//! neoteletext-common's DEC-7287 item 10), in the audio profile's
+//! SEQUENCE (28 to 33), PAINT (35; DEC-7031), `SCRIPT_REF` (37;
+//! neoteletext-common's DEC-7287 item 10), and the pictures of the 960 by
+//! 540 screens, NAPLPS (38), `NAPLPS_OBJECTS` (39) and REGIS (40; DEC-7716
+//! item 8, DEC-7792 item 8), in the audio profile's
 //! record frame
 //! (REQ-AUD-003) on data channel 12, packet 4/31, cut into as many
 //! fragments as a record needs (DOC-1952).
@@ -17,6 +19,11 @@
 //! allocates nothing, and checks what it writes with its reader, so a
 //! server can never send what a receiver refuses. [`RecordReader`]
 //! reassembles a push stream's fragments and reads the records it carries.
+//!
+//! The picture types of the screens before 960 by 540, REGIS (14), NAPLPS
+//! (17) and `NAPLPS_OBJECTS` (25), are retired and refused: a reader gives
+//! one as [`Read::Retired`], whose [`RetiredPicture::message`] names the
+//! `neottx` command that converts it (DEC-7716 item 8, DEC-7792 item 8).
 
 /// The most bytes of a record's body (REQ-AUD-003): the audio profile's
 /// record frame holds no more.
@@ -52,9 +59,10 @@ pub mod subpages;
 
 pub use commands::{TYPE_LOCAL_MIDI, TYPE_REPORT, TYPE_RUN, TYPE_SEQUENCE, TYPE_TIMER, TYPE_VARIABLE, body_check};
 pub use neoteletext_audio::record::{
-    TYPE_ANIMATE, TYPE_DENIED, TYPE_DRAWING_LINKS, TYPE_FRAME, TYPE_INDEX, TYPE_LINKS, TYPE_LOG, TYPE_NAPLPS,
-    TYPE_NAPLPS_OBJECTS, TYPE_PAINT, TYPE_REDIRECT, TYPE_REGIS, TYPE_REGIS_CURSOR, TYPE_RULES, TYPE_RULES_QUERY,
-    TYPE_SCRIPT_REF, TYPE_SHEET, TYPE_SPRITES, TYPE_SUBPAGES,
+    RETIRED_TYPE_NAPLPS, RETIRED_TYPE_NAPLPS_OBJECTS, RETIRED_TYPE_REGIS, TYPE_ANIMATE, TYPE_DENIED,
+    TYPE_DRAWING_LINKS, TYPE_FRAME, TYPE_INDEX, TYPE_LINKS, TYPE_LOG, TYPE_NAPLPS, TYPE_NAPLPS_OBJECTS, TYPE_PAINT,
+    TYPE_REDIRECT, TYPE_REGIS, TYPE_REGIS_CURSOR, TYPE_RULES, TYPE_RULES_QUERY, TYPE_SCRIPT_REF, TYPE_SHEET,
+    TYPE_SPRITES, TYPE_SUBPAGES,
 };
 
 // ANIM-1: the rule table's ticks and the core's are one clock's. The rule
@@ -84,6 +92,68 @@ pub enum RecordFault {
     BadValue(&'static str),
     /// Bytes after the last field, or a field cut short.
     Length,
+    /// A picture record of a type retired with the screens before 960 by
+    /// 540 (DEC-7716 item 8, DEC-7792 item 8).
+    Retired(RetiredPicture),
+}
+
+/// A picture record's type retired with the screens before 960 by 540: a
+/// stream states no screen, so its bytes under the new screen's type would
+/// draw wrong without an error (DEC-7716 item 8, DEC-7792 item 8). Every
+/// reader refuses one, and says which command converts it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum RetiredPicture {
+    /// Type 14: ReGIS drawn on the VT340's 800 by 480 screen.
+    Regis,
+    /// Type 17: NAPLPS drawn on the 480 by 460 display area of the
+    /// teletext raster.
+    Naplps,
+    /// Type 25: NAPLPS objects on the 480 by 500 teletext raster.
+    NaplpsObjects,
+}
+
+impl RetiredPicture {
+    /// The retired picture type `kind` is, if it is one.
+    #[must_use]
+    pub const fn of(kind: u8) -> Option<Self> {
+        match kind {
+            RETIRED_TYPE_REGIS => Some(Self::Regis),
+            RETIRED_TYPE_NAPLPS => Some(Self::Naplps),
+            RETIRED_TYPE_NAPLPS_OBJECTS => Some(Self::NaplpsObjects),
+            _ => None,
+        }
+    }
+
+    /// The record type.
+    #[must_use]
+    pub const fn kind(self) -> u8 {
+        match self {
+            Self::Regis => RETIRED_TYPE_REGIS,
+            Self::Naplps => RETIRED_TYPE_NAPLPS,
+            Self::NaplpsObjects => RETIRED_TYPE_NAPLPS_OBJECTS,
+        }
+    }
+
+    /// Why it is refused and what converts it, in a sentence for a
+    /// channel's author or a receiver's console.
+    #[must_use]
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::Regis => {
+                "a REGIS record of type 14, ReGIS for the 800 by 480 screen, which is retired: \
+                 convert the picture to the 960 by 540 screen with `neottx regis-convert`"
+            }
+            Self::Naplps => {
+                "a NAPLPS record of type 17, NAPLPS for the 480 by 460 display area, which is retired: \
+                 convert the picture to the 960 by 540 raster with `neottx naplps-convert`"
+            }
+            Self::NaplpsObjects => {
+                "a NAPLPS_OBJECTS record of type 25, objects on the 480 by 500 raster, which is retired: \
+                 give the objects again on the 960 by 540 raster, and convert the picture with \
+                 `neottx naplps-convert`"
+            }
+        }
+    }
 }
 
 impl From<RecordError> for RecordFault {
@@ -180,10 +250,12 @@ pub enum ChannelRecord<'a> {
     Redirect(redirect::RedirectRecord<'a>),
     /// A selection refused, or a program not answering (DOC-1961).
     Denied(denied::DeniedRecord<'a>),
-    /// Bytes of a sub-page's ReGIS (DEC-6335).
+    /// Bytes of a sub-page's ReGIS on the 960 by 540 screen (DEC-6335,
+    /// DEC-7792 item 8).
     Regis(regis::RegisRecord<'a>),
-    /// Bytes of a sub-page's NAPLPS (REQ-6408 item 2), in the REGIS
-    /// record's form: page, sub-code, generation, offset and data.
+    /// Bytes of a sub-page's NAPLPS on the 960 by 540 raster (REQ-6408
+    /// item 2, DEC-7716 item 8), in the REGIS record's form: page,
+    /// sub-code, generation, offset and data.
     Naplps(regis::RegisRecord<'a>),
     /// The numbered drawings of a sub-page's ReGIS picture that are links
     /// (REQ-6370).
@@ -240,6 +312,18 @@ pub enum Read<'a> {
     /// A damaged fragment, or a whole record refused: this many packets
     /// are invalid.
     Invalid(usize),
+    /// A whole record of a retired picture type, its frame and CRC-32
+    /// checked, refused as [`Read::Invalid`] is but saying what it was, so
+    /// that a receiver can say what converts it (DEC-7716 item 8, DEC-7792
+    /// item 8). `body` is the record's body, for a converter.
+    Retired {
+        /// Which retired type.
+        picture: RetiredPicture,
+        /// The record's body, unread.
+        body: &'a [u8],
+        /// The packets it took, all invalid.
+        packets: usize,
+    },
 }
 
 /// Reassembles the index, LOG, LINKS, SUBPAGES, REDIRECT, DENIED and viewer-state records from a push stream's
@@ -301,7 +385,12 @@ impl RecordReader {
                     | state::TYPE_STATE_CHALLENGE
                     | state::TYPE_STATE_END
                     | state::TYPE_STATE_KEEP_OFFER
-                    | TYPE_RULES..=TYPE_SEQUENCE | TYPE_PAINT | TYPE_SCRIPT_REF
+                    | TYPE_RULES
+                    ..=TYPE_SEQUENCE | TYPE_PAINT | TYPE_SCRIPT_REF
+                    | TYPE_NAPLPS_OBJECTS
+                    // The retired picture types are followed to be refused by
+                    // name; 25, NAPLPS_OBJECTS's, lies in the range above.
+                    | RETIRED_TYPE_REGIS | RETIRED_TYPE_NAPLPS
             ) {
                 return (Read::Nothing, 0);
             }
@@ -315,6 +404,10 @@ impl RecordReader {
         let packets = bytes.len().div_ceil(FRAGMENT_DATA);
         match read_record(bytes) {
             Ok(record) => (Read::Record(record), packets),
+            Err(RecordFault::Retired(picture)) => {
+                let body = split(bytes).map_or(&[][..], |(_, body)| body);
+                (Read::Retired { picture, body, packets }, 0)
+            }
             Err(_) => (Read::Invalid(packets), 0),
         }
     }
@@ -357,7 +450,7 @@ pub fn read_record(bytes: &[u8]) -> Result<ChannelRecord<'_>, RecordFault> {
         TYPE_SEQUENCE => commands::read(kind, body).map(ChannelRecord::Sequence),
         TYPE_PAINT => paint::read(body).map(ChannelRecord::Paint),
         TYPE_SCRIPT_REF => script_ref::read(body).map(ChannelRecord::ScriptRef),
-        _ => Err(RecordFault::BadValue("record type")),
+        _ => Err(RetiredPicture::of(kind).map_or(RecordFault::BadValue("record type"), RecordFault::Retired)),
     }
 }
 

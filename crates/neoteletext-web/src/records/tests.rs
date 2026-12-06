@@ -54,7 +54,7 @@ fn read_all(packets: &[Packet]) -> (Vec<String>, usize) {
             Read::Nothing => {}
             Read::Record(ChannelRecord::Log(record)) => records.push(record.line.text.to_owned()),
             Read::Record(other) => records.push(format!("{other:?}")),
-            Read::Invalid(count) => invalid += count,
+            Read::Invalid(count) | Read::Retired { packets: count, .. } => invalid += count,
         }
     }
     (records, invalid)
@@ -135,4 +135,56 @@ fn a_whole_record_comes_with_its_packet_count() {
 fn a_record_seen_from_its_middle_is_left_alone() {
     let packets = log_packets(5);
     assert_eq!(read_all(&packets[1..]), (Vec::new(), 0));
+}
+
+// DEC-7716 item 8, DEC-7792 item 8: a picture's stream on the 960 by 540
+// screens is read under its new type, 38 for NAPLPS and 40 for ReGIS, and
+// a whole record of a retired picture type, 14, 17 or 25, is refused, its
+// packets invalid, saying which it was and handing its body to a
+// converter; its message names the command that converts it.
+#[test]
+fn retired_picture_types_are_refused_by_name_and_the_new_ones_read() {
+    use super::regis::{RegisRecord, encode, encode_naplps};
+    use super::{RETIRED_TYPE_NAPLPS, RETIRED_TYPE_NAPLPS_OBJECTS, RETIRED_TYPE_REGIS, RetiredPicture};
+    use neoteletext_core::types::SubCode;
+    let page = PageAddress::from_mpp(0x101).expect("page 101");
+    let record = RegisRecord { page, subcode: SubCode::new(1), generation: 1, offset: 0, data: b"P[0,0]" };
+    let (mut regis, mut naplps) = (Vec::new(), Vec::new());
+    encode(record, SERVICE, 0, &mut |packet| regis.push(packet)).expect("a valid stream record");
+    encode_naplps(record, SERVICE, 1, &mut |packet| naplps.push(packet)).expect("a valid stream record");
+    for (packets, kind, read) in [(regis, 40_u8, "Regis("), (naplps, 38, "Naplps(")] {
+        // The record frame's second byte is its type (REQ-AUD-003).
+        let first = neoteletext_audio::idl::fragment(&packets[0]).expect("a fragment").expect("whole");
+        assert_eq!(first.data[1], kind, "written as type {kind}");
+        let (records, invalid) = read_all(&packets);
+        assert!(records.len() == 1 && records[0].starts_with(read) && invalid == 0, "type {kind}: {records:?}");
+    }
+    let body = [0x01, 0x01, 0x00, 0x01, 0x00, 0x01, 0, 0, 0, 0, b'P'];
+    for (kind, picture, command) in [
+        (RETIRED_TYPE_REGIS, RetiredPicture::Regis, "neottx regis-convert"),
+        (RETIRED_TYPE_NAPLPS, RetiredPicture::Naplps, "neottx naplps-convert"),
+        (RETIRED_TYPE_NAPLPS_OBJECTS, RetiredPicture::NaplpsObjects, "neottx naplps-convert"),
+    ] {
+        let mut packets = Vec::new();
+        write_packets(kind, &body, SERVICE, 2, &mut |packet| packets.push(packet)).expect("fits the frame");
+        let mut reader = RecordReader::new();
+        let reads: Vec<String> = packets
+            .iter()
+            .filter_map(|packet| match reader.push(packet) {
+                Read::Retired { picture: found, body: given, packets: count } => {
+                    assert_eq!((found, given, count), (picture, &body[..], packets.len()), "type {kind}");
+                    Some(found.message().to_owned())
+                }
+                Read::Nothing => None,
+                other => {
+                    assert!(matches!(other, Read::Retired { .. }), "type {kind} read as {other:?}");
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(reads.len(), 1, "type {kind}");
+        assert!(reads[0].contains(command) && reads[0].contains(&format!("type {kind}")), "{}", reads[0]);
+        assert_eq!((RetiredPicture::of(kind), picture.kind()), (Some(picture), kind));
+        assert_eq!(read_all(&packets), (Vec::new(), packets.len()), "type {kind} counted invalid");
+    }
 }

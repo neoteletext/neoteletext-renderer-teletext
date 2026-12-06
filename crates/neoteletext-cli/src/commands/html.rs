@@ -103,10 +103,10 @@ fn public_html(
     let grid = session.grid(key, None).ok_or_else(refused)?;
     let drawn = match super::picture::picture_of(core::mem::take(&mut loaded.pictures), page, key.subcode) {
         Some(source) => {
-            // Drawn as `neottx render` draws it, a NAPLPS picture framed by
-            // its page's rows 0 and 24 (PAR-7, PAR-8; DEC-7682 item 5).
-            let framing = super::picture::page_raster(session, key, false)?;
-            let (raster, title) = super::picture::rendered(&source, &crate::picture::Fonts::default(), &framing)?;
+            // Drawn as `neottx render` draws it, the bare 960 by 540
+            // picture of either language (PAR-7, PAR-8; DEC-7716 item 9,
+            // DEC-7792 item 10).
+            let (raster, title) = super::picture::rendered(&source, &crate::picture::Fonts::default())?;
             let bytes = crate::image::png(&raster).map_err(|error| (exit::INPUT, error.to_string()))?;
             Some((bytes, raster.width, raster.height, title))
         }

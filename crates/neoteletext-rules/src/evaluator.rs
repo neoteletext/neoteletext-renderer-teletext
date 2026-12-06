@@ -209,9 +209,10 @@ pub struct Report {
 /// run, in order.
 pub trait World {
     /// The picture's width and height in pixels (RULE-13): 480 by 500 dots
-    /// for a teletext page and for NAPLPS, whose every coordinate is a dot
-    /// of the same teletext raster (neoteletext-common
-    /// `docs/naplps-raster.md` RAS-5, DEC-6853), and 800 by 480 for ReGIS.
+    /// for a teletext page, and 960 by 540 for NAPLPS, whose every
+    /// coordinate is a dot of its own raster (neoteletext-common
+    /// `docs/naplps-raster.md` RAS-5, DEC-7716 item 1), and for ReGIS, its
+    /// screen (DEC-7789).
     fn picture(&self) -> (u16, u16);
     /// The state of one control or object of the page, or `None` when it
     /// does not exist there (RULE-12).

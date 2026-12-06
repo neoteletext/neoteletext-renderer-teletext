@@ -39,6 +39,7 @@
 
 use super::{io_failure, sandbox_closed};
 use crate::operations::to_core;
+use crate::picture::{PICTURE_HEIGHT, PICTURE_WIDTH};
 use crate::script::{MAX_SCRIPT_BYTES, write_operation};
 use neoteletext_app::{Failure, exit};
 use neoteletext_audio::record::{FLAG_LOOP, Operation as SoundOperation, Record};
@@ -88,10 +89,10 @@ const DEFAULT_LAYER: u8 = 1;
 pub enum Picture {
     /// A teletext page: 480 by 500 dots, positions in cells of 12 by 20.
     Teletext,
-    /// A ReGIS picture: 800 by 480 pixels.
+    /// A ReGIS picture: the screen's 960 by 540 pixels (DEC-7789).
     Regis,
-    /// A NAPLPS picture: the teletext raster's 480 by 500 dots, positions in
-    /// dots (RAS-5, DEC-6853).
+    /// A NAPLPS picture: its raster's 960 by 540 dots, positions in dots
+    /// (RAS-5; DEC-7716 items 1 and 11).
     Naplps,
 }
 
@@ -104,18 +105,19 @@ impl Picture {
             "teletext",
             "A teletext page: 480 by 500 dots, positions in cells of 12 by 20",
         ),
-        crate::command_line::Choice::new("regis", "A ReGIS picture: 800 by 480 pixels"),
+        crate::command_line::Choice::new("regis", "A ReGIS picture: the screen's 960 by 540 pixels (DEC-7789)"),
         crate::command_line::Choice::new(
             "naplps",
-            "A NAPLPS picture: the teletext raster's 480 by 500 dots, positions in dots (RAS-5, DEC-6853)",
+            "A NAPLPS picture: its raster's 960 by 540 dots, positions in dots (RAS-5, DEC-7716)",
         ),
     ];
 
     /// The picture's width and height (page-rules.md RULE-13).
     const fn size(self) -> (u16, u16) {
         match self {
-            Self::Teletext | Self::Naplps => (PAGE_WIDTH as u16, PAGE_HEIGHT as u16),
-            Self::Regis => (800, 480),
+            Self::Teletext => (PAGE_WIDTH as u16, PAGE_HEIGHT as u16),
+            // The renderers' own size, the same for both (DEC-7789).
+            Self::Regis | Self::Naplps => (PICTURE_WIDTH as u16, PICTURE_HEIGHT as u16),
         }
     }
 
@@ -688,12 +690,15 @@ pub fn rules_run(
 mod picture_tests {
     use super::Picture;
 
-    /// RAS-5 (DEC-6853): a NAPLPS page's world is the teletext raster, 480
-    /// by 500, an object's position counted in dots.
+    /// RAS-5 (DEC-7716 items 1 and 11, DEC-7792): a NAPLPS page's world
+    /// is its raster of 960 by 540 and a ReGIS page's its screen of 960 by
+    /// 540, an object's position counted in dots or pixels.
     #[test]
-    fn a_naplps_picture_is_the_raster_in_dots() {
-        assert_eq!(Picture::Naplps.size(), Picture::Teletext.size());
-        assert_eq!(Picture::Naplps.size(), (480, 500));
-        assert_eq!(Picture::Naplps.unit(), (1, 1));
+    fn a_picture_is_960_by_540_in_dots() {
+        for picture in [Picture::Naplps, Picture::Regis] {
+            assert_eq!(picture.size(), (960, 540), "{picture:?}");
+            assert_eq!(picture.unit(), (1, 1), "{picture:?}");
+        }
+        assert_eq!(Picture::Teletext.size(), (480, 500));
     }
 }

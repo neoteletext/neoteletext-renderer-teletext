@@ -22,6 +22,7 @@ pub fn why(fault: RecordFault) -> String {
         RecordFault::BadValue(what) => format!("the record's {what} is outside its range"),
         RecordFault::Length => "the record's body is short, or bytes follow its end".to_owned(),
         RecordFault::Frame(error) => format!("the record's frame is refused: {error:?}"),
+        RecordFault::Retired(picture) => picture.message().to_owned(),
     }
 }
 

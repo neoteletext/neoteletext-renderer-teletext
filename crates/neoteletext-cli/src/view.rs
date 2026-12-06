@@ -109,7 +109,7 @@ struct ViewState {
     // The picture last drawn, for the sub-page and the version of the
     // pictures it was drawn from: drawn again only when a record changed
     // it (PAR-7).
-    picture: Option<(ShownPicture, Raster, crate::picture::Language)>,
+    picture: Option<(ShownPicture, Raster)>,
 }
 
 /// Which picture a drawing shows: the sub-page and the version of the
@@ -178,12 +178,11 @@ impl ViewState {
         let store = self.typing.pictures();
         let source = store.picture(address, subcode.value())?;
         let shown = (address, subcode.value(), store.version());
-        if self.picture.as_ref().is_some_and(|(drawn, _, _)| *drawn == shown) {
+        if self.picture.as_ref().is_some_and(|(drawn, _)| *drawn == shown) {
             return Some(shown);
         }
-        let language = source.language?;
         let (raster, _, _) = crate::picture::draw_source(source, &self.fonts).ok()?;
-        self.picture = Some((shown, raster, language));
+        self.picture = Some((shown, raster));
         Some(shown)
     }
 
@@ -243,10 +242,9 @@ pub struct Look {
     /// size in pixels and the rows divide it exactly; a Sixel redraw of
     /// the changed rows alone needs it (REQ-RND-029).
     pub text_row_pixels: Option<usize>,
-    /// The scale of a ReGIS picture with its rows 0 and 24 (PAR-31).
-    pub regis_scale: Scale,
-    /// The scale of a NAPLPS picture, the teletext raster (DEC-6667).
-    pub naplps_scale: Scale,
+    /// The scale of a ReGIS or NAPLPS picture with its rows 0 and 24
+    /// (PAR-31, layout H2).
+    pub picture_scale: Scale,
 }
 
 /// Runs the viewer until the user quits; `remote_keys` are the keys given
@@ -317,8 +315,7 @@ struct Drawer {
     mosaics: MosaicStyle,
     kitty: KittyImages,
     sixel: SixelRows,
-    regis_scale: Scale,
-    naplps_scale: Scale,
+    picture_scale: Scale,
 }
 
 impl Drawer {
@@ -330,8 +327,7 @@ impl Drawer {
             mosaics: look.mosaics,
             kitty: KittyImages::default(),
             sixel: SixelRows { last: None, text_row_pixels: look.text_row_pixels },
-            regis_scale: look.regis_scale,
-            naplps_scale: look.naplps_scale,
+            picture_scale: look.picture_scale,
         }
     }
 
@@ -345,18 +341,16 @@ impl Drawer {
         grid: &Grid,
         frame: Frame,
         whole: bool,
-        picture: Option<(&Raster, crate::picture::Language)>,
+        picture: Option<&Raster>,
     ) -> std::io::Result<()> {
         queue!(out, cursor::MoveTo(0, 0))?;
         let black = Rgba::opaque(0, 0, 0);
-        if let Some((picture, language)) = picture.filter(|_| self.display != Display::Text) {
+        if let Some(picture) = picture.filter(|_| self.display != Display::Text) {
             let page = raster(grid, frame, Scale { x: 1, y: 1, aspect: false }, black);
-            let scale = match language {
-                crate::picture::Language::Regis => self.regis_scale,
-                crate::picture::Language::Naplps => self.naplps_scale,
-            };
-            let framed = crate::picture::framed(language, picture, &page);
-            let shown = crate::picture::scaled(&framed, scale.x, scale.y);
+            // Row 24 beneath when the page shows prompts (layout H2).
+            let keyed = grid.prompts_shown().contains(&true);
+            let framed = crate::picture::framed(picture, &page, keyed);
+            let shown = crate::picture::scaled(&framed, self.picture_scale.x, self.picture_scale.y);
             match self.display {
                 Display::Kitty => self.kitty.show_picture(out, &png(&shown)?)?,
                 Display::Sixel => self.sixel.draw(out, shown, whole, black)?,

@@ -503,9 +503,10 @@ pub struct Pick {
     /// See `x`.
     pub y: i32,
     /// The place in the picture, in its pixels from the top left, each
-    /// below [`MAX_PICK_POSITION`]: for a NAPLPS picture a dot of the 480
-    /// by 500 teletext raster, the same dots the page's objects are given
-    /// in (RAS-5, DEC-6853).
+    /// below [`MAX_PICK_POSITION`]: a pixel of a ReGIS picture's 960 by
+    /// 540 screen (DEC-7789), or a dot of a NAPLPS picture's 960 by 540
+    /// raster, the same dots the page's objects are given in (RAS-5,
+    /// DEC-7716 items 1 and 11).
     pub picture_x: u32,
     /// See `picture_x`.
     pub picture_y: u32,

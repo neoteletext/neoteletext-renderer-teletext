@@ -24,7 +24,9 @@ fn written_and_read(encode: impl FnOnce(&mut dyn FnMut(Packet)) -> Result<usize,
     for packet in &packets {
         match reader.push(packet) {
             Read::Record(record) => read.push(std::format!("{record:?}")),
-            Read::Invalid(packets) => read.push(std::format!("{packets} packets refused")),
+            Read::Invalid(packets) | Read::Retired { packets, .. } => {
+                read.push(std::format!("{packets} packets refused"));
+            }
             Read::Nothing => {}
         }
     }

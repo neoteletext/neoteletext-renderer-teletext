@@ -24,6 +24,9 @@ fn read_back(packets: &[Packet], each: &mut dyn FnMut(ChannelRecord<'_>)) {
                 each(record);
             }
             Read::Invalid(count) => panic!("{count} packets of a record its encoder wrote were refused"),
+            // No encoder writes a retired picture type (DEC-7716 item 8,
+            // DEC-7792 item 8).
+            Read::Retired { picture, .. } => panic!("an encoder wrote the retired type {}", picture.kind()),
             Read::Nothing => {}
         }
     }

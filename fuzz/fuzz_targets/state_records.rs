@@ -23,6 +23,9 @@ fn read_back(packets: &[Packet]) -> Vec<String> {
         match reader.push(packet) {
             Read::Record(record) => read.push(format!("{record:?}")),
             Read::Invalid(count) => panic!("{count} packets of a record its encoder wrote were refused"),
+            // No encoder writes a retired picture type (DEC-7716 item 8,
+            // DEC-7792 item 8).
+            Read::Retired { picture, .. } => panic!("an encoder wrote the retired type {}", picture.kind()),
             Read::Nothing => {}
         }
     }

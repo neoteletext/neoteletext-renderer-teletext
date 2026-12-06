@@ -1,4 +1,4 @@
-//! The `NAPLPS_OBJECTS` record, type 25 (neoteletext-common
+//! The `NAPLPS_OBJECTS` record, type 39 (neoteletext-common
 //! `docs/animation.md`, DEC-6524; ANIM-11): all of a sub-page's NAPLPS
 //! objects, replacing any it had, or one object redefined alone. NAPLPS
 //! (ANSI X3.110-1983) keeps no scene, so the layer of numbered objects
@@ -22,9 +22,9 @@
 //! byte  3      flags: bit 0 shown, bit 1 detectable
 //! byte  4      layer: 1 to 3
 //! byte  5      order: -128 to 127
-//! bytes 6-9    x, y: the raster dot of its rectangle's top left (480 by
-//!              500, origin at the top left, y down; DEC-6853)
-//! bytes 10-13  width, height: 1 to 480, 1 to 500, in dots and lines
+//! bytes 6-9    x, y: the raster dot of its rectangle's top left (960 by
+//!              540, origin at the top left, y down; DEC-7716 item 1)
+//! bytes 10-13  width, height: 1 to 960, 1 to 540, in dots and lines
 //! bytes 14-17  origin x, origin y: raster dots; 0 for a region
 //! byte  18     frames F: a macro object 1 to 16, a region 0
 //! byte  19     cover: a region's colour-map entry; a macro object 0
@@ -36,8 +36,10 @@
 //! byte  0      title length T: 1 to 64
 //! bytes 1-     T bytes of the title: UTF-8, no control character
 //! ```
+//!
+//! Type 25 carried the same layout on the 480 by 500 teletext raster; it is
+//! retired and refused (DEC-7716 item 8, `RetiredPicture::NaplpsObjects`).
 
-use neoteletext_core::consts::{PAGE_HEIGHT, PAGE_WIDTH};
 use neoteletext_core::packet::Packet;
 use neoteletext_core::types::{PageAddress, SubCode};
 use neoteletext_rules::limits::{MAX_FRAME, MAX_LAYER};
@@ -83,21 +85,16 @@ const DETECTABLE: u8 = 1 << 1;
 pub const FIRST_MACRO: u8 = 0x20;
 /// The last macro code: 7/15. The 96 macro names lie between.
 pub const LAST_MACRO: u8 = 0x7F;
-/// The teletext raster's width in dots, the widest object (ANIM-11,
-/// neoteletext-common `docs/naplps-raster.md` RAS-4): every NAPLPS
-/// coordinate NeoTeletext defines is a dot of the page's raster (DEC-6853).
-pub const RASTER_WIDTH: u16 = narrow(PAGE_WIDTH);
-/// The raster's height in lines, the tallest object (RAS-4).
-pub const RASTER_HEIGHT: u16 = narrow(PAGE_HEIGHT);
-
-/// `value` as a record's 16-bit field, at compile time; a raster that did
-/// not fit would fail the build here.
-const fn narrow(value: usize) -> u16 {
-    assert!(value <= u16::MAX as usize);
-    #[expect(clippy::cast_possible_truncation, reason = "the assertion above holds it to 16 bits")]
-    let narrowed = value as u16;
-    narrowed
-}
+/// The NAPLPS raster's width in dots, the widest object (ANIM-11,
+/// DEC-7716 items 1 and 7): every NAPLPS coordinate NeoTeletext defines is
+/// a dot of a NAPLPS page's own raster of 960 by 540 (DEC-7715). This crate
+/// has no renderer (it is sans-IO and `no_std`), so it states the figure;
+/// `neottx`, where both are linked, holds it equal to the NAPLPS
+/// renderer's `naplps::limits::RASTER_WIDTH`.
+pub const RASTER_WIDTH: u16 = 960;
+/// The raster's height in lines, the tallest object, likewise the
+/// renderer's `RASTER_HEIGHT`.
+pub const RASTER_HEIGHT: u16 = 540;
 
 /// What a NAPLPS object is (ANIM-11).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

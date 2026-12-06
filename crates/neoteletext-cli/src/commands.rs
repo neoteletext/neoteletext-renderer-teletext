@@ -26,6 +26,7 @@ mod html;
 mod keyboard;
 mod list;
 mod picture;
+mod picture_convert;
 mod probe;
 #[cfg(feature = "keyboard")]
 mod qr;
@@ -51,6 +52,7 @@ pub use html::html;
 pub use keyboard::{KeyboardOptions, keyboard};
 pub use list::list;
 pub use picture::write_picture;
+pub use picture_convert::{Crop, naplps_convert, regis_convert};
 pub use probe::probe;
 #[cfg(feature = "keyboard")]
 pub use qr::qr;

@@ -283,12 +283,12 @@ fn one_object_is_redefined_alone() {
     assert!(read(&both).is_err(), "ONE with two objects");
 }
 
-/// RAS-4 (DEC-6853, REQ-6529): an object's rectangle is in dots of the
-/// 480 by 500 teletext raster, so 480 by 500 is read and 481 or 501
-/// refused.
+/// RAS-4 (DEC-7716 items 1 and 7, REQ-6529): an object's rectangle is in
+/// dots of a NAPLPS page's 960 by 540 raster, so 960 by 540 is read and
+/// 961 or 541 refused.
 #[test]
 fn an_object_is_at_most_the_raster() {
-    assert_eq!((RASTER_WIDTH, RASTER_HEIGHT), (480, 500));
+    assert_eq!((RASTER_WIDTH, RASTER_HEIGHT), (960, 540));
     let (page, subcode, generation) = place();
     let written = |object: NaplpsObject<'_>| encode((page, subcode, generation), &[object], 3, 7, &mut |_| {});
     let whole = NaplpsObject { width: RASTER_WIDTH, height: RASTER_HEIGHT, ..region(1) };

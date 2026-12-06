@@ -201,7 +201,13 @@ fn decode(options: &Options, unparsed: Unparsed) -> Option<Loaded> {
     let file_options = Options { input: path.to_string_lossy().into_owned(), ..options.clone() };
     match input::load_from(&file_options, &mut bytes.as_slice()) {
         Ok(session) => {
-            let pictures = if t42 { crate::picture::pictures_in_t42(&bytes) } else { BTreeMap::new() };
+            // A retired picture record is reported, and the page is kept
+            // without its picture (DEC-7716 item 8, DEC-7792 item 8).
+            let pictures = if t42 { crate::picture::pictures_in_t42(&bytes) } else { Ok(BTreeMap::new()) };
+            let pictures = pictures.unwrap_or_else(|why| {
+                report(&why);
+                BTreeMap::new()
+            });
             let description = if t42 { None } else { description(&bytes) };
             Some(Loaded { path, page, description, modified, session, pictures })
         }

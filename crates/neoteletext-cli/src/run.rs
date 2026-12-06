@@ -65,6 +65,7 @@ pub fn run() -> ExitCode {
         }
         Command::Contents { common } => commands::contents(&common.options()),
         Command::Html { common, address, public } => commands::html(&common.options(), &address, &public),
+        command @ (Command::RegisConvert { .. } | Command::NaplpsConvert { .. }) => picture_convert(command),
         Command::WriteText { picture: Some(picture), language, page, input, output, no_sandbox, to, .. } => {
             let channel = to.is_some().then_some(page.as_str());
             commands::write_picture(picture, language.as_deref(), channel, &input, &output, no_sandbox)
@@ -128,5 +129,24 @@ fn sound_file(action: SoundFileCommand) -> Result<(), neoteletext_app::Failure> 
             commands::sound_stream(&label, &input, &output, no_sandbox)
         }
         SoundFileCommand::Check { file, no_sandbox } => commands::sound_check(&file, no_sandbox),
+    }
+}
+
+/// `neottx regis-convert` and `naplps-convert` (DEC-7792 items 5 and 6,
+/// DEC-7716 item 15).
+fn picture_convert(command: Command) -> Result<(), neoteletext_app::Failure> {
+    match command {
+        Command::RegisConvert { input, output, max_bytes, report, no_sandbox } => {
+            commands::regis_convert(&input, &output, max_bytes, report.as_deref(), no_sandbox)
+        }
+        Command::NaplpsConvert { input, output, crop, crop_entry, report, no_sandbox } => {
+            let crop = match (crop, crop_entry) {
+                (_, Some(entry)) => commands::Crop::Entry(entry),
+                (true, None) => commands::Crop::Background,
+                (false, None) => commands::Crop::None,
+            };
+            commands::naplps_convert(&input, &output, crop, report.as_deref(), no_sandbox)
+        }
+        _ => Err((exit::USAGE, "not a picture conversion".to_owned())),
     }
 }

@@ -8,6 +8,7 @@ use neoteletext_core::colour::ColourMap;
 use neoteletext_core::config::RomVariant;
 use neoteletext_core::consts::{COLOUR_MAP_ENTRIES, COLOUR_TRANSPARENT};
 use neoteletext_core::types::Rgb12;
+use neoteletext_formats::picture_text::MAX_PICTURE_STREAM_BYTES;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -437,6 +438,21 @@ pub(crate) enum Command {
         to: Option<String>,
         no_sandbox: bool,
     },
+    RegisConvert {
+        input: PathBuf,
+        output: PathBuf,
+        max_bytes: Option<usize>,
+        report: Option<PathBuf>,
+        no_sandbox: bool,
+    },
+    NaplpsConvert {
+        input: PathBuf,
+        output: PathBuf,
+        crop: bool,
+        crop_entry: Option<u8>,
+        report: Option<PathBuf>,
+        no_sandbox: bool,
+    },
     Sound {
         page: String,
         channel: u8,
@@ -601,6 +617,21 @@ impl Command {
                 output: path("output"),
                 picture: m.choice("picture", &PictureChoice::ALL),
                 to: m.text("to"),
+                no_sandbox: no_sandbox(),
+            },
+            ["regis-convert"] => Self::RegisConvert {
+                input: path("input"),
+                output: path("output"),
+                max_bytes: m.get("max_bytes"),
+                report: m.path("report"),
+                no_sandbox: no_sandbox(),
+            },
+            ["naplps-convert"] => Self::NaplpsConvert {
+                input: path("input"),
+                output: path("output"),
+                crop: m.flag("crop"),
+                crop_entry: m.get("crop_entry"),
+                report: m.path("report"),
                 no_sandbox: no_sandbox(),
             },
             ["sound"] => Self::Sound {
@@ -1240,8 +1271,9 @@ const WRITE_TEXT: Spec = Spec::new(
             "picture",
             "picture",
             "PICTURE",
-            "Write a ReGIS or NAPLPS picture of the text instead of a TTI page: 40 columns on rows 1 to \
-            23, each line wrapped as for a page, in `--language`'s provided set (renderer parity PAR-10)",
+            "Write a ReGIS or NAPLPS picture of the text instead of a TTI page, each line wrapped as for a \
+            page, in `--language`'s provided set, on the picture's rows 0 to 26: 60 columns of ReGIS or \
+            80 of NAPLPS (renderer parity PAR-10; DEC-7716 item 4, DEC-7792 item 9)",
         )
         .value(Value::Choices(&PictureChoice::CHOICES))
         .conflicts(&["set"]),
@@ -1257,6 +1289,77 @@ const WRITE_TEXT: Spec = Spec::new(
         NO_SANDBOX,
     ]],
 );
+
+const CONVERT_REPORT: Arg = Arg::option(
+    "report",
+    "report",
+    "FILE",
+    "Write the report here, one `name: value` line each, converted or refused; without it the report \
+    goes to standard output",
+)
+.value(Value::Path);
+
+const REGIS_CONVERT: Spec = Spec::new(
+    "regis-convert",
+    "Convert a ReGIS picture drawn for the VT340's 800 by 480 screen to the 960 by 540 screen, by \
+    the ReGIS renderer's own conversion (DEC-7789, DEC-7792 items 1 to 6): a picture file, or a \
+    `.t42` file whose REGIS records of the retired type 14 become type 40",
+    &[&[
+        Arg::option(
+            "max_bytes",
+            "max-bytes",
+            "N",
+            "Refuse a result longer than this many bytes: at most, and by default, the largest picture \
+            stream a channel carries (PAR-8)",
+        )
+        .value(Value::Integer { min: 1, max: MAX_STREAM_OPTION, max_included: true }),
+        CONVERT_REPORT,
+        Arg::positional("input", "INPUT", "The picture, or a `.t42` file").value(Value::Path),
+        Arg::positional("output", "OUTPUT", "The converted picture or `.t42` file, written only when converted")
+            .value(Value::Path),
+        NO_SANDBOX,
+    ]],
+);
+
+const NAPLPS_CONVERT: Spec = Spec::new(
+    "naplps-convert",
+    "Convert a NAPLPS picture drawn on the unit screen as PP3 showed it to the 960 by 540 raster, by \
+    the NAPLPS renderer's own conversion, and verify it by drawing both (DEC-7715, DEC-7716 item \
+    15): a picture file, or a `.t42` file whose NAPLPS records of the retired type 17 become type \
+    38. A file carrying NAPLPS objects of the retired type 25 is refused: they are given again on \
+    the 960 by 540 raster",
+    &[&[
+        Arg::flag(
+            "crop",
+            "crop",
+            "Paint the side bands in the page's background after everything the picture draws, for a \
+            picture whose composition ends at the old screen's edge",
+        )
+        .conflicts(&["crop_entry"]),
+        Arg::option(
+            "crop_entry",
+            "crop-entry",
+            "N",
+            "Paint the side bands in this colour-map entry instead, for a picture whose cleared \
+            background PP3 never showed",
+        )
+        .value(Value::U8),
+        CONVERT_REPORT,
+        Arg::positional("input", "INPUT", "The picture, or a `.t42` file").value(Value::Path),
+        Arg::positional("output", "OUTPUT", "The converted picture or `.t42` file, written only when converted")
+            .value(Value::Path),
+        NO_SANDBOX,
+    ]],
+);
+/// `--max-bytes`'s largest value, the bound itself, which fits the
+/// parser's integers.
+#[allow(
+    clippy::cast_possible_wrap,
+    clippy::cast_possible_truncation,
+    reason = "a const cast of 1,048,576, which the assertion below shows fits"
+)]
+const MAX_STREAM_OPTION: i64 = MAX_PICTURE_STREAM_BYTES as i64;
+const _: () = assert!(MAX_STREAM_OPTION > 0 && MAX_STREAM_OPTION as u64 == MAX_PICTURE_STREAM_BYTES as u64);
 
 const SOUND: Spec = Spec::new(
     "sound",
@@ -1482,6 +1585,8 @@ pub(crate) static NEOTTX: Spec = Spec::group(
         HTML,
         CHECK,
         WRITE_TEXT,
+        REGIS_CONVERT,
+        NAPLPS_CONVERT,
         SOUND,
         QR,
         KEYBOARD,

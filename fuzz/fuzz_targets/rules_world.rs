@@ -14,10 +14,17 @@ use neoteletext_rules::{Evaluator, decode};
 use neoteletext_web::records::body_check;
 use neoteletext_web::records::naplps_objects::{RASTER_HEIGHT, RASTER_WIDTH};
 
-/// A ReGIS picture's width and height in pixels (RULE-13; the ReGIS
-/// renderer's screen).
-const REGIS_PICTURE: (u16, u16) = (800, 480);
+/// A teletext page's width and height in dots (RULE-13).
+#[allow(clippy::cast_possible_truncation, reason = "480 and 500, which the assertion below shows fit")]
+const TELETEXT_PAGE: (u16, u16) = (
+    neoteletext_core::consts::PAGE_WIDTH as u16,
+    neoteletext_core::consts::PAGE_HEIGHT as u16,
+);
 
+const _: () = assert!(
+    TELETEXT_PAGE.0 as usize == neoteletext_core::consts::PAGE_WIDTH
+        && TELETEXT_PAGE.1 as usize == neoteletext_core::consts::PAGE_HEIGHT
+);
 /// The page every fuzzed table is for.
 pub const PAGE: u16 = 0x101;
 /// Its sub-code.
@@ -59,11 +66,12 @@ impl<'a> FuzzWorld<'a> {
 }
 
 impl World for FuzzWorld<'_> {
-    /// RULE-13: a ReGIS picture of 800 by 480 pixels, or the teletext
-    /// raster of 480 by 500 dots that a teletext page and a NAPLPS picture
-    /// share (RAS-5, DEC-6853), chosen by the seed's first byte.
+    /// RULE-13: a ReGIS or NAPLPS picture of 960 by 540 (DEC-7789; RAS-5,
+    /// DEC-7716 item 1; the NAPLPS objects' raster, which `neottx` holds
+    /// equal to both renderers'), or a teletext page of 480 by 500 dots,
+    /// chosen by the seed's first byte.
     fn picture(&self) -> (u16, u16) {
-        if self.byte(0) & 1 == 0 { REGIS_PICTURE } else { (RASTER_WIDTH, RASTER_HEIGHT) }
+        if self.byte(0) & 1 == 0 { (RASTER_WIDTH, RASTER_HEIGHT) } else { TELETEXT_PAGE }
     }
 
     fn target(&self, target: Target) -> Option<TargetState> {

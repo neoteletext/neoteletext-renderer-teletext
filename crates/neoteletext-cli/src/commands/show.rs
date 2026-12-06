@@ -44,7 +44,8 @@ pub fn show(
         let key = *selected(&session, selection)?.first().ok_or((exit::NOT_FOUND, "no page found".to_owned()))?;
         let grid = grid_of(&mut session, key)?;
         let page = raster(&grid, frame, crate::image::Scale { x: 1, y: 1, aspect: false }, Rgba::opaque(0, 0, 0));
-        return super::picture::show_framed(&source, &setup, &page, raster_args);
+        let keyed = grid.prompts_shown().contains(&true);
+        return super::picture::show_framed(&source, &setup, &page, keyed, raster_args);
     }
     let is_terminal = std::io::stdout().is_terminal();
     let (display, reason) = terminal::detect(display(graphics), is_terminal);
