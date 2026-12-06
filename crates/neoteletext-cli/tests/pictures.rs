@@ -78,6 +78,38 @@ fn check_refuses_a_naplps_stream_past_the_stream_bound() {
     assert!(printed.contains("refused"), "{printed}");
 }
 
+// DEC-7795: `regis-convert` reads a source as `regis-render convert` does,
+// past the stream bound, and holds only the result to it, so a picture too
+// large for the bound is refused with the report's "N bytes, over the
+// bound", which a channel's build reads to draw it as a raster instead,
+// and no output is written.
+#[test]
+fn regis_convert_reads_a_source_past_the_stream_bound_and_refuses_the_result_over_it() {
+    let folder = common::folder("pictures-regis-source");
+    let (source, converted, report) =
+        (folder.join("long.regis"), folder.join("converted.regis"), folder.join("report.txt"));
+    let position = b"P[10,10]";
+    let mut picture = b"S(E)".to_vec();
+    picture.extend(position.repeat(MAX_PICTURE_STREAM_BYTES / position.len() + 1));
+    assert!(picture.len() > MAX_PICTURE_STREAM_BYTES);
+    fs::write(&source, &picture).unwrap();
+    let ran = neottx(&[
+        "regis-convert",
+        "--report",
+        report.to_str().unwrap(),
+        source.to_str().unwrap(),
+        converted.to_str().unwrap(),
+    ]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(!ran.status.success(), "{said}");
+    assert!(said.contains("not converted"), "{said}");
+    let report = fs::read_to_string(&report).unwrap();
+    let result = report.lines().find_map(|line| line.strip_prefix("result: refused: ")).unwrap_or_default();
+    let bytes = result.strip_suffix(" bytes, over the bound").unwrap_or_default();
+    assert!(bytes.parse::<usize>().is_ok_and(|bytes| bytes > MAX_PICTURE_STREAM_BYTES), "{report}");
+    assert!(!converted.exists());
+}
+
 /// A sub-page's picture as read back: its stream, its links and its cursor.
 #[cfg(feature = "live")]
 type ReadBack = (Vec<u8>, Vec<(u16, Vec<u8>)>, Option<u16>);

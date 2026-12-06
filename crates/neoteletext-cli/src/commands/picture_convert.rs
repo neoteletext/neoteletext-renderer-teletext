@@ -28,6 +28,20 @@ use neoteletext_core::types::{PageAddress, SubCode};
 use neoteletext_formats::picture_text::MAX_PICTURE_STREAM_BYTES;
 use neoteletext_web::records::{Read, RecordReader, RetiredPicture, regis as stream_record};
 
+/// The largest ReGIS source read, as `regis-render convert` reads it
+/// (REQ-7743 item 2: sixteen megabytes, a hundred times the largest ReGIS
+/// picture of the renderer's own test data). Only the result is held to the
+/// stream bound: a source over it may still convert within it, and one
+/// whose result is over it is refused with the report's "N bytes, over the
+/// bound", which a channel's build reads to draw the picture as a raster
+/// instead (DEC-7795).
+const MAX_REGIS_SOURCE_BYTES: usize = 16 * 1024 * 1024;
+
+/// The largest NAPLPS source read, as `naplps-render` reads a page file
+/// (REQ-7743 item 2: a megabyte, far beyond the largest page known, 40,876
+/// bytes).
+const MAX_NAPLPS_SOURCE_BYTES: usize = 1024 * 1024;
+
 /// What converting one stream gave: its report's lines, and the converted
 /// bytes or the reason it was refused.
 struct Outcome {
@@ -70,7 +84,7 @@ pub fn regis_convert(
         }
     };
     let convert = |stream: &[u8], name: &str| regis_outcome(stream, name, bound);
-    run(Language::Regis, input, output, report, no_sandbox, &convert)
+    run(Language::Regis, MAX_REGIS_SOURCE_BYTES, input, output, report, no_sandbox, &convert)
 }
 
 /// `neottx naplps-convert`: `input`, a NAPLPS picture or a `.t42` file,
@@ -93,13 +107,14 @@ pub fn naplps_convert(
     let sets: Vec<Arc<naplps::BitmapSet>> =
         crate::picture::naplps_sets().map_err(|why| (exit::INPUT, why))?.into_iter().map(Arc::new).collect();
     let convert = |stream: &[u8], name: &str| naplps_outcome(stream, name, &font, &sets, crop);
-    run(Language::Naplps, input, output, report, no_sandbox, &convert)
+    run(Language::Naplps, MAX_NAPLPS_SOURCE_BYTES, input, output, report, no_sandbox, &convert)
 }
 
-/// Reads `input`, converts it with `convert`, and writes `output` and the
-/// report.
+/// Reads `input`, a source of at most `max_source` bytes or a `.t42`
+/// file, converts it with `convert`, and writes `output` and the report.
 fn run(
     language: Language,
+    max_source: usize,
     input: &Path,
     output: &Path,
     report_path: Option<&Path>,
@@ -107,7 +122,7 @@ fn run(
     convert: &dyn Fn(&[u8], &str) -> Outcome,
 ) -> Result<(), Failure> {
     let is_t42 = input.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("t42"));
-    let bytes = read_bounded(input, if is_t42 { MAX_PICTURED_PAGE_FILE } else { MAX_PICTURE_STREAM_BYTES })?;
+    let bytes = read_bounded(input, if is_t42 { MAX_PICTURED_PAGE_FILE } else { max_source })?;
     // The report is opened before the sandbox closes, as it may lie outside
     // the output's folder; the output is written only when converted.
     let mut report_file =
