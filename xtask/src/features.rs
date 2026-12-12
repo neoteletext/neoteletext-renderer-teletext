@@ -197,12 +197,15 @@ const BUILDS: &[Build] = &[
     Build { package: "neoteletext-cli", features: "additional-flash-functions" },
 ];
 
-/// How many builds run at once, each with its own target directory. The
-/// builds are small, so one cargo invocation uses a few processors at most
-/// and the rest wait: run one after another on 20 processors, the 76
-/// builds took 9m09s and kept the machine 18% busy (16 November 2026).
-/// More directories cost disk (a few gigabytes each) and share less work.
-const PARALLEL_BUILDS: usize = 4;
+/// How many builds run at once, each with its own target directory: one.
+/// Run one after another on 20 processors, the 76 builds of 16 November
+/// 2026 took 9m09s and kept the machine 18% busy, so four ran at once;
+/// but each directory grew past ten gigabytes once the builds reached 111,
+/// and on 13 December 2026 the four reached 46 GB and filled the
+/// development machine's disk beside the browser's build, failing both.
+/// The step runs while the Linux host's steps run alongside, which take
+/// far longer, so one directory costs the full gate no time.
+const PARALLEL_BUILDS: usize = 1;
 
 /// `cargo xtask features`: lints and tests each build of [`BUILDS`],
 /// [`PARALLEL_BUILDS`] at a time. Each build's output is printed whole when

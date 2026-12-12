@@ -324,6 +324,9 @@ full_steps() {
 
     step "each crate with no optional area and with each area alone (decision E.61)"
     cargo xtask features
+    # Its builds' own target directory is tens of gigabytes, which nothing
+    # after this step reads.
+    rm -rf target/features
 
     step "linked test image on the amd64 bare-metal target: every build links (decision E.61)"
     cargo xtask size --target x86_64-unknown-none
