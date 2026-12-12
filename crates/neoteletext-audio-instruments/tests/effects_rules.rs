@@ -84,9 +84,30 @@ fn every_field_reads_its_start_before_anything_is_given() {
     assert_eq!(every_field(&Watched::new(family::HALLREVERB, 0, &banks).unwrap()), reverb_start);
     assert_eq!(&reverb_start[7..], [59, 25, 106, 50, 80, 48, 64, 98, 29]);
 
-    let vocoder_start: Vec<i32> = COMMON_AT_START.iter().copied().chain(VOCODER_DEFAULTS.map(i32::from)).collect();
+    // The band count reads as the place of its count, BV-3's 74 being 20
+    // bands, the fourth of `8`, `12`, `16`, `20`, `24` and `32`.
+    let mut vocoder_start: Vec<i32> = COMMON_AT_START.iter().copied().chain(VOCODER_DEFAULTS.map(i32::from)).collect();
+    vocoder_start[9] = 3;
     assert_eq!(every_field(&Watched::new(family::BANDVOCODER, 0, &banks).unwrap()), vocoder_start);
-    assert_eq!(&vocoder_start[7..10], [0, 127, 74]);
+    assert_eq!(&vocoder_start[7..10], [0, 127, 3]);
+}
+
+/// The vocoder's band count reads as the place of the range controller
+/// 104's value falls in (BV-3: 0 to 21, 22 to 42, 43 to 63, 64 to 84, 85
+/// to 105 and 106 to 127), so a rule reads the count chosen whatever value
+/// in its range chose it (appendix A.13).
+#[test]
+fn the_vocoders_band_count_reads_as_the_place_of_its_range() {
+    let banks = Banks::none();
+    let mut watched = Watched::new(family::BANDVOCODER, 0, &banks).unwrap();
+    let band_count = 9;
+    let mut read = Vec::new();
+    for value in [0, 21, 22, 42, 43, 63, 64, 84, 85, 105, 106, 127] {
+        watched.channel_message(status::CONTROL_CHANGE, 104, value, &banks);
+        read.push(watched.read(class::FIELD, 0, band_count, &banks));
+    }
+    assert_eq!(read, [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+    assert_eq!(BANDVOCODER_PARAMETERS[usize::from(band_count)].name, "bands");
 }
 
 /// The setup block and a rule's control changes set the fields; the take

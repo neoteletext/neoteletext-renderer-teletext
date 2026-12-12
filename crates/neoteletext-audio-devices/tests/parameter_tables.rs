@@ -286,3 +286,39 @@ fn the_laws_give_the_documents_figures() {
     assert_eq!(law(effects::parameters(Kind::HallReverb), "decay"), Law::None);
     assert_eq!(law(&synth303::interface::PARAMETERS, "cutoff"), Law::None);
 }
+
+// Verifies BV-3 and script-api.md section 3.5.7: the vocoder's band count
+// is a choice whose positions are named by the counts, as every other
+// setting a script chooses by name is a choice, so that `set("bands",
+// "20")` means 20 bands; each position is sent as the first value of its
+// range of controller 104, so that the kernel plays the count the position
+// names; and the start, BV-3's 74, is 20 bands. It was a position of 0 to
+// 127 (DEC-8003 item 7), which a script setting the count 20 heard as 8.
+#[test]
+fn the_vocoders_band_count_is_a_choice_of_its_counts() {
+    use neoteletext_audio_devices::effects::Kernel;
+    use neoteletext_audio_devices::effects::bandvocoder::{self, BandVocoder};
+    use neoteletext_audio_devices::midi::Outcome;
+    let kind = effects::Kind::BandVocoder;
+    let (number, _) = effects::setting(kind, "bands").unwrap_or_else(|| panic!("the vocoder has a band count"));
+    let field = effects::parameters(kind).get(usize::from(number)).unwrap_or_else(|| panic!("bands"));
+    assert_eq!(field.unit, Unit::Choice);
+    assert_eq!(field.values, ["8", "12", "16", "20", "24", "32"]);
+    assert_eq!(field.values, effects::BAND_COUNTS);
+    assert_eq!(effects::default_value(kind, number), Some(3), "BV-3: 74, 20 bands");
+    let mut sent = Vec::new();
+    for (position, name) in (0..).zip(field.values) {
+        let (messages, count) = effects::set_messages(kind, number, position).unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(count, 1, "{name}");
+        let message = messages.first().copied().unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(message.data1, bandvocoder::BANDS, "{name}");
+        sent.push(message.data2);
+        let mut vocoder = BandVocoder::<[i16; 0], [i32; 0]>::new(&(), [], [])
+            .unwrap_or_else(|| panic!("the vocoder takes no storage"));
+        assert_eq!(vocoder.control(message.data1, message.data2), Outcome::Applied, "{name}");
+        assert_eq!(vocoder.band_count().to_string(), *name, "the kernel plays the count {name} names");
+    }
+    assert_eq!(sent, effects::BAND_RANGES_FROM, "each count is sent as its range's first value");
+    assert_eq!(sent, [0, 22, 43, 64, 85, 106]);
+    assert_eq!(effects::set_messages(kind, number, 6), None, "six counts");
+}

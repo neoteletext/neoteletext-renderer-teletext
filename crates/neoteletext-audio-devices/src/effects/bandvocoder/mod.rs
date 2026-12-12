@@ -196,8 +196,10 @@ pub mod defaults {
 
 /// The first value of each of controller 104's ranges, in the order of
 /// [`LAYOUTS`] (section 8: "0 to 21: 8; 22 to 42: 12; 43 to 63: 16; 64 to
-/// 84: 20; 85 to 105: 24; 106 to 127: 32").
-const BAND_RANGES_FROM: [u8; 6] = [0, 22, 43, 64, 85, 106];
+/// 84: 20; 85 to 105: 24; 106 to 127: 32"), which the settings' table
+/// sends each band count as (`effects::interface::BAND_RANGES_FROM`,
+/// asserted equal).
+pub const BAND_RANGES_FROM: [u8; 6] = [0, 22, 43, 64, 85, 106];
 const _: () = assert!(BAND_RANGES_FROM.len() == LAYOUTS.len());
 
 /// Controller 105's value that freezes the levels (section 8).

@@ -132,6 +132,7 @@ impl Tracker {
             match setting.source {
                 Source::Controller(TAKE_MASK) if controller == TAKE_MASK => *kept = u16::from(value & TAKE_BITS),
                 Source::Controller(own) if own == controller => *kept = u16::from(value),
+                Source::Ranges(own, firsts) if own == controller => *kept = range_of(firsts, value),
                 Source::Time if controller == ECHO_TIME_COARSE => *kept = u16::from(value) << FINE_BITS,
                 Source::Time if controller == ECHO_TIME_FINE => *kept = (*kept & !FINE_MASK) | u16::from(value),
                 Source::Tape if controller == ECHO_TAPE_LENGTH && !self.started => {

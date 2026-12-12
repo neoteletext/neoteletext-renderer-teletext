@@ -17,7 +17,10 @@
 //! A setting's value is its controller's, 0 to 127, as a synthesizer's
 //! knob is its byte; the tape echo's time is its 14-bit pair (controllers
 //! 27 and 59) in milliseconds, and its tape length the value set before
-//! the start, held to the longest tape. A setting's number is its place in
+//! the start, held to the longest tape; and the vocoder's band count is a
+//! choice named by its counts, the place of the range its controller's
+//! value falls in, each sent as its range's first value (BV-3), as a Juno's
+//! switch is sent as the first value of its position's band (S106-24). A setting's number is its place in
 //! its family's table and is never reused or reordered; new settings are
 //! added at the end.
 
@@ -78,6 +81,27 @@ pub enum Source {
     /// [`ECHO_TAPE_LENGTH_MOST`]: read before the start alone, so that
     /// after the start it sets nothing.
     Tape,
+    /// One controller read in ranges, the field a choice of one position a
+    /// range: the field's value is the place of the range the controller's
+    /// value falls in, and a position is sent as its range's first value.
+    /// The slice is each range's first value, rising from 0; the last runs
+    /// to 127. The vocoder's band count, controller 104 (BV-3).
+    Ranges(u8, &'static [u8]),
+}
+
+/// The place of the range `value` falls in, of the ranges starting at
+/// `firsts` ([`Source::Ranges`]).
+#[must_use]
+pub const fn range_of(firsts: &[u8], value: u8) -> u16 {
+    let (mut rest, mut place, mut index) = (firsts, 0_u16, 0_u16);
+    while let Some((first, after)) = rest.split_first() {
+        if value >= *first {
+            place = index;
+        }
+        index = index.saturating_add(1);
+        rest = after;
+    }
+    place
 }
 
 /// One readable setting of a family: where it comes from and its value at
@@ -104,6 +128,12 @@ impl Setting {
 /// A setting of one controller.
 const fn controlled(controller: u8, start: u8) -> Setting {
     Setting { source: Source::Controller(controller), start: start as u16 }
+}
+
+/// A setting of one controller read in the ranges starting at `firsts`,
+/// starting at the range that holds the controller's value `start`.
+const fn ranged(controller: u8, firsts: &'static [u8], start: u8) -> Setting {
+    Setting { source: Source::Ranges(controller, firsts), start: range_of(firsts, start) }
 }
 
 /// The common settings at the start: the return at the top, every input
@@ -377,7 +407,10 @@ pub const BANDVOCODER_PARAMETERS: [PatchField; BANDVOCODER_FIELDS] = {
         common[6],
         own("modulator", CONTROLS),
         own("carrier", CONTROLS),
-        own("bands", CONTROLS).main(),
+        // A choice of the six counts, named by the count, so that a script
+        // sets the count it means; each is sent as its range's first value
+        // (BV-3, [`BAND_RANGES_FROM`]).
+        PatchField::choice("bands", &BAND_COUNTS).group(CONTROLS).main(),
         own("release", CONTROLS).main(),
         own("attack", CONTROLS),
         // (v − 64) ÷ 64 octave (BV-3), in 64ths of an octave.
@@ -396,6 +429,16 @@ pub const BANDVOCODER_PARAMETERS: [PatchField; BANDVOCODER_FIELDS] = {
 };
 /// The vocoder's own controllers, 102 to 114.
 const VOCODER_OWN: usize = 13;
+
+/// The vocoder's band counts, the positions of its `bands` setting, each
+/// named by its count, in the order of controller 104's ranges (BV-3).
+pub const BAND_COUNTS: [&str; 6] = ["8", "12", "16", "20", "24", "32"];
+/// The first value of each of controller 104's ranges, in the order of
+/// [`BAND_COUNTS`] (BV-3: "0 to 21: 8; 22 to 42: 12; 43 to 63: 16; 64 to
+/// 84: 20; 85 to 105: 24; 106 to 127: 32"): the value each count is sent
+/// as. Asserted equal to the kernel's where it is built.
+pub const BAND_RANGES_FROM: [u8; 6] = [0, 22, 43, 64, 85, 106];
+const _: () = assert!(BAND_RANGES_FROM[0] == 0);
 /// How many fields the vocoder has.
 const BANDVOCODER_FIELDS: usize = COMMON_FIELDS + VOCODER_OWN;
 
@@ -436,7 +479,7 @@ const BANDVOCODER: [Setting; BANDVOCODER_FIELDS] = {
         COMMON[6],
         controlled(FAMILY_FIRST, modulator),
         controlled(FAMILY_FIRST + 1, carrier),
-        controlled(FAMILY_FIRST + 2, bands),
+        ranged(FAMILY_FIRST + 2, &BAND_RANGES_FROM, bands),
         controlled(FAMILY_FIRST + 3, release),
         controlled(FAMILY_FIRST + 4, attack),
         controlled(FAMILY_FIRST + 5, formant),
@@ -530,7 +573,8 @@ pub const MOST_SET_MESSAGES: usize = 2;
 /// family `kind` to `value`, in the setting's own scale (the range its
 /// [`parameters`] give): one control change, or for the tape echo's time
 /// the coarse controller with the seven high bits and then the fine one
-/// with the low seven. Each is on MIDI channel 1, since every channel
+/// with the low seven; a choice read in ranges is sent as its range's
+/// first value ([`Source::Ranges`]). Each is on MIDI channel 1, since every channel
 /// addresses an effect (effects.md EFX-3). `None` for a setting past
 /// the family's table and a value outside the setting's range. The tape
 /// length is given too, for the setup before the start: after the start
@@ -550,6 +594,9 @@ pub fn set_messages(kind: Kind, number: u16, value: i32) -> Option<([ChannelMess
     match settings(kind).get(place)?.source {
         Source::Controller(controller) => Some(([control(controller, value)?, unused], 1)),
         Source::Tape => Some(([control(ECHO_TAPE_LENGTH, value)?, unused], 1)),
+        Source::Ranges(controller, firsts) => {
+            Some(([control(controller, u16::from(*firsts.get(usize::from(value))?))?, unused], 1))
+        }
         Source::Time => {
             let coarse = control(ECHO_TIME_COARSE, value >> FINE_BITS)?;
             let fine = control(ECHO_TIME_FINE, value & FINE_MASK)?;
@@ -580,7 +627,7 @@ pub fn accepts(kind: Kind, message: &Message<'_>) -> bool {
             let controller = message.data1;
             matches!(controller, ALL_SOUND_OFF | RESET_ALL_CONTROLLERS | ALL_NOTES_OFF | OMNI_OFF..=POLY_ON)
                 || settings(kind).iter().any(|setting| match setting.source {
-                    Source::Controller(own) => own == controller,
+                    Source::Controller(own) | Source::Ranges(own, _) => own == controller,
                     Source::Time => controller == ECHO_TIME_COARSE || controller == ECHO_TIME_FINE,
                     Source::Tape => controller == ECHO_TAPE_LENGTH,
                 })
@@ -682,4 +729,6 @@ const _: () = {
         defaults::CARRIER_NOISE,
     ];
     assert!(same(&starts, &VOCODER_DEFAULTS));
+    assert!(same(&kernel::BAND_RANGES_FROM, &BAND_RANGES_FROM));
+    assert!(kernel::BANDS == FAMILY_FIRST + 2);
 };
