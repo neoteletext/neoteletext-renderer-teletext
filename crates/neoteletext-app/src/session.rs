@@ -16,6 +16,7 @@ use neoteletext_core::service::{ServiceInfo, interpret};
 use neoteletext_core::trace::TraceSink;
 use neoteletext_core::types::{Instant, PageAddress, SubCode};
 use std::collections::VecDeque;
+use std::sync::{Mutex, PoisonError};
 
 /// Default number of stored pages and sub-pages.
 pub const DEFAULT_PAGES: usize = 4096;
@@ -65,6 +66,62 @@ pub struct Session {
     pub channel_index: Vec<crate::pipe::IndexEntry>,
 }
 
+impl Drop for Session {
+    /// Gives the decoder's storage to the next session of the same
+    /// capacity (TODO-7982).
+    fn drop(&mut self) {
+        self.take_storage().give_back();
+    }
+}
+
+/// The storage a session's decoder is lent: its page slots, and its
+/// enhancement store's directory and pool of packets (REQ-GEN-003).
+///
+/// The core decoder borrows its storage, and a session that owns its decoder
+/// can lend it only storage that lives for the whole process: without unsafe
+/// code that is a leaked allocation. So storage is leaked only when no ended
+/// session has given back storage of the capacity asked for, and a process
+/// holds as much as its most sessions alive at one time, not one store for
+/// every session it ever made. Commands that decode a folder file by file,
+/// and a live feed that restarts for every new service, made one store each
+/// time and never freed it: 500 small page files took 5.4 GB (TODO-7982).
+struct Storage {
+    slots: &'static mut [StoredPage],
+    sub_pages: &'static mut [EnhancementSubPage],
+    packets: &'static mut [EnhancementPacket],
+}
+
+/// Storage given back by sessions that ended, for the next of the same
+/// capacity. Its length is bounded by the most sessions alive at one time.
+static SPARE_STORAGE: Mutex<Vec<Storage>> = Mutex::new(Vec::new());
+
+impl Storage {
+    /// Spare storage of `capacity` page slots, or new storage when there is
+    /// none. Either is emptied by the decoder it is lent to.
+    fn take(capacity: usize) -> Self {
+        let mut spare = SPARE_STORAGE.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(index) = spare.iter().position(|storage| storage.slots.len() == capacity) {
+            return spare.swap_remove(index);
+        }
+        drop(spare);
+        Self {
+            slots: Box::leak(vec![StoredPage::EMPTY; capacity].into_boxed_slice()),
+            sub_pages: Box::leak(vec![EnhancementSubPage::EMPTY; ENHANCEMENT_SUB_PAGES].into_boxed_slice()),
+            packets: Box::leak(vec![EnhancementPacket::EMPTY; ENHANCEMENT_PACKETS].into_boxed_slice()),
+        }
+    }
+
+    /// Keeps this storage for the next session of its capacity. The empty
+    /// storage a decoder is left with when its own is taken is not kept:
+    /// every session's store has at least one slot.
+    fn give_back(self) {
+        if self.slots.is_empty() {
+            return;
+        }
+        SPARE_STORAGE.lock().unwrap_or_else(PoisonError::into_inner).push(self);
+    }
+}
+
 /// The most packets kept between two takes: a channel's records for its
 /// input are a few a key, and a program takes them on every pass.
 pub const MAX_KEPT: usize = 256;
@@ -78,15 +135,18 @@ impl Session {
     /// A session storing up to `capacity` pages.
     #[must_use]
     pub fn new(config: Config, capacity: usize) -> Self {
-        // One store for the life of the process.
-        let slots: &'static mut [StoredPage] = Box::leak(vec![StoredPage::EMPTY; capacity.max(1)].into_boxed_slice());
-        let sub_pages = Box::leak(vec![EnhancementSubPage::EMPTY; ENHANCEMENT_SUB_PAGES].into_boxed_slice());
-        let packets = Box::leak(vec![EnhancementPacket::EMPTY; ENHANCEMENT_PACKETS].into_boxed_slice());
+        let capacity = capacity.max(1);
+        Self::over(Storage::take(capacity), config, capacity)
+    }
+
+    /// A session whose decoder is lent `storage`, which the decoder empties.
+    fn over(storage: Storage, config: Config, capacity: usize) -> Self {
+        let Storage { slots, sub_pages, packets } = storage;
         let enhancement = EnhancementStore::new(sub_pages, packets);
         let tracing = config.trace;
         Self {
             decoder: Decoder::with_enhancement_store(slots, enhancement, config),
-            capacity: capacity.max(1),
+            capacity,
             clock: 0,
             trace: Vec::new(),
             tracing,
@@ -107,8 +167,19 @@ impl Session {
     /// records come to the same program.
     pub fn restart(&mut self) {
         let keep = self.keep;
-        *self = Self::new(*self.decoder.config(), self.capacity);
+        let config = *self.decoder.config();
+        // The new decoder is lent the old one's storage, so a feed that
+        // restarts again and again holds one store, not one a restart.
+        *self = Self::over(self.take_storage(), config, self.capacity);
         self.keep = keep;
+    }
+
+    /// The decoder's storage, given back; the decoder is left with none.
+    fn take_storage(&mut self) -> Storage {
+        let config = *self.decoder.config();
+        let (slots, enhancement) = std::mem::replace(&mut self.decoder, Decoder::new(&mut [], config)).into_storage();
+        let (sub_pages, packets) = enhancement.into_parts();
+        Storage { slots, sub_pages, packets }
     }
 
     /// The packets kept since the last take, oldest first.
@@ -275,5 +346,63 @@ impl Session {
                 trace.push(TraceLine::Event(event));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a test reports a failure by panicking")]
+
+    use super::*;
+    use neoteletext_core::ecc::with_odd_parity;
+    use neoteletext_core::packet::encode;
+    use neoteletext_core::types::{ControlBits, Magazine, PageNumber};
+
+    /// Where a session's page slots are, to tell one store from another.
+    fn slots_at(session: &Session) -> *const StoredPage {
+        session.decoder().store().pages().as_ptr()
+    }
+
+    // Each test asks for a capacity no other test of this crate uses, so
+    // that tests running alongside cannot take its spare storage first.
+
+    /// TODO-7982: a session that ends gives its storage to the next one of
+    /// its capacity, so a command that decodes file after file holds one
+    /// store, not one a file. On the old code every session leaked a new
+    /// store, which can never be at the same address as one still held.
+    #[test]
+    fn an_ended_sessions_storage_is_lent_to_the_next() {
+        const CAPACITY: usize = 3;
+        let first = Session::new(Config::default(), CAPACITY);
+        let at = slots_at(&first);
+        drop(first);
+        let second = Session::new(Config::default(), CAPACITY);
+        assert_eq!(slots_at(&second), at);
+        assert_eq!(second.decoder().store().pages().len(), CAPACITY);
+    }
+
+    /// TODO-7982: a restart, for every new service of a live feed, lends the
+    /// new decoder the old one's storage, emptied.
+    #[test]
+    fn a_restart_keeps_its_storage_and_empties_it() {
+        const CAPACITY: usize = 5;
+        let mut session = Session::new(Config::default(), CAPACITY);
+        let header = encode::header(
+            Magazine::new(1).unwrap(),
+            PageNumber(0x23),
+            SubCode::new(0),
+            ControlBits(0),
+            &[with_odd_parity(b' '); HEADER_DISPLAY_BYTES],
+        )
+        .unwrap();
+        session.push(&header, &PacketMeta::default());
+        session.finish();
+        assert_eq!(session.pages().len(), 1);
+        let at = slots_at(&session);
+        session.restart();
+        assert_eq!(slots_at(&session), at);
+        assert_eq!(session.capacity(), CAPACITY);
+        let stored: Vec<PageKey> = session.pages().iter().map(|page| page.key).collect();
+        assert_eq!(stored, []);
     }
 }
