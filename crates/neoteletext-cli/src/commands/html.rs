@@ -9,7 +9,7 @@
 //! The channel's readers ask for its fixed file names, so these files change
 //! nothing they do, and `NNN/` is never read as a channel (REQ-1725 item 4).
 
-use super::contents::{Folder, Found, decode_folder, pages_of, read_folder, skipped_files};
+use super::contents::{Found, decode_folder, read_folder, skipped_files};
 use super::{io_failure, sandbox_writable};
 use crate::image::png_picture;
 use neoteletext_app::bounded_file::read_bounded;
@@ -85,34 +85,26 @@ pub const PICTURE_FILE: &str = "picture.png";
 /// NAPLPS picture, that picture's PNG, drawn as `neottx render` draws it,
 /// in place of the teletext page's picture (PAR-8).
 fn public_html(
-    folder: &mut Folder,
     name: &str,
     place: &str,
     page: PageAddress,
     found: &Found,
 ) -> Result<(String, Option<Vec<u8>>), Failure> {
     let refused = || (exit::NOT_FOUND, format!("page {} not found", String::from_utf8_lossy(&page.ascii())));
-    let loaded = folder.loaded.get_mut(found.file).ok_or_else(refused)?;
-    let session = &mut loaded.session;
-    let key = session
-        .pages()
-        .iter()
-        .find(|stored| stored.key.address == page)
-        .map(|stored| stored.key)
-        .ok_or_else(refused)?;
-    let grid = session.grid(key, None).ok_or_else(refused)?;
-    let drawn = match super::picture::picture_of(core::mem::take(&mut loaded.pictures), page, key.subcode) {
+    let kept = found.kept.as_ref().ok_or_else(refused)?;
+    let grid = &kept.grid;
+    let drawn = match &kept.picture {
         Some(source) => {
             // Drawn as `neottx render` draws it, the bare 960 by 540
             // picture of either language (PAR-7, PAR-8; DEC-7716 item 9,
             // DEC-7792 item 10).
-            let (raster, title) = super::picture::rendered(&source, &crate::picture::Fonts::default())?;
+            let (raster, title) = super::picture::rendered(source, &crate::picture::Fonts::default())?;
             let bytes = crate::image::png(&raster).map_err(|error| (exit::INPUT, error.to_string()))?;
             Some((bytes, raster.width, raster.height, title))
         }
         None => None,
     };
-    let text = page_text(&grid);
+    let text = page_text(grid);
     let page_html = |picture: &[u8], width, height, alt: Option<&str>| {
         public_page(
             name,
@@ -130,7 +122,7 @@ fn public_html(
         let html = page_html(&bytes, width, height, title.as_deref());
         return Ok((html, Some(bytes)));
     }
-    let picture = png_picture(&grid).map_err(|error| (exit::INPUT, error.to_string()))?;
+    let picture = png_picture(grid).map_err(|error| (exit::INPUT, error.to_string()))?;
     let (width, height) = picture_size();
     Ok((page_html(&picture, width, height, None), None))
 }
@@ -144,8 +136,8 @@ pub fn html(options: &Options, address: &str, public: &[String]) -> Result<(), F
     let unparsed = read_folder(options, |_| true)?;
     sandbox_writable(Some(folder), options.no_sandbox)?;
     let name = channel_name(folder, &entry_file, address)?;
-    let mut read = decode_folder(options, unparsed);
-    let pages = pages_of(&mut read);
+    let read = decode_folder(options, unparsed, &|page| public.contains(&page));
+    let pages = &read.pages;
     if let Some(page) = public.iter().find(|page| !pages.contains_key(page)) {
         return Err((
             exit::NOT_FOUND,
@@ -154,11 +146,11 @@ pub fn html(options: &Options, address: &str, public: &[String]) -> Result<(), F
     }
     let write = |path: &Path, text: String| std::fs::write(path, text).map_err(|error| io_failure(path, error));
     write(&folder.join(INDEX_FILE), channel_page(&name, address))?;
-    for (page, found) in &pages {
+    for (page, found) in pages {
         let number = String::from_utf8_lossy(&page.ascii()).into_owned();
         let place = format!("{address}{number}");
         let (html, picture) = if public.contains(page) {
-            public_html(&mut read, &name, &place, *page, found)?
+            public_html(&name, &place, *page, found)?
         } else {
             (private_page(&name, &place), None)
         };
