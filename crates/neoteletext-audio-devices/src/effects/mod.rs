@@ -57,6 +57,7 @@ pub mod family;
 pub mod hallreverb;
 #[cfg(any(feature = "interface", feature = "effects"))]
 pub mod interface;
+mod memory;
 pub mod passthrough;
 #[cfg(feature = "tapeecho")]
 pub mod tapeecho;
@@ -64,6 +65,7 @@ pub mod tapeecho;
 pub use common::Common;
 pub use effect::Effect;
 pub use family::{AnyEffect, Family};
+pub use memory::{EffectMemory, most_effect_bytes};
 
 use crate::analog::fixed;
 use crate::midi::{ChannelMessage, Meter, Outcome};
