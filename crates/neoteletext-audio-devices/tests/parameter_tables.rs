@@ -190,7 +190,8 @@ fn sensible(unit: Unit) -> (i64, i64) {
         Unit::Decibels => (-120, 0),
         Unit::Cents => (-1_200, 1_200),
         Unit::Octaves => (-5, 5),
-        Unit::Semitones => (-24, 24),
+        // synth8's VCO-2 RANGE reaches 36 semitones above 16 feet (S8-30).
+        Unit::Semitones => (-24, 36),
         Unit::Count => (1, 32),
         Unit::Divisions => (0, 10),
         Unit::Samples => (0, 32),
