@@ -11,6 +11,7 @@
 // attribute also marks this file as test code for `cargo xtask check-layers`.
 #[cfg(test)]
 use super::*;
+use crate::limits::LAST_FRAME;
 
 use std::vec::Vec;
 
@@ -93,8 +94,8 @@ fn sprites_are_checked_at_each_bound() {
     assert_eq!(with_frames(1, 16).check(), Ok(()));
     assert_eq!(good(|sprite| sprite.frames.as_mut_slice()[0].source = ObjectSource::Illegal), Err(SpriteError::Frames));
 
-    let many: Vec<Sprite> = (1..=33).map(sprite).collect();
-    assert_eq!(Sprites::new(&many[..32]).unwrap().as_slice().len(), MAX_SPRITES);
+    let many: Vec<Sprite> = (1..=128).map(sprite).collect();
+    assert_eq!(Sprites::new(&many[..127]).unwrap().as_slice().len(), MAX_SPRITES);
     assert_eq!(Sprites::new(&many), Err(SpriteError::TooMany));
     assert_eq!(Sprites::new(&[sprite(7), sprite(8), sprite(7)]), Err(SpriteError::RepeatedNumber));
     assert_eq!(Sprites::new(&[]).unwrap(), Sprites::NONE);
@@ -191,10 +192,8 @@ fn operations_on_missing_targets_are_counted_and_others_refused() {
         assert_eq!(animation.apply(Target::Control(1), operation, 0, &sprites, 2), Applied::Refused, "{operation:?}");
     }
     for operation in [
-        Operation::Frame(16),
         Operation::Order { layer: Some(4), order: 0 },
         Operation::Cycle { first: 2, last: 1, period: 1, once: false },
-        Operation::Cycle { first: 0, last: 16, period: 1, once: false },
         Operation::Cycle { first: 0, last: 1, period: 0, once: false },
     ] {
         assert_eq!(animation.apply(object(10), operation, 0, &sprites, 2), Applied::Refused, "{operation:?}");
@@ -211,6 +210,24 @@ fn operations_on_missing_targets_are_counted_and_others_refused() {
     for code in 0..=3 {
         assert_eq!(ForcedLook::from_code(code).unwrap().code(), code);
     }
+}
+
+/// ANIM-6, ANIM-14 (TODO-7749 step 14): a frame number is any the
+/// operation's byte holds, 0 to 255, and one beyond a sprite's frames
+/// shows its last; a cycle may run to frame 255.
+#[test]
+fn every_frame_number_the_byte_holds_is_one() {
+    let sprites = Sprites::new(&[with_frames(10, 3)]).unwrap();
+    let mut animation = Animation::NONE;
+    assert_eq!(LAST_FRAME, u8::MAX);
+    assert_eq!(animation.apply(object(10), Operation::Frame(255), 0, &sprites, 0), Applied::Done);
+    let placed = Placements::of(&sprites, &animation);
+    assert_eq!(placed.as_slice()[0].frame, passive(2), "frame 255 of three shows the last");
+    let widest = Operation::Cycle { first: 0, last: 255, period: 1, once: true };
+    assert_eq!(animation.apply(object(10), widest, 0, &sprites, 0), Applied::Done);
+    animation.advance(300);
+    assert_eq!(animation.state(object(10)).unwrap().frame, 255, "the cycle ran to frame 255 and ended");
+    assert_eq!(animation.state(object(10)).unwrap().cycle, None);
 }
 
 /// ANIM-14 (REQ-6529): the frame at tick t is first + ((t − s) ÷ p) mod c,
@@ -282,34 +299,42 @@ fn cycles_advance_by_the_tick() {
     assert_eq!(animation.next_frame_tick(20), Some(22));
 }
 
-/// ANIM-6, ANIM-14, ANIM-16 (REQ-6529): at most 32 targets hold state and
-/// 16 cycle; one more does nothing and is counted.
+/// ANIM-6, ANIM-7, ANIM-14, ANIM-16 (REQ-6529; DEC-8009 item 3,
+/// TODO-7749 step 14): a sub-page's 127 sprites, EN 300 706 Annex A.8's
+/// invocations of one type, all cycle at once, and with its 32 controls
+/// every one holds state; the state count binds only a target that is
+/// neither.
 #[test]
-fn the_limits_on_state_and_cycles_hold() {
-    let many: Vec<Sprite> = (1..=32).map(|number| with_frames(number, 2)).collect();
+fn every_sprite_and_control_holds_state_and_cycles_at_once() {
+    let many: Vec<Sprite> = (1..=127).map(|number| with_frames(number, 2)).collect();
     let sprites = Sprites::new(&many).unwrap();
+    let controls = 32;
     let mut animation = Animation::NONE;
     let cycle = Operation::Cycle { first: 0, last: 1, period: 1, once: false };
-    for number in 1..=16 {
-        assert_eq!(animation.apply(object(number), cycle, 0, &sprites, 4), Applied::Done);
+    for number in 1..=127 {
+        assert_eq!(animation.apply(object(number), cycle, 0, &sprites, controls), Applied::Done, "sprite {number}");
     }
-    assert_eq!(animation.apply(object(17), cycle, 0, &sprites, 4), Applied::Full, "a 17th cycle");
-    assert_eq!((animation.cycling(), animation.skipped), (MAX_CYCLING_OBJECTS, 1));
-    assert_eq!(animation.state(object(17)), None);
-    assert_eq!(animation.apply(object(16), cycle, 5, &sprites, 4), Applied::Done, "an object cycling already");
-    for number in 17..=32 {
-        assert_eq!(animation.apply(object(number), Operation::Hide, 0, &sprites, 4), Applied::Done);
+    assert_eq!((animation.cycling(), animation.skipped), (127, 0), "no cycle is refused");
+    for number in 1..=32 {
+        let control = Target::Control(number);
+        assert_eq!(animation.apply(control, Operation::Hide, 0, &sprites, controls), Applied::Done, "control {number}");
     }
     assert_eq!(animation.states().len(), MAX_ANIMATED_OBJECTS);
-    assert_eq!(animation.apply(Target::Control(1), Operation::Hide, 0, &sprites, 4), Applied::Full, "a 33rd state");
-    assert_eq!(animation.skipped, 2);
-    assert!(animation.control_shown(1));
+    assert_eq!(animation.skipped, 0);
+    assert!(animation.advance(2), "every cycle runs");
+    let objects = || animation.states().iter().filter(|(target, _)| matches!(target, Target::Object(_)));
+    assert!(objects().count() == 127 && objects().all(|(_, state)| state.frame == 1));
+    assert!(
+        !animation.set(object(128), AnimationState::NONE),
+        "a target that is no sprite and no control finds no room"
+    );
+    assert_eq!(animation.apply(object(128), Operation::Hide, 0, &sprites, controls), Applied::NoTarget);
+    assert!(!animation.control_shown(1));
     animation.clear_objects();
-    assert_eq!(animation.states(), &[], "a SPRITES record forgets the state of the sprites it replaces");
-    assert_eq!(animation.apply(Target::Control(1), Operation::Hide, 0, &sprites, 4), Applied::Done);
-    assert_eq!(animation.apply(object(1), Operation::Hide, 0, &sprites, 4), Applied::Done);
+    assert_eq!(animation.states().len(), 32, "a SPRITES record forgets the sprites' state; controls keep theirs");
+    assert_eq!(animation.apply(object(1), Operation::Hide, 0, &sprites, controls), Applied::Done);
     animation.clear_objects();
-    assert_eq!(animation.states().len(), 1, "controls keep theirs");
+    assert_eq!(animation.states().len(), 32);
     animation.clear_all();
     assert_eq!(animation.states(), &[]);
 }
@@ -420,7 +445,6 @@ fn rectangles_join_cut_and_overlap() {
     assert_eq!(CellRect::PAGE.area(), 1000);
     assert_eq!(CellRect::PAGE.dots(), DotRect { x: 0, y: 0, width: 480, height: 500 });
     assert_eq!(CellRect::PAGE.dots_of(10).height, 250);
-    assert_eq!(CellRect::PAGE.dots().area(), 2 * crate::limits::MAX_ANIMATION_PIXELS_PER_TICK, "half a page a tick");
     assert_eq!(CellRect::cut(-5, -5, 60, 60), Some(CellRect::PAGE));
     assert_eq!(CellRect::cut(3, 3, 2, 3), None);
     let a = DotRect { x: 10, y: 10, width: 10, height: 10 };

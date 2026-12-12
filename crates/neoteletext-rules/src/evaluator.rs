@@ -30,9 +30,9 @@ use crate::bounded::Bounded;
 use crate::command::{self, Binding, BodyCheck, Command, Operand, Source, StartMode, TYPE_VARIABLE, VariableOperation};
 use crate::limits::{
     ALL_SEQUENCES, ALL_VARIABLES, ANY_BUTTON, ANY_CUE, MAX_BUTTON, MAX_COMMAND_BINDINGS, MAX_COMMAND_BYTES,
-    MAX_CONDITION_DEPTH, MAX_EVENT_COMMANDS_PER_TICK, MAX_EVENT_REPORTS_PER_TICK, MAX_EVENTS_PER_TICK, MAX_FRAME,
-    MAX_GROUP_DEPTH, MAX_GROUPS, MAX_LAYER, MAX_LOOK, MAX_POINTER_OBJECTS, MAX_QUEUED_EVENTS, MAX_RECTS, MAX_RULE_ROWS,
-    MAX_RULES, MAX_SEQUENCE_STEPS, MAX_SEQUENCES, MAX_START_TICKS, MAX_WATCHED, NO_RULE, PAGE_TIMER, TIMERS, VARIABLES,
+    MAX_CONDITION_DEPTH, MAX_EVENT_COMMANDS_PER_TICK, MAX_EVENT_REPORTS_PER_TICK, MAX_EVENTS_PER_TICK, MAX_GROUP_DEPTH,
+    MAX_GROUPS, MAX_LAYER, MAX_LOOK, MAX_POINTER_OBJECTS, MAX_QUEUED_EVENTS, MAX_RECTS, MAX_RULE_ROWS, MAX_RULES,
+    MAX_SEQUENCE_STEPS, MAX_SEQUENCES, MAX_START_TICKS, MAX_WATCHED, NO_RULE, PAGE_TIMER, TIMERS, VARIABLES,
 };
 use crate::state::{PageState, SequenceState, TableState, TargetReport, TimerState};
 use crate::table::{
@@ -124,7 +124,7 @@ pub struct TargetState {
     pub shown: bool,
     /// Whether it is cycling.
     pub cycling: bool,
-    /// The frame in force, 0 to 15.
+    /// The frame in force, 0 to 255 (`MAX_FRAME`, every value of its byte).
     pub frame: u8,
     /// The look in force: 0 normal, 1 hover, 2 pressed, 3 alternative.
     pub look: u8,
@@ -1577,7 +1577,7 @@ impl Evaluator {
                 shown: found.shown,
                 cycling: found.cycling,
                 look: found.look.min(MAX_LOOK),
-                frame: found.frame.min(MAX_FRAME),
+                frame: found.frame,
                 x: found.x,
                 y: found.y,
                 layer: found.layer.min(MAX_LAYER),

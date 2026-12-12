@@ -8,7 +8,7 @@
 use crate::Fault;
 use crate::bounded::Bounded;
 use crate::limits::{
-    MAX_CONTROL, MAX_FRAME, MAX_LAYER, MAX_LOOK, MAX_SEQUENCES, MAX_TABLE_TARGETS, MAX_TABLE_VALUES, TIMERS, VARIABLES,
+    MAX_CONTROL, MAX_LAYER, MAX_LOOK, MAX_SEQUENCES, MAX_TABLE_TARGETS, MAX_TABLE_VALUES, TIMERS, VARIABLES,
 };
 use crate::table::{TARGET_BYTES as TARGET_NAME_BYTES, Target, TargetKind, VALUE_BYTES, Value};
 use crate::wire::{Reader, Writer};
@@ -79,7 +79,7 @@ pub struct TargetReport {
     pub cycling: bool,
     /// The look in force, 0 to 3.
     pub look: u8,
-    /// The frame in force, 0 to 15.
+    /// The frame in force, 0 to 255 (`MAX_FRAME`, every value of its byte).
     pub frame: u8,
     /// Its position.
     pub x: i16,
@@ -290,7 +290,6 @@ fn read_target(reader: &mut Reader<'_>) -> Result<TargetReport, Fault> {
     let in_range = target.is_thing()
         && (target.kind != TargetKind::Control || target.number <= MAX_CONTROL)
         && look <= MAX_LOOK
-        && frame <= MAX_FRAME
         && layer <= MAX_LAYER;
     if !in_range {
         return Err(Fault::Range("target"));

@@ -44,7 +44,7 @@ use crate::script::{MAX_SCRIPT_BYTES, write_operation};
 use neoteletext_app::{Failure, exit};
 use neoteletext_audio::record::{FLAG_LOOP, Operation as SoundOperation, Record};
 use neoteletext_core::consts::{CELL_HEIGHT, CELL_WIDTH, PAGE_HEIGHT, PAGE_WIDTH};
-use neoteletext_core::limits::{MAX_ANIMATED_OBJECTS, MAX_CYCLING_OBJECTS};
+use neoteletext_core::limits::MAX_ANIMATED_OBJECTS;
 use neoteletext_core::types::SubCode;
 use neoteletext_rules::animate::{self, AnimationStore, Applied, Operation, OperationKind};
 use neoteletext_rules::command::{
@@ -469,7 +469,7 @@ impl Run {
                 };
             }
         }
-        if self.animation.apply(&operation, (0, 0), tick, MAX_CYCLING_OBJECTS) != Applied::Done {
+        if self.animation.apply(&operation, (0, 0), tick) != Applied::Done {
             return false;
         }
         match to_core(&operation) {

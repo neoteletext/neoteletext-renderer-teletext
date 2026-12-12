@@ -491,20 +491,25 @@ fn no_sprite_below_level_25_and_none_of_an_absent_object() {
     });
 }
 
-/// ANIM-8, ANIM-16 (REQ-6529): 32 sprites of a sub-page are all drawn.
+/// ANIM-7, ANIM-8, ANIM-16 (REQ-6529; DEC-8009 item 3): a sub-page's 127
+/// sprites, the invocations of one object type EN 300 706 Annex A.8 item 1
+/// allows a display page, are all drawn.
 #[test]
-fn thirty_two_sprites_are_drawn() {
+fn a_hundred_and_twenty_seven_sprites_are_drawn() {
     with_scene(&[], L25, |shown| {
-        let list: Vec<Sprite> = (0..32u16)
+        let list: Vec<Sprite> = (0..127u16)
             .map(|index| {
-                let at = (1 + (index / 16) as i8 * 3, (index % 16) as i8 * 2);
+                let at = (1 + (index / 20) as i8 * 3, (index % 20) as i8 * 2);
                 sprite(index + 1, at, (1, 2), local(ObjectKind::Passive, LETTER_A))
             })
             .collect();
         let (grid, drawn) = shown.compose(&Sprites::new(&list).unwrap(), &Animation::NONE);
-        assert_eq!((&text(&grid, 1)[..32], &text(&grid, 4)[..32]), (&"A".repeat(32)[..], &"A".repeat(32)[..]));
-        assert_eq!(drawn.cells.count(), 64);
-        assert_eq!(drawn.report.unwrap().objects, 32);
+        for row in [1, 4, 7, 10, 13, 16] {
+            assert_eq!(text(&grid, row), "A".repeat(40), "row {row}");
+        }
+        assert_eq!(&text(&grid, 19)[..14], &"A".repeat(14)[..], "the last seven");
+        assert_eq!(drawn.cells.count(), 254);
+        assert_eq!(drawn.report.unwrap().objects, 127);
     });
 }
 

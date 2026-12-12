@@ -9,7 +9,7 @@
 //! a page's objects.
 
 use crate::Fault;
-use crate::limits::{KEEP_LAYER, MAX_CONTROL, MAX_CYCLE_PERIOD, MAX_FRAME, MAX_LAYER, MAX_LOOK};
+use crate::limits::{KEEP_LAYER, MAX_CONTROL, MAX_CYCLE_PERIOD, MAX_LAYER, MAX_LOOK};
 use crate::table::{TARGET_BYTES, Target, TargetKind};
 use crate::wire::{Reader, Writer};
 
@@ -70,7 +70,7 @@ pub enum OperationKind {
         /// −128 to 127.
         order: i8,
     },
-    /// Shows one frame of an object, 0 to 15, and stops any cycle.
+    /// Shows one frame of an object, 0 to 255, and stops any cycle.
     Frame(u8),
     /// Starts cycling an object's frames (ANIM-14).
     Cycle {
@@ -78,7 +78,8 @@ pub enum OperationKind {
         first: u8,
         /// The last frame: `first ≤ last ≤ 15`.
         last: u8,
-        /// Ticks a frame, 1 to 3,600.
+        /// Ticks a frame, 1 to 65,535 (`MAX_CYCLE_PERIOD`, every period
+        /// the operation's 16 bits carry).
         period: u16,
         /// Whether it stops at `last` instead of looping.
         once: bool,
@@ -136,11 +137,13 @@ impl Operation {
         let fields = match self.kind {
             OperationKind::Look(look) => look <= MAX_LOOK,
             OperationKind::Order { layer, .. } => layer <= MAX_LAYER || layer == KEEP_LAYER,
-            OperationKind::Frame(frame) => frame <= MAX_FRAME,
+            // A frame, and a cycle's first and last, may be any the byte
+            // holds (`MAX_FRAME`, 255).
             OperationKind::Cycle { first, last, period, .. } => {
-                first <= last && last <= MAX_FRAME && (1..=MAX_CYCLE_PERIOD).contains(&period)
+                first <= last && (1..=MAX_CYCLE_PERIOD).contains(&period)
             }
-            OperationKind::Show
+            OperationKind::Frame(_)
+            | OperationKind::Show
             | OperationKind::Hide
             | OperationKind::Move { .. }
             | OperationKind::StopCycle
@@ -381,7 +384,7 @@ pub struct AnimationState {
     pub layer: Option<u8>,
     /// The order within the layer; `None` for the object's own.
     pub order: Option<i8>,
-    /// The frame shown, 0 to 15, while no cycle runs.
+    /// The frame shown, 0 to 255, while no cycle runs.
     pub frame: u8,
     /// The cycle in force.
     pub cycle: Option<Cycle>,
@@ -475,9 +478,6 @@ pub enum Applied {
     /// The store already holds `N` states: the operation did nothing, and
     /// is counted (ANIM-6).
     NoRoom,
-    /// As many objects cycle as may: the `cycle` did nothing, and is
-    /// counted (ANIM-14).
-    TooManyCycles,
 }
 
 /// The animation states of a sub-page's controls and objects, at most `N`
@@ -520,19 +520,16 @@ impl<const N: usize> AnimationStore<N> {
     }
 
     /// Applies one operation at tick `tick`. `own` is the target's own
-    /// position; at most `max_cycling` targets cycle at once (ANIM-14:
-    /// `MAX_CYCLING_OBJECTS`).
-    pub fn apply(&mut self, operation: &Operation, own: (i16, i16), tick: u32, max_cycling: usize) -> Applied {
+    /// position. Any number of the states may cycle: repainting is paced
+    /// by the receiver's work meters (ANIM-16, REQ-7617; TODO-7749 step
+    /// 14).
+    pub fn apply(&mut self, operation: &Operation, own: (i16, i16), tick: u32) -> Applied {
         let place = self.entries().iter().position(|(held, _)| *held == operation.target);
         if operation.kind == OperationKind::Reset {
             if let Some(place) = place {
                 self.remove(place);
             }
             return Applied::Done;
-        }
-        let already_cycling = place.and_then(|place| self.entries.get(place)).is_some_and(|(_, s)| s.cycle.is_some());
-        if matches!(operation.kind, OperationKind::Cycle { .. }) && !already_cycling && self.cycling() >= max_cycling {
-            return Applied::TooManyCycles;
         }
         let place = if let Some(place) = place {
             place

@@ -72,9 +72,7 @@ fn operations_are_bounded() {
     for bad in [
         OperationKind::Look(4),
         OperationKind::Order { layer: 4, order: 0 },
-        OperationKind::Frame(16),
         OperationKind::Cycle { first: 2, last: 1, period: 1, once: false },
-        OperationKind::Cycle { first: 0, last: 16, period: 1, once: false },
         OperationKind::Cycle { first: 0, last: 1, period: 0, once: false },
     ] {
         let operation = Operation { target: OBJECT, kind: bad };
@@ -94,6 +92,30 @@ fn operations_are_bounded() {
     let mut out = [0_u8; MAX_OPERATION_BYTES];
     let length = write(&slowest, &mut out).unwrap();
     assert_eq!(read(&out[..length]).map(|read| read.0), Ok(slowest));
+}
+
+/// ANIM-6, ANIM-14 (TODO-7749 step 14, DEC-8009): a frame number is any
+/// the operation's byte holds, 0 to 255, for `frame` and for a cycle's
+/// first and last, written and read back whole.
+#[test]
+fn every_frame_number_the_byte_holds_is_one() {
+    for kind in [
+        OperationKind::Frame(16),
+        OperationKind::Frame(u8::MAX),
+        OperationKind::Cycle { first: 0, last: 16, period: 1, once: false },
+        OperationKind::Cycle { first: 0, last: u8::MAX, period: 1, once: true },
+        OperationKind::Cycle { first: u8::MAX, last: u8::MAX, period: 1, once: false },
+    ] {
+        let operation = Operation { target: OBJECT, kind };
+        assert_eq!(operation.check(), Ok(()), "{kind:?}");
+        let mut out = [0_u8; MAX_OPERATION_BYTES];
+        let length = write(&operation, &mut out).unwrap();
+        assert_eq!(read(&out[..length]).map(|read| read.0), Ok(operation), "{kind:?}");
+    }
+    let mut state = AnimationState::default();
+    state.apply(OperationKind::Cycle { first: 250, last: u8::MAX, period: 1, once: true }, (0, 0), 0);
+    assert!(state.advance(10));
+    assert_eq!((state.frame, state.cycle), (u8::MAX, None), "a cycle runs to frame 255 and ends there");
 }
 
 /// ANIM-6 (REQ-6529): each operation's effect on the state, and the fold
@@ -183,31 +205,33 @@ fn the_frame_formulas_hold_at_their_edges() {
     assert_eq!((state.frame, state.cycle), (2, None));
 }
 
-/// ANIM-6, ANIM-14 (REQ-6529): the store holds at most `N` states, at
-/// most so many cycling, and forgets what the stream replaces.
+/// ANIM-6, ANIM-14 (REQ-6529; TODO-7749 step 14): the store holds at most
+/// `N` states, any number of them cycling, and forgets what the stream
+/// replaces.
 #[test]
 fn a_store_keeps_the_states_of_a_sub_page() {
     let mut store: AnimationStore<2> = AnimationStore::new();
     let on = |target, kind| Operation { target, kind };
     let cycle = OperationKind::Cycle { first: 0, last: 1, period: 5, once: false };
-    assert_eq!(store.apply(&on(Target::object(1), OperationKind::Hide), (0, 0), 0, 1), Applied::Done);
-    assert_eq!(store.apply(&on(Target::object(2), cycle), (0, 0), 0, 1), Applied::Done);
-    assert_eq!(store.apply(&on(Target::object(3), OperationKind::Show), (0, 0), 0, 1), Applied::NoRoom);
-    // A second object may not cycle; the one cycling may be given a new
-    // cycle.
-    assert_eq!(store.apply(&on(Target::object(1), cycle), (0, 0), 0, 1), Applied::TooManyCycles);
-    assert_eq!(store.apply(&on(Target::object(2), cycle), (0, 0), 7, 1), Applied::Done);
-    assert_eq!((store.cycling(), store.entries().len()), (1, 2));
+    assert_eq!(store.apply(&on(Target::object(1), OperationKind::Hide), (0, 0), 0), Applied::Done);
+    assert_eq!(store.apply(&on(Target::object(2), cycle), (0, 0), 0), Applied::Done);
+    assert_eq!(store.apply(&on(Target::object(3), OperationKind::Show), (0, 0), 0), Applied::NoRoom);
+    // Every state may cycle; the one cycling may be given a new cycle.
+    assert_eq!(store.apply(&on(Target::object(1), cycle), (0, 0), 0), Applied::Done);
+    assert_eq!(store.apply(&on(Target::object(2), cycle), (0, 0), 7), Applied::Done);
+    assert_eq!((store.cycling(), store.entries().len()), (2, 2));
     assert_eq!(store.get(Target::object(1)).unwrap().shown, Some(false));
     let mut changed = std::vec::Vec::new();
     store.advance(13, &mut |target| changed.push(target));
     assert_eq!(changed, [Target::object(2)]);
+    store.advance(16, &mut |target| changed.push(target));
+    assert_eq!(changed, [Target::object(2), Target::object(1)]);
     // A stream that sets the object's own position forgets only that.
     store.get_mut(Target::object(1)).unwrap().position = None;
     // `reset` and `forget` remove a state, making room.
-    assert_eq!(store.apply(&on(Target::object(1), OperationKind::Reset), (0, 0), 0, 1), Applied::Done);
+    assert_eq!(store.apply(&on(Target::object(1), OperationKind::Reset), (0, 0), 0), Applied::Done);
     assert_eq!(store.get(Target::object(1)), None);
-    assert_eq!(store.apply(&on(Target::object(3), OperationKind::Show), (0, 0), 0, 1), Applied::Done);
+    assert_eq!(store.apply(&on(Target::object(3), OperationKind::Show), (0, 0), 0), Applied::Done);
     store.forget(Target::object(2));
     assert_eq!(store.entries().iter().map(|(target, _)| target.number).collect::<std::vec::Vec<_>>(), [3]);
     store.clear();

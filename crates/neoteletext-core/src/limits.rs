@@ -561,17 +561,36 @@ pub const LAST_LAYER: u8 = LAYERS - 1;
 /// The lowest layer a SPRITES record gives a sprite: layer 0 is the page
 /// itself (ANIM-7).
 pub const FIRST_SPRITE_LAYER: u8 = 1;
-/// The sprites of a teletext sub-page (ANIM-7, ANIM-16).
-pub const MAX_SPRITES: usize = 32;
+/// The sprites of a teletext sub-page (ANIM-7, ANIM-16): 127, the most
+/// invocations of one object type a display page may carry (EN 300 706
+/// Annex A.8 item 1: "The number of object invocations of each object type
+/// on one display page (including any side-panels) shall be limited to a
+/// maximum of 127"). REQ-7743 item 4, imposed by the format: a sprite is an
+/// object invocation the enhancement walk counts with the page's own, so
+/// the standard's figure is what bounds the work of drawing them, and a
+/// page cannot draw more (DEC-8009 item 3). This module depends on nothing,
+/// so `sprites` asserts it equal to `consts::OBJECT_INVOCATIONS_PER_TYPE`.
+pub const MAX_SPRITES: usize = 127;
+/// The controls of a page that may hold animation state: every one of
+/// them, `controls::MAX_CONTROLS`, which `sprites` asserts equal.
+const ANIMATED_CONTROLS: usize = 32;
 /// The sprites and controls of a sub-page that hold animation state at
-/// once (ANIM-6, ANIM-16).
-pub const MAX_ANIMATED_OBJECTS: usize = 32;
-/// The objects of a page whose frames cycle at once (ANIM-14, ANIM-16).
-pub const MAX_CYCLING_OBJECTS: usize = 16;
-/// The frames of an object (ANIM-14, ANIM-16).
+/// once (ANIM-6, ANIM-16): every sprite and every control, so that the
+/// state count never binds before either (DEC-8009 item 3). Asserted in
+/// `sprites` to be their sum.
+pub const MAX_ANIMATED_OBJECTS: usize = MAX_SPRITES + ANIMATED_CONTROLS;
+/// The frames of a sprite (ANIM-14, ANIM-16): each is two bytes of a
+/// SPRITES record and a `sprites::FrameRef` the core holds in a
+/// fixed array, so this is the memory a sprite holds (REQ-7743 item 2;
+/// REQ-GEN-006). A frame number beyond a sprite's frames shows its last.
 pub const MAX_OBJECT_FRAMES: usize = 16;
-/// The highest frame number an operation names (ANIM-6).
-pub const LAST_FRAME: u8 = MAX_OBJECT_FRAMES as u8 - 1;
+/// The highest frame number an operation names (ANIM-6): every value of
+/// the byte that holds it (REQ-7743 item 4, imposed by the format;
+/// TODO-7749 step 14). The rules crate's `MAX_FRAME` is asserted equal
+/// where both are linked.
+pub const LAST_FRAME: u8 = 255;
+const _: () = assert!(LAST_FRAME == u8::MAX, "every frame number the operation's byte carries");
+const _: () = assert!(MAX_OBJECT_FRAMES <= LAST_FRAME as usize + 1, "an operation names every frame of a sprite");
 /// The longest period of a cycle, in ticks (ANIM-6): every period the
 /// ANIMATE record's 16-bit field carries, 65,535 ticks, about 18 minutes.
 /// REQ-7743 item 4, imposed by the format: the record bounds it, and the
@@ -580,10 +599,6 @@ pub const LAST_FRAME: u8 = MAX_OBJECT_FRAMES as u8 - 1;
 /// `MAX_CYCLE_PERIOD` is asserted equal where both are linked.
 pub const MAX_CYCLE_PERIOD: u16 = 65_535;
 const _: () = assert!(MAX_CYCLE_PERIOD == u16::MAX, "every period the record's 16 bits carry");
-/// The dots repainted for animation in one tick (ANIM-16): half a page of
-/// 480 by 500 dots. The receiver holds a page to it; over it, painting
-/// waits for the next tick and nothing else is delayed.
-pub const MAX_ANIMATION_PIXELS_PER_TICK: u32 = 120_000;
 /// The furthest left or right of column 0 a sprite's origin lies in a
 /// SPRITES record: −39 to 39 (ANIM-7).
 pub const SPRITE_COLUMN_REACH: i8 = 39;

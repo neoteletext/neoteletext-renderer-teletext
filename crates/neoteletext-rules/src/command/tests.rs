@@ -337,7 +337,7 @@ fn each_bound_field_takes_the_sum_held_to_its_range() {
             32_767,
             20,
         ),
-        (operation(OperationKind::Frame(3)).bound(Binding::of_operation(0, field::FRAME, variable)), 10, 1, 0, 15, 3),
+        (operation(OperationKind::Frame(3)).bound(Binding::of_operation(0, field::FRAME, variable)), 10, 1, 0, 255, 3),
         (operation(OperationKind::Look(1)).bound(Binding::of_operation(0, field::LOOK, variable)), 10, 1, 0, 3, 1),
         (
             operation(OperationKind::Order { layer: 1, order: 5 }).bound(Binding::of_operation(

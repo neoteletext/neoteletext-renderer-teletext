@@ -75,7 +75,11 @@ fn anything_else_is_refused() {
     assert_eq!(encode(page(), SubCode::new(0), &[], 3, 7, &mut |_| {}), Err(RecordFault::BadValue("animate")));
     assert!(encode(page(), SubCode::new(0), &[show; MAX_ANIMATE_OPERATIONS], 3, 7, &mut |_| {}).is_ok());
     assert!(encode(page(), SubCode::new(0), &[show; MAX_ANIMATE_OPERATIONS + 1], 3, 7, &mut |_| {}).is_err());
-    let bad = on(Target::object(1), OperationKind::Frame(16));
+    // TODO-7749 step 14: frame 255 is a frame; a cycle's first after its
+    // last is refused.
+    let last = on(Target::object(1), OperationKind::Frame(255));
+    assert!(encode(page(), SubCode::new(0), &[last], 3, 7, &mut |_| {}).is_ok(), "frame 255");
+    let bad = on(Target::object(1), OperationKind::Cycle { first: 2, last: 1, period: 1, once: false });
     assert_eq!(encode(page(), SubCode::new(0), &[bad], 3, 7, &mut |_| {}), Err(RecordFault::BadValue("animate")));
     let good = [0x01, 0x50, 0x00, 0x02, 1, 0, 5, 2, 0, 1];
     assert!(read(&good).is_ok());

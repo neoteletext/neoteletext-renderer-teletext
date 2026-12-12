@@ -7,7 +7,7 @@
 //! ```text
 //! bytes 0-1   page: 0x100 to 0x8FF
 //! bytes 2-3   sub: the sub-code, 0x0000 to 0x3F7E
-//! byte  4     count: 0 to 32
+//! byte  4     count: 0 to 127
 //! byte  5     reserved: 0
 //! then for each sprite:
 //! bytes 0-1   number: 1 to 65,535, distinct within the record
@@ -32,12 +32,11 @@ use super::{RecordFault, TYPE_SPRITES, take_place, take_u16, write_packets};
 /// limit, which the renderer holds, so that a record never gives more
 /// than is drawn.
 pub const MAX_SPRITES: usize = neoteletext_core::limits::MAX_SPRITES;
-/// The most frames a sprite has (ANIM-14): frames 0 to 15, the core's
-/// limit too.
+/// The most frames a sprite has (ANIM-14): 16, the core's limit too.
 pub const MAX_OBJECT_FRAMES: usize = neoteletext_core::limits::MAX_OBJECT_FRAMES;
-// And the highest frame an operation of the rule table's crate names is
-// the last of them (ANIM-6).
-const _: () = assert!(MAX_OBJECT_FRAMES == MAX_FRAME as usize + 1);
+// And an operation of the rule table's crate names every one of them
+// (ANIM-6); a frame number beyond a sprite's frames shows its last.
+const _: () = assert!(MAX_OBJECT_FRAMES <= MAX_FRAME as usize + 1);
 // A layer, likewise: the record's highest is the core's.
 const _: () = assert!(MAX_LAYER == neoteletext_core::limits::LAST_LAYER);
 /// The fixed fields: page, sub-code, count and the reserved byte.

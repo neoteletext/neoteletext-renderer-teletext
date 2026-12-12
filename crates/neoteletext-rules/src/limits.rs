@@ -119,8 +119,13 @@ pub const MAX_STATE_BYTES: usize = 1800;
 /// linked.
 pub const MAX_CYCLE_PERIOD: u16 = 65_535;
 const _: () = assert!(MAX_CYCLE_PERIOD == u16::MAX, "every period the record's 16 bits carry");
-/// The highest frame number (ANIM-14).
-pub const MAX_FRAME: u8 = 15;
+/// The highest frame number (ANIM-6, ANIM-14): every value of the byte
+/// an operation holds it in. REQ-7743 item 4, imposed by the format
+/// (TODO-7749 step 14, DEC-8009); a frame number beyond an object's
+/// frames shows its last. The engine core's `LAST_FRAME` is asserted
+/// equal where both are linked.
+pub const MAX_FRAME: u8 = 255;
+const _: () = assert!(MAX_FRAME == u8::MAX, "every frame number the operation's byte carries");
 /// Overdue ticks run in one wake (RULE-4).
 pub const MAX_CATCH_UP_TICKS: u32 = 6;
 /// Ticks a second of the presentation clock (RULE-4, ANIM-1). The engine
@@ -362,7 +367,7 @@ mod tests {
             ("MAX_TABLE_FRAGMENT", 8172),
             ("MAX_STATE_BYTES", 1800),
             ("MAX_CYCLE_PERIOD", 65_535),
-            ("MAX_FRAME", 15),
+            ("MAX_FRAME", 255),
             ("MAX_CATCH_UP_TICKS", 6),
             ("TICKS_PER_SECOND", 60),
         ];

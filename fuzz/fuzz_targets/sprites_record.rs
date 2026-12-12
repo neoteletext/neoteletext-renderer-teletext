@@ -1,5 +1,5 @@
 //! The SPRITES record (animation.md ANIM-7, ANIM-23; REQ-6529,
-//! REQ-TST-040): the reader never panics, holds a record to 32 sprites of
+//! REQ-TST-040): the reader never panics, holds a record to 127 sprites of
 //! distinct numbers and 16 frames each, and accepts only what its writer
 //! can write.
 #![no_main]

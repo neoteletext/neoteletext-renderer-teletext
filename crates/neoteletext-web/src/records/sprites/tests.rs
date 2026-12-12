@@ -91,17 +91,20 @@ fn anything_else_is_refused() {
         encode(page, subcode, &[sprite(4), sprite(4)], 3, 7, &mut |_| {}),
         Err(RecordFault::BadValue("sprite number repeated"))
     );
-    let all: Vec<Sprite<'_>> = (1..=33).map(sprite).collect();
-    assert!(encode(page, subcode, &all[..MAX_SPRITES], 3, 7, &mut |_| {}).is_ok());
-    assert!(encode(page, subcode, &all, 3, 7, &mut |_| {}).is_err(), "a 33rd sprite");
+    // ANIM-7 (DEC-8009 item 3): 127 sprites, EN 300 706 Annex A.8's
+    // invocations of one object type; a 128th is refused.
+    let all: Vec<Sprite<'_>> = (1..=128).map(sprite).collect();
+    assert!(encode(page, subcode, &all[..33], 3, 7, &mut |_| {}).is_ok(), "a 33rd sprite");
+    assert!(encode(page, subcode, &all[..127], 3, 7, &mut |_| {}).is_ok(), "127 sprites");
+    assert!(encode(page, subcode, &all, 3, 7, &mut |_| {}).is_err(), "a 128th sprite");
     let mut count = good;
-    count[4] = 33;
+    count[4] = 128;
     assert_eq!(read(&count), Err(RecordFault::BadValue("sprite count")));
     // Sixteen frames are the most.
     let sixteen = [0x0A, 0x05].repeat(MAX_OBJECT_FRAMES);
     let full = Sprite::new(1, true, false, 3, 0, (0, 0), (1, 1), &sixteen);
     assert!(encode(page, subcode, &[full], 3, 7, &mut |_| {}).is_ok());
-    assert_eq!(MAX_BYTES, 6 + 32 * 42);
+    assert_eq!(MAX_BYTES, 6 + 127 * 42);
 }
 
 /// ANIM-7, RULE-119 (REQ-6529, REQ-6612): the body alone, as a group of a

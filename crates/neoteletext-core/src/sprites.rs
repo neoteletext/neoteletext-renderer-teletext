@@ -19,14 +19,23 @@
 //! The core keeps no clock (REQ-GEN-005): every tick is the caller's
 //! presentation tick (ANIM-1).
 
-use crate::consts::{COLUMNS, OBJECT_NUMBER_BITS, OBJECT_SOURCE_MASK, ROWS};
+use crate::consts::{COLUMNS, OBJECT_INVOCATIONS_PER_TYPE, OBJECT_NUMBER_BITS, OBJECT_SOURCE_MASK, ROWS};
+use crate::controls::MAX_CONTROLS;
 use crate::limits::{
-    FIRST_SPRITE_LAYER, FIRST_SPRITE_ROW, KEEP_LAYER, LAST_FRAME, LAST_LAYER, LAST_SPRITE_ROW, MAX_ANIMATED_OBJECTS,
-    MAX_CYCLE_PERIOD, MAX_CYCLING_OBJECTS, MAX_OBJECT_FRAMES, MAX_SPRITE_HEIGHT, MAX_SPRITE_WIDTH, MAX_SPRITES,
-    SPRITE_COLUMN_REACH, SPRITE_ROW_REACH,
+    FIRST_SPRITE_LAYER, FIRST_SPRITE_ROW, KEEP_LAYER, LAST_LAYER, LAST_SPRITE_ROW, MAX_ANIMATED_OBJECTS,
+    MAX_CYCLE_PERIOD, MAX_OBJECT_FRAMES, MAX_SPRITE_HEIGHT, MAX_SPRITE_WIDTH, MAX_SPRITES, SPRITE_COLUMN_REACH,
+    SPRITE_ROW_REACH,
 };
 use crate::packet::{ObjectKind, ObjectNumber, ObjectSource};
 use crate::types::{CellRect, DotRect, FixedVec};
+
+// ANIM-7 (DEC-8009 item 3): a sub-page has as many sprites as EN 300 706
+// Annex A.8 item 1 allows invocations of one object type on a display
+// page, the figure the enhancement walk enforces.
+const _: () = assert!(MAX_SPRITES == OBJECT_INVOCATIONS_PER_TYPE as usize);
+// ANIM-6 (DEC-8009 item 3): every sprite and every control can hold
+// animation state at once, so the state count never binds before either.
+const _: () = assert!(MAX_ANIMATED_OBJECTS == MAX_SPRITES + MAX_CONTROLS);
 
 /// Where the source lies in a sprite's 16-bit object reference: bits 12 and
 /// 11 (ANIM-7).
@@ -296,9 +305,9 @@ impl ForcedLook {
 pub struct Cycle {
     /// The first frame.
     pub first: u8,
-    /// The last frame, `first` to 15.
+    /// The last frame, `first` to 255.
     pub last: u8,
-    /// Ticks a frame is shown, 1 to 3,600.
+    /// Ticks a frame is shown, 1 to 65,535.
     pub period: u16,
     /// Run from `first` to `last` once and end there, instead of looping.
     pub once: bool,
@@ -365,7 +374,7 @@ pub struct AnimationState {
     pub layer: Option<u8>,
     /// The order within the layer; `None`, the object's own.
     pub order: Option<i8>,
-    /// The frame in force, 0 to 15: a frame beyond an object's frames
+    /// The frame in force, 0 to 255: a frame beyond an object's frames
     /// shows its last (ANIM-14).
     pub frame: u8,
     /// The cycle that changes the frame by itself; `None`, not cycling.
@@ -408,15 +417,15 @@ pub enum Operation {
         /// The order within the layer.
         order: i8,
     },
-    /// `frame` (17): objects; 0 to 15, and stops a cycle.
+    /// `frame` (17): objects; 0 to 255, and stops a cycle.
     Frame(u8),
     /// `cycle` (18): objects.
     Cycle {
         /// The first frame.
         first: u8,
-        /// The last frame, `first` to 15.
+        /// The last frame, `first` to 255.
         last: u8,
-        /// Ticks a frame, 1 to 3,600.
+        /// Ticks a frame, 1 to 65,535.
         period: u16,
         /// Run once and end at `last`.
         once: bool,
@@ -449,10 +458,9 @@ impl Operation {
     const fn in_range(self) -> bool {
         match self {
             Self::Order { layer: Some(layer), .. } => layer <= LAST_LAYER,
-            Self::Frame(frame) => frame <= LAST_FRAME,
-            Self::Cycle { first, last, period, .. } => {
-                first <= last && last <= LAST_FRAME && matches!(period, 1..=MAX_CYCLE_PERIOD)
-            }
+            // A frame, and a cycle's first and last, may be any the byte holds
+            // (`LAST_FRAME`, 255).
+            Self::Cycle { first, last, period, .. } => first <= last && matches!(period, 1..=MAX_CYCLE_PERIOD),
             _ => true,
         }
     }
@@ -468,9 +476,10 @@ pub enum Applied {
     /// The operation does not act on a control, or a field is outside its
     /// range: nothing was done. A record's reader refuses these first.
     Refused,
-    /// [`MAX_ANIMATED_OBJECTS`] targets hold state already, or
-    /// [`MAX_CYCLING_OBJECTS`] objects cycle already: nothing was done,
-    /// and it was counted.
+    /// [`MAX_ANIMATED_OBJECTS`] targets hold state already: nothing was
+    /// done, and it was counted. Every sprite and control of a page has
+    /// room, so only [`Animation::set`] of a target that is neither can
+    /// meet it.
     Full,
 }
 
@@ -480,7 +489,7 @@ pub enum Applied {
 pub struct Animation {
     states: FixedVec<(Target, AnimationState), MAX_ANIMATED_OBJECTS>,
     /// Operations that did nothing because their target does not exist, or
-    /// no room was left for its state or its cycle (ANIM-6, ANIM-14): the
+    /// no room was left for its state (ANIM-6): the
     /// receiver reports them (page-rules.md RULE-48, fault 5).
     pub skipped: u32,
 }
@@ -509,13 +518,10 @@ impl Animation {
 
     /// Gives `target` a whole state, replacing any it had: for a caller
     /// that keeps the state itself and hands it over (ANIM-22). False,
-    /// changing nothing, when [`MAX_ANIMATED_OBJECTS`] others hold state,
-    /// or the state cycles and [`MAX_CYCLING_OBJECTS`] others do.
+    /// changing nothing, when [`MAX_ANIMATED_OBJECTS`] others hold state.
+    /// Any number of them may cycle: repainting is paced by the
+    /// receiver's work meters (ANIM-16, REQ-7617; TODO-7749 step 14).
     pub fn set(&mut self, target: Target, state: AnimationState) -> bool {
-        let cycling_already = self.state(target).is_some_and(|held| held.cycle.is_some());
-        if state.cycle.is_some() && !cycling_already && self.cycling() >= MAX_CYCLING_OBJECTS {
-            return false;
-        }
         if let Some((_, held)) = self.states.as_mut_slice().iter_mut().find(|(held, _)| *held == target) {
             *held = state;
             return true;

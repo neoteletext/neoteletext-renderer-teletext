@@ -150,7 +150,7 @@ A live input runs in two processes (REQ-SEC-018). A fetcher process does the net
 | `show <n>`, `hide <n>` | Shows or hides it |
 | `look <n> <0-3>` | Forces a look: 0 none, 1 hover, 2 pressed, 3 alternative |
 | `order <n> <layer\|keep> <order>` | Sets its layer, 0 to 3, or keeps it, and its order within the layer |
-| `frame <n> <f>` | Shows frame `f`, 0 to 15, and stops a cycle |
+| `frame <n> <f>` | Shows frame `f`, 0 to 255, and stops a cycle; a frame beyond the sprite's shows its last |
 | `cycle <n> <first> <last> <period> [once]` | Cycles its frames, one every `period` ticks |
 | `stop_cycle <n>`, `reset <n>` | Stops a cycle; forgets everything the script did to it |
 | `record <type> <hexadecimal body>` | Applies a record at that tick: `ANIMATE`, `SPRITES` or `FRAME` |
