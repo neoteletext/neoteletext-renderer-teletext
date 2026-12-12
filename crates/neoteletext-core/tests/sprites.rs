@@ -39,7 +39,7 @@ use neoteletext_core::render::{
     ALL_ROWS, DamageTracker, FlashPhase, IndexBuffer, IndexFormat, RenderOptions, render_rect, render_screen,
 };
 use neoteletext_core::sprites::{
-    Animation, Applied, ForcedLook, FrameRef, Operation, Placements, Sprite, SpriteCells, Sprites, Target,
+    Animation, Applied, ForcedLook, FrameRef, FrameSpan, Operation, Placements, Sprite, SpriteCells, Sprites, Target,
 };
 use neoteletext_core::types::{CellRect, PageAddress, SubCode};
 use std::fmt::Write as _;
@@ -228,16 +228,34 @@ fn with_scene<R>(local_data: &[TripletFunction], level: PresentationLevel, f: im
     Receiver::new().run(&scene(local_data), config, |decoder| f(&Shown::new(decoder, config)))
 }
 
-fn sprite(number: u16, at: (i8, i8), size: (u8, u8), frame: FrameRef) -> Sprite {
-    Sprite::new(number, at, size, frame)
+/// A sprite with its own frames, as a test gives it; [`pooled`] puts
+/// their frames in one pool and gives each its span.
+type Planned = (Sprite, Vec<FrameRef>);
+
+fn sprite(number: u16, at: (i8, i8), size: (u8, u8), frame: FrameRef) -> Planned {
+    (Sprite::new(number, at, size, FrameSpan::new(0, 1)), vec![frame])
 }
 
-fn block(number: u16, at: (i8, i8)) -> Sprite {
+fn block(number: u16, at: (i8, i8)) -> Planned {
     sprite(number, at, (3, 4), local(ObjectKind::Passive, BLOCK))
 }
 
-fn one(sprite: Sprite) -> Sprites {
-    Sprites::new(&[sprite]).unwrap()
+/// The sprites of `planned`, their frames one after another in the pool.
+fn pooled(planned: &[Planned]) -> Sprites {
+    let mut frames = Vec::new();
+    let list: Vec<Sprite> = planned
+        .iter()
+        .map(|(sprite, own)| {
+            let span = FrameSpan::new(u16::try_from(frames.len()).unwrap(), u8::try_from(own.len()).unwrap());
+            frames.extend_from_slice(own);
+            Sprite { frames: span, ..*sprite }
+        })
+        .collect();
+    Sprites::new(&list, &frames).unwrap()
+}
+
+fn one(sprite: Planned) -> Sprites {
+    pooled(&[sprite])
 }
 
 /// Asserts that every cell outside `windows` is the page's own, that every
@@ -335,7 +353,7 @@ fn the_three_object_types_draw_what_the_standard_says() {
 #[test]
 fn a_sprite_is_clipped_at_each_edge_and_to_its_own_size() {
     with_scene(&[], L25, |shown| {
-        let draw = |sprite: Sprite, window: Option<CellRect>, label: &str| {
+        let draw = |sprite: Planned, window: Option<CellRect>, label: &str| {
             let (grid, drawn) = shown.compose(&one(sprite), &Animation::NONE);
             assert_only_inside(&shown.page_grid, &grid, &drawn, window.as_slice(), label);
             assert_eq!(drawn.covered, window, "{label}");
@@ -372,13 +390,12 @@ fn a_sprite_is_clipped_at_each_edge_and_to_its_own_size() {
 #[test]
 fn two_overlapping_sprites_in_each_order() {
     with_scene(&[], L25, |shown| {
-        let letter = |number, column, designation, layer, order| Sprite {
-            layer,
-            order,
-            ..sprite(number, (5, column), (1, 2), local(ObjectKind::Passive, designation))
+        let letter = |number, column, designation, layer, order| {
+            let (sprite, frames) = sprite(number, (5, column), (1, 2), local(ObjectKind::Passive, designation));
+            (Sprite { layer, order, ..sprite }, frames)
         };
-        let top = |sprites: &[Sprite], animation: &Animation| {
-            let (grid, _) = shown.compose(&Sprites::new(sprites).unwrap(), animation);
+        let top = |planned: &[Planned], animation: &Animation| {
+            let (grid, _) = shown.compose(&pooled(planned), animation);
             text(&grid, 5)[10..13].to_owned()
         };
         let none = Animation::NONE;
@@ -387,7 +404,7 @@ fn two_overlapping_sprites_in_each_order() {
         assert_eq!(top(&[letter(1, 10, LETTER_A, 2, 1), letter(2, 11, LETTER_B, 2, 0)], &none), "AAB", "by order");
         assert_eq!(top(&[letter(1, 10, LETTER_A, 3, -128), letter(2, 11, LETTER_B, 2, 127)], &none), "AAB", "by layer");
         let pair = [letter(1, 10, LETTER_A, 2, 0), letter(2, 11, LETTER_B, 2, 0)];
-        let sprites = Sprites::new(&pair).unwrap();
+        let sprites = pooled(&pair);
         let mut animation = Animation::NONE;
         let raise = Operation::order(255, 5).unwrap();
         assert_eq!(animation.apply(Target::Object(1), raise, 0, &sprites, 0), Applied::Done);
@@ -435,8 +452,8 @@ fn the_animation_state_moves_hides_and_shows_a_sprite() {
 fn a_sprite_cycles_its_frames_and_never_draws_drcs() {
     with_scene(&[], L25, |shown| {
         let mut three = sprite(1, (5, 10), (1, 2), local(ObjectKind::Passive, LETTER_A));
-        assert!(three.frames.push(local(ObjectKind::Passive, LETTER_B)));
-        assert!(three.frames.push(local(ObjectKind::Passive, LETTER_C)));
+        three.1.push(local(ObjectKind::Passive, LETTER_B));
+        three.1.push(local(ObjectKind::Passive, LETTER_C));
         let sprites = one(three);
         let mut animation = Animation::NONE;
         let cycle = Operation::Cycle { first: 0, last: 2, period: 3, once: false };
@@ -497,13 +514,13 @@ fn no_sprite_below_level_25_and_none_of_an_absent_object() {
 #[test]
 fn a_hundred_and_twenty_seven_sprites_are_drawn() {
     with_scene(&[], L25, |shown| {
-        let list: Vec<Sprite> = (0..127u16)
+        let list: Vec<Planned> = (0..127u16)
             .map(|index| {
                 let at = (1 + (index / 20) as i8 * 3, (index % 20) as i8 * 2);
                 sprite(index + 1, at, (1, 2), local(ObjectKind::Passive, LETTER_A))
             })
             .collect();
-        let (grid, drawn) = shown.compose(&Sprites::new(&list).unwrap(), &Animation::NONE);
+        let (grid, drawn) = shown.compose(&pooled(&list), &Animation::NONE);
         for row in [1, 4, 7, 10, 13, 16] {
             assert_eq!(text(&grid, row), "A".repeat(40), "row {row}");
         }
@@ -648,16 +665,15 @@ fn damaged_rendering_equals_whole_rendering() {
         let address = PageAddress::from_mpp(DISPLAY).unwrap();
         let found = controls::controls(shown.decoder.store().get(address, SubCode::ANY).unwrap());
         let mut three = sprite(3, (15, 30), (1, 2), local(ObjectKind::Passive, LETTER_A));
-        assert!(three.frames.push(local(ObjectKind::Passive, LETTER_B)));
-        assert!(three.frames.push(local(ObjectKind::Passive, LETTER_C)));
-        let sprites = Sprites::new(&[
+        three.1.push(local(ObjectKind::Passive, LETTER_B));
+        three.1.push(local(ObjectKind::Passive, LETTER_C));
+        let sprites = pooled(&[
             block(1, (5, 10)),
             sprite(2, (9, 3), (1, 6), local(ObjectKind::Active, ACTIVE)),
             three,
             sprite(4, (11, 2), (1, 6), local(ObjectKind::Adaptive, ADAPTIVE)),
             sprite(5, (3, 3), (2, 2), local(ObjectKind::Passive, BIG)),
-        ])
-        .unwrap();
+        ]);
         let mut random = Random(0x5EED);
         let mut animation = Animation::NONE;
         let mut tracker = DamageTracker::new();
@@ -721,8 +737,8 @@ fn sprite_golden_rasters_match() {
         let glyphs = GlyphSet::noto_teletext();
         let options = RenderOptions::resolved(&shown.config, false, FlashPhase::STEADY);
         let mut out = format!("format {FORMAT_VERSION}\n");
-        let mut scene = |name: &str, sprites: &[Sprite]| {
-            let (grid, _) = shown.compose(&Sprites::new(sprites).unwrap(), &Animation::NONE);
+        let mut scene = |name: &str, planned: &[Planned]| {
+            let (grid, _) = shown.compose(&pooled(planned), &Animation::NONE);
             writeln!(out, "{name} {:016x}", fnv(&raster(&grid, &glyphs, options))).unwrap();
         };
         scene("the page's own", &[]);
@@ -739,8 +755,8 @@ fn sprite_golden_rasters_match() {
         }
         let a = sprite(1, (5, 10), (1, 2), local(ObjectKind::Passive, LETTER_A));
         let b = sprite(2, (5, 11), (1, 2), local(ObjectKind::Passive, LETTER_B));
-        scene("two overlapping, the second on top", &[a, b]);
-        scene("two overlapping, the first on top", &[Sprite { order: 1, ..a }, b]);
+        scene("two overlapping, the second on top", &[a.clone(), b.clone()]);
+        scene("two overlapping, the first on top", &[(Sprite { order: 1, ..a.0 }, a.1), b]);
         out
     });
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden/sprites.txt");

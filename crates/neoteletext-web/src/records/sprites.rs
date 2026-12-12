@@ -18,9 +18,14 @@
 //! byte  6     row: -24 to 24
 //! byte  7     width: 1 to 40 cells
 //! byte  8     height: 1 to 25 cells
-//! byte  9     frames F: 1 to 16
+//! byte  9     frames F: 1 to 255
 //! bytes 10-   F object references, 2 bytes each
 //! ```
+//!
+//! A record is bounded by its bytes: at most the record frame's largest
+//! body, which also bounds the frames all its sprites carry together, the
+//! receiver's frame pool (`neoteletext_core::limits::MAX_POOLED_FRAMES`,
+//! DEC-8017).
 
 use neoteletext_core::packet::Packet;
 use neoteletext_core::types::{PageAddress, SubCode};
@@ -32,8 +37,10 @@ use super::{RecordFault, TYPE_SPRITES, take_place, take_u16, write_packets};
 /// limit, which the renderer holds, so that a record never gives more
 /// than is drawn.
 pub const MAX_SPRITES: usize = neoteletext_core::limits::MAX_SPRITES;
-/// The most frames a sprite has (ANIM-14): 16, the core's limit too.
+/// The most frames a sprite has (ANIM-7, ANIM-14): 255, every count the
+/// frame count byte carries, the core's limit too (DEC-8017).
 pub const MAX_OBJECT_FRAMES: usize = neoteletext_core::limits::MAX_OBJECT_FRAMES;
+const _: () = assert!(MAX_OBJECT_FRAMES == u8::MAX as usize);
 // And an operation of the rule table's crate names every one of them
 // (ANIM-6); a frame number beyond a sprite's frames shows its last.
 const _: () = assert!(MAX_OBJECT_FRAMES <= MAX_FRAME as usize + 1);
@@ -45,9 +52,38 @@ const FIXED: usize = 2 + 2 + 1 + 1;
 const SPRITE_FIXED: usize = 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1;
 /// The bytes of an object reference.
 const REFERENCE_BYTES: usize = 2;
-/// The most bytes of a SPRITES record's body.
-pub const MAX_BYTES: usize = FIXED + MAX_SPRITES * (SPRITE_FIXED + MAX_OBJECT_FRAMES * REFERENCE_BYTES);
-const _: () = assert!(MAX_BYTES <= neoteletext_audio::MAX_FRAMED_BODY);
+/// The most bytes of a SPRITES record's body: the record frame's largest
+/// body (REQ-7743 item 4), which 127 sprites of 255 frames would pass, so
+/// the bytes bound the record.
+pub const MAX_BYTES: usize = neoteletext_audio::MAX_FRAMED_BODY;
+const _: () = assert!(FIXED + MAX_SPRITES * (SPRITE_FIXED + MAX_OBJECT_FRAMES * REFERENCE_BYTES) > MAX_BYTES);
+
+/// The most frames one record's sprites carry together within
+/// [`MAX_BYTES`] (DEC-8017): for each count of sprites, the fewer of what
+/// they may have and what the bytes left after their fixed fields hold;
+/// the most of these.
+const fn most_frames_carried() -> usize {
+    let mut most = 0;
+    let mut sprites = 1;
+    while sprites <= MAX_SPRITES {
+        let fixed = FIXED.saturating_add(sprites.saturating_mul(SPRITE_FIXED));
+        let room = match MAX_BYTES.saturating_sub(fixed).checked_div(REFERENCE_BYTES) {
+            Some(room) => room,
+            None => 0,
+        };
+        let may_have = sprites.saturating_mul(MAX_OBJECT_FRAMES);
+        let carried = if room < may_have { room } else { may_have };
+        // Each sprite has a frame at least, or the count cannot be sent.
+        if carried >= sprites && carried > most {
+            most = carried;
+        }
+        sprites = sprites.saturating_add(1);
+    }
+    most
+}
+// The core's frame pool holds exactly what one record can carry: a record
+// the reader accepts the core accepts, and the pool is no larger.
+const _: () = assert!(neoteletext_core::limits::MAX_POOLED_FRAMES == most_frames_carried());
 
 /// A sprite's flag: shown.
 const SHOWN: u8 = 1;
@@ -142,7 +178,7 @@ pub struct Sprite<'a> {
     pub width: u8,
     /// Its height in cells, 1 to 25.
     pub height: u8,
-    /// Its frames' object references, two bytes each, checked: 1 to 16 of
+    /// Its frames' object references, two bytes each, checked: 1 to 255 of
     /// them. [`Sprite::frames`] reads them.
     references: &'a [u8],
 }
@@ -165,6 +201,15 @@ impl<'a> Sprite<'a> {
         Self { number, shown, detectable, layer, order, column, row, width, height, references: frames }
     }
 
+    /// How many frames it has, 1 to 255.
+    #[must_use]
+    pub const fn frame_count(&self) -> usize {
+        match self.references.len().checked_div(REFERENCE_BYTES) {
+            Some(count) => count,
+            None => 0,
+        }
+    }
+
     /// The object each frame draws, frame 0 first.
     pub fn frames(&self) -> impl Iterator<Item = ObjectReference> + 'a {
         let (pairs, _) = self.references.as_chunks::<REFERENCE_BYTES>();
@@ -179,7 +224,7 @@ pub struct SpritesRecord<'a> {
     pub page: PageAddress,
     /// Its sub-page.
     pub subcode: SubCode,
-    /// How many sprites: 0 to 32. None takes every sprite away.
+    /// How many sprites: 0 to 127. None takes every sprite away.
     pub count: u8,
     /// The sprites' bytes, checked: [`SpritesRecord::sprites`] reads them.
     bytes: &'a [u8],
@@ -238,11 +283,15 @@ fn read_sprite(bytes: &[u8]) -> Result<(Sprite<'_>, &[u8]), RecordFault> {
 /// Reads a SPRITES record's body.
 ///
 /// # Errors
-/// A page or sub-code outside its range, more than [`MAX_SPRITES`], a
+/// A body longer than [`MAX_BYTES`], a page or sub-code outside its
+/// range, more than [`MAX_SPRITES`], a
 /// reserved byte or bit that is not 0, a sprite's field outside its
 /// range, a number repeated, an object reference with a reserved bit or a
 /// source or type of 0, or bytes after the last sprite.
 pub fn read(body: &[u8]) -> Result<SpritesRecord<'_>, RecordFault> {
+    if body.len() > MAX_BYTES {
+        return Err(RecordFault::Length);
+    }
     let (page, subcode, rest) = take_place(body)?;
     let (&[count, reserved], bytes) = rest.split_first_chunk::<2>().ok_or(RecordFault::Length)?;
     if usize::from(count) > MAX_SPRITES {

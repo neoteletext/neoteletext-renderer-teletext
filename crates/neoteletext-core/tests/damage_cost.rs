@@ -20,7 +20,7 @@ use neoteletext_core::packet::{ObjectKind, ObjectSource, TripletFunction};
 use neoteletext_core::render::{
     ALL_ROWS, DamageTracker, FlashPhase, IndexBuffer, IndexFormat, RenderOptions, render_rect, render_screen,
 };
-use neoteletext_core::sprites::{Animation, FrameRef, Operation, Placements, Sprite, Sprites, Target};
+use neoteletext_core::sprites::{Animation, FrameRef, FrameSpan, Operation, Placements, Sprite, Sprites, Target};
 use neoteletext_core::types::{PageAddress, SubCode};
 use std::time::Instant as Clock;
 
@@ -107,7 +107,7 @@ fn one_flashing_cell_and_one_moved_sprite_against_a_whole_page() {
 
         // One sprite of two cells, moved one cell a change.
         let frame = FrameRef { source: ObjectSource::Local, kind: ObjectKind::Passive, number: local_number(1, 0) };
-        let sprites = Sprites::new(&[Sprite::new(1, (5, 10), (1, 2), frame)]).unwrap();
+        let sprites = Sprites::new(&[Sprite::new(1, (5, 10), (1, 2), FrameSpan::new(0, 1))], &[frame]).unwrap();
         let mut animation = Animation::NONE;
         let mut grid = Grid::EMPTY;
         let steady = options(SHOWN_TICK);

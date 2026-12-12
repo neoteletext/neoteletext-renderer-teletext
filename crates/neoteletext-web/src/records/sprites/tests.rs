@@ -8,6 +8,7 @@
 
 use super::*;
 use crate::records::{ChannelRecord, Read, RecordReader};
+use std::vec;
 use std::vec::Vec;
 
 fn place() -> (PageAddress, SubCode) {
@@ -74,7 +75,7 @@ fn anything_else_is_refused() {
         (14, 0, "no height"),
         (14, 26, "26 cells tall"),
         (15, 0, "no frame"),
-        (15, 17, "17 frames"),
+        (15, 2, "two frames, one given"),
         (16, 0x2A, "a reserved bit of the reference"),
         (16, 0x02, "source 0"),
         (16, 0x08, "type 0"),
@@ -100,11 +101,50 @@ fn anything_else_is_refused() {
     let mut count = good;
     count[4] = 128;
     assert_eq!(read(&count), Err(RecordFault::BadValue("sprite count")));
-    // Sixteen frames are the most.
-    let sixteen = [0x0A, 0x05].repeat(MAX_OBJECT_FRAMES);
-    let full = Sprite::new(1, true, false, 3, 0, (0, 0), (1, 1), &sixteen);
-    assert!(encode(page, subcode, &[full], 3, 7, &mut |_| {}).is_ok());
-    assert_eq!(MAX_BYTES, 6 + 127 * 42);
+    assert_eq!(MAX_BYTES, neoteletext_audio::MAX_FRAMED_BODY);
+}
+
+/// The frames of every sprite of `counts`, numbered from 1, in one body
+/// of the record.
+fn body_of(counts: &[usize]) -> Vec<u8> {
+    let mut body = vec![0x01, 0x50, 0x00, 0x01, u8::try_from(counts.len()).unwrap(), 0];
+    for (index, count) in counts.iter().enumerate() {
+        body.extend_from_slice(&(u16::try_from(index).unwrap() + 1).to_be_bytes());
+        body.extend_from_slice(&[1, 2, 0, 0, 0, 1, 1, u8::try_from(*count).unwrap()]);
+        body.extend(std::iter::repeat_n([0x0A, 0x05], *count).flatten());
+    }
+    body
+}
+
+/// ANIM-7 (DEC-8017): a sprite has as many frames as its count byte says,
+/// 255; the sprites of a record carry together as many frames as its bytes
+/// hold, 4,009, which is the receiver's frame pool; one frame more is
+/// refused.
+#[test]
+fn the_frames_are_bounded_by_the_records_bytes() {
+    let (page, subcode) = place();
+    let frames = [0x0A, 0x05].repeat(255);
+    let full = Sprite::new(1, true, false, 3, 0, (0, 0), (1, 1), &frames);
+    let mut read_back = None;
+    let mut reader = RecordReader::new();
+    encode(page, subcode, &[full], 3, 7, &mut |packet| {
+        if let Read::Record(ChannelRecord::Sprites(record)) = reader.push(&packet) {
+            read_back = record.sprites().next().map(|sprite| sprite.frames().count());
+        }
+    })
+    .unwrap();
+    assert_eq!(read_back, Some(255), "255 frames");
+    // Fifteen sprites of 255 frames and one of 184 fill the bytes.
+    let mut counts = vec![255; 15];
+    counts.push(184);
+    let most = body_of(&counts);
+    assert_eq!(most.len(), MAX_BYTES);
+    let record = read(&most).unwrap();
+    let carried: usize = record.sprites().map(|sprite| sprite.frames().count()).sum();
+    // The receiver's frame pool, `neoteletext_core::limits::MAX_POOLED_FRAMES`.
+    assert_eq!(carried, 4_009);
+    *counts.last_mut().unwrap() = 185;
+    assert_eq!(read(&body_of(&counts)), Err(RecordFault::Length), "one frame over");
 }
 
 /// ANIM-7, RULE-119 (REQ-6529, REQ-6612): the body alone, as a group of a

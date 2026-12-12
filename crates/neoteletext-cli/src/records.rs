@@ -6,8 +6,7 @@
 //! draws them and depends on no other crate (REQ-GEN-017).
 
 use neoteletext_core::limits::MAX_SPRITES;
-use neoteletext_core::sprites::{FrameRef, Operation, Sprite, Sprites, Target};
-use neoteletext_core::types::FixedVec;
+use neoteletext_core::sprites::{FrameRef, FrameSpan, Operation, Sprite, Sprites, Target};
 use neoteletext_web::records::{RecordFault, animate, sprites};
 
 // ANIM-16: the record's bounds are the renderer's.
@@ -47,33 +46,24 @@ pub fn operations(record: &animate::AnimateRecord<'_>) -> Result<Vec<(Target, Op
 /// What the core refuses of a set of sprites; the record's reader has
 /// refused the same before it, so none is expected.
 pub fn sprites_of(record: &sprites::SpritesRecord<'_>) -> Result<Sprites, String> {
-    let mut list: FixedVec<Sprite, MAX_SPRITES> = FixedVec::new(Sprite::new(1, (0, 0), (1, 1), FILLER));
+    let mut list = Vec::new();
+    let mut frames = Vec::new();
     for read in record.sprites() {
-        let mut frames = read.frames().map(|reference| FrameRef::from_reference(reference.bits()));
-        let first = frames.next().flatten().ok_or("an object reference is refused")?;
-        let mut sprite = Sprite::new(read.number, (read.row, read.column), (read.height, read.width), first);
-        for frame in frames {
-            // The reader holds a sprite to the frames one may have.
-            let _ = sprite.frames.push(frame.ok_or("an object reference is refused")?);
+        let first = u16::try_from(frames.len()).map_err(|_| "more frames than a sub-page holds")?;
+        let count = u8::try_from(read.frame_count()).map_err(|_| "more frames than a sprite has")?;
+        for reference in read.frames() {
+            frames.push(FrameRef::from_reference(reference.bits()).ok_or("an object reference is refused")?);
         }
-        // And a record to the sprites a sub-page may have.
-        let _ = list.push(Sprite {
+        list.push(Sprite {
             shown: read.shown,
             detectable: read.detectable,
             layer: read.layer,
             order: read.order,
-            ..sprite
+            ..Sprite::new(read.number, (read.row, read.column), (read.height, read.width), FrameSpan::new(first, count))
         });
     }
-    Sprites::new(list.as_slice()).map_err(|error| format!("the sprites are refused: {error:?}"))
+    Sprites::new(&list, &frames).map_err(|error| format!("the sprites are refused: {error:?}"))
 }
-
-/// The filler of the unused slots of the list a record is read into.
-const FILLER: FrameRef = FrameRef {
-    source: neoteletext_core::packet::ObjectSource::Local,
-    kind: neoteletext_core::packet::ObjectKind::Passive,
-    number: neoteletext_core::packet::ObjectNumber(0),
-};
 
 #[cfg(test)]
 #[allow(
@@ -150,7 +140,7 @@ mod tests {
             FrameRef { source: ObjectSource::Local, kind: ObjectKind::Passive, number: ObjectNumber(0) },
             FrameRef { source: ObjectSource::Local, kind: ObjectKind::Passive, number: ObjectNumber(0x1FF) },
         ];
-        assert_eq!(first.frames.as_slice(), frames);
+        assert_eq!(converted.frames(&first).collect::<Vec<_>>(), frames);
         assert!(!converted.as_slice()[1].shown);
         assert_eq!(sprites_of(&sprites::read(&record(&[])).unwrap()).unwrap(), Sprites::NONE);
         let all: Vec<Vec<u8>> = (1..=32).map(|number| one(number, 1)).collect();

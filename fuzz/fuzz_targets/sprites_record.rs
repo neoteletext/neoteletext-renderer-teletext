@@ -1,7 +1,7 @@
 //! The SPRITES record (animation.md ANIM-7, ANIM-23; REQ-6529,
 //! REQ-TST-040): the reader never panics, holds a record to 127 sprites of
-//! distinct numbers and 16 frames each, and accepts only what its writer
-//! can write.
+//! distinct numbers and 255 frames each, their frames together to the
+//! receiver's frame pool, and accepts only what its writer can write.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -12,6 +12,8 @@ fuzz_target!(|data: &[u8]| {
     let Ok(record) = read(data) else { return };
     let sprites: Vec<Sprite<'_>> = record.sprites().collect();
     assert!(sprites.len() <= MAX_SPRITES && sprites.len() == usize::from(record.count));
+    let frames: usize = sprites.iter().map(Sprite::frame_count).sum();
+    assert!(frames <= neoteletext_core::limits::MAX_POOLED_FRAMES, "the frames fit the receiver's pool");
     for (place, sprite) in sprites.iter().enumerate() {
         assert!((1..=MAX_OBJECT_FRAMES).contains(&sprite.frames().count()));
         assert!(sprites[..place].iter().all(|other| other.number != sprite.number), "a number repeated");

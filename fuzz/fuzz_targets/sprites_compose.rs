@@ -34,7 +34,9 @@ use neoteletext_core::packet::{Packet, PacketMeta, Triplet, encode};
 use neoteletext_core::render::{
     ALL_ROWS, DamageTracker, FlashPhase, IndexBuffer, IndexFormat, RenderOptions, render_rect, render_screen,
 };
-use neoteletext_core::sprites::{Animation, ForcedLook, FrameRef, Operation, Placements, Sprite, Sprites, Target};
+use neoteletext_core::sprites::{
+    Animation, ForcedLook, FrameRef, FrameSpan, Operation, Placements, Sprite, Sprites, Target,
+};
 use neoteletext_core::types::{ControlBits, Instant, Magazine, PageAddress, PageNumber, SubCode};
 use neoteletext_rules::animate::{self, OperationKind};
 use neoteletext_rules::table::TargetKind;
@@ -113,23 +115,23 @@ fn packet_of(selector: u8, data: &mut &[u8]) -> Option<Packet> {
 /// accepted is one the core accepts: the two hold the same ranges.
 fn sprites_of(record: &sprites_record::SpritesRecord<'_>) -> Sprites {
     let mut list = Vec::new();
+    let mut frames = Vec::new();
     for read in record.sprites() {
-        let mut frames = read.frames().map(|reference| FrameRef::from_reference(reference.bits()));
-        let first = frames.next().flatten().expect("the reader checked each reference");
-        let mut sprite = Sprite::new(read.number, (read.row, read.column), (read.height, read.width), first);
-        for frame in frames {
-            assert!(sprite.frames.push(frame.expect("the reader checked each reference")), "at most 16 frames");
+        let first = u16::try_from(frames.len()).expect("a record's frames fit the pool");
+        let count = u8::try_from(read.frame_count()).expect("at most 255 frames");
+        for reference in read.frames() {
+            frames.push(FrameRef::from_reference(reference.bits()).expect("the reader checked each reference"));
         }
         list.push(Sprite {
             shown: read.shown,
             detectable: read.detectable,
             layer: read.layer,
             order: read.order,
-            ..sprite
+            ..Sprite::new(read.number, (read.row, read.column), (read.height, read.width), FrameSpan::new(first, count))
         });
     }
     assert!(list.len() <= MAX_SPRITES);
-    Sprites::new(&list).expect("what the record's reader accepts, the core accepts")
+    Sprites::new(&list, &frames).expect("what the record's reader accepts, the core accepts")
 }
 
 /// An operation of an ANIMATE record as the core applies it.

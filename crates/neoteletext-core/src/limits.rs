@@ -579,11 +579,27 @@ const ANIMATED_CONTROLS: usize = 32;
 /// state count never binds before either (DEC-8009 item 3). Asserted in
 /// `sprites` to be their sum.
 pub const MAX_ANIMATED_OBJECTS: usize = MAX_SPRITES + ANIMATED_CONTROLS;
-/// The frames of a sprite (ANIM-14, ANIM-16): each is two bytes of a
-/// SPRITES record and a `sprites::FrameRef` the core holds in a
-/// fixed array, so this is the memory a sprite holds (REQ-7743 item 2;
-/// REQ-GEN-006). A frame number beyond a sprite's frames shows its last.
-pub const MAX_OBJECT_FRAMES: usize = 16;
+/// The frames of a sprite (ANIM-7, ANIM-14, ANIM-16): every count the
+/// SPRITES record's one-byte frame count carries, 255 (REQ-7743 item 4,
+/// imposed by the format; the owner's DEC-8017). A sprite's frames lie in
+/// its sub-page's frame pool, so what they cost in memory is bounded by
+/// [`MAX_POOLED_FRAMES`], not by this count times the sprites. A frame
+/// number beyond a sprite's frames shows its last.
+pub const MAX_OBJECT_FRAMES: usize = 255;
+const _: () = assert!(MAX_OBJECT_FRAMES == u8::MAX as usize, "every frame count the record's byte carries");
+/// The frames all the sprites of a sub-page hold together, in its one frame
+/// pool (ANIM-7, DEC-8017): the most one SPRITES record can carry within
+/// the record frame's largest body, 8,184 bytes. A record is 6 fixed bytes,
+/// then 10 a sprite and 2 a frame, and a sprite has at most 255 frames. So
+/// 16 sprites carry the most, 4,009 frames (6 + 16 × 10 + 4,009 × 2 = 8,184
+/// bytes): 15 carry at most 15 × 255 = 3,825, and each sprite beyond 16
+/// takes the room of five frames. REQ-7743 item 2: this is the memory the
+/// sprites' frames take, two bytes each, bounded by the bytes that carry
+/// them. This module depends on nothing, so the SPRITES record's module in
+/// `neoteletext-web` derives the figure from its layout and the frame's
+/// body and asserts it equal.
+pub const MAX_POOLED_FRAMES: usize = 4_009;
+const _: () = assert!(MAX_POOLED_FRAMES >= MAX_OBJECT_FRAMES, "one sprite's frames fit the pool");
 /// The highest frame number an operation names (ANIM-6): every value of
 /// the byte that holds it (REQ-7743 item 4, imposed by the format;
 /// TODO-7749 step 14). The rules crate's `MAX_FRAME` is asserted equal

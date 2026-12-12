@@ -20,16 +20,23 @@ fn passive(number: u16) -> FrameRef {
 }
 
 fn sprite(number: u16) -> Sprite {
-    Sprite::new(number, (5, 10), (3, 4), passive(0))
+    with_frames(number, 1)
 }
 
-fn with_frames(number: u16, count: u16) -> Sprite {
-    let mut sprite = sprite(number);
-    sprite.frames.clear();
-    for frame in 0..count {
-        assert!(sprite.frames.push(passive(frame)));
-    }
-    sprite
+/// A sprite of `count` frames, the first of [`frames`]: frame `n` is
+/// passive object `n`.
+fn with_frames(number: u16, count: u8) -> Sprite {
+    Sprite::new(number, (5, 10), (3, 4), FrameSpan::new(0, count))
+}
+
+/// The frames the tests' sprites share: as many as one sprite may have.
+fn frames() -> Vec<FrameRef> {
+    (0..MAX_OBJECT_FRAMES as u16).map(passive).collect()
+}
+
+/// The sprites of `list`, with [`frames`] for their frames.
+fn set(list: &[Sprite]) -> Result<Sprites, SpriteError> {
+    Sprites::new(list, &frames())
 }
 
 fn object(number: u16) -> Target {
@@ -90,24 +97,28 @@ fn sprites_are_checked_at_each_bound() {
     assert_eq!(good(|sprite| sprite.height = 0), Err(SpriteError::Size));
     assert_eq!(good(|sprite| sprite.height = 25), Ok(()));
     assert_eq!(good(|sprite| sprite.height = 26), Err(SpriteError::Size));
-    assert_eq!(good(|sprite| sprite.frames.clear()), Err(SpriteError::Frames));
-    assert_eq!(with_frames(1, 16).check(), Ok(()));
-    assert_eq!(good(|sprite| sprite.frames.as_mut_slice()[0].source = ObjectSource::Illegal), Err(SpriteError::Frames));
+    assert_eq!(good(|sprite| sprite.frames.count = 0), Err(SpriteError::Frames));
+    assert_eq!(with_frames(1, 255).check(), Ok(()));
+    let illegal = FrameRef { source: ObjectSource::Illegal, ..passive(0) };
+    assert_eq!(Sprites::new(&[sprite(1)], &[illegal]), Err(SpriteError::Frames));
+    let wide = passive(0x200);
+    assert_eq!(Sprites::new(&[sprite(1)], &[wide]), Err(SpriteError::Frames), "a number of ten bits");
+    assert_eq!(Sprites::new(&[with_frames(1, 2)], &[passive(0)]), Err(SpriteError::Frames), "past the frames");
 
     let many: Vec<Sprite> = (1..=128).map(sprite).collect();
-    assert_eq!(Sprites::new(&many[..127]).unwrap().as_slice().len(), MAX_SPRITES);
-    assert_eq!(Sprites::new(&many), Err(SpriteError::TooMany));
-    assert_eq!(Sprites::new(&[sprite(7), sprite(8), sprite(7)]), Err(SpriteError::RepeatedNumber));
-    assert_eq!(Sprites::new(&[]).unwrap(), Sprites::NONE);
-    let set = Sprites::new(&[sprite(7), sprite(8)]).unwrap();
-    assert_eq!(set.get(8).map(|sprite| sprite.number), Some(8));
-    assert!(set.get(9).is_none());
+    assert_eq!(set(&many[..127]).unwrap().as_slice().len(), MAX_SPRITES);
+    assert_eq!(set(&many), Err(SpriteError::TooMany));
+    assert_eq!(set(&[sprite(7), sprite(8), sprite(7)]), Err(SpriteError::RepeatedNumber));
+    assert_eq!(Sprites::new(&[], &[]).unwrap(), Sprites::NONE);
+    let pair = set(&[sprite(7), sprite(8)]).unwrap();
+    assert_eq!(pair.get(8).map(|sprite| sprite.number), Some(8));
+    assert!(pair.get(9).is_none());
 }
 
 /// ANIM-6 (REQ-6529): each operation writes its part of the state.
 #[test]
 fn each_operation_changes_its_part_of_the_state() {
-    let sprites = Sprites::new(&[with_frames(10, 4)]).unwrap();
+    let sprites = set(&[with_frames(10, 4)]).unwrap();
     let mut animation = Animation::NONE;
     let mut apply = |operation| animation.apply(object(10), operation, 100, &sprites, 0);
     assert_eq!(apply(Operation::Hide), Applied::Done);
@@ -150,7 +161,7 @@ fn each_operation_changes_its_part_of_the_state() {
 /// sprite's own when the state has none, saturating at the 16-bit bounds.
 #[test]
 fn a_relative_move_adds_to_the_position_in_force() {
-    let sprites = Sprites::new(&[sprite(10)]).unwrap();
+    let sprites = set(&[sprite(10)]).unwrap();
     let mut animation = Animation::NONE;
     let mut by = |x, y| {
         assert_eq!(
@@ -170,7 +181,7 @@ fn a_relative_move_adds_to_the_position_in_force() {
 /// of range, is refused.
 #[test]
 fn operations_on_missing_targets_are_counted_and_others_refused() {
-    let sprites = Sprites::new(&[sprite(10)]).unwrap();
+    let sprites = set(&[sprite(10)]).unwrap();
     let mut animation = Animation::NONE;
     assert_eq!(animation.apply(object(11), Operation::Show, 0, &sprites, 2), Applied::NoTarget);
     assert_eq!(animation.apply(Target::Control(3), Operation::Hide, 0, &sprites, 2), Applied::NoTarget);
@@ -217,7 +228,7 @@ fn operations_on_missing_targets_are_counted_and_others_refused() {
 /// shows its last; a cycle may run to frame 255.
 #[test]
 fn every_frame_number_the_byte_holds_is_one() {
-    let sprites = Sprites::new(&[with_frames(10, 3)]).unwrap();
+    let sprites = set(&[with_frames(10, 3)]).unwrap();
     let mut animation = Animation::NONE;
     assert_eq!(LAST_FRAME, u8::MAX);
     assert_eq!(animation.apply(object(10), Operation::Frame(255), 0, &sprites, 0), Applied::Done);
@@ -228,6 +239,51 @@ fn every_frame_number_the_byte_holds_is_one() {
     animation.advance(300);
     assert_eq!(animation.state(object(10)).unwrap().frame, 255, "the cycle ran to frame 255 and ended");
     assert_eq!(animation.state(object(10)).unwrap().cycle, None);
+}
+
+/// ANIM-7, ANIM-14 (DEC-8017): a sprite has as many frames as the record's
+/// count byte says, 255, and each is drawn: frame 254 is its last, and
+/// frame 255 shows that last.
+#[test]
+fn a_sprite_holds_every_frame_its_count_byte_says() {
+    assert_eq!(MAX_OBJECT_FRAMES, 255);
+    let sprites = set(&[with_frames(10, 255)]).unwrap();
+    assert_eq!(sprites.frames(&sprites.as_slice()[0]).collect::<Vec<_>>(), frames());
+    let mut animation = Animation::NONE;
+    for (frame, shown) in [(0, 0), (100, 100), (254, 254), (255, 254)] {
+        assert_eq!(animation.apply(object(10), Operation::Frame(frame), 0, &sprites, 0), Applied::Done);
+        assert_eq!(Placements::of(&sprites, &animation).as_slice()[0].frame, passive(shown), "frame {frame}");
+    }
+}
+
+/// ANIM-7 (DEC-8017): the sprites of a sub-page share one frame pool of
+/// the frames one SPRITES record can carry, 4,009, however they divide
+/// them; one frame more is refused, whole.
+#[test]
+fn the_sprites_share_one_frame_pool() {
+    assert_eq!(MAX_POOLED_FRAMES, 4_009);
+    let pool: Vec<FrameRef> = (0..MAX_POOLED_FRAMES).map(|entry| passive((entry % 0x200) as u16)).collect();
+    // Sixteen sprites carry the most: fifteen of 255 frames and one of 184.
+    let spans = |last: u8| -> Vec<Sprite> {
+        (0..16u16)
+            .map(|index| {
+                let count = if index == 15 { last } else { 255 };
+                Sprite::new(index + 1, (5, 10), (3, 4), FrameSpan::new(index * 255, count))
+            })
+            .collect()
+    };
+    let full = Sprites::new(&spans(184), &pool).unwrap();
+    let carried: usize = full.as_slice().iter().map(|sprite| full.frames(sprite).count()).sum();
+    assert_eq!(carried, MAX_POOLED_FRAMES);
+    assert_eq!(full.frame(&full.as_slice()[15], 183), Some(pool[MAX_POOLED_FRAMES - 1]));
+    // And 127 sprites may divide them as they like.
+    let shared: Vec<Sprite> =
+        (0..127u16).map(|index| Sprite::new(index + 1, (5, 10), (3, 4), FrameSpan::new(index * 31, 31))).collect();
+    assert!(Sprites::new(&shared, &pool).is_ok());
+    let mut over = pool.clone();
+    over.push(passive(0));
+    assert_eq!(Sprites::new(&spans(185), &over), Err(SpriteError::TooManyFrames), "one frame over the pool");
+    assert_eq!(Sprites::new(&[], &over), Err(SpriteError::TooManyFrames));
 }
 
 /// ANIM-14 (REQ-6529): the frame at tick t is first + ((t − s) ÷ p) mod c,
@@ -266,7 +322,7 @@ fn both_cycle_formulas_at_their_edges() {
 /// at its last frame.
 #[test]
 fn cycles_advance_by_the_tick() {
-    let sprites = Sprites::new(&[with_frames(1, 4), with_frames(2, 4)]).unwrap();
+    let sprites = set(&[with_frames(1, 4), with_frames(2, 4)]).unwrap();
     let mut animation = Animation::NONE;
     let looping = Operation::Cycle { first: 0, last: 3, period: 2, once: false };
     let once = Operation::Cycle { first: 1, last: 2, period: 5, once: true };
@@ -307,7 +363,7 @@ fn cycles_advance_by_the_tick() {
 #[test]
 fn every_sprite_and_control_holds_state_and_cycles_at_once() {
     let many: Vec<Sprite> = (1..=127).map(|number| with_frames(number, 2)).collect();
-    let sprites = Sprites::new(&many).unwrap();
+    let sprites = set(&many).unwrap();
     let controls = 32;
     let mut animation = Animation::NONE;
     let cycle = Operation::Cycle { first: 0, last: 1, period: 1, once: false };
@@ -348,7 +404,7 @@ fn placements_are_the_shown_sprites_in_drawing_order() {
         list.push(Sprite { layer, order, ..with_frames(number, 3) });
     }
     list[5].shown = false;
-    let sprites = Sprites::new(&list).unwrap();
+    let sprites = set(&list).unwrap();
     let mut animation = Animation::NONE;
     let numbers = |animation: &Animation| -> Vec<u16> {
         Placements::of(&sprites, animation).as_slice().iter().map(|placement| placement.number).collect()
@@ -381,7 +437,7 @@ fn placements_are_the_shown_sprites_in_drawing_order() {
 #[test]
 fn bounds_and_windows_are_cut_to_the_page() {
     let at = |row: i16, column: i16| {
-        let sprites = Sprites::new(&[Sprite { detectable: true, ..sprite(1) }]).unwrap();
+        let sprites = set(&[Sprite { detectable: true, ..sprite(1) }]).unwrap();
         let mut animation = Animation::NONE;
         let moved = Operation::Move { relative: false, x: column, y: row };
         assert_eq!(animation.apply(object(1), moved, 0, &sprites, 0), Applied::Done);
@@ -405,7 +461,7 @@ fn bounds_and_windows_are_cut_to_the_page() {
         assert_eq!(at(row, column).covered(), None);
     }
     assert_eq!(at(5, 10).bounds(2), None, "no such sprite");
-    let hidden = Sprites::new(&[Sprite { shown: false, ..sprite(1) }]).unwrap();
+    let hidden = set(&[Sprite { shown: false, ..sprite(1) }]).unwrap();
     assert_eq!(Placements::of(&hidden, &Animation::NONE).bounds(1), None, "a sprite not shown has no rectangle");
 
     let placements = at(5, 10);

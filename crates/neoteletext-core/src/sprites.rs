@@ -3,8 +3,9 @@
 //!
 //! A sprite is a numbered placement of teletext objects (EN 300 706 clause
 //! 13) on a sub-page: a rectangle of cells, an origin, a layer and an order,
-//! and 1 to 16 frames, each an object reference with the fields of an Object
-//! Invocation triplet (Table 28). The receiver's **animation state** says,
+//! and 1 to 255 frames, each an object reference with the fields of an
+//! Object Invocation triplet (Table 28). A sub-page's frames are held in
+//! one frame pool, and each sprite names its span of it (DEC-8017). The receiver's **animation state** says,
 //! for a sprite or a control, what stands in place of its own visibility,
 //! position, layer, order and frame, and which look is forced on it; it is
 //! the receiver's own, and nothing a page sends reads it.
@@ -23,8 +24,8 @@ use crate::consts::{COLUMNS, OBJECT_INVOCATIONS_PER_TYPE, OBJECT_NUMBER_BITS, OB
 use crate::controls::MAX_CONTROLS;
 use crate::limits::{
     FIRST_SPRITE_LAYER, FIRST_SPRITE_ROW, KEEP_LAYER, LAST_LAYER, LAST_SPRITE_ROW, MAX_ANIMATED_OBJECTS,
-    MAX_CYCLE_PERIOD, MAX_OBJECT_FRAMES, MAX_SPRITE_HEIGHT, MAX_SPRITE_WIDTH, MAX_SPRITES, SPRITE_COLUMN_REACH,
-    SPRITE_ROW_REACH,
+    MAX_CYCLE_PERIOD, MAX_OBJECT_FRAMES, MAX_POOLED_FRAMES, MAX_SPRITE_HEIGHT, MAX_SPRITE_WIDTH, MAX_SPRITES,
+    SPRITE_COLUMN_REACH, SPRITE_ROW_REACH,
 };
 use crate::packet::{ObjectKind, ObjectNumber, ObjectSource};
 use crate::types::{CellRect, DotRect, FixedVec};
@@ -36,6 +37,10 @@ const _: () = assert!(MAX_SPRITES == OBJECT_INVOCATIONS_PER_TYPE as usize);
 // ANIM-6 (DEC-8009 item 3): every sprite and every control can hold
 // animation state at once, so the state count never binds before either.
 const _: () = assert!(MAX_ANIMATED_OBJECTS == MAX_SPRITES + MAX_CONTROLS);
+// ANIM-7 (DEC-8017): a span's first entry and count name every frame of
+// the pool and every frame a sprite may have.
+const _: () = assert!(MAX_POOLED_FRAMES <= u16::MAX as usize + 1);
+const _: () = assert!(MAX_OBJECT_FRAMES <= u8::MAX as usize);
 
 /// Where the source lies in a sprite's 16-bit object reference: bits 12 and
 /// 11 (ANIM-7).
@@ -99,6 +104,32 @@ impl FrameRef {
     }
 }
 
+/// Where a sprite's frames lie in its sub-page's frame pool (ANIM-7,
+/// DEC-8017): the first entry and how many follow from it. Given to
+/// [`Sprites::new`], it indexes the frames given with the sprites; the
+/// sprites keep the same spans into their pool.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub struct FrameSpan {
+    /// The pool's entry of frame 0.
+    pub first: u16,
+    /// How many frames, 1 to [`MAX_OBJECT_FRAMES`].
+    pub count: u8,
+}
+
+impl FrameSpan {
+    /// The span of `count` frames from entry `first`.
+    #[must_use]
+    pub const fn new(first: u16, count: u8) -> Self {
+        Self { first, count }
+    }
+
+    /// The entries of the pool it names.
+    fn entries(self) -> core::ops::Range<usize> {
+        let first = self.first as usize;
+        first..first.saturating_add(self.count as usize)
+    }
+}
+
 /// Why a sprite, or a sub-page's set of them, is refused (ANIM-7,
 /// ANIM-16): a record that defines more than a maximum, or a field outside
 /// its range, is refused whole.
@@ -116,8 +147,12 @@ pub enum SpriteError {
     Origin,
     /// A width outside 1 to 40, or a height outside 1 to 25.
     Size,
-    /// No frame, or a frame whose source is illegal.
+    /// No frame, a frame whose source is illegal or whose number is
+    /// wider than nine bits, or a span past the frames given.
     Frames,
+    /// More frames than a sub-page's pool holds, [`MAX_POOLED_FRAMES`]
+    /// (DEC-8017).
+    TooManyFrames,
 }
 
 /// One sprite, as a SPRITES record gives it (ANIM-7).
@@ -141,8 +176,9 @@ pub struct Sprite {
     pub width: u8,
     /// Rows down, 1 to 25.
     pub height: u8,
-    /// Its frames, 1 to [`MAX_OBJECT_FRAMES`].
-    pub frames: FixedVec<FrameRef, MAX_OBJECT_FRAMES>,
+    /// Where its frames lie in the sub-page's frame pool: 1 to
+    /// [`MAX_OBJECT_FRAMES`] of them. [`Sprites::frames`] reads them.
+    pub frames: FrameSpan,
 }
 
 impl Sprite {
@@ -157,19 +193,18 @@ impl Sprite {
         row: 0,
         width: 1,
         height: 1,
-        frames: FixedVec::new(FrameRef::NONE),
+        frames: FrameSpan::new(0, 0),
     };
 
-    /// A shown sprite of one frame, on layer 2 (the sprites' layer, ANIM-12)
-    /// at order 0, not detectable.
+    /// A shown sprite whose frames are the span `frames`, on layer 2 (the
+    /// sprites' layer, ANIM-12) at order 0, not detectable.
     #[must_use]
-    pub fn new(number: u16, (row, column): (i8, i8), (height, width): (u8, u8), frame: FrameRef) -> Self {
-        let mut frames = FixedVec::new(FrameRef::NONE);
-        let _ = frames.push(frame);
-        Self { number, shown: true, layer: 2, row, column, width, height, frames, ..Self::NONE }
+    pub const fn new(number: u16, (row, column): (i8, i8), (height, width): (u8, u8), frames: FrameSpan) -> Self {
+        Self { number, shown: true, detectable: false, layer: 2, order: 0, row, column, width, height, frames }
     }
 
-    /// Checks every field against its range in ANIM-7.
+    /// Checks every field against its range in ANIM-7; [`Sprites::new`]
+    /// checks the frames its span names.
     ///
     /// # Errors
     /// The [`SpriteError`] of the first field out of range.
@@ -188,8 +223,7 @@ impl Sprite {
         if !(1..=MAX_SPRITE_WIDTH).contains(&self.width) || !(1..=MAX_SPRITE_HEIGHT).contains(&self.height) {
             return Err(SpriteError::Size);
         }
-        let frames = self.frames.as_slice();
-        if frames.is_empty() || frames.iter().any(|frame| frame.source == ObjectSource::Illegal) {
+        if self.frames.count == 0 {
             return Err(SpriteError::Frames);
         }
         Ok(())
@@ -197,10 +231,13 @@ impl Sprite {
 }
 
 /// All the sprites of a sub-page (ANIM-7): what its newest SPRITES record
-/// gave, checked.
+/// gave, checked, with their frames in one pool (DEC-8017). The pool holds
+/// each frame as the record's two bytes, which a checked frame gives back
+/// whole, so it takes [`MAX_POOLED_FRAMES`] times two bytes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Sprites {
     list: FixedVec<Sprite, MAX_SPRITES>,
+    pool: FixedVec<u16, MAX_POOLED_FRAMES>,
 }
 
 impl Default for Sprites {
@@ -211,21 +248,38 @@ impl Default for Sprites {
 
 impl Sprites {
     /// No sprites.
-    pub const NONE: Self = Self { list: FixedVec::new(Sprite::NONE) };
+    pub const NONE: Self = Self { list: FixedVec::new(Sprite::NONE), pool: FixedVec::new(0) };
 
-    /// The sprites of a record, which replace any the sub-page had. The
-    /// caller forgets the animation state of the sprites replaced
+    /// The sprites of a record, which replace any the sub-page had, with
+    /// `frames` their frames: each sprite's span names its own among them,
+    /// as a SPRITES record gives each sprite's frames in turn. The caller
+    /// forgets the animation state of the sprites replaced
     /// ([`Animation::clear_objects`], ANIM-6).
     ///
     /// # Errors
     /// [`SpriteError::TooMany`] for more than [`MAX_SPRITES`],
-    /// [`SpriteError::RepeatedNumber`] for a number given twice, and
-    /// [`Sprite::check`]'s error for a field out of range. Nothing of a
-    /// refused set is kept (ANIM-16).
-    pub fn new(sprites: &[Sprite]) -> Result<Self, SpriteError> {
+    /// [`SpriteError::TooManyFrames`] for more frames than
+    /// [`MAX_POOLED_FRAMES`], [`SpriteError::Frames`] for an illegal
+    /// frame or a span past `frames`, [`SpriteError::RepeatedNumber`] for
+    /// a number given twice, and [`Sprite::check`]'s error for a field out
+    /// of range. Nothing of a refused set is kept (ANIM-16).
+    pub fn new(sprites: &[Sprite], frames: &[FrameRef]) -> Result<Self, SpriteError> {
+        let mut pool = FixedVec::new(0);
+        for frame in frames {
+            let reference = frame.reference();
+            if FrameRef::from_reference(reference) != Some(*frame) {
+                return Err(SpriteError::Frames);
+            }
+            if !pool.push(reference) {
+                return Err(SpriteError::TooManyFrames);
+            }
+        }
         let mut list = FixedVec::new(Sprite::NONE);
         for (index, sprite) in sprites.iter().enumerate() {
             sprite.check()?;
+            if sprite.frames.entries().end > frames.len() {
+                return Err(SpriteError::Frames);
+            }
             if sprites.iter().take(index).any(|earlier| earlier.number == sprite.number) {
                 return Err(SpriteError::RepeatedNumber);
             }
@@ -233,7 +287,7 @@ impl Sprites {
                 return Err(SpriteError::TooMany);
             }
         }
-        Ok(Self { list })
+        Ok(Self { list, pool })
     }
 
     /// The sprites, in the record's order.
@@ -246,6 +300,21 @@ impl Sprites {
     #[must_use]
     pub fn get(&self, number: u16) -> Option<&Sprite> {
         self.as_slice().iter().find(|sprite| sprite.number == number)
+    }
+
+    /// The frames of `sprite`, one of these sprites, frame 0 first.
+    pub fn frames(&self, sprite: &Sprite) -> impl Iterator<Item = FrameRef> + '_ {
+        let references = self.pool.as_slice().get(sprite.frames.entries()).unwrap_or_default();
+        references.iter().filter_map(|reference| FrameRef::from_reference(*reference))
+    }
+
+    /// Frame `frame` of `sprite`, one of these sprites: a frame number
+    /// beyond its frames gives its last (ANIM-14).
+    #[must_use]
+    pub fn frame(&self, sprite: &Sprite, frame: u8) -> Option<FrameRef> {
+        let last = sprite.frames.count.checked_sub(1)?;
+        let entry = usize::from(sprite.frames.first).saturating_add(usize::from(frame.min(last)));
+        self.pool.as_slice().get(entry).copied().and_then(FrameRef::from_reference)
     }
 }
 
@@ -756,8 +825,7 @@ impl Placements {
         let mut list = FixedVec::new(Placement::NONE);
         for sprite in sprites.as_slice() {
             let state = animation.state(Target::Object(sprite.number)).copied().unwrap_or(AnimationState::NONE);
-            let frames = sprite.frames.as_slice();
-            let frame = frames.get(usize::from(state.frame)).or(frames.last()).copied();
+            let frame = sprites.frame(sprite, state.frame);
             let Some(frame) = frame.filter(|_| state.shown.unwrap_or(sprite.shown)) else { continue };
             let (column, row) = state.position.unwrap_or((i16::from(sprite.column), i16::from(sprite.row)));
             let placement = Placement {
