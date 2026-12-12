@@ -21,7 +21,6 @@
 //! presentation tick (ANIM-1).
 
 use crate::consts::{COLUMNS, OBJECT_INVOCATIONS_PER_TYPE, OBJECT_NUMBER_BITS, OBJECT_SOURCE_MASK, ROWS};
-use crate::controls::MAX_CONTROLS;
 use crate::limits::{
     FIRST_SPRITE_LAYER, FIRST_SPRITE_ROW, KEEP_LAYER, LAST_LAYER, LAST_SPRITE_ROW, MAX_ANIMATED_OBJECTS,
     MAX_CYCLE_PERIOD, MAX_OBJECT_FRAMES, MAX_POOLED_FRAMES, MAX_SPRITE_HEIGHT, MAX_SPRITE_WIDTH, MAX_SPRITES,
@@ -34,9 +33,6 @@ use crate::types::{CellRect, DotRect, FixedVec};
 // Annex A.8 item 1 allows invocations of one object type on a display
 // page, the figure the enhancement walk enforces.
 const _: () = assert!(MAX_SPRITES == OBJECT_INVOCATIONS_PER_TYPE as usize);
-// ANIM-6 (DEC-8009 item 3): every sprite and every control can hold
-// animation state at once, so the state count never binds before either.
-const _: () = assert!(MAX_ANIMATED_OBJECTS == MAX_SPRITES + MAX_CONTROLS);
 // ANIM-7 (DEC-8017): a span's first entry and count name every frame of
 // the pool and every frame a sprite may have.
 const _: () = assert!(MAX_POOLED_FRAMES <= u16::MAX as usize + 1);

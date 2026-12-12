@@ -34,6 +34,11 @@ use crate::types::{CellRect, DotRect, FixedVec};
 /// triplet, but a page of 23 rows holds no more distinct things to press
 /// than a list down it and a row of buttons.
 pub const MAX_CONTROLS: usize = 32;
+// ANIM-6 (DEC-8009 item 3): every sprite and every control can hold
+// animation state at once, so the state count never binds before either.
+// Asserted here, since `controls` may use `sprites` and not the reverse
+// (ARCHITECTURE.md's module table).
+const _: () = assert!(crate::limits::MAX_ANIMATED_OBJECTS == crate::limits::MAX_SPRITES + MAX_CONTROLS);
 /// The first row a control may lie on: row 0 is the header, as a page's
 /// `LT` links begin at row 1 (TTI Link Extension section E.1.2).
 pub const FIRST_CONTROL_ROW: u8 = PACKET_FIRST_ROW;

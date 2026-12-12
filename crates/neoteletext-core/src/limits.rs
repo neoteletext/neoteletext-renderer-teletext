@@ -572,12 +572,12 @@ pub const FIRST_SPRITE_LAYER: u8 = 1;
 /// so `sprites` asserts it equal to `consts::OBJECT_INVOCATIONS_PER_TYPE`.
 pub const MAX_SPRITES: usize = 127;
 /// The controls of a page that may hold animation state: every one of
-/// them, `controls::MAX_CONTROLS`, which `sprites` asserts equal.
+/// them, `controls::MAX_CONTROLS`, which `controls` asserts equal.
 const ANIMATED_CONTROLS: usize = 32;
 /// The sprites and controls of a sub-page that hold animation state at
 /// once (ANIM-6, ANIM-16): every sprite and every control, so that the
 /// state count never binds before either (DEC-8009 item 3). Asserted in
-/// `sprites` to be their sum.
+/// `controls` to be their sum.
 pub const MAX_ANIMATED_OBJECTS: usize = MAX_SPRITES + ANIMATED_CONTROLS;
 /// The frames of a sprite (ANIM-7, ANIM-14, ANIM-16): every count the
 /// SPRITES record's one-byte frame count carries, 255 (REQ-7743 item 4,
