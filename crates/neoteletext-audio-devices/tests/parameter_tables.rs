@@ -89,6 +89,25 @@ fn a_setting_with_choices_is_a_choice_and_a_choice_has_choices() {
     }
 }
 
+/// An on-off switch is a [`Unit::Switch`], not a choice whose positions are
+/// named for off and on: the Juno tables gave their pulse, sawtooth,
+/// sub-oscillator, portamento and arpeggio switches as choices of "false"
+/// and "true" (TODO-7979 item 6), which scripts then had to name as text.
+#[test]
+fn no_choice_names_its_positions_off_and_on() {
+    const OFF_ON: [[&str; 2]; 3] = [["false", "true"], ["off", "on"], ["no", "yes"]];
+    for (family, table, _) in tables() {
+        for field in table {
+            assert!(
+                !OFF_ON.iter().any(|names| field.values == names.as_slice()),
+                "{family}'s {} is an on-off switch given as a choice of {:?}",
+                field.name,
+                field.values
+            );
+        }
+    }
+}
+
 #[test]
 fn every_default_is_inside_its_settings_range() {
     for (family, table, default) in tables() {

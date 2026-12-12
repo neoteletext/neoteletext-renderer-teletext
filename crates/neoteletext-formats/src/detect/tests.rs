@@ -208,6 +208,45 @@ fn detects_signatures() {
     assert_eq!(detect(&std::vec![uncorrectable(); 20_000], true), Detection::Unknown);
 }
 
+/// A whole page file of five T42 packets, a header and four rows of spaces,
+/// as a channel's script page is written (TODO-7994: the NAPLPS
+/// demonstration channel's page 105, 210 bytes, whose record packet holds
+/// 0x47 at byte 189). One 0x47 in a whole input shorter than two transport
+/// packets is no transport stream (ISO/IEC 13818-1 clauses 2.4.3.2 and
+/// 2.4.3.3), so the file is T42; a whole two-packet transport stream is
+/// still one.
+// Verifies REQ-INP-005.
+#[cfg(feature = "transport")]
+#[test]
+fn one_sync_byte_in_a_short_whole_input_is_not_a_transport_stream() {
+    const PAGE_PACKETS: usize = 5;
+    let page: Vec<Packet> = (0..PAGE_PACKETS)
+        .map(|row| {
+            let mut packet = encode::address(Magazine::new(1).unwrap(), row as u8);
+            packet.bytes[2..].fill(neoteletext_core::consts::SPACE);
+            packet
+        })
+        .collect();
+    let file = serialise(T42Variant::Plain, &page);
+    assert_eq!(file.len(), PAGE_PACKETS * PACKET_BYTES);
+    // One position each that the 188-, 192- and 204-byte sizes took for a
+    // sync with no second one inside the input; all lie in packet bodies.
+    for position in [100, 189, 200] {
+        let mut stray = file.clone();
+        stray[position] = crate::consts::TS_SYNC_BYTE;
+        assert_eq!(
+            detect(&stray, true),
+            Detection::Found { format: Format::T42(T42Variant::Plain), skip: 0 },
+            "0x47 at {position}"
+        );
+    }
+    let two = crate::transport::tests::flatten(&crate::transport::tests::stream()[..2], 0, 0);
+    assert_eq!(
+        detect(&two, true),
+        Detection::Found { format: Format::TransportStream(TsPacketSize::Standard), skip: 0 }
+    );
+}
+
 #[cfg(feature = "sliced")]
 #[test]
 fn detects_sliced_records_in_both_byte_orders() {
