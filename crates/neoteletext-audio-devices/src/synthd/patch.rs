@@ -22,7 +22,7 @@
 //! diagram; the dials' markings are those the 1974 sound charts write
 //! their settings in.
 
-use super::interface::{self, PATCH_BYTES, PatchFault, WAVEFORM_VALUES, byte, pair, pair_bytes};
+use super::interface::{self, OCTAVE_VALUES, PATCH_BYTES, PatchFault, WAVEFORM_VALUES, byte, pair, pair_bytes};
 use super::law::{CONTOUR_TIMES, FREQUENCY_CENTS, KNOB_MAX, TUNE_CENTS};
 
 /// The largest time of a contour's dial, in milliseconds.
@@ -66,9 +66,17 @@ const _: () = {
     while value < VALUES {
         let position = value.saturating_mul(WAVEFORM_POSITIONS) / VALUES;
         assert!(crate::midi::band_of(&WAVEFORM_VALUES, value as u8) == position as usize);
+        // The footage the octave controller's band selects, 0 for 32' to 4
+        // for 2', the bands from 80 folded to 2' as `Range::from_band` folds
+        // them (SD-20 item 1), is the band of the interface's OCTAVE_VALUES.
+        let band = value / OCTAVE_BAND as u16;
+        let footage = if band > OCTAVE_FOOTAGES_LAST { OCTAVE_FOOTAGES_LAST } else { band };
+        assert!(crate::midi::band_of(&OCTAVE_VALUES, value as u8) == footage as usize);
         value = value.saturating_add(1);
     }
 };
+/// The last footage an octave controller selects, 2' (SD-20 item 1).
+const OCTAVE_FOOTAGES_LAST: u16 = (Range::Two as u16).saturating_sub(1);
 
 /// A field of a pair from its number, linear over its range (SD-18 item
 /// 1): `lowest + floor((number × span + 8,191) ÷ 16,383)`.

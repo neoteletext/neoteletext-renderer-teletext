@@ -92,13 +92,29 @@ const WAVEFORM_BANDS: Bands = Bands::each(&WAVEFORM_VALUES);
 const _: () =
     assert!(WAVEFORMS.len() == WAVEFORM_VALUES.len() && OSCILLATOR_3_WAVEFORMS.len() == WAVEFORM_VALUES.len());
 
+/// The RANGE switch's footages that an octave controller selects, 32′ to
+/// 2′ (owner's manual, page 4; SD-17 table C); LO is the LO/HI switch's.
+const FOOTAGES: [&str; 5] = ["feet_32", "feet_16", "feet_8", "feet_4", "feet_2"];
+/// The canonical value of each footage, the lowest of its band: 0 to 15
+/// 32′, 16 to 31 16′, 32 to 47 8′, 48 to 63 4′, 64 to 127 2′, the Voyager's
+/// 1′ band from 80 folded to 2′ (SD-20 item 1).
+pub const OCTAVE_VALUES: [u8; 5] = [0, 16, 32, 48, 64];
+/// The octave controllers' bands, each footage sent as the lowest value of
+/// its band (SD-20 item 1).
+const OCTAVE_BANDS: Bands = Bands::each(&OCTAVE_VALUES);
+const _: () = assert!(FOOTAGES.len() == OCTAVE_VALUES.len());
+
 /// The selector read in bands that byte `place` of the patch carries, if
-/// it carries one: the three WAVEFORM selectors (SD-20 item 5). Such a
+/// it carries one: the three octave controllers of the RANGE switches
+/// (SD-20 item 1) and the three WAVEFORM selectors (item 5). Such a
 /// setting is a [`Unit::Choice`] of its positions, read as the position
 /// its byte's band selects and sent as the position's canonical value.
 const fn bands_at(place: usize) -> Option<Bands> {
     match place {
         byte::OSCILLATOR_1_WAVEFORM | byte::OSCILLATOR_2_WAVEFORM | byte::OSCILLATOR_3_WAVEFORM => Some(WAVEFORM_BANDS),
+        byte::OSCILLATOR_1_RANGE_OCTAVE | byte::OSCILLATOR_2_RANGE_OCTAVE | byte::OSCILLATOR_3_RANGE_OCTAVE => {
+            Some(OCTAVE_BANDS)
+        }
         _ => None,
     }
 }
@@ -131,10 +147,11 @@ pub const PARAMETER_COUNT: usize = 42;
 /// dial's own units, is published (SD-17's tables A and B for the units
 /// and spans). Oscillator 3's FREQUENCY reads 2.75 octaves either way
 /// with OSC. 3 CONTROL off, which its law, of the field in cents, does
-/// not say. The RANGE octave controllers are positions too, bands of 16
-/// values (SD-20 item 1); the WAVEFORM selectors are choices of their six
-/// waveforms, named as the owner's manual names them (page 4), each sent
-/// as the lowest value of its sixth of 128 (SD-20 item 5). Every two-position switch, LO/HI among
+/// not say. The RANGE octave controllers are choices of the footages 32′
+/// to 2′, each sent as the lowest value of its band of 16 (SD-20 item 1);
+/// the WAVEFORM selectors are choices of their six waveforms, named as the
+/// owner's manual names them (page 4), each sent as the lowest value of its
+/// sixth of 128 (SD-20 item 5). Every two-position switch, LO/HI among
 /// them, is off below 64 and on from 64 (SD-20 items 2 and 4), as
 /// [`Unit::Switch`] promises.
 pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
@@ -161,9 +178,9 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("loudness_decay_time", 0, 16383).group(MODIFIERS).law(TIME),
     PatchField::range("loudness_sustain_level", 0, 16383).group(MODIFIERS).law(DIAL),
     PatchField::range("glide_switch", 0, 127).unit(Unit::Switch).group(CONTROLLERS),
-    PatchField::range("oscillator_1_range_octave", 0, 127).group(OSCILLATOR_BANK),
-    PatchField::range("oscillator_2_range_octave", 0, 127).group(OSCILLATOR_BANK),
-    PatchField::range("oscillator_3_range_octave", 0, 127).group(OSCILLATOR_BANK),
+    PatchField::choice("oscillator_1_range_octave", &FOOTAGES).group(OSCILLATOR_BANK),
+    PatchField::choice("oscillator_2_range_octave", &FOOTAGES).group(OSCILLATOR_BANK),
+    PatchField::choice("oscillator_3_range_octave", &FOOTAGES).group(OSCILLATOR_BANK),
     PatchField::range("oscillator_3_control", 0, 127).unit(Unit::Switch).group(OSCILLATOR_BANK),
     PatchField::range("oscillator_3_range_lo_hi", 0, 127).unit(Unit::Switch).group(OSCILLATOR_BANK),
     PatchField::range("external_input_switch", 0, 127).unit(Unit::Switch).group(MIXER),

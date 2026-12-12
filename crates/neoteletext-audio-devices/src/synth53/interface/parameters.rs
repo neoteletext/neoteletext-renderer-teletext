@@ -58,6 +58,15 @@ const UNISON_MOST_VALUE: i32 = 4;
 /// 2).
 const UNISON_DETUNE_CENTS: i32 = 3;
 
+/// FILTER KEYBOARD TRACK, "OFF/HALF/FULL", values 0 to 2 in that order
+/// (S53-27's table, section 6.3, parameter 19).
+const KEYBOARD_TRACKS: [&str; 3] = ["off", "half", "full"];
+/// RETRIGGER AND UNISON, unison's key priority: "Low note priority (LO)",
+/// "Low note retrigger (`LOr`)", "Last note priority (LAS)", "Last note
+/// priority retrigger (`LAr`)", values 0 to 3 in that order (S53-27's table,
+/// parameter 87; S53-42).
+const KEY_PRIORITIES: [&str; 4] = ["low_note", "low_note_retrigger", "last_note", "last_note_retrigger"];
+
 /// The settings.
 ///
 /// Every knob is `Unit::Position`: a value is a dial step, 120 the dial's
@@ -65,11 +74,11 @@ const UNISON_DETUNE_CENTS: i32 = 3;
 /// along its curve (S53-35, S53-36; `law.rs`). Every 0 to 1 setting is a
 /// switch the panel lights, off at 0 and on at 1 (S53-37: a switch is on
 /// for any value but 0). The stepped settings below the knobs (unison's
-/// count, detune and notes, the pitch wheel's range, key priority, the
-/// filter's keyboard tracking) are `Unit::Position` too: each is a value
-/// the family reads through a law (count v + 1, ±3d cents, v + 1
-/// semitones, an ordered list), never the amount itself (S53-8, S53-41,
-/// S53-42).
+/// count, detune and notes, the pitch wheel's range) are `Unit::Position`
+/// too: each is a value the family reads through a law (count v + 1, ±3d
+/// cents, v + 1 semitones), never the amount itself (S53-8, S53-41,
+/// S53-42); the key priority and the filter's keyboard tracking are
+/// choices named as the User's Guide names their values.
 pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("osc_a_frequency", 0, 120).group(OSCILLATOR_A),
     PatchField::range("osc_b_frequency", 0, 120).group(OSCILLATOR_B),
@@ -90,7 +99,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("noise_level", 0, 120).group(MIXER),
     PatchField::range("cutoff", 0, 120).group(FILTER).main(),
     PatchField::range("resonance", 0, 120).group(FILTER).main(),
-    PatchField::range("filter_keyboard_track", 0, 2).group(FILTER),
+    PatchField::choice("filter_keyboard_track", &KEYBOARD_TRACKS).group(FILTER),
     PatchField::range("lfo_frequency", 0, 120).group(LFO),
     PatchField::range("lfo_initial_amount", 0, 120).group(LFO),
     PatchField::range("lfo_saw", 0, 1).unit(Unit::Switch).group(LFO),
@@ -147,7 +156,7 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("unison_note_10", 0, 10).group(MISCELLANEOUS),
     // v + 1 semitones (S53-8).
     PatchField::range("pitch_wheel_range", 0, 11).group(WHEELS).law(Linear::new(Unit::Semitones, 1, 1, 1)),
-    PatchField::range("retrigger_and_unison", 0, 3).group(MISCELLANEOUS),
+    PatchField::choice("retrigger_and_unison", &KEY_PRIORITIES).group(MISCELLANEOUS),
 ];
 
 /// The program parameter that is none of the named settings.

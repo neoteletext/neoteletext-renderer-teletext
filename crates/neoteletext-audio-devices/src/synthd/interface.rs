@@ -822,5 +822,6 @@ pub const fn on_one_channel(message: ChannelMessage) -> ChannelMessage {
 #[path = "interface/parameters.rs"]
 mod parameters;
 pub use parameters::{
-    PARAMETER_COUNT, PARAMETERS, PLACES, WAVEFORM_VALUES, default_value, parameter, set_parameter, setting_messages,
+    OCTAVE_VALUES, PARAMETER_COUNT, PARAMETERS, PLACES, WAVEFORM_VALUES, default_value, parameter, set_parameter,
+    setting_messages,
 };

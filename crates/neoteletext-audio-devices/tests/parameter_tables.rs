@@ -367,7 +367,14 @@ fn every_banded_selector_is_a_choice_sent_at_its_canonical_values() {
     for name in ["oscillator_1_waveform", "oscillator_2_waveform", "oscillator_3_waveform"] {
         assert_eq!(sent_values(table, name, minimoog), [0, 22, 43, 64, 86, 107], "SD-20 item 5: {name}");
     }
+    for name in ["oscillator_1_range_octave", "oscillator_2_range_octave", "oscillator_3_range_octave"] {
+        assert_eq!(sent_values(table, name, minimoog), [0, 16, 32, 48, 64], "SD-20 item 1: {name}");
+    }
     let names = |name: &str| table.iter().find(|field| field.name == name).map(|field| field.values);
+    assert_eq!(
+        names("oscillator_2_range_octave"),
+        Some(["feet_32", "feet_16", "feet_8", "feet_4", "feet_2"].as_slice())
+    );
     assert_eq!(names("oscillator_1_waveform"), Some(waveforms.as_slice()));
     assert_eq!(names("oscillator_2_waveform"), Some(waveforms.as_slice()));
     assert_eq!(
@@ -403,6 +410,28 @@ fn every_banded_selector_is_a_choice_sent_at_its_canonical_values() {
     for name in ["arpeggio_mode", "arpeggio_range", "arpeggio_clock"] {
         assert_eq!(sent_values(table, name, jupiter), [0, 32, 64, 96], "S8-32: {name}");
     }
+    assert_eq!(sent_values(table, "vco1_range", jupiter), [22, 43, 64, 86], "S8-21 item 4");
+    assert_eq!(sent_values(table, "vca_lfo_mod", jupiter), [0, 32, 64, 96], "S8-21 item 4");
+    for name in ["vco_modulator", "pulse_width_mod_source"] {
+        assert_eq!(sent_values(table, name, jupiter), [0, 43, 86], "S8-21 item 4: {name}");
+    }
+    for name in ["vcf_slope", "vcf_envelope_select", "env1_polarity"] {
+        assert_eq!(sent_values(table, name, jupiter), [0, 127], "S8-21 item 5: {name}");
+    }
+    // S8-30: VCO-2 RANGE in semitones above 16 feet, each sent as the
+    // lowest value of its band of 37.
+    let range = u16::try_from(table.iter().position(|field| field.name == "vco2_range").unwrap()).unwrap();
+    let field = &table[usize::from(range)];
+    assert_eq!((field.unit, field.least, field.greatest), (Unit::Semitones, 0, 36));
+    for semitones in 0..=36_u8 {
+        let messages = jupiter(range, i32::from(semitones)).unwrap();
+        let sent = match messages.get(0) {
+            Some(neoteletext_audio_devices::midi::Message::Channel(message)) => message.data2,
+            other => panic!("{semitones}: {other:?}"),
+        };
+        assert_eq!(sent, synth8::interface::canonical(semitones, 37), "{semitones}");
+    }
+    assert!(jupiter(range, 37).is_none());
     let names = |name: &str| table.iter().find(|field| field.name == name).map(|field| field.values);
     assert_eq!(names("lfo_waveform"), Some(["sine", "inverted_sawtooth", "square", "random"].as_slice()));
     assert_eq!(names("vco1_waveform"), Some(["triangle", "sawtooth", "pulse", "square"].as_slice()));
@@ -412,6 +441,13 @@ fn every_banded_selector_is_a_choice_sent_at_its_canonical_values() {
     assert_eq!(names("arpeggio_mode"), Some(["up", "down", "up_and_down", "random"].as_slice()));
     assert_eq!(names("arpeggio_range"), Some(["1", "2", "3", "4"].as_slice()));
     assert_eq!(names("arpeggio_clock"), Some(["internal", "eighths", "eighth_triplets", "sixteenths"].as_slice()));
+    assert_eq!(names("vco1_range"), Some(["feet_16", "feet_8", "feet_4", "feet_2"].as_slice()));
+    assert_eq!(names("vco_modulator"), Some(["vco1", "both", "vco2"].as_slice()));
+    assert_eq!(names("pulse_width_mod_source"), Some(["lfo", "manual", "env1"].as_slice()));
+    assert_eq!(names("vcf_slope"), Some(["12_db", "24_db"].as_slice()));
+    assert_eq!(names("vcf_envelope_select"), Some(["env1", "env2"].as_slice()));
+    assert_eq!(names("env1_polarity"), Some(["normal", "inverted"].as_slice()));
+    assert_eq!(names("vca_lfo_mod"), Some(["0", "1", "2", "3"].as_slice()));
 
     let kind = effects::Kind::BandVocoder;
     let vocoder = |number, place| {
@@ -429,7 +465,7 @@ fn every_banded_selector_is_a_choice_sent_at_its_canonical_values() {
 // page rules read what the instrument plays whatever value set it.
 #[test]
 fn every_banded_selector_reads_the_position_its_family_plays() {
-    use synth8::patch::{AssignMode, LfoWave, Param, Patch, Vco1Wave, Vco2Wave};
+    use synth8::patch::{AssignMode, LfoWave, Param, Patch, PwmSource, Vco1Range, Vco1Wave, Vco2Wave, VcoModulator};
     use synth80::patch::{Feet, Function, GLIDE_BANDS, GlideMode, SELECTOR_BANDS};
     let number = |table: &[PatchField], name: &str| {
         u16::try_from(table.iter().position(|field| field.name == name).unwrap_or_else(|| panic!("{name}")))
@@ -439,7 +475,20 @@ fn every_banded_selector_reads_the_position_its_family_plays() {
     let cs80 = &synth80::interface::PARAMETERS;
     for value in 0..=127_u8 {
         let mut patch = Patch::DEFAULT;
-        for param in [Param::LfoWave, Param::Vco1Wave, Param::Vco2Wave, Param::AssignMode] {
+        for param in [
+            Param::LfoWave,
+            Param::Vco1Wave,
+            Param::Vco2Wave,
+            Param::AssignMode,
+            Param::Vco1Range,
+            Param::Vco2Range,
+            Param::VcoModulator,
+            Param::PwmSource,
+            Param::VcaLfoMod,
+            Param::VcfSlope,
+            Param::VcfEnvSource,
+            Param::Env1Polarity,
+        ] {
             patch.set(param, value);
         }
         let read = |name| synth8::interface::parameter(&patch, number(jupiter, name));
@@ -452,6 +501,29 @@ fn every_banded_selector_reads_the_position_its_family_plays() {
         assert_eq!(read("vco1_waveform"), place(vco1.iter().position(|&wave| wave == patch.vco1_wave())), "{value}");
         assert_eq!(read("vco2_waveform"), place(vco2.iter().position(|&wave| wave == patch.vco2_wave())), "{value}");
         assert_eq!(read("assign_mode"), place(assign.iter().position(|&mode| mode == patch.assign_mode())), "{value}");
+        let range = [Vco1Range::Sixteen, Vco1Range::Eight, Vco1Range::Four, Vco1Range::Two];
+        assert_eq!(read("vco1_range"), place(range.iter().position(|&range| range == patch.vco1_range())), "{value}");
+        assert_eq!(read("vco2_range"), Some(i32::from(patch.vco2_range())), "{value}");
+        let modulator = [VcoModulator::Vco1, VcoModulator::Both, VcoModulator::Vco2];
+        assert_eq!(
+            read("vco_modulator"),
+            place(modulator.iter().position(|&to| to == patch.vco_modulator())),
+            "{value}"
+        );
+        let source = [PwmSource::Lfo, PwmSource::Manual, PwmSource::Envelope];
+        assert_eq!(
+            read("pulse_width_mod_source"),
+            place(source.iter().position(|&source| source == patch.pwm_source())),
+            "{value}"
+        );
+        assert_eq!(read("vca_lfo_mod"), Some(i32::from(patch.vca_lfo_mod())), "{value}");
+        for (name, param) in [
+            ("vcf_slope", Param::VcfSlope),
+            ("vcf_envelope_select", Param::VcfEnvSource),
+            ("env1_polarity", Param::Env1Polarity),
+        ] {
+            assert_eq!(read(name), Some(i32::from(patch.on(param))), "{name} {value}");
+        }
 
         let read = |name| {
             synth80::interface::byte_value(number(cs80, name), value).and_then(|place| usize::try_from(place).ok())
@@ -464,5 +536,47 @@ fn every_banded_selector_reads_the_position_its_family_plays() {
             "{value}"
         );
         assert_eq!(canonical(&GLIDE_BANDS, read("glide_mode")), Some(GlideMode::from_value(value) as u8), "{value}");
+
+        // SD-20 item 1: an octave controller's value reads the footage its
+        // band selects, 80 to 127 (the Voyager's 1') folded to 2'.
+        let mut bytes = synthd::interface::DEFAULT_PATCH;
+        bytes[synthd::interface::byte::OSCILLATOR_1_RANGE_OCTAVE] = value;
+        let octave = number(&synthd::interface::PARAMETERS, "oscillator_1_range_octave");
+        assert_eq!(synthd::interface::parameter(&bytes, octave), Some(i32::from((value / 16).min(4))), "{value}");
     }
+}
+
+// Verifies S7-31, S7-27, S7-33 and the Prophet-5's parameters 19 and 87
+// (synth53.md section 6.3): the settings whose numbers code named choices
+// are choices of those names, each position its number, so that nothing a
+// page sent changes and a script names the choice.
+#[test]
+fn every_coded_setting_is_a_choice_of_its_names() {
+    let names = |table: &[PatchField], name: &str| {
+        let field = table.iter().find(|field| field.name == name).unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(field.unit, Unit::Choice, "{name}");
+        field.values.to_vec()
+    };
+    let dx7 = &synth7::interface::PARAMETERS;
+    for operator in 1..=6 {
+        for side in ["left", "right"] {
+            assert_eq!(
+                names(dx7, &format!("op{operator}_{side}_curve")),
+                ["minus_linear", "minus_exponential", "plus_exponential", "plus_linear"]
+            );
+        }
+        assert_eq!(names(dx7, &format!("op{operator}_oscillator_mode")), ["ratio", "fixed"]);
+    }
+    assert_eq!(
+        names(dx7, "lfo_wave"),
+        ["triangle", "sawtooth_down", "sawtooth_up", "square", "sine", "sample_and_hold"]
+    );
+    assert_eq!(names(dx7, "mono_poly"), ["poly", "mono"]);
+    assert_eq!(names(dx7, "portamento_mode"), ["retain_or_fingered", "follow_or_full_time"]);
+    let prophet = &synth53::interface::PARAMETERS;
+    assert_eq!(names(prophet, "filter_keyboard_track"), ["off", "half", "full"]);
+    assert_eq!(
+        names(prophet, "retrigger_and_unison"),
+        ["low_note", "low_note_retrigger", "last_note", "last_note_retrigger"]
+    );
 }

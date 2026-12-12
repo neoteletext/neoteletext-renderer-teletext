@@ -7,9 +7,10 @@ use super::{
     ARPEGGIO_CLOCKS, ARPEGGIO_MODES, ARPEGGIO_OCTAVES, BANK_INDEX, KEY_MODES, LIVE_CONTROLLERS, LIVE_SETTINGS, Live,
     MOST_PATCHES, PATCH_BYTES, Param, Patch, canonical,
 };
-use crate::midi::{Bands, Banks, PatchField, SettingError, SettingMessages, Unit, band_of, control_change};
+use crate::midi::{Bands, Banks, Linear, PatchField, SettingError, SettingMessages, Unit, band_of, control_change};
 use crate::synth8::patch::{
-    AssignMode, FOUR, LFO_WAVES, LfoWave, SIX, THREE, VCO1_WAVES, VCO2_WAVES, Vco1Wave, Vco2Wave, position,
+    AssignMode, FOUR, LFO_WAVES, LfoWave, PwmSource, SIX, SWITCH_ON, SWITCH_ON_VALUE, THREE, VCO1_RANGES, VCO1_WAVES,
+    VCO2_RANGE_POSITIONS, VCO2_WAVES, Vco1Range, Vco1Wave, Vco2Wave, VcoModulator, position,
 };
 
 /// The low-frequency oscillator's section, by its label on the panel
@@ -58,13 +59,34 @@ const THREE_FIRSTS: [u8; 3] = [canonical(0, THREE), canonical(1, THREE), canonic
 const FOUR_FIRSTS: [u8; 4] = [canonical(0, FOUR), canonical(1, FOUR), canonical(2, FOUR), canonical(3, FOUR)];
 const SIX_FIRSTS: [u8; 6] =
     [canonical(0, SIX), canonical(1, SIX), canonical(2, SIX), canonical(3, SIX), canonical(4, SIX), canonical(5, SIX)];
-// The bands agree with the family's own reading, `floor(v × n ÷ 128)`.
+/// VCO-2 RANGE's 37 bands, position p p semitones above 16′, each sent as
+/// `ceil(p × 128 ÷ 37)` (S8-30).
+const VCO2_RANGE_FIRSTS: [u8; VCO2_RANGE_POSITIONS as usize] = {
+    let mut firsts = [0; VCO2_RANGE_POSITIONS as usize];
+    let mut place: u8 = 0;
+    while place < VCO2_RANGE_POSITIONS {
+        #[allow(clippy::indexing_slicing, reason = "worked out by the compiler: a fault here stops the build")]
+        let first = &mut firsts[place as usize];
+        *first = canonical(place, VCO2_RANGE_POSITIONS);
+        place = place.wrapping_add(1);
+    }
+    firsts
+};
+/// A switch's two sides: values 0 to 63 the first the reference manual
+/// lists, 64 to 127 the second (S8-21 item 5).
+const SWITCH_FIRSTS: [u8; 2] = [0, SWITCH_ON];
+/// A switch's canonical values, 0 and 127 (S8-21 item 5).
+const SWITCH_SENT: [u8; 2] = [0, SWITCH_ON_VALUE];
+// The bands agree with the family's own reading, `floor(v × n ÷ 128)`,
+// and a switch's with `Patch::on`, on from 64.
 const _: () = {
     let mut value: u8 = 0;
     while value <= crate::midi::DATA_MAX {
         assert!(band_of(&THREE_FIRSTS, value) == position(value, THREE) as usize);
         assert!(band_of(&FOUR_FIRSTS, value) == position(value, FOUR) as usize);
         assert!(band_of(&SIX_FIRSTS, value) == position(value, SIX) as usize);
+        assert!(band_of(&VCO2_RANGE_FIRSTS, value) == position(value, VCO2_RANGE_POSITIONS) as usize);
+        assert!((band_of(&SWITCH_FIRSTS, value) == 1) == (value >= SWITCH_ON));
         value = value.wrapping_add(1);
         if value == 0 {
             break;
@@ -119,6 +141,50 @@ const VCO2_WAVE_SELECTS: [u8; 6] = [
 /// See [`LFO_WAVE_SENT`]: 0, 43, 64, 107.
 const VCO2_WAVE_SENT: [u8; 4] =
     [Vco2Wave::Sine.value(), Vco2Wave::Sawtooth.value(), Vco2Wave::Pulse.value(), Vco2Wave::Noise.value()];
+/// VCO-1 RANGE's footages: 16′, 8′, 4′, 2′ (owner's manual, printed page
+/// 15; S8-16 byte 9).
+const VCO1_RANGE_NAMES: [&str; 4] = ["feet_16", "feet_8", "feet_4", "feet_2"];
+/// See [`LFO_WAVE_SELECTS`]: 32′ folded to 16′, 1′ to 2′.
+const VCO1_RANGE_SELECTS: [u8; 6] = [
+    VCO1_RANGES[0] as u8,
+    VCO1_RANGES[1] as u8,
+    VCO1_RANGES[2] as u8,
+    VCO1_RANGES[3] as u8,
+    VCO1_RANGES[4] as u8,
+    VCO1_RANGES[5] as u8,
+];
+/// See [`LFO_WAVE_SENT`]: 22, 43, 64, 86.
+const VCO1_RANGE_SENT: [u8; 4] =
+    [Vco1Range::Sixteen.value(), Vco1Range::Eight.value(), Vco1Range::Four.value(), Vco1Range::Two.value()];
+/// The VCO MODULATOR switch, which oscillators it reaches: "VCO-1, BOTH,
+/// VCO-2" (owner's manual, printed page 17; S8-16 byte 5), named as the
+/// table's settings name the oscillators.
+const VCO_MODULATOR_NAMES: [&str; 3] = ["vco1", "both", "vco2"];
+/// The PULSE WIDTH MOD selector, what moves the width: "LFO, M (MANUAL),
+/// ENV-1" (owner's manual, printed page 17; S8-16 byte 7).
+const PWM_SOURCES: [&str; 3] = ["lfo", "manual", "env1"];
+/// The VCF SLOPE switch, in the reference manual's order: −12 dB and −24 dB
+/// an octave (owner's manual, printed page 19; S8-16 byte 21).
+const VCF_SLOPES: [&str; 2] = ["12_db", "24_db"];
+/// The VCF's ENV-1 / ENV-2 switch, which envelope moves the cutoff
+/// (owner's manual, printed page 19; S8-16 byte 23).
+const VCF_ENVELOPES: [&str; 2] = ["env1", "env2"];
+/// ENV-1 POLARITY: normal or inverted (owner's manual, printed page 21;
+/// S8-16 byte 32).
+const POLARITIES: [&str; 2] = ["normal", "inverted"];
+/// The VCA LFO MOD switch's positions, printed 0 to 3 (owner's manual,
+/// printed page 20; S8-16 byte 27), named by their numbers.
+const VCA_LFO_MODS: [&str; 4] = ["0", "1", "2", "3"];
+/// VCO-2 RANGE in semitones above 16′, 0 to 36 (S8-30): a number of the
+/// instrument's own scale, not a list of 37 names.
+const VCO2_RANGE: Linear = Linear::new(Unit::Semitones, 0, 1, 1);
+const _: () = assert!(
+    Vco1Range::Two as usize + 1 == VCO1_RANGE_NAMES.len()
+        && VcoModulator::Vco2 as usize + 1 == VCO_MODULATOR_NAMES.len()
+        && PwmSource::Envelope as usize + 1 == PWM_SOURCES.len()
+        && FOUR as usize == VCA_LFO_MODS.len()
+);
+
 /// The ASSIGN MODE buttons, in the order of the table's parameter 40:
 /// Poly-1, Solo, Unison, Poly-2 (owner's manual, printed page 12; S8-19,
 /// S8-21 item 4).
@@ -153,8 +219,13 @@ fn bands_of(field: &PatchField) -> Option<Bands> {
         "lfo_waveform" => Some(Bands::folded(&SIX_FIRSTS, &LFO_WAVE_SELECTS, &LFO_WAVE_SENT)),
         "vco1_waveform" => Some(Bands::folded(&SIX_FIRSTS, &VCO1_WAVE_SELECTS, &VCO1_WAVE_SENT)),
         "vco2_waveform" => Some(Bands::folded(&SIX_FIRSTS, &VCO2_WAVE_SELECTS, &VCO2_WAVE_SENT)),
-        "key_mode" => Some(Bands::each(&THREE_FIRSTS)),
-        "assign_mode" | "arpeggio_mode" | "arpeggio_range" | "arpeggio_clock" => Some(Bands::each(&FOUR_FIRSTS)),
+        "vco1_range" => Some(Bands::folded(&SIX_FIRSTS, &VCO1_RANGE_SELECTS, &VCO1_RANGE_SENT)),
+        "vco2_range" => Some(Bands::each(&VCO2_RANGE_FIRSTS)),
+        "key_mode" | "vco_modulator" | "pulse_width_mod_source" => Some(Bands::each(&THREE_FIRSTS)),
+        "assign_mode" | "arpeggio_mode" | "arpeggio_range" | "arpeggio_clock" | "vca_lfo_mod" => {
+            Some(Bands::each(&FOUR_FIRSTS))
+        }
+        "vcf_slope" | "vcf_envelope_select" | "env1_polarity" => Some(Bands::sent_as(&SWITCH_FIRSTS, &SWITCH_SENT)),
         _ => None,
     }
 }
@@ -185,31 +256,34 @@ fn value_byte(field: &PatchField, value: i32) -> Result<u8, SettingError> {
 ///
 /// Every setting is a controller's value 0 to 127 that S8-21 turns into
 /// its control's place: a slider's or knob's travel (items 1 to 3), a
-/// selector's band (item 4), or a switch's side (item 5). The waveform
-/// selectors, the assign and key modes and the arpeggio's mode, range and
-/// clock are choices of their named positions, each sent as its canonical
-/// value; the other sliders, knobs and selectors are `Unit::Position`; VCO-2 RANGE's bands are
-/// semitones above 16 feet (S8-30) but not one value a semitone. The
-/// switches that turn a thing on are `Unit::Switch`, off below 64 and on
-/// from it (S8-21 item 5, `patch.rs` `SWITCH_ON`), VCO-2's NORMAL / LOW
-/// FREQ switch among them as its setting's name reads it; VCF SLOPE, the
-/// VCF envelope switch and ENV-1 POLARITY choose between two named sides,
-/// so they stay `Unit::Position`.
+/// selector's band (item 4), or a switch's side (item 5). Every selector
+/// is a choice of its named positions, each sent as its canonical value and
+/// read as the position its band selects, a band the instrument lacks
+/// folded to the nearest it has; VCO-2 RANGE is its semitones above 16′, 0
+/// to 36, each sent as its band's lowest value (S8-30). The switches that
+/// turn a thing on are `Unit::Switch`, off below 64 and on from it (S8-21
+/// item 5, `patch.rs` `SWITCH_ON`), VCO-2's NORMAL / LOW FREQ switch among
+/// them as its setting's name reads it; VCF SLOPE, the VCF envelope switch
+/// and ENV-1 POLARITY choose between two named sides, so they are choices,
+/// sent at 0 and 127. The sliders and knobs are `Unit::Position`.
 pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("lfo_rate", 0, 127).group(LFO),
     PatchField::range("lfo_delay_time", 0, 127).group(LFO),
     PatchField::choice("lfo_waveform", &LFO_WAVEFORMS).group(LFO),
     PatchField::range("vco_lfo_mod", 0, 127).group(VCO_MODULATOR),
     PatchField::range("vco_env_mod", 0, 127).group(VCO_MODULATOR),
-    PatchField::range("vco_modulator", 0, 127).group(VCO_MODULATOR),
+    PatchField::choice("vco_modulator", &VCO_MODULATOR_NAMES).group(VCO_MODULATOR),
     PatchField::range("pulse_width_mod", 0, 127).group(VCO_MODULATOR),
-    PatchField::range("pulse_width_mod_source", 0, 127).group(VCO_MODULATOR),
+    PatchField::choice("pulse_width_mod_source", &PWM_SOURCES).group(VCO_MODULATOR),
     PatchField::range("cross_mod", 0, 127).group(VCO_1).main(),
-    PatchField::range("vco1_range", 0, 127).group(VCO_1),
+    PatchField::choice("vco1_range", &VCO1_RANGE_NAMES).group(VCO_1),
     PatchField::choice("vco1_waveform", &VCO1_WAVEFORMS).group(VCO_1),
     PatchField::range("vco2_sync", 0, 127).unit(Unit::Switch).group(VCO_2),
     PatchField::range("vco2_low_freq", 0, 127).unit(Unit::Switch).group(VCO_2),
-    PatchField::range("vco2_range", 0, 127).group(VCO_2),
+    PatchField::range("vco2_range", 0, (VCO2_RANGE_POSITIONS as i32).saturating_sub(1))
+        .unit(Unit::Semitones)
+        .law(VCO2_RANGE)
+        .group(VCO_2),
     PatchField::range("vco2_fine_tune", 0, 127).group(VCO_2),
     PatchField::choice("vco2_waveform", &VCO2_WAVEFORMS).group(VCO_2),
     PatchField::range("vco1_level", 0, 127).group(SOURCE_MIX),
@@ -217,18 +291,18 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("hpf_cutoff", 0, 127).group(HPF),
     PatchField::range("vcf_cutoff", 0, 127).group(VCF).main(),
     PatchField::range("vcf_resonance", 0, 127).group(VCF).main(),
-    PatchField::range("vcf_slope", 0, 127).group(VCF),
+    PatchField::choice("vcf_slope", &VCF_SLOPES).group(VCF),
     PatchField::range("vcf_env_mod", 0, 127).group(VCF).main(),
-    PatchField::range("vcf_envelope_select", 0, 127).group(VCF),
+    PatchField::choice("vcf_envelope_select", &VCF_ENVELOPES).group(VCF),
     PatchField::range("vcf_lfo_mod", 0, 127).group(VCF),
     PatchField::range("vcf_key_follow", 0, 127).group(VCF),
     PatchField::range("vca_level", 0, 127).group(VCA),
-    PatchField::range("vca_lfo_mod", 0, 127).group(VCA),
+    PatchField::choice("vca_lfo_mod", &VCA_LFO_MODS).group(VCA),
     PatchField::range("env1_attack", 0, 127).group(ENV_1),
     PatchField::range("env1_decay", 0, 127).group(ENV_1),
     PatchField::range("env1_sustain", 0, 127).group(ENV_1),
     PatchField::range("env1_release", 0, 127).group(ENV_1),
-    PatchField::range("env1_polarity", 0, 127).group(ENV_1),
+    PatchField::choice("env1_polarity", &POLARITIES).group(ENV_1),
     PatchField::range("env2_attack", 0, 127).group(ENV_2),
     PatchField::range("env2_decay", 0, 127).group(ENV_2),
     PatchField::range("env2_sustain", 0, 127).group(ENV_2),

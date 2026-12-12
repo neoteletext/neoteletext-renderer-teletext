@@ -532,7 +532,7 @@ pub enum Vco1Range {
 
 /// The reference manual's VCO-1 Range list, 32′, 16′, 8′, 4′, 2′, 1′, as
 /// the instrument's: 32′ folded to 16′, 1′ to 2′ (S8-21 item 4).
-const VCO1_RANGES: [Vco1Range; SIX as usize] =
+pub(crate) const VCO1_RANGES: [Vco1Range; SIX as usize] =
     [Vco1Range::Sixteen, Vco1Range::Sixteen, Vco1Range::Eight, Vco1Range::Four, Vco1Range::Two, Vco1Range::Two];
 
 /// VCO-1's waveforms (owner's manual, printed pages 15 and 16).

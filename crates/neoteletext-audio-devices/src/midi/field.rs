@@ -385,6 +385,13 @@ impl Bands {
         Self { firsts, selects: &[], sent: &[] }
     }
 
+    /// One band a position, each sent as its value in `sent` rather than
+    /// its band's lowest: a switch's sides, sent at 0 and 127.
+    #[must_use]
+    pub const fn sent_as(firsts: &'static [u8], sent: &'static [u8]) -> Self {
+        Self { firsts, selects: &[], sent }
+    }
+
     /// Bands that select the positions `selects` gives them, each position
     /// sent as its value in `sent`.
     #[must_use]

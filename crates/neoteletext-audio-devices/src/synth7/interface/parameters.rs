@@ -82,6 +82,26 @@ const AFTER_TOUCH: &str = "AFTER TOUCH";
 /// KEY TRANSPOSE's middle value, which transposes nothing (S7-8).
 const TRANSPOSE_MIDDLE: i32 = 24;
 
+/// The keyboard level scaling curves, 0 to 3: "0 −LIN, 1 −EXP, 2 +EXP,
+/// 3 +LIN" (TX7 manual, printed page 39, note *2; the DX7 manual's figure
+/// on page 16; S7-31).
+const CURVES: [&str; 4] = ["minus_linear", "minus_exponential", "plus_exponential", "plus_linear"];
+/// An operator's OSCILLATOR MODE: "“0” frequency ratio, “1” fixed
+/// frequency" (TX7 manual, printed page 39, note *3; S7-31).
+const OSCILLATOR_MODES: [&str; 2] = ["ratio", "fixed"];
+/// LFO WAVE, 0 to 5: triangle, sawtooth down, sawtooth up, square, sine,
+/// sample and hold (TX7 manual, printed page 39, note *6; the DX7
+/// manual's page 13; S7-31).
+const LFO_WAVES: [&str; 6] = ["triangle", "sawtooth_down", "sawtooth_up", "square", "sine", "sample_and_hold"];
+/// MONO/POLY MODE CHANGE: 0 poly, 1 mono (the DX7 manual's page 6; S7-33,
+/// parameter 64).
+const MONO_POLY: [&str; 2] = ["poly", "mono"];
+/// PORTAMENTO MODE: 0 is SUS-KEY P RETAIN in poly mode and FINGERED PORTA
+/// in mono mode, 1 is SUS-KEY P FOLLOW and FULL TIME PORTA (the DX7
+/// manual's page 6, where one key makes both of each; S7-27). Each name
+/// says both, since which applies is the mode's.
+const PORTAMENTO_MODES: [&str; 2] = ["retain_or_fingered", "follow_or_full_time"];
+
 /// The settings. A static, not a const: with each field's inert reason a
 /// string, the table is past Clippy's size for an array copied into every
 /// use.
@@ -90,8 +110,8 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     // which its display shows as levels and rates 0 to 99, as detune -7 to +7,
     // as a break point A-1 to C8 and as a ratio or hertz for the frequency:
     // none is a physical amount in equal steps from zero. The curves (-LIN,
-    // -EXP, +EXP, +LIN) and the oscillator mode (RATIO, FIXED) code named
-    // choices (S7-31) and stay positions until they are given names.
+    // -EXP, +EXP, +LIN) and the oscillator mode (RATIO, FIXED) are choices
+    // named by the numbers' meanings (S7-31), each position its number.
     PatchField::range("op1_eg_rate_1", 0, 99).unit(Unit::Shown).group(EG),
     PatchField::range("op1_eg_rate_2", 0, 99).unit(Unit::Shown).group(EG),
     PatchField::range("op1_eg_rate_3", 0, 99).unit(Unit::Shown).group(EG),
@@ -103,13 +123,13 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op1_break_point", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op1_left_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op1_right_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op1_left_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op1_right_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op1_left_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op1_right_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op1_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op1_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op1_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
     PatchField::range("op1_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
-    PatchField::range("op1_oscillator_mode", 0, 1).group(OSCILLATOR),
+    PatchField::choice("op1_oscillator_mode", &OSCILLATOR_MODES).group(OSCILLATOR),
     PatchField::range("op1_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op1_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op1_detune", 0, 14).unit(Unit::Shown).group(OSCILLATOR),
@@ -124,13 +144,13 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op2_break_point", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op2_left_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op2_right_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op2_left_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op2_right_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op2_left_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op2_right_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op2_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op2_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op2_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
     PatchField::range("op2_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
-    PatchField::range("op2_oscillator_mode", 0, 1).group(OSCILLATOR),
+    PatchField::choice("op2_oscillator_mode", &OSCILLATOR_MODES).group(OSCILLATOR),
     PatchField::range("op2_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op2_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op2_detune", 0, 14).unit(Unit::Shown).group(OSCILLATOR),
@@ -145,13 +165,13 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op3_break_point", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op3_left_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op3_right_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op3_left_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op3_right_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op3_left_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op3_right_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op3_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op3_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op3_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
     PatchField::range("op3_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
-    PatchField::range("op3_oscillator_mode", 0, 1).group(OSCILLATOR),
+    PatchField::choice("op3_oscillator_mode", &OSCILLATOR_MODES).group(OSCILLATOR),
     PatchField::range("op3_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op3_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op3_detune", 0, 14).unit(Unit::Shown).group(OSCILLATOR),
@@ -166,13 +186,13 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op4_break_point", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op4_left_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op4_right_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op4_left_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op4_right_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op4_left_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op4_right_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op4_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op4_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op4_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
     PatchField::range("op4_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
-    PatchField::range("op4_oscillator_mode", 0, 1).group(OSCILLATOR),
+    PatchField::choice("op4_oscillator_mode", &OSCILLATOR_MODES).group(OSCILLATOR),
     PatchField::range("op4_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op4_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op4_detune", 0, 14).unit(Unit::Shown).group(OSCILLATOR),
@@ -187,13 +207,13 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op5_break_point", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op5_left_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op5_right_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op5_left_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op5_right_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op5_left_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op5_right_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op5_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op5_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op5_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
     PatchField::range("op5_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
-    PatchField::range("op5_oscillator_mode", 0, 1).group(OSCILLATOR),
+    PatchField::choice("op5_oscillator_mode", &OSCILLATOR_MODES).group(OSCILLATOR),
     PatchField::range("op5_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op5_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op5_detune", 0, 14).unit(Unit::Shown).group(OSCILLATOR),
@@ -208,13 +228,13 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op6_break_point", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op6_left_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op6_right_depth", 0, 99).unit(Unit::Shown).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op6_left_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
-    PatchField::range("op6_right_curve", 0, 3).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op6_left_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
+    PatchField::choice("op6_right_curve", &CURVES).group(KEYBOARD_LEVEL_SCALING),
     PatchField::range("op6_rate_scaling", 0, 7).unit(Unit::Shown).group(KEYBOARD_RATE_SCALING),
     PatchField::range("op6_amplitude_sensitivity", 0, 3).unit(Unit::Shown).group(MOD_SENSITIVITY),
     PatchField::range("op6_velocity_sensitivity", 0, 7).unit(Unit::Shown).group(OPERATOR),
     PatchField::range("op6_output_level", 0, 99).unit(Unit::Shown).group(OPERATOR).main(),
-    PatchField::range("op6_oscillator_mode", 0, 1).group(OSCILLATOR),
+    PatchField::choice("op6_oscillator_mode", &OSCILLATOR_MODES).group(OSCILLATOR),
     PatchField::range("op6_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op6_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op6_detune", 0, 14).unit(Unit::Shown).group(OSCILLATOR),
@@ -237,7 +257,7 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("lfo_pitch_depth", 0, 99).unit(Unit::Shown).group(LFO),
     PatchField::range("lfo_amplitude_depth", 0, 99).unit(Unit::Shown).group(LFO),
     PatchField::range("lfo_sync", 0, 1).unit(Unit::Switch).group(LFO),
-    PatchField::range("lfo_wave", 0, 5).group(LFO),
+    PatchField::choice("lfo_wave", &LFO_WAVES).group(LFO),
     PatchField::range("pitch_sensitivity", 0, 7).unit(Unit::Shown).group(MOD_SENSITIVITY),
     // 24 changes nothing, and each step is a semitone, from 24 down to 24
     // up (S7-8).
@@ -263,10 +283,10 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     // digits read from the left.
     PatchField::range("operator_switch", 0, 63).unit(Unit::Bits).group(OPERATOR_ON_OFF),
     // The pitch bend range and step are whole semitones from 0, none or
-    // smooth (S7-9); poly/mono and the portamento mode code named choices
-    // (S7-27, S7-33), glissando is 0 off and 1 on, and each controller's
+    // smooth (S7-9); poly/mono and the portamento mode are choices named by
+    // what their numbers code (S7-27, S7-33), glissando is 0 off and 1 on, and each controller's
     // assign is the bits PITCH, AMPLITUDE and EG BIAS (S7-34).
-    PatchField::range("mono_poly", 0, 1).group(POLY_MONO),
+    PatchField::choice("mono_poly", &MONO_POLY).group(POLY_MONO),
     PatchField::range("pitch_bend_range", 0, 12).unit(Unit::Semitones).group(PITCH_BEND).law(Linear::new(
         Unit::Semitones,
         0,
@@ -278,7 +298,7 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
         .unit(Unit::Semitones)
         .group(PITCH_BEND)
         .law(Linear::new(Unit::Semitones, 0, 1, 1).on_from(1)),
-    PatchField::range("portamento_mode", 0, 1).group(PORTAMENTO),
+    PatchField::choice("portamento_mode", &PORTAMENTO_MODES).group(PORTAMENTO),
     PatchField::range("glissando", 0, 1).unit(Unit::Switch).group(PORTAMENTO),
     PatchField::range("portamento_time", 0, 99).unit(Unit::Shown).group(PORTAMENTO),
     PatchField::range("modulation_wheel_range", 0, 99).unit(Unit::Shown).group(MODULATION_WHEEL),
