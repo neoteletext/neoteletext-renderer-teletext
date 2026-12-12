@@ -150,3 +150,41 @@ fn contents_stop_before_passing_the_readers_size_limit() {
     let message = String::from_utf8_lossy(&output.stderr);
     assert!(message.contains("stopped before page"), "{message}");
 }
+
+/// The most virtual memory `neottx contents` is given on the folder of
+/// [`contents_stop_before_passing_the_readers_size_limit`], in KiB. What it
+/// needs is the program, the folder's 500 files of about 140 bytes, one
+/// file's decoding (a store of at most 4,096 page slots, about 11 MB) and
+/// the listing (at most `MAX_BYTES`, 64 KiB); a gigabyte leaves the
+/// program's own mappings ample room. The old command reached 5.4 GB of
+/// resident memory on this folder, ten megabytes a file (TODO-7982).
+#[cfg(target_os = "linux")]
+const CONTENTS_ADDRESS_SPACE_KIB: u64 = 1024 * 1024;
+
+/// TODO-7982, REQ-5472: what `neottx contents` holds is bounded by the
+/// listing and one file's decoding, not by the number of page files: the
+/// 500-page folder is listed within a gigabyte of address space. On the old
+/// code every file's session kept a 4,096-page store, never freed, and the
+/// program ran out of memory here (on oldvga the kernel ended it). Linux
+/// only: the limit is set with the shell's `ulimit -v`, which is
+/// `RLIMIT_AS`, and macOS does not enforce that limit.
+#[cfg(target_os = "linux")]
+#[test]
+fn contents_memory_is_bounded_by_the_listing_not_the_number_of_files() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("contents-memory");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let title = "x".repeat(neoteletext_web::contents::MAX_TITLE);
+    for number in 100..600 {
+        write(&folder, &format!("{number}.tti"), &format!("DE,{title} {number}\nPN,{number}00\nOL,1,page\n"));
+    }
+    let output = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!("ulimit -v {CONTENTS_ADDRESS_SPACE_KIB} && exec \"$0\" \"$@\""))
+        .args([env!("CARGO_BIN_EXE_neottx"), "contents", folder.to_str().unwrap()])
+        .output()
+        .expect("run neottx under a memory limit");
+    assert_eq!(output.status.code(), Some(i32::from(neoteletext_app::exit::CHECK_ERRORS)), "{output:?}");
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(message.contains("stopped before page 570"), "{message}");
+}

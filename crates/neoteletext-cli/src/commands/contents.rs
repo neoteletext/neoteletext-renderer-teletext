@@ -7,6 +7,11 @@
 //! from the decoded pages. Nothing is written but standard output and
 //! standard error.
 //!
+//! Files are decoded one at a time, each into a store sized to what it can
+//! hold, and only the listing's entries are kept from each: the memory a
+//! folder costs beyond its files' bytes is one file's decoding and the
+//! listing (TODO-7982).
+//!
 //! A page's folder belongs to the channel (REQ-1885): a page held only there
 //! is found from its lowest sub-page's file. Any other folder is a channel of
 //! its own and is not read.
@@ -19,7 +24,9 @@ use neoteletext_app::bounded_file::read_bounded;
 use neoteletext_app::input::{self, Options};
 use neoteletext_app::session::Session;
 use neoteletext_app::{Failure, exit};
+use neoteletext_core::level1::Grid;
 use neoteletext_core::types::PageAddress;
+use neoteletext_formats::Item;
 use neoteletext_web::channel::{self, ChannelFile};
 use neoteletext_web::consts::DEFAULT_PAGE_LIMIT;
 use neoteletext_web::contents::{MAX_BYTES, MAX_LINES, MAX_TITLE};
@@ -39,8 +46,18 @@ pub(super) struct Found {
     /// Its title, from its `DE` line or its first row that is not blank.
     pub title: String,
     modified: Option<SystemTime>,
-    /// Which of [`Folder::loaded`] holds it.
-    pub file: usize,
+    /// What is shown of it, kept only for the pages the command asked to
+    /// keep; `None` also when it has no grid to show.
+    pub kept: Option<Kept>,
+}
+
+/// What a page shows, kept from its file's decoding for a command that
+/// writes it out (`neottx html --public`).
+pub(super) struct Kept {
+    /// Its grid, as `neottx render` composes it.
+    pub grid: Grid,
+    /// Its sub-page's ReGIS or NAPLPS picture, if its file carries one (PAR-8).
+    pub picture: Option<crate::picture::PictureSource>,
 }
 
 /// A file of a channel's folder, read within its bound before the sandbox
@@ -60,26 +77,26 @@ pub(super) struct ReadFolder {
     skipped: usize,
 }
 
-/// A channel's folder, decoded under the sandbox.
+/// A channel's folder, decoded under the sandbox: the pages its command
+/// wants, each from its page file, or from the bundle when it has none.
 pub(super) struct Folder {
-    /// Its page files and bundle.
-    pub loaded: Vec<Loaded>,
-    /// Which pages the command wants.
-    wanted: fn(PageAddress) -> bool,
+    /// The pages, with their titles.
+    pub pages: BTreeMap<PageAddress, Found>,
     skipped: usize,
 }
 
-/// A file of the folder, decoded under the sandbox.
-pub(super) struct Loaded {
+/// A file of the folder, decoded under the sandbox, until its pages are
+/// taken from it.
+struct Loaded {
     path: PathBuf,
     /// The page its name gives; `None` for `index.t42`.
     page: Option<PageAddress>,
     description: Option<String>,
     modified: Option<SystemTime>,
     /// What it decoded to.
-    pub session: Session,
+    session: Session,
     /// The pictures its records carry, by page and sub-code (PAR-8).
-    pub pictures: BTreeMap<(PageAddress, u16), crate::picture::PictureSource>,
+    pictures: BTreeMap<(PageAddress, u16), crate::picture::PictureSource>,
 }
 
 /// The civil date of a day count since 1970-01-01 (H. Hinnant's
@@ -126,11 +143,9 @@ fn title_text(text: &str) -> String {
     words.chars().take(MAX_TITLE).collect()
 }
 
-/// The first row of rows 1 to 23 of a page that is not blank.
-fn first_line(session: &mut Session, page: PageAddress) -> Option<String> {
-    let key = session.pages().iter().find(|stored| stored.key.address == page).map(|stored| stored.key)?;
-    let grid = session.grid(key, None)?;
-    let text = plain(&grid, false, MosaicStyle::Unicode16);
+/// The first row of rows 1 to 23 of a grid that is not blank.
+fn first_line(grid: &Grid) -> Option<String> {
+    let text = plain(grid, false, MosaicStyle::Unicode16);
     text.lines().skip(1).take(23).map(title_text).find(|line| !line.is_empty())
 }
 
@@ -177,6 +192,27 @@ fn read_file(path: &Path, file: ChannelFile, modified: Option<SystemTime>) -> Op
     }
 }
 
+/// The page slots a session needs to decode `bytes` without giving any page
+/// way: no more than the packets they make, since every stored page is
+/// begun by a header packet of its own, and no more than `options.pages`
+/// (`--pages`), which bounds the store as it bounds every other command's.
+///
+/// A small file then costs a store of a few slots rather than `--pages` of
+/// them, 4,096 by default, which is about 10 MB to empty for every file
+/// (TODO-7982). The count is rounded up to a power of two, so that sessions
+/// of a folder's files take back each other's storage (`Session::new`) from
+/// at most one store of each of a few sizes, whose slots together are at
+/// most twice the largest.
+fn slots_for(options: &Options, bytes: &[u8]) -> Result<usize, Failure> {
+    let mut packets = 0usize;
+    input::pump(&mut &*bytes, input::reader(options, true).as_mut(), &mut |item| {
+        if matches!(item, Item::Packet { .. }) {
+            packets = packets.saturating_add(1);
+        }
+    })?;
+    Ok(packets.max(1).checked_next_power_of_two().unwrap_or(usize::MAX).min(options.pages))
+}
+
 /// Checks and decodes one file read before the sandbox; `None`, with a
 /// diagnostic, when it fails the check for its format (REQ-WEB-027) or
 /// cannot be decoded.
@@ -199,6 +235,13 @@ fn decode(options: &Options, unparsed: Unparsed) -> Option<Loaded> {
         return None;
     }
     let file_options = Options { input: path.to_string_lossy().into_owned(), ..options.clone() };
+    let file_options = match slots_for(&file_options, &bytes) {
+        Ok(pages) => Options { pages, ..file_options },
+        Err((_, message)) => {
+            report(&message);
+            return None;
+        }
+    };
     match input::load_from(&file_options, &mut bytes.as_slice()) {
         Ok(session) => {
             // A retired picture record is reported, and the page is kept
@@ -289,53 +332,65 @@ pub(super) fn read_folder(options: &Options, wanted: fn(PageAddress) -> bool) ->
     Ok(read)
 }
 
-/// Checks and decodes the files [`read_folder`] read; called under the
-/// sandbox, since this is where outside bytes are first parsed (REQ-SEC-017).
-pub(super) fn decode_folder(options: &Options, read: ReadFolder) -> Folder {
-    let ReadFolder { files, wanted, mut skipped } = read;
-    let mut loaded = Vec::with_capacity(files.len());
+/// Checks and decodes the files [`read_folder`] read, one at a time, and
+/// takes from each the pages `wanted` names, with their titles, and what
+/// `keep` names is shown of them. Called under the sandbox, since this is
+/// where outside bytes are first parsed (REQ-SEC-017).
+pub(super) fn decode_folder(options: &Options, read: ReadFolder, keep: &dyn Fn(PageAddress) -> bool) -> Folder {
+    let ReadFolder { files, wanted, skipped } = read;
+    let mut folder = Folder { pages: BTreeMap::new(), skipped };
     for unparsed in files {
+        // Each file's decoding, and its bytes, end before the next begins.
         match decode(options, unparsed) {
-            Some(file) => loaded.push(file),
-            None => skipped = skipped.saturating_add(1),
+            Some(mut file) => take_pages(&mut folder, &mut file, wanted, keep),
+            None => folder.skipped = folder.skipped.saturating_add(1),
         }
     }
-    Folder { loaded, wanted, skipped }
+    folder
 }
 
-/// The pages `folder` holds that its command wants, each from its page file,
-/// or from the bundle when it has none, with their titles.
-pub(super) fn pages_of(folder: &mut Folder) -> BTreeMap<PageAddress, Found> {
-    let mut pages: BTreeMap<PageAddress, Found> = BTreeMap::new();
-    let wanted = folder.wanted;
-    for (index, file) in folder.loaded.iter_mut().enumerate() {
-        let held: Vec<PageAddress> = if let Some(page) = file.page {
-            vec![page]
-        } else {
-            let mut all: Vec<PageAddress> = file.session.pages().iter().map(|stored| stored.key.address).collect();
-            all.dedup();
-            all
-        };
-        for page in held.into_iter().filter(|&page| wanted(page)) {
-            if !file.session.pages().iter().any(|stored| stored.key.address == page) {
-                eprintln!("neottx: {}: skipped: it does not hold its page", file.path.display());
-                folder.skipped = folder.skipped.saturating_add(1);
-                continue;
-            }
-            let line = first_line(&mut file.session, page);
-            // A page file wins over the bundle for its own page.
-            if file.page.is_none() && pages.contains_key(&page) {
-                continue;
-            }
-            let title = file
-                .description
-                .clone()
-                .or(line)
-                .unwrap_or_else(|| format!("Page {}", String::from_utf8_lossy(&page.ascii())));
-            pages.insert(page, Found { title, modified: file.modified, file: index });
+/// Takes into `folder` the pages `file` holds that `wanted` names: a page
+/// file gives its own page, and the bundle every page it holds that no page
+/// file gives.
+fn take_pages(
+    folder: &mut Folder,
+    file: &mut Loaded,
+    wanted: fn(PageAddress) -> bool,
+    keep: &dyn Fn(PageAddress) -> bool,
+) {
+    let held: Vec<PageAddress> = if let Some(page) = file.page {
+        vec![page]
+    } else {
+        let mut all: Vec<PageAddress> = file.session.pages().iter().map(|stored| stored.key.address).collect();
+        all.dedup();
+        all
+    };
+    for page in held.into_iter().filter(|&page| wanted(page)) {
+        // A page file wins over the bundle for its own page.
+        if file.page.is_none() && folder.pages.contains_key(&page) {
+            continue;
         }
+        let Some(key) = file.session.pages().iter().find(|stored| stored.key.address == page).map(|stored| stored.key)
+        else {
+            eprintln!("neottx: {}: skipped: it does not hold its page", file.path.display());
+            folder.skipped = folder.skipped.saturating_add(1);
+            continue;
+        };
+        let grid = file.session.grid(key, None);
+        let line = grid.as_ref().and_then(first_line);
+        let title = file
+            .description
+            .clone()
+            .or(line)
+            .unwrap_or_else(|| format!("Page {}", String::from_utf8_lossy(&page.ascii())));
+        let kept = grid.filter(|_| keep(page)).map(|grid| {
+            // Only this page's pictures: the bundle carries every page's.
+            let own = file.pictures.iter().filter(|((address, _), _)| *address == page);
+            let pictures = own.map(|(at, source)| (*at, source.clone())).collect();
+            Kept { grid, picture: super::picture::picture_of(pictures, page, key.subcode) }
+        });
+        folder.pages.insert(page, Found { title, modified: file.modified, kept });
     }
-    pages
 }
 
 /// The failure of a command that skipped files, if it did.
@@ -350,11 +405,11 @@ pub(super) fn skipped_files(folder: &Folder) -> Result<(), Failure> {
 pub fn contents(options: &Options) -> Result<(), Failure> {
     let read = read_folder(options, |page| page.page.is_decimal())?;
     sandbox_closed(options.no_sandbox)?;
-    let mut folder = decode_folder(options, read);
-    let pages = pages_of(&mut folder);
+    let folder = decode_folder(options, read, &|_| false);
+    let pages = &folder.pages;
     let mut listing = Listing::default();
     let mut magazine = None;
-    for (page, found) in &pages {
+    for (page, found) in pages {
         let heading = if magazine == Some(page.magazine) {
             String::new()
         } else {
