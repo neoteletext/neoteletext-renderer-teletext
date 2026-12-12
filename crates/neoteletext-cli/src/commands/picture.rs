@@ -68,12 +68,13 @@ pub(super) const MAX_PICTURED_SUBPAGE_FILE: usize = MAX_SUBPAGE_FILE + MAX_PICTU
 /// it carries: its teletext packets within a page file's bound,
 /// `DEFAULT_PAGE_LIMIT`, and a picture's records after them (PAR-8).
 pub(super) const MAX_PICTURED_PAGE_FILE: usize = DEFAULT_PAGE_LIMIT + MAX_PICTURE_RECORDS_BYTES;
-// The figures the channel format states (DOC-2034, TODO-6808): 46,713
-// packets of records, 129 of a stream's at 241 packets each, 199 of the
-// objects', 64 links' at 241 and the cursor's 1.
-const _: () = assert!(MAX_PICTURE_RECORDS_BYTES == 1_961_946, "DOC-2034's picture records");
-const _: () = assert!(MAX_PICTURED_SUBPAGE_FILE == 1_965_054, "DOC-2034's largest NNN/SSSS.t42");
-const _: () = assert!(MAX_PICTURED_PAGE_FILE == 2_224_090, "DOC-2034's largest NNN.t42 with a picture");
+// The figures the channel format states (DOC-2034, TODO-6808): 46,755
+// packets of records, 129 of a stream's at 241 packets each, 241 of the
+// objects' (the record frame's largest body since TODO-7749 step 9), 64
+// links' at 241 and the cursor's 1.
+const _: () = assert!(MAX_PICTURE_RECORDS_BYTES == 1_963_710, "DOC-2034's picture records");
+const _: () = assert!(MAX_PICTURED_SUBPAGE_FILE == 1_966_818, "DOC-2034's largest NNN/SSSS.t42");
+const _: () = assert!(MAX_PICTURED_PAGE_FILE == 2_225_854, "DOC-2034's largest NNN.t42 with a picture");
 
 /// The picture a `.t42` file carries for `page`, `subcode` (PAR-7, PAR-8):
 /// the sub-page's own, or the page's only one; `None` when the input is no

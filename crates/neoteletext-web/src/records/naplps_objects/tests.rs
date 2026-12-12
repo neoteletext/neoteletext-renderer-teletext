@@ -85,8 +85,7 @@ fn a_naplps_objects_record_is_its_bytes() {
     assert_eq!(read(&[0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 0]).unwrap().objects().count(), 0);
 }
 
-/// ANIM-11, ANIM-16 (REQ-6529): what the reader refuses, and a 65th
-/// object.
+/// ANIM-11, ANIM-16 (REQ-6529): what the reader refuses.
 #[test]
 fn anything_else_is_refused() {
     let (page, subcode, generation) = place();
@@ -97,9 +96,9 @@ fn anything_else_is_refused() {
     // DEC-7716 item 7: an object as large as the 960 by 540 raster.
     assert_eq!((RASTER_WIDTH, RASTER_HEIGHT), (960, 540));
     assert!(!refused(NaplpsObject { width: RASTER_WIDTH, height: RASTER_HEIGHT, ..good }));
-    let sixteen = [0x40; MAX_OBJECT_FRAMES];
-    let seventeen = [0x40; MAX_OBJECT_FRAMES + 1];
-    assert!(!refused(macro_object(1, &sixteen)));
+    let most = [0x40; MAX_OBJECT_FRAMES];
+    let over = [0x40; MAX_OBJECT_FRAMES + 1];
+    assert!(!refused(macro_object(1, &most)));
     for (bad, what) in [
         (NaplpsObject { number: 0, ..good }, "number 0"),
         (NaplpsObject { layer: 0, ..good }, "layer 0"),
@@ -112,7 +111,7 @@ fn anything_else_is_refused() {
         (NaplpsObject { looks: [0x1F, 0, 0], ..good }, "a look below 2/0"),
         (NaplpsObject { looks: [0, 0, 0x80], ..good }, "a look above 7/15"),
         (macro_object(1, &[]), "a macro object with no frame"),
-        (macro_object(1, &seventeen), "17 frames"),
+        (macro_object(1, &over), "256 frames, more than the frame count's byte says"),
         (macro_object(1, &[0x1F]), "a frame that is no macro's code"),
         (NaplpsObject { frames: &[0x40], ..region(1) }, "a region with a frame"),
         (NaplpsObject { origin: (1, 0), ..region(1) }, "a region with an origin"),
@@ -123,9 +122,6 @@ fn anything_else_is_refused() {
         encode((page, subcode, generation), &[region(4), good, region(4)], 3, 7, &mut |_| {}),
         Err(RecordFault::BadValue("naplps object number repeated"))
     );
-    let all: Vec<NaplpsObject<'_>> = (1..=65).map(region).collect();
-    assert!(encode((page, subcode, generation), &all[..MAX_OBJECTS], 3, 7, &mut |_| {}).is_ok());
-    assert!(encode((page, subcode, generation), &all, 3, 7, &mut |_| {}).is_err(), "a 65th object");
     // Reserved bytes and bits, a kind not listed, and the body's length.
     let mut body = Vec::new();
     encode((page, subcode, generation), &[good], 3, 0, &mut |_| {}).unwrap();
@@ -133,7 +129,7 @@ fn anything_else_is_refused() {
     body.extend([0, 1, 1, 3, 2, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0x40]);
     assert!(read(&body).is_ok());
     for (at, value, what) in [
-        (6, 65, "65 objects"),
+        (6, 2, "a count past the objects given"),
         (7, 4, "a reserved flag of the record"),
         (7, ONE | TITLED, "one object redefined with a title"),
         (10, 0, "kind 0"),
@@ -148,7 +144,56 @@ fn anything_else_is_refused() {
     assert_eq!(read(&body[..body.len() - 1]), Err(RecordFault::Length));
     body.push(0);
     assert_eq!(read(&body), Err(RecordFault::Length));
-    assert_eq!(MAX_BYTES, 8 + 64 * (24 + 16 + 64) + 1 + 64);
+    assert_eq!(MAX_BYTES, neoteletext_audio::MAX_FRAMED_BODY);
+}
+
+/// ANIM-11, ANIM-16 (DEC-7745, TODO-7749 step 9, DEC-8009): a record holds
+/// as many objects as its bytes and its one-byte count allow, with no
+/// count of its own: 255 regions are taken, a 256th cannot be counted, and
+/// objects whose bytes pass the record frame's largest body are refused;
+/// a macro object takes 255 frames.
+#[test]
+fn the_objects_are_bounded_by_the_records_bytes() {
+    let (page, subcode, generation) = place();
+    let all: Vec<NaplpsObject<'_>> = (1..=256).map(region).collect();
+    assert!(encode((page, subcode, generation), &all[..65], 3, 7, &mut |_| {}).is_ok(), "a 65th object");
+    let mut read_back = None;
+    let mut reader = RecordReader::new();
+    encode((page, subcode, generation), &all[..255], 3, 7, &mut |packet| {
+        if let Read::Record(ChannelRecord::NaplpsObjects(record)) = reader.push(&packet) {
+            read_back = Some(record.objects().count());
+        }
+    })
+    .unwrap();
+    assert_eq!(read_back, Some(255), "255 objects, every count the byte gives");
+    assert_eq!(
+        encode((page, subcode, generation), &all, 3, 7, &mut |_| {}),
+        Err(RecordFault::BadValue("naplps object count")),
+        "a 256th object"
+    );
+    // Objects of the longest labels pass the frame's body long before the
+    // count: each takes 24 + 255 bytes and one frame, so 29 fit.
+    let label = "x".repeat(MAX_LABEL_BYTES);
+    let frames = [0x40];
+    let long: Vec<LabelledObject<'_>> =
+        (1..=30).map(|number| labelled(macro_object(number, &frames), &label)).collect();
+    let mut body = vec![0_u8; MAX_BYTES];
+    let fits = (MAX_BYTES - 8) / (24 + 1 + MAX_LABEL_BYTES);
+    assert_eq!(fits, 29);
+    let whole = |objects: &[LabelledObject<'_>], body: &mut [u8]| {
+        write_contents(place(), &Contents::Whole { objects, title: None }, body)
+    };
+    assert!(whole(&long[..fits], &mut body).is_ok());
+    assert_eq!(whole(&long[..=fits], &mut body), Err(RecordFault::Length), "past the frame's body");
+    // A body longer than the frame's is refused before anything is read.
+    let mut longer = body.clone();
+    longer.push(0);
+    assert_eq!(read(&longer), Err(RecordFault::Length));
+    // 255 frames of a macro object, and a frame count of 255 read back.
+    let frames = [0x40; 255];
+    let length = write_body(place(), &[macro_object(1, &frames)], &mut body).unwrap();
+    let record = read(&body[..length]).unwrap();
+    assert_eq!(record.objects().next().unwrap().frames.len(), 255);
 }
 
 /// ANIM-11, RULE-119 (REQ-6529, REQ-6612): the body alone, as a group of
@@ -221,9 +266,10 @@ fn labels_and_a_title_are_their_bytes() {
     assert_eq!((plain.scope, plain.title), (Scope::Whole, None));
 }
 
-/// TODO-6657 (REQ-6643, REQ-6644): a label or a title of 65 bytes, bytes
-/// that are not UTF-8, a control character and an empty title are each
-/// refused, and the whole record with them; 64 bytes is taken.
+/// TODO-6657 (REQ-6643, REQ-6644; DEC-7745, TODO-7749 step 9): a label or
+/// a title of 256 bytes, more than its one-byte length says, bytes that are
+/// not UTF-8, a control character and an empty title are each refused, and
+/// the whole record with them; 255 bytes is taken.
 #[test]
 fn a_label_or_a_title_out_of_bounds_is_refused() {
     let most = "x".repeat(MAX_LABEL_BYTES);
@@ -233,9 +279,11 @@ fn a_label_or_a_title_out_of_bounds_is_refused() {
     let whole = |objects: &[LabelledObject<'_>], title, body: &mut [u8]| {
         write_contents(place(), &Contents::Whole { objects, title }, body)
     };
-    assert!(whole(&[labelled(object, &most)], Some(&most), &mut body).is_ok());
-    assert!(whole(&[labelled(object, &over)], None, &mut body).is_err(), "a 65-byte label");
-    assert!(whole(&[], Some(&over), &mut body).is_err(), "a 65-byte title");
+    assert_eq!(most.len(), 255);
+    assert!(whole(&[labelled(object, &most)], Some(&most), &mut body).is_ok(), "a 255-byte label and title");
+    assert!(whole(&[labelled(object, &"x".repeat(65))], None, &mut body).is_ok(), "a 65-byte label");
+    assert!(whole(&[labelled(object, &over)], None, &mut body).is_err(), "a 256-byte label");
+    assert!(whole(&[], Some(&over), &mut body).is_err(), "a 256-byte title");
     assert!(whole(&[labelled(object, "a\nb")], None, &mut body).is_err(), "a control character in a label");
     assert!(whole(&[], Some("a\u{7}"), &mut body).is_err(), "a control character in a title");
     assert!(whole(&[], Some(""), &mut body).is_err(), "an empty title");
@@ -257,8 +305,8 @@ fn a_label_or_a_title_out_of_bounds_is_refused() {
         assert!(read(&bad).is_err(), "{what}");
     }
     let mut over_label = good.clone();
-    over_label[8 + 23] = 65;
-    assert!(read(&over_label).is_err(), "a label length of 65");
+    over_label[8 + 23] = 255;
+    assert!(read(&over_label).is_err(), "a label length past the bytes left");
 }
 
 /// TODO-6657 (DEC-6638 item 3, REQ-6645): a record with the flag ONE

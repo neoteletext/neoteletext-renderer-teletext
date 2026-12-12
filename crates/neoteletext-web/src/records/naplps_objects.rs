@@ -12,7 +12,8 @@
 //! bytes 0-1    page: 0x100 to 0x8FF
 //! bytes 2-3    sub: the sub-code, 0x0000 to 0x3F7E
 //! bytes 4-5    generation: of the NAPLPS stream the objects belong to
-//! byte  6      count: 0 to 64; with ONE, exactly 1
+//! byte  6      count: 0 to 255, as many as the body's bytes hold; with
+//!              ONE, exactly 1
 //! byte  7      flags: bit 0 ONE, the record redefines one object and
 //!              keeps every other and the title; bit 1 TITLED, a title
 //!              follows the last object (never with ONE); other bits 0
@@ -26,51 +27,57 @@
 //!              540, origin at the top left, y down; DEC-7716 item 1)
 //! bytes 10-13  width, height: 1 to 960, 1 to 540, in dots and lines
 //! bytes 14-17  origin x, origin y: raster dots; 0 for a region
-//! byte  18     frames F: a macro object 1 to 16, a region 0
+//! byte  18     frames F: a macro object 1 to 255, a region 0
 //! byte  19     cover: a region's colour-map entry; a macro object 0
 //! bytes 20-22  hover, pressed and alternative look: a macro's code, or 0
-//! byte  23     label length L: 0 (no label) to 64
+//! byte  23     label length L: 0 (no label) to 255
 //! bytes 24-    F frame bytes, each a macro's code, then L bytes of the
 //!              label: UTF-8, no control character
 //! with TITLED, after the last object:
-//! byte  0      title length T: 1 to 64
+//! byte  0      title length T: 1 to 255
 //! bytes 1-     T bytes of the title: UTF-8, no control character
 //! ```
 //!
 //! Type 25 carried the same layout on the 480 by 500 teletext raster; it is
 //! retired and refused (DEC-7716 item 8, `RetiredPicture::NaplpsObjects`).
+//!
+//! How many objects a record holds, and how long their labels and the title
+//! are, is bounded by the record's bytes and the one-byte fields that give
+//! them, not by a count (DEC-7745, TODO-7749 step 9, DEC-8009): a body is at
+//! most the record frame's largest, 8,184 bytes, and what the renderer
+//! keeps of a set is bounded by its own byte budget (REQ-6531,
+//! `MAX_OBJECT_STATE_BYTES`).
 
 use neoteletext_core::packet::Packet;
 use neoteletext_core::types::{PageAddress, SubCode};
-use neoteletext_rules::limits::{MAX_FRAME, MAX_LAYER};
+use neoteletext_rules::limits::MAX_LAYER;
 
 use super::{RecordFault, TYPE_NAPLPS_OBJECTS, take_place, take_u16, write_packets};
 
-/// The most objects a sub-page has (ANIM-11, ANIM-16). The NAPLPS
-/// renderer's limits define the same figure; this is the record's.
-pub const MAX_OBJECTS: usize = 64;
-/// The most frames an object has (ANIM-14): frames 0 to 15.
-pub const MAX_OBJECT_FRAMES: usize = MAX_FRAME as usize + 1;
+/// The most frames a macro object has (ANIM-14): every count the record's
+/// one-byte frame count gives, 255, frames 0 to 254. REQ-7743 item 4,
+/// imposed by the format (TODO-7749 step 14). The NAPLPS renderer holds
+/// up to 256, as many as a one-byte frame number names; a frame number
+/// beyond an object's frames shows its last.
+pub const MAX_OBJECT_FRAMES: usize = u8::MAX as usize;
 /// The most bytes of an object's label, UTF-8: the text a screen reader
-/// speaks for it (DEC-6638 item 6; the reading of DEC-6656 item 2). The
-/// NAPLPS renderer's limits define the same figure, `MAX_LABEL_BYTES`;
-/// this is the record's.
-pub const MAX_LABEL_BYTES: usize = 64;
+/// speaks for it (DEC-6638 item 6; the reading of DEC-6656 item 2). Every
+/// length the record's one-byte label length gives, 255 (REQ-7743 item 4,
+/// imposed by the format; DEC-7745, TODO-7749 step 9; REQ-6643).
+pub const MAX_LABEL_BYTES: usize = u8::MAX as usize;
 /// The most bytes of a picture's title, UTF-8 (DEC-6638 item 3; DEC-6656
-/// item 2). The NAPLPS renderer's `MAX_TITLE_BYTES` is the same figure.
-pub const MAX_TITLE_BYTES: usize = 64;
-/// The fixed fields: page, sub-code, generation, count and the flags.
-const FIXED: usize = 2 + 2 + 2 + 1 + 1;
-/// An object's fixed fields, before its frame bytes.
-const OBJECT_FIXED: usize = 24;
-/// The title's length byte.
-const TITLE_FIXED: usize = 1;
-/// The most bytes of a `NAPLPS_OBJECTS` record's body.
-pub const MAX_BYTES: usize =
-    FIXED + MAX_OBJECTS * (OBJECT_FIXED + MAX_OBJECT_FRAMES + MAX_LABEL_BYTES) + TITLE_FIXED + MAX_TITLE_BYTES;
-const _: () = assert!(MAX_BYTES <= neoteletext_audio::MAX_FRAMED_BODY);
-// A length byte holds every length it gives.
-const _: () = assert!(MAX_LABEL_BYTES <= u8::MAX as usize && MAX_TITLE_BYTES <= u8::MAX as usize);
+/// item 2): every length the record's one-byte title length gives, 255
+/// (DEC-7745, TODO-7749 step 9; REQ-6644).
+pub const MAX_TITLE_BYTES: usize = u8::MAX as usize;
+/// The most bytes of a `NAPLPS_OBJECTS` record's body: the record frame's
+/// largest body (REQ-AUD-003), which with the objects' one-byte count
+/// bounds how many objects it holds.
+pub const MAX_BYTES: usize = neoteletext_audio::MAX_FRAMED_BODY;
+/// The most objects one record can give: every count its one-byte count
+/// field says (REQ-7743 item 4, imposed by the format). It sizes the
+/// reader's check that no number is given twice; it is no limit of its
+/// own.
+const MOST_IN_A_RECORD: usize = u8::MAX as usize;
 
 /// The record's flag: it redefines one object, keeping the others.
 const ONE: u8 = 1;
@@ -162,7 +169,7 @@ pub struct NaplpsObject<'a> {
     /// The hover, pressed and alternative looks: each a macro's code, or 0
     /// for none.
     pub looks: [u8; 3],
-    /// The frames' macro codes: 1 to 16 for a macro object, none for a
+    /// The frames' macro codes: 1 to 255 for a macro object, none for a
     /// region.
     pub frames: &'a [u8],
 }
@@ -283,7 +290,8 @@ pub struct NaplpsObjectsRecord<'a> {
     /// for another generation than the one shown are kept until that one
     /// is, and dropped when a later one arrives.
     pub generation: u16,
-    /// How many objects: 0 to 64; 1 when the scope is [`Scope::One`].
+    /// How many objects: 0 to 255, as many as the body holds; 1 when the
+    /// scope is [`Scope::One`].
     pub count: u8,
     /// Whether the record gives all the sub-page's objects or redefines
     /// one.
@@ -318,18 +326,18 @@ impl<'a> NaplpsObjectsRecord<'a> {
 /// Reads a `NAPLPS_OBJECTS` record's body.
 ///
 /// # Errors
-/// A page or sub-code outside its range, more than [`MAX_OBJECTS`], a
-/// reserved bit that is not 0, ONE with a count but 1 or with TITLED, an
+/// A page or sub-code outside its range, a body longer than
+/// [`MAX_BYTES`], a reserved bit that is not 0, ONE with a count but 1 or with TITLED, an
 /// object's field outside its range or not of its kind, a label or a title
 /// too long, not UTF-8 or holding a control character, an empty title, a
 /// number repeated, or bytes after the last object or the title.
 pub fn read(body: &[u8]) -> Result<NaplpsObjectsRecord<'_>, RecordFault> {
+    if body.len() > MAX_BYTES {
+        return Err(RecordFault::Length);
+    }
     let (page, subcode, rest) = take_place(body)?;
     let (generation, rest) = take_u16(rest)?;
     let (&[count, flags], bytes) = rest.split_first_chunk::<2>().ok_or(RecordFault::Length)?;
-    if usize::from(count) > MAX_OBJECTS {
-        return Err(RecordFault::BadValue("naplps object count"));
-    }
     if flags & !(ONE | TITLED) != 0 {
         return Err(RecordFault::BadValue("naplps objects reserved flag"));
     }
@@ -337,7 +345,7 @@ pub fn read(body: &[u8]) -> Result<NaplpsObjectsRecord<'_>, RecordFault> {
     if scope == Scope::One && (count != 1 || flags & TITLED != 0) {
         return Err(RecordFault::BadValue("naplps one object"));
     }
-    let mut numbers = [0_u16; MAX_OBJECTS];
+    let mut numbers = [0_u16; MOST_IN_A_RECORD];
     let mut rest = bytes;
     for place in 0..usize::from(count) {
         let (LabelledObject { object, .. }, after) = read_object(rest)?;
@@ -373,7 +381,7 @@ pub enum Contents<'a> {
     /// All the sub-page's objects, replacing any it had, and the
     /// picture's title, `None` for none ([`Scope::Whole`]).
     Whole {
-        /// The objects, 0 to [`MAX_OBJECTS`].
+        /// The objects, 0 to 255, as many as [`MAX_BYTES`] holds.
         objects: &'a [LabelledObject<'a>],
         /// The picture's title: 1 to [`MAX_TITLE_BYTES`] of plain text.
         title: Option<&'a str>,

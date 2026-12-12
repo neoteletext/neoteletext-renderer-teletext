@@ -57,8 +57,11 @@ fn parse_links(path: &Path, bytes: &[u8]) -> Result<Vec<(u16, Vec<u8>)>, Failure
     Ok(links)
 }
 
-/// The largest objects file read: 64 objects (`MAX_OBJECTS`), each at its
-/// longest label and sixteen frames, written as JSON with room to spare.
+/// The largest objects file read: a record's body is at most the record
+/// frame's 8,184 bytes (`naplps_objects::MAX_BYTES`), and each of its bytes
+/// is at most six characters of JSON (a frame's code, or a label's byte
+/// escaped), with each object's field names besides: under 128 KiB, so
+/// this has room to spare.
 const MAX_OBJECTS_FILE_BYTES: usize = 262_144;
 
 /// The keys of the objects file: the `naplps_objects` message's, without
@@ -89,7 +92,6 @@ const OBJECT_KEYS: [&str; 18] = [
 /// The objects of an objects file, each field in its type's range; the
 /// record's writer then checks every rule its reader keeps (ANIM-11).
 fn parse_objects(path: &Path, bytes: &[u8]) -> Result<NaplpsObjectsFile, Failure> {
-    use neoteletext_web::records::naplps_objects::MAX_OBJECTS;
     let refused = |why: &str| io_failure(path, why);
     let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|error| io_failure(path, error))?;
     let file = value.as_object().ok_or_else(|| refused("the objects file is a JSON object"))?;
@@ -98,9 +100,6 @@ fn parse_objects(path: &Path, bytes: &[u8]) -> Result<NaplpsObjectsFile, Failure
     }
     let items =
         file.get("objects").and_then(serde_json::Value::as_array).ok_or_else(|| refused("`objects` is an array"))?;
-    if items.len() > MAX_OBJECTS {
-        return Err(refused("more objects than a sub-page has (MAX_OBJECTS)"));
-    }
     let one = match file.get("one") {
         None => false,
         Some(value) => value.as_bool().ok_or_else(|| refused("`one` is true or false"))?,

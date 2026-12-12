@@ -1,21 +1,23 @@
 //! The `NAPLPS_OBJECTS` record (animation.md ANIM-11, ANIM-23; REQ-6529,
-//! REQ-TST-040; TODO-6657): the reader never panics, holds a record to 64
-//! objects of distinct numbers and 16 frames each, labels and a title to
-//! their bounds of plain text, one object redefined to exactly one, and
-//! accepts only what its writer can write.
+//! REQ-TST-040; TODO-6657): the reader never panics, holds a record to the
+//! record frame's bytes, with objects of distinct numbers and at most 255
+//! frames each, labels and a title to their bounds of plain text, one
+//! object redefined to exactly one, and accepts only what its writer can
+//! write.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use neoteletext_web::records::naplps_objects::{
-    Contents, LabelledObject, MAX_LABEL_BYTES, MAX_OBJECT_FRAMES, MAX_OBJECTS, MAX_TITLE_BYTES, Scope, encode_contents,
+    Contents, LabelledObject, MAX_BYTES, MAX_LABEL_BYTES, MAX_OBJECT_FRAMES, MAX_TITLE_BYTES, Scope, encode_contents,
     read,
 };
 use neoteletext_web::records::{ChannelRecord, Read, RecordReader};
 
 fuzz_target!(|data: &[u8]| {
     let Ok(record) = read(data) else { return };
+    assert!(data.len() <= MAX_BYTES);
     let objects: Vec<LabelledObject<'_>> = record.labelled_objects().collect();
-    assert!(objects.len() <= MAX_OBJECTS && objects.len() == usize::from(record.count));
+    assert_eq!(objects.len(), usize::from(record.count));
     for (place, labelled) in objects.iter().enumerate() {
         assert!(labelled.object.frames.len() <= MAX_OBJECT_FRAMES);
         assert!(labelled.label.len() <= MAX_LABEL_BYTES && !labelled.label.chars().any(char::is_control));
