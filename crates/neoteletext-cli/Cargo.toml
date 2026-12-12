@@ -56,9 +56,9 @@ neoteletext-audio-instruments = { workspace = true, features = [
     "synth808",
 ] }
 # MIT or Apache-2.0, pure Rust (DEC-6579): the program protocol's `rules`
-# message as JSON for `neottx rules-run` (page-rules.md RULE-35); the
-# version the server reads the protocol with.
-serde_json = "=1.0.154"
+# message as JSON for `neottx rules-run` (page-rules.md RULE-35). 1.0.157
+# is the first release clear of RUSTSEC-2026-0649, 0650 and 0659.
+serde_json = "=1.0.157"
 # Key records for `neottx view`'s typing back and `neottx keyboard` (area INT).
 neoteletext-input.workspace = true
 # A phone as the keyboard through qrkeyboard (`neottx qr`, `neottx keyboard`).
