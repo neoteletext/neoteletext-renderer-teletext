@@ -1,11 +1,14 @@
 //! synth106's and synth60's settings. Numbers 0 to 15 are the sliders, by
 //! their parameter number (S106-13); then the switches, each the ordinal
-//! of its position. synth60's table is synth106's with the positions
-//! synth60 alone has (chorus I+II, the envelope as the pulse width's
-//! source) and its sub-oscillator switch (S106-31). A number is never
-//! reused or reordered, and new settings are added at the end. After
-//! them come the settings no patch holds ([`Live`]): synth106's portamento
-//! and synth60's arpeggio.
+//! of its position. A switch that turns a thing on or off (the pulse and
+//! sawtooth waves, synth60's sub-oscillator and arpeggio, synth106's
+//! portamento) is a [`Unit::Switch`] from 0, off, to 1, on; a switch
+//! between named positions is a [`Unit::Choice`]. synth60's table is
+//! synth106's with the positions synth60 alone has (chorus I+II, the
+//! envelope as the pulse width's source) and its sub-oscillator switch
+//! (S106-31). A number is never reused or reordered, and new settings are
+//! added at the end. After them come the settings no patch holds
+//! ([`Live`]): synth106's portamento and synth60's arpeggio.
 
 use super::{
     ARPEGGIO_CLOCKS, ARPEGGIO_MODES, ARPEGGIO_OCTAVES, Arpeggio, ChorusMode, Control, Live, Model, Patch, Portamento,
@@ -93,14 +96,14 @@ pub const PARAMETERS: [PatchField; PORTAMENTO_TIME as usize + 1] = [
     PatchField::range("release", 0, 127).group(ENV_SECTION).main(),
     PatchField::range("sub_level", 0, 127).group(DCO_SECTION),
     PatchField::choice("range", &["feet_16", "feet_8", "feet_4"]).group(DCO_SECTION),
-    PatchField::choice("pulse", &["false", "true"]).group(DCO_SECTION),
-    PatchField::choice("sawtooth", &["false", "true"]).group(DCO_SECTION),
+    PatchField::range("pulse", 0, 1).unit(Unit::Switch).group(DCO_SECTION),
+    PatchField::range("sawtooth", 0, 1).unit(Unit::Switch).group(DCO_SECTION),
     PatchField::choice("chorus", &["off", "one", "two"]).group(CHORUS_SECTION).main(),
     PatchField::choice("pwm", &["lfo", "manual"]).group(DCO_SECTION),
     PatchField::choice("envelope_polarity", &["positive", "negative"]).group(VCF_SECTION),
     PatchField::choice("vca", &["envelope", "gate"]).group(VCA_SECTION),
     PatchField::range("hpf", 0, 3).unit(Unit::Shown).group(HPF_SECTION),
-    PatchField::choice("portamento", &["false", "true"]).group(CONTROLLERS_SECTION),
+    PatchField::range("portamento", 0, 1).unit(Unit::Switch).group(CONTROLLERS_SECTION),
     PatchField::range("portamento_time", 0, 127).group(CONTROLLERS_SECTION),
 ];
 
@@ -125,15 +128,15 @@ pub const SYNTH60_PARAMETERS: [PatchField; ARPEGGIO_CLOCK as usize + 1] = [
     PatchField::range("release", 0, 127).group(ENV_SECTION).main(),
     PatchField::range("sub_level", 0, 127).group(DCO_SECTION),
     PatchField::choice("range", &["feet_16", "feet_8", "feet_4"]).group(CONTROLLERS_SECTION),
-    PatchField::choice("pulse", &["false", "true"]).group(DCO_SECTION),
-    PatchField::choice("sawtooth", &["false", "true"]).group(DCO_SECTION),
+    PatchField::range("pulse", 0, 1).unit(Unit::Switch).group(DCO_SECTION),
+    PatchField::range("sawtooth", 0, 1).unit(Unit::Switch).group(DCO_SECTION),
     PatchField::choice("chorus", &["off", "one", "two", "both"]).group(CHORUS_SECTION).main(),
     PatchField::choice("pwm", &["lfo", "manual", "envelope"]).group(DCO_SECTION),
     PatchField::choice("envelope_polarity", &["positive", "negative"]).group(VCF_SECTION),
     PatchField::choice("vca", &["envelope", "gate"]).group(VCA_SECTION),
     PatchField::range("hpf", 0, 3).unit(Unit::Shown).group(HPF_SECTION),
-    PatchField::choice("sub_switch", &["false", "true"]).group(DCO_SECTION),
-    PatchField::choice("arpeggio", &["false", "true"]).group(ARPEGGIO_SECTION),
+    PatchField::range("sub_switch", 0, 1).unit(Unit::Switch).group(DCO_SECTION),
+    PatchField::range("arpeggio", 0, 1).unit(Unit::Switch).group(ARPEGGIO_SECTION),
     PatchField::choice("arpeggio_mode", &["up", "up_and_down", "down"]).group(ARPEGGIO_SECTION),
     PatchField::range("arpeggio_range", 1, ARPEGGIO_OCTAVES as i32).unit(Unit::Octaves).group(ARPEGGIO_SECTION),
     PatchField::range("arpeggio_rate", 0, 127).group(ARPEGGIO_SECTION),
