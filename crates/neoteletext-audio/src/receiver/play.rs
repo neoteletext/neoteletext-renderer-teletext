@@ -163,7 +163,10 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
                 .filter(|&(_, channel)| channel != index)
                 .filter_map(|(sound, _)| *sound)
                 .map(|sound| self.charge(sound))
-                .fold(0_u64, u64::saturating_add);
+                .fold(0_u64, u64::saturating_add)
+                // Every further device, on this channel too, stays beside
+                // the sound a play replaces (gap M6).
+                .saturating_add(self.devices_charge(None));
             // A codec with no charge is no local sound's: past any capacity.
             others.saturating_add(crate::local_charge(entry.codec).unwrap_or(u64::MAX)) > capacity
         });
@@ -219,10 +222,9 @@ impl<const OBJECTS: usize, const SLOTS: usize> Receiver<'_, OBJECTS, SLOTS> {
         }
     }
 
-    /// Whether `sound` is an effect's, as the store holds it.
     /// What local sound `sound` costs ([`crate::local_charge`]); none
     /// once its entry is gone.
-    fn charge(&self, sound: crate::port::SoundId) -> u64 {
+    pub(super) fn charge(&self, sound: crate::port::SoundId) -> u64 {
         self.store
             .entry(sound.handle)
             .filter(|entry| entry.sound == sound)

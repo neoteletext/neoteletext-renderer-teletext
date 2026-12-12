@@ -15,6 +15,7 @@ use reserve::Carriage;
 
 #[cfg(feature = "idl")]
 mod carriage;
+mod devices;
 mod end;
 #[cfg(any(feature = "pcm16", feature = "ima", feature = "opus"))]
 mod fade;
@@ -41,7 +42,10 @@ mod send;
 
 #[cfg(feature = "idl")]
 pub use carriage::MessageError;
+pub use devices::{CHANNEL_DEVICE, DeviceRefusal, DeviceSlot};
 pub use music::{ArmedMusic, Sounding};
+#[cfg(feature = "opus")]
+pub use opus::OpusDecoder;
 
 /// Counts of what the receiver met, for diagnostics (REQ-AUD-021).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -127,9 +131,9 @@ pub struct Receiver<'a, const OBJECTS: usize, const SLOTS: usize> {
     statistics: Statistics,
     /// The port's time, in milliseconds (REQ-AUD-014).
     now_ms: u64,
-    /// Opus sounds' decoders (decision E.124).
+    /// Opus sounds' decoders (decision E.124): its own and its port's.
     #[cfg(feature = "opus")]
-    opus: opus::Lanes,
+    opus: opus::Lanes<'a>,
     /// The synthesizers' lanes, each rendering one playing into a stream
     /// (INT-32, INT-33).
     #[cfg(any(
@@ -153,6 +157,9 @@ pub struct Receiver<'a, const OBJECTS: usize, const SLOTS: usize> {
     /// The local sound each channel plays at the sink, if it plays one
     /// (RULE-60).
     local: [Option<SoundId>; CHANNELS as usize],
+    /// The further devices beside each channel's own local sound, in the
+    /// table the port lent ([`Receiver::add_device_table`]; gap M6).
+    devices: &'a mut [DeviceSlot],
     /// The port's capacity for local sounds, if it has no clock
     /// ([`crate::ReceiverLimits::local_capacity`]).
     local_capacity: Option<u64>,
@@ -195,6 +202,7 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             heard: [play::Heard::Idle; CHANNELS as usize],
             progress: [None; CHANNELS as usize],
             local: [None; CHANNELS as usize],
+            devices: &mut [],
             local_capacity: None,
             reserved: None,
         }
@@ -207,6 +215,19 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
     /// measures (a desktop), which refuses none for what it costs.
     pub const fn set_local_capacity(&mut self, capacity: Option<u64>) {
         self.local_capacity = capacity;
+    }
+
+    /// Lends the receiver `decoders`, Opus decoders beyond the
+    /// [`crate::MIN_OPUS_DECODERS`] it holds itself, so that as many Opus
+    /// sounds decode at once as the port's memory allows (DEC-7904 item 14,
+    /// gap M8; `script-api.md` section 10.6, `MAX_STREAMS`): a port sizes
+    /// them with [`OpusDecoder::within`] and publishes the total in
+    /// [`Receiver::limits`]. A port calls it once, before the first record;
+    /// decoders lent before are given back, and a sound one of them
+    /// followed is taken up again by a free decoder at its next block.
+    #[cfg(feature = "opus")]
+    pub fn add_opus_decoders(&mut self, decoders: &'a mut [OpusDecoder]) {
+        self.opus.lend(decoders);
     }
 
     /// The port's time, in milliseconds from any start: a live sound with no
@@ -467,6 +488,11 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
             objects: OBJECTS,
             records_in_flight: SLOTS,
             local_capacity: self.local_capacity,
+            local_devices: self.devices.len(),
+            #[cfg(feature = "opus")]
+            opus_decoders: self.opus.count(),
+            #[cfg(not(feature = "opus"))]
+            opus_decoders: 0,
         }
     }
 
@@ -500,6 +526,7 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
     /// Forgets every sound and command, as on a change of service
     /// (REQ-AUD-010), and stops every channel.
     pub fn reset(&mut self, sink: &mut dyn VoiceSink) {
+        self.end_devices(sink);
         for channel in 0..CHANNELS {
             sink.stop(channel, crate::MIN_FADE_MS);
         }
@@ -561,6 +588,7 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
         self.heard = [play::Heard::Idle; CHANNELS as usize];
         self.progress = [None; CHANNELS as usize];
         self.local = [None; CHANNELS as usize];
+        self.forget_devices();
     }
 
     /// Reads one whole record, from any carriage but the port's own: a
@@ -748,6 +776,8 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
     fn open_number(&mut self, page: Option<u16>, sink: &mut dyn VoiceSink) {
         let left = self.opened;
         self.opened = page;
+        // A further device belongs to the page that was open (gap M6).
+        self.end_devices(sink);
         for index in 0..CHANNELS {
             let Some(channel) = self.channels.get(usize::from(index)) else { continue };
             if left.is_some() && channel.playing_page == left {
@@ -767,12 +797,14 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
     /// DEC-6599). A local sound belongs to the page, number and sub-code,
     /// that was open when its play was carried out, and the CONTROL record
     /// names the number only, so the port, which knows the sub-code, says
-    /// so here: every local sound playing ends, with its channel stopped
+    /// so here: every local sound playing ends, every further device on a
+    /// channel with it ([`Receiver::start_device`]), with its channel stopped
     /// as [`Receiver::open_page`] stops it, and a play of a local sound
     /// that is armed or waiting for its sound is given up, so that none
     /// starts by itself on the page now open. Sounds that are not local
     /// follow the page number as before (REQ-AUD-012).
     pub fn end_local_sounds(&mut self, sink: &mut dyn VoiceSink) {
+        self.end_devices(sink);
         for index in 0..CHANNELS {
             let local = |play: Option<Play>| {
                 play.is_some_and(|play| {
@@ -804,6 +836,7 @@ impl<'a, const OBJECTS: usize, const SLOTS: usize> Receiver<'a, OBJECTS, SLOTS> 
         if on {
             self.start_armed(sink);
         } else {
+            self.end_devices(sink);
             for index in 0..CHANNELS {
                 if self.channels.get(usize::from(index)).is_some_and(|channel| channel.playing_page.is_some()) {
                     self.stop_page_play(index, sink);

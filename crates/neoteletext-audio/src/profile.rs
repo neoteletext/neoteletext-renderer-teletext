@@ -87,11 +87,14 @@ pub const LIVE_LOOKAHEAD_BLOCKS: u16 = 3;
 /// A progressive start waits for this many milliseconds of contiguous
 /// sound (REQ-AUD-013).
 pub const PROGRESSIVE_BUFFER_MS: u32 = 40;
-/// The Opus decoders a receiver keeps (decision E.124), about 28 KB each:
-/// one for a live sound and one for a stored sound arriving at once. A third
-/// Opus sound waits for one to free; a stored sound frees its decoder once
+/// The Opus decoders a receiver holds itself (decision E.124), about 28 KB
+/// each: one for a live sound and one for a stored sound arriving at once.
+/// A port with the memory lends it more (`Receiver::add_opus_decoders`,
+/// sized by `OpusDecoder::within`; DEC-7904 item 14, gap M8) and publishes
+/// the total ([`ReceiverLimits::opus_decoders`]). An Opus sound past every
+/// decoder waits for one to free; a stored sound frees its decoder once
 /// every block is decoded.
-pub const OPUS_DECODERS: usize = 2;
+pub const MIN_OPUS_DECODERS: usize = 2;
 
 /// The instruments a receiver keeps (REQ-6411): one for each channel, since
 /// each channel may play an instrument's sound and a live one keeps its
@@ -189,6 +192,19 @@ pub struct ReceiverLimits {
     /// it costs. The port sets it from its own processor
     /// (`Receiver::set_local_capacity`).
     pub local_capacity: Option<u64>,
+    /// The further devices it holds beside the channels' own local sounds,
+    /// the length of the table its port lent it from its memory
+    /// (`Receiver::add_device_table`; DEC-7904 items 6 and 14, gap M6): no
+    /// count the receiver sets. 0 until a table is lent. A level sets no
+    /// minimum on it.
+    pub local_devices: usize,
+    /// The Opus decoders it holds: its own [`MIN_OPUS_DECODERS`] and those
+    /// its port lent it, sized from the port's memory (DEC-7904 item 14,
+    /// gap M8), so that a page knows how many streams may play at once
+    /// (`script-api.md` section 10.6, `MAX_STREAMS`: one fewer, one left
+    /// free for stored sounds). 0 in a build that decodes no Opus. A level
+    /// sets no minimum beyond the receiver's own.
+    pub opus_decoders: usize,
 }
 
 impl ReceiverLimits {
@@ -205,11 +221,23 @@ impl ReceiverLimits {
 /// The least a microcontroller receiver, Level A, holds (REQ-AUD-017;
 /// `docs/spec/design/audio.md` section 12): 16 KB of sounds, about four
 /// seconds of IMA ADPCM at 8 kHz, 8 objects and 2 records in flight.
-pub const LEVEL_A_MINIMUM: ReceiverLimits =
-    ReceiverLimits { store_bytes: 16 * KIB, objects: 8, records_in_flight: 2, local_capacity: None };
+pub const LEVEL_A_MINIMUM: ReceiverLimits = ReceiverLimits {
+    store_bytes: 16 * KIB,
+    objects: 8,
+    records_in_flight: 2,
+    local_capacity: None,
+    local_devices: 0,
+    opus_decoders: MIN_OPUS_DECODERS,
+};
 
 /// The least a desktop receiver, Level B, holds (REQ-AUD-017;
 /// `docs/spec/design/audio.md` section 12): 4 MB of sounds, 256 objects and
 /// 8 records in flight.
-pub const LEVEL_B_MINIMUM: ReceiverLimits =
-    ReceiverLimits { store_bytes: 4 * KIB * KIB, objects: 256, records_in_flight: 8, local_capacity: None };
+pub const LEVEL_B_MINIMUM: ReceiverLimits = ReceiverLimits {
+    store_bytes: 4 * KIB * KIB,
+    objects: 256,
+    records_in_flight: 8,
+    local_capacity: None,
+    local_devices: 0,
+    opus_decoders: MIN_OPUS_DECODERS,
+};

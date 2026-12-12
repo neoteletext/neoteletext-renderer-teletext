@@ -1,7 +1,9 @@
 //! Opus sounds decoded in order (decision E.124). A PCM or IMA ADPCM block
 //! decodes on its own; an Opus packet's frame depends on the frames before
-//! it. So the receiver keeps [`crate::OPUS_DECODERS`] decoders, each
-//! following one sound from a block on: a stored sound's blocks are decoded
+//! it. So the receiver keeps [`crate::MIN_OPUS_DECODERS`] decoders of its
+//! own, and any number more its port lends it, sized from the port's
+//! memory ([`OpusDecoder`]; DEC-7904 item 14, gap M8), each following one
+//! sound from a block on: a stored sound's blocks are decoded
 //! from the first, as far as they have arrived without a gap, and its
 //! decoder is freed when the last is decoded; a live sound keeps its
 //! decoder, which conceals a block that never arrived.
@@ -23,8 +25,13 @@ use crate::store::{Entry, Store};
 use super::Statistics;
 use super::fade::{MAX_FADE_SAMPLES, fade_in_from, fade_out, fade_samples};
 
-/// One decoder and the sound it follows.
-struct Lane {
+/// One Opus decoder and the sound it follows: what a port lends its
+/// receiver beyond the [`crate::MIN_OPUS_DECODERS`] it holds itself
+/// (`Receiver::add_opus_decoders`). Each is about 28 KB
+/// ([`OpusDecoder::BYTES`]); a port sizes how many from its memory
+/// ([`OpusDecoder::within`]), so a desktop holds dozens and a live stream
+/// or a stored sound waits for a free decoder only where memory is short.
+pub struct OpusDecoder {
     /// The sound, or `None` while free.
     sound: Option<SoundId>,
     /// The next block it decodes.
@@ -41,36 +48,88 @@ struct Lane {
     gapped: bool,
 }
 
-/// The receiver's Opus decoders.
-pub(super) struct Lanes {
-    lanes: [Lane; crate::OPUS_DECODERS],
+type Lane = OpusDecoder;
+
+impl OpusDecoder {
+    /// The bytes one decoder takes, for a port sizing how many to lend.
+    pub const BYTES: usize = size_of::<Self>();
+
+    /// A free decoder.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            sound: None,
+            next: 0,
+            decoder: Decoder::new(),
+            tail: [0; MAX_FADE_SAMPLES],
+            tail_len: 0,
+            tail_at: 0,
+            gapped: false,
+        }
+    }
+
+    /// How many decoders `bytes` of memory hold: what a port lends its
+    /// receiver when it gives Opus sounds that much (DEC-7904 item 14).
+    #[must_use]
+    pub const fn within(bytes: usize) -> usize {
+        match bytes.checked_div(Self::BYTES) {
+            Some(count) => count,
+            None => 0,
+        }
+    }
 }
 
-impl Lanes {
+impl Default for OpusDecoder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The receiver's Opus decoders: its own, and those its port lent it.
+pub(super) struct Lanes<'a> {
+    own: [Lane; crate::MIN_OPUS_DECODERS],
+    lent: &'a mut [Lane],
+}
+
+impl<'a> Lanes<'a> {
     pub(super) fn new() -> Self {
-        Self {
-            lanes: core::array::from_fn(|_| Lane {
-                sound: None,
-                next: 0,
-                decoder: Decoder::new(),
-                tail: [0; MAX_FADE_SAMPLES],
-                tail_len: 0,
-                tail_at: 0,
-                gapped: false,
-            }),
+        Self { own: core::array::from_fn(|_| Lane::new()), lent: &mut [] }
+    }
+
+    /// Takes `lent` as the port's decoders beyond the receiver's own, each
+    /// freed first; those lent before are given back unused.
+    pub(super) fn lend(&mut self, lent: &'a mut [Lane]) {
+        for lane in lent.iter_mut() {
+            lane.sound = None;
         }
+        // A sound the old ones followed starts again on a free decoder
+        // from its next block's place, as after a release.
+        self.lent = lent;
+    }
+
+    /// How many decoders there are, the receiver's own and those lent.
+    pub(super) fn count(&self) -> usize {
+        self.own.len().saturating_add(self.lent.len())
+    }
+
+    fn all(&self) -> impl Iterator<Item = &Lane> {
+        self.own.iter().chain(self.lent.iter())
+    }
+
+    fn all_mut(&mut self) -> impl Iterator<Item = &mut Lane> {
+        self.own.iter_mut().chain(self.lent.iter_mut())
     }
 
     /// Frees every decoder: the sink has dropped every sound.
     pub(super) fn clear(&mut self) {
-        for lane in &mut self.lanes {
+        for lane in self.all_mut() {
             lane.sound = None;
         }
     }
 
     /// Frees the decoder that follows `sound`, if one does.
     pub(super) fn release(&mut self, sound: SoundId) {
-        for lane in self.lanes.iter_mut().filter(|lane| lane.sound == Some(sound)) {
+        for lane in self.all_mut().filter(|lane| lane.sound == Some(sound)) {
             lane.sound = None;
         }
     }
@@ -84,12 +143,10 @@ impl Lanes {
         sound: SoundId,
         first: u16,
     ) -> Option<&mut Lane> {
-        let found = self.lanes.iter().position(|lane| lane.sound == Some(sound)).or_else(|| {
-            self.lanes
-                .iter()
-                .position(|lane| lane.sound.is_none_or(|held| store.entries().all(|entry| entry.sound != held)))
+        let found = self.all().position(|lane| lane.sound == Some(sound)).or_else(|| {
+            self.all().position(|lane| lane.sound.is_none_or(|held| store.entries().all(|entry| entry.sound != held)))
         })?;
-        let lane = self.lanes.get_mut(found)?;
+        let lane = self.all_mut().nth(found)?;
         if lane.sound != Some(sound) {
             lane.sound = Some(sound);
             lane.next = first;

@@ -551,7 +551,7 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `idl/`: record reassembly from fragments.
 - `record/`: the record frame every record type shares.
 - `store/`: the arena sounds are defined in, and a live sound's ring.
-- `receiver/`: the broadcast and network carriages, the file carriage, starting plays, sending samples to the sink, the fades at a lost block (`fade`) and the `concealed` report (`loss`), the handles reserved for a port's own sounds (`reserve`) and the end of a live sound its port says (`end`).
+- `receiver/`: the broadcast and network carriages, the file carriage, starting plays, sending samples to the sink, the fades at a lost block (`fade`) and the `concealed` report (`loss`), the handles reserved for a port's own sounds (`reserve`), the end of a live sound its port says (`end`), the further devices a channel holds beside its own local sound, kept in a table the port lends (`devices`; script-api.md 3.5.2, gap M6), and the Opus decoders, the receiver's own two and those its port lends sized from its memory (`opus`, `OpusDecoder`; gap M8).
 - `ttau`: the `.ttau` file's records, framed by their lengths.
 - `sound_file`: the two kinds of `.ttau` file a JavaScript page loads (neoteletext-common's DEC-7649): a sound file of labelled stored sounds, checked with the receiver's own reader (`check_sounds`), and a stream file of one live Opus sound in records of one length, whose record for any block is found by arithmetic (`Stream`, `check_stream`).
 - `ogg` (features `encode` and `opus`): an encoder's Ogg Opus file read into the profile's packets for `neottx sound`, every page bounded and checked (DEC-2448); `read_ogg_opus_stream` allows a stream file's longer count of packets.
