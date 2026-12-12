@@ -82,8 +82,10 @@ const AFTER_TOUCH: &str = "AFTER TOUCH";
 /// KEY TRANSPOSE's middle value, which transposes nothing (S7-8).
 const TRANSPOSE_MIDDLE: i32 = 24;
 
-/// The settings.
-pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
+/// The settings. A static, not a const: with each field's inert reason a
+/// string, the table is past Clippy's size for an array copied into every
+/// use.
+pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     // Each operator's settings are the numbers the DX7 itself works in (S7-28),
     // which its display shows as levels and rates 0 to 99, as detune -7 to +7,
     // as a break point A-1 to C8 and as a ratio or hertz for the frequency:

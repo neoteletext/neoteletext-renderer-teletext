@@ -288,4 +288,28 @@ pub trait VoiceSink {
     /// the receiver stops the channel when the sound's page is no longer
     /// open.
     fn local(&mut self, _channel: u8, _start: LocalStart<'_>) {}
+
+    /// One bank of the further device `device`, from 1, about to start on
+    /// audio channel `channel` beside the channel's own local sound
+    /// (`script-api.md` section 3.5.2, gap M6;
+    /// `Receiver::start_device`): as [`VoiceSink::local_bank`], for that
+    /// device.
+    fn local_device_bank(&mut self, _channel: u8, _device: u16, _index: u8, _image: &[u8]) {}
+
+    /// Starts the further device `device`, from 1, on audio channel
+    /// `channel` (`script-api.md` section 3.5.2, gap M6): the sink makes the
+    /// family's instrument or effect as for [`VoiceSink::local`], with the
+    /// banks given for that device since its last start, and sums it into
+    /// the channel's strip beside whatever the channel plays, so that the
+    /// channel's gain, fade and ducking act on the sum and an effect on a
+    /// higher channel hears them as one source. It replaces only a device of
+    /// the same number on the channel. [`VoiceSink::stop`] and a play act on
+    /// the channel's own sound; a further device ends by
+    /// [`VoiceSink::end_local_device`].
+    fn local_device(&mut self, _channel: u8, _device: u16, _start: LocalStart<'_>) {}
+
+    /// Ends the further device `device` on audio channel `channel`: its
+    /// notes are released, it fades out over `fade_ms` and leaves the
+    /// channel's strip (RULE-60's end of a local sound, for that device).
+    fn end_local_device(&mut self, _channel: u8, _device: u16, _fade_ms: u16) {}
 }

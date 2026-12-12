@@ -545,6 +545,10 @@ fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, Failure> {
 /// The generation the run's table is given: its first (RULE-40).
 const GENERATION: u16 = neoteletext_rules::limits::FIRST_GENERATION;
 
+// A rule's watch slot names the device a play starts (gap M6): the two
+// crates, which depend on neither, agree on its number.
+const _: () = assert!(neoteletext_rules::table::CHANNEL_DEVICE == neoteletext_audio::receiver::CHANNEL_DEVICE);
+
 /// Evaluates `ticks` ticks of `table` against `inputs`, and gives the
 /// lines to write.
 fn evaluate(table: &Table, inputs: &[(u32, Given)], ticks: u32, picture: Picture) -> Result<Vec<String>, String> {

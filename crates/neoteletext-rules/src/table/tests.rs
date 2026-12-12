@@ -162,7 +162,8 @@ fn a_table_round_trips() {
     let index = Index::of(&table).unwrap();
     assert_eq!(index.targets.as_slice(), [Target::control(32), Target::object(301), Target::control(1)]);
     assert_eq!(index.values.len(), 5);
-    assert_eq!(index.watch.as_slice(), [WatchSlot { channel: 0, kind: WATCH_LEVEL, part: 0 }]);
+    // A rule reads the channel's own device (gap M3, DEC-7904 item 6).
+    assert_eq!(index.watch.as_slice(), [WatchSlot { channel: 0, device: CHANNEL_DEVICE, kind: WATCH_LEVEL, part: 0 }]);
     assert_eq!(
         index.interest,
         INTEREST_KEYS | INTEREST_TEXT | INTEREST_POINTER_BUTTONS | INTEREST_MOVES | INTEREST_WHEEL | INTEREST_FOCUS

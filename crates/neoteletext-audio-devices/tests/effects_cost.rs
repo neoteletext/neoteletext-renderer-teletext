@@ -1,5 +1,5 @@
 //! What the effect path itself costs a pulled block (rdm DEC-7769,
-//! `neoteletext-common/docs/audio/effects.md` at ad429e1, section 9; TODO-7797
+//! `neoteletext-common/docs/audio/effects.md`, EFX-17; TODO-7797
 //! item 14): the pass-through kernel, whose own work is a copy, rendered from
 //! taps of 128 samples in four cases, timed, printed and held to a budget.
 
@@ -76,7 +76,7 @@ fn cost(mut effect: AnyEffect<Vec<i16>, Vec<i32>>, taps: &[Vec<i16>; 3]) -> f64 
         .fold(f64::INFINITY, f64::min)
 }
 
-// Verifies DEC-7769, effect-path.md section 9 (TODO-7797 item 14): the path's
+// Verifies DEC-7769, effects.md EFX-17 (TODO-7797 item 14): the path's
 // cost a pulled block, timed in four cases (nothing heard; silent taps on
 // three heard channels, the idle path; three sounding channels as a send;
 // the same as an insert at mix 64 behind a delay), each held to the budget

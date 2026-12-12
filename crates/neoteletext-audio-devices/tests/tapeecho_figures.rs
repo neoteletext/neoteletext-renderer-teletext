@@ -77,7 +77,7 @@ fn each_head_plays_an_impulse_at_its_quarter_of_the_time_to_a_sample() {
 }
 
 // Verifies DEC-7770, design section 11 item 1 ("plus the path's one block
-// (128 samples)") and DEC-7769, effect-path.md section 2: through the path,
+// (128 samples)") and DEC-7769, effects.md EFX-2: through the path,
 // whose taps reach the effect one pulled block late, head 4 plays an
 // impulse at the time and 128 samples.
 #[test]

@@ -24,10 +24,13 @@ use serde_json::{Map, Value as Json};
 const MOST_STORED_EVENTS: usize = 100_000;
 /// Microseconds in a block: 200 ticks of 100 microseconds (MIDI-17, MIDI-25).
 const BLOCK_MICROSECONDS: u64 = TICKS_PER_BLOCK as u64 * MICROSECONDS_PER_TICK;
-/// The longest stored sound, in microseconds (SRV-8, SRV-9:
-/// `MOST_STORED_TIME_US`, 120,000,000): its most blocks of 20 ms.
+/// The longest stored sound, in microseconds: its most blocks of 20 ms,
+/// every block the OBJECT's field holds, 1,310,700,000 (about 21 minutes).
+/// SRV-8 and SRV-9 set two minutes (`MOST_STORED_TIME_US`, 120,000,000),
+/// the cap DEC-7904 item 14 drops (gap M8); the receiver's store bounds
+/// what a sound takes.
 const MOST_STORED_TIME_US: u64 = MOST_EVENT_SOUND_BLOCKS as u64 * BLOCK_MICROSECONDS;
-const _: () = assert!(MOST_STORED_TIME_US == 120_000_000, "SRV-8's MOST_STORED_TIME_US");
+const _: () = assert!(MOST_STORED_TIME_US == 1_310_700_000, "every block of the OBJECT's field");
 /// The largest 14-bit value: a pitch bend's, a parameter number's and a
 /// parameter's value (SRV-10; MIDI 1.0 4.2, Table `IIIa`).
 const FOURTEEN_BIT_MAX: u16 = PITCH_BEND_MAX;
@@ -122,7 +125,6 @@ fn blocks_for(length: &Json, last: Option<u64>) -> Result<u16, String> {
     };
     u16::try_from(blocks)
         .ok()
-        .filter(|&blocks| blocks <= MOST_EVENT_SOUND_BLOCKS)
         .ok_or_else(|| format!("length: {blocks} blocks, more than a stored sound's {MOST_EVENT_SOUND_BLOCKS} (SRV-9)"))
 }
 

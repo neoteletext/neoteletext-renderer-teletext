@@ -17,7 +17,9 @@
 //! - local sounds, a script's instruments and effects (`local`), with the
 //!   patches it sends inline (`inline`);
 //! - a family's patch packed from its settings and read back to them
-//!   (`packing`).
+//!   (`packing`);
+//! - messages placed at their sample inside a rendered pull, by their
+//!   time `at` ([`placed`]).
 //!
 //! Everything here is `no_std`, integer-only and allocation-free; every
 //! buffer has a size fixed by its type. No input makes a block cost more
@@ -107,6 +109,7 @@ pub mod local;
 pub mod midi;
 #[cfg(feature = "interface")]
 pub mod packing;
+pub mod placed;
 #[cfg(feature = "interface")]
 pub mod synth106;
 #[cfg(any(feature = "synth303", feature = "interface"))]

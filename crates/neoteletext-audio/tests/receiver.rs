@@ -1230,9 +1230,17 @@ fn a_receiver_publishes_its_limits_against_its_levels_minimum() {
     use neoteletext_audio::{LEVEL_A_MINIMUM, LEVEL_B_MINIMUM, ReceiverLimits};
     let mut arena = vec![0; LEVEL_A_MINIMUM.store_bytes];
     let level_a = Receiver::<8, 2>::new(&mut arena).limits();
+    let own_decoders = if cfg!(feature = "opus") { 2 } else { 0 };
     assert_eq!(
         level_a,
-        ReceiverLimits { store_bytes: 16 * 1024, objects: 8, records_in_flight: 2, local_capacity: None }
+        ReceiverLimits {
+            store_bytes: 16 * 1024,
+            objects: 8,
+            records_in_flight: 2,
+            local_capacity: None,
+            local_devices: 0,
+            opus_decoders: own_decoders
+        }
     );
     assert!(level_a.meets(&LEVEL_A_MINIMUM));
     assert!(!level_a.meets(&LEVEL_B_MINIMUM));
@@ -1241,7 +1249,14 @@ fn a_receiver_publishes_its_limits_against_its_levels_minimum() {
     assert!(!Receiver::<8, 2>::new(&mut short).limits().meets(&LEVEL_A_MINIMUM));
     assert_eq!(
         LEVEL_B_MINIMUM,
-        ReceiverLimits { store_bytes: 4 * 1024 * 1024, objects: 256, records_in_flight: 8, local_capacity: None }
+        ReceiverLimits {
+            store_bytes: 4 * 1024 * 1024,
+            objects: 256,
+            records_in_flight: 8,
+            local_capacity: None,
+            local_devices: 0,
+            opus_decoders: 2
+        }
     );
     // DEC-7888 item 2: a port with no clock publishes its capacity for
     // local sounds; a level sets no minimum on it.
@@ -1249,6 +1264,29 @@ fn a_receiver_publishes_its_limits_against_its_levels_minimum() {
     clockless.set_local_capacity(Some(4_000_000));
     assert_eq!(clockless.limits().local_capacity, Some(4_000_000));
     assert!(clockless.limits().meets(&LEVEL_A_MINIMUM));
+}
+
+/// DEC-7904 item 14 (gap M8; `script-api.md` section 10.6, `MAX_STREAMS`):
+/// a port lends its receiver Opus decoders sized from its memory, and the
+/// receiver publishes the total, its own two and those lent. Before it a
+/// receiver had two decoders whatever the machine, and a page one stream.
+#[cfg(feature = "opus")]
+#[test]
+fn a_port_lends_opus_decoders_sized_from_its_memory() {
+    use neoteletext_audio::MIN_OPUS_DECODERS;
+    use neoteletext_audio::receiver::OpusDecoder;
+    assert_eq!(MIN_OPUS_DECODERS, 2);
+    // A megabyte for Opus holds this many decoders of their measured size.
+    let lendable = OpusDecoder::within(1024 * 1024);
+    assert_eq!(lendable, 1024 * 1024 / OpusDecoder::BYTES);
+    assert!(lendable > 10, "a megabyte holds dozens of decoders, not two ({} bytes each)", OpusDecoder::BYTES);
+    assert_eq!(OpusDecoder::within(OpusDecoder::BYTES - 1), 0);
+    let mut lent: Vec<OpusDecoder> = (0..lendable).map(|_| OpusDecoder::new()).collect();
+    let mut arena = vec![0; 16 * 1024];
+    let mut receiver = Receiver::<8, 2>::new(&mut arena);
+    assert_eq!(receiver.limits().opus_decoders, MIN_OPUS_DECODERS);
+    receiver.add_opus_decoders(&mut lent);
+    assert_eq!(receiver.limits().opus_decoders, MIN_OPUS_DECODERS + lendable);
 }
 
 /// REQ-AUD-018 (TODO-1146 item 5, DEC-2449): a sink that decodes IMA ADPCM

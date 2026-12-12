@@ -1,6 +1,6 @@
 //! The tape echo's memory and its tape (DEC-7770;
 //! `~/devel/synthesizer-reference/echo/design.md` sections 3, 6 and 9,
-//! "design" below; DEC-7769, effect-path.md section 10; TODO-7797): the
+//! "design" below; DEC-7769, effects.md EFX-10; TODO-7797): the
 //! storage its setup asks for and nothing else, the tape length read from
 //! the setup alone, and the tape coordinate's wrap on a long tape at a
 //! short time.
@@ -79,7 +79,7 @@ fn the_storage_is_the_tape_length_times_1_025_in_whole_blocks() {
     assert!(bytes - SPRING_WORDS * 4 <= design_bytes + 2 * block_bytes, "{bytes} bytes");
 }
 
-// Verifies DEC-7769, effect-path.md section 10, and DEC-7770 section 9: the
+// Verifies DEC-7769, effects.md EFX-10, and DEC-7770 section 9: the
 // echo's largest storage, the longest tape with the spring, is within
 // MOST_EFFECT_BYTES (32 MiB), the one bound on effect memory, many times
 // over.
@@ -91,7 +91,7 @@ fn the_longest_tape_is_well_within_the_effect_memory() {
     assert!(bytes * 16 < MOST_EFFECT_BYTES, "{bytes} bytes");
 }
 
-// Verifies DEC-7769, effect-path.md section 10, and DEC-7770 section 9: the
+// Verifies DEC-7769, effects.md EFX-10, and DEC-7770 section 9: the
 // echo is made only over storage of exactly the size its setup asks for:
 // a cell or a word too many or too few is refused, by the kernel and by
 // the family.
@@ -208,8 +208,10 @@ fn a_jump_between_the_longest_and_the_shortest_time_finds_the_heads() {
     }
 }
 
-// Verifies DEC-7770, design section 10 and the kernel's tail (DEC-7769,
-// effect-path.md section 10): hiss is always on the tape, so with hiss on the
+// Verifies DEC-7770, design section 10 and the kernel's tail (DEC-7769;
+// `neoteletext-common/docs/audio/effects.md` at ad429e1, section 10: a tail
+// may last for ever, a rule of the design not carried into effects.md's
+// requirements): hiss is always on the tape, so with hiss on the
 // echo has no tail and never goes idle.
 #[test]
 fn hiss_keeps_the_echo_from_idling() {

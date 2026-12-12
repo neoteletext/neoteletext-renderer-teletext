@@ -39,10 +39,14 @@ pub struct PatchField {
     /// setting read only at the start, such as the tape echo's tape length,
     /// which sizes the effect's memory.
     pub settable: bool,
-    /// Whether the device accepts the setting and no value of it changes
-    /// any sample, such as the hall reverb's size while the size is fixed
-    /// (HR-5).
-    pub inert: bool,
+    /// Why the device accepts the setting and no value of it changes any
+    /// sample, in the family document's words, or `None` for a setting
+    /// that changes the sound: the hall reverb's size, "accepted and
+    /// changes nothing: the size is fixed at 0.80" (`hallreverb.md` HR-5).
+    /// A description publishes the reason, not a bare yes or no
+    /// (`script-api.md` section 3.5.4, `inert`; gap M3), so that a page
+    /// can say why a knob does nothing.
+    pub inert: Option<&'static str>,
     /// How prominent the setting is among its family's.
     pub priority: Priority,
     /// The law from the setting's value to a physical amount, where the
@@ -269,7 +273,7 @@ impl PatchField {
             unit: Unit::Position,
             group: "",
             settable: true,
-            inert: false,
+            inert: None,
             priority: Priority::Ordinary,
             law: Law::None,
         }
@@ -306,10 +310,11 @@ impl PatchField {
         Self { settable: false, ..self }
     }
 
-    /// The field accepted and changing no sample.
+    /// The field accepted and changing no sample, for `reason`, the family
+    /// document's words for why.
     #[must_use]
-    pub const fn inert(self) -> Self {
-        Self { inert: true, ..self }
+    pub const fn inert(self, reason: &'static str) -> Self {
+        Self { inert: Some(reason), ..self }
     }
 
     /// The field one of its family's main controls ([`Priority::Main`]).

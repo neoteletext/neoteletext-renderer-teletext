@@ -171,15 +171,27 @@ fn an_event_sound_states_its_longest_block_and_total() {
     assert_eq!(read(&event_body(code, 0, 1, &stored_tags(0))).unwrap().total, Some(0));
     for (body, why) in [
         (event_body(code, 1_006, 1, &stored_tags(0)), "block size"),
-        (event_body(code, 1_005, 6_001, &stored_tags(0)), "block count"),
         (event_body(code, 10, 2, &stored_tags(21)), "total bytes"),
-        (event_body(code, 1_005, 6_000, &stored_tags(960_001)), "total bytes"),
         (event_body(code, 10, 2, &[TAG_BANKS, 1, 9]), "total bytes"),
         (event_body(code, 10, 2, &stored_tags(10)[3..]), "banks"),
         (event_body(code, 1_005, 0, &[TAG_BANKS, 1, 9, TAG_TOTAL_BYTES, 4, 0, 0, 0, 0]), "total bytes"),
     ] {
         assert_eq!(read(&body), Err(RecordError::BadValue(why)), "{why}");
     }
+    // DEC-7904 item 14 (gap M8): no two-minute cap. A sound of 6,001
+    // blocks and one of every block the field holds, with totals past
+    // MIDI-41's former 960,000 bytes, are read; the store alone bounds what
+    // they take. The old reader refused both as "block count" and "total
+    // bytes".
+    let longer = read(&event_body(code, 1_005, 6_001, &stored_tags(960_001))).unwrap();
+    assert_eq!((longer.blocks, longer.total), (6_001, Some(960_001)));
+    let longest = read(&event_body(code, 1_005, u16::MAX, &stored_tags(65_862_675))).unwrap();
+    assert_eq!((longest.blocks, longest.total), (u16::MAX, Some(65_862_675)));
+    assert_eq!(
+        read(&event_body(code, 1_005, u16::MAX, &stored_tags(65_862_676))),
+        Err(RecordError::BadValue("total bytes")),
+        "a total past every block at its longest"
+    );
     // Samples that are not whole blocks.
     let mut body = event_body(code, 10, 2, &stored_tags(10));
     body[14] ^= 1;

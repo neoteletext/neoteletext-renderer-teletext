@@ -1,6 +1,8 @@
 //! A kernel that hands the sum of its inputs on, behind a delay its setup
-//! sizes: a test family, never a device of its own (effect-path.md section
-//! 13 step 1). It exercises everything the path gives a device (the input
+//! sizes: a test family, never a device of its own
+//! (`neoteletext-common/docs/audio/effects.md` at ad429e1, section 13 step
+//! 1: the design's order of work, not carried into effects.md's
+//! requirements). It exercises everything the path gives a device (the input
 //! stage, the dry path and the mix, the return level, storage sized by the
 //! setup and refused at the wrong size, the idle test, the empty memory
 //! behind the fade of an all sound off, the exact tail) before any device
@@ -18,7 +20,7 @@ use crate::midi::{DATA_MAX, Outcome};
 /// none to 339 ms. In the setup only.
 ///
 /// Source: own choice, the first of a family's own controllers
-/// (effect-path.md section 3: "each family's own controllers start at 102").
+/// (effects.md EFX-3: "each family's own start at 102").
 pub const DELAY_BLOCKS: u8 = super::common::FAMILY_FIRST;
 
 /// What the pass-through's setup fixes: its delay in blocks.
