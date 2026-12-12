@@ -38,8 +38,8 @@ check_full_tools() {
     [[ -z "$missing" ]] || fail "tools missing or at another version here; run scripts/tools.sh to install them:
 $missing"
     need_host
-    rsync --relative --no-times --checksum scripts/tools.sh rust-toolchain.toml "$linux_host:neoteletext-check/"
-    missing="$(ssh "$linux_host" '. ~/.cargo/env && cd neoteletext-check && . scripts/tools.sh && tools_out_of_date')"
+    rsync --relative --no-times --checksum scripts/tools.sh rust-toolchain.toml "$(host_path neoteletext-check/)"
+    missing="$(on_host '. ~/.cargo/env && cd neoteletext-check && . scripts/tools.sh && tools_out_of_date')"
     [[ -z "$missing" ]] || fail "tools missing or at another version on $linux_host; run scripts/tools.sh in ~/neoteletext-check there to install them:
 $missing"
 }
@@ -288,31 +288,31 @@ linux_steps() {
     # machine's times kept, a file edited here before the host's last build
     # looks older than that build, and Cargo reuses it.
     rsync -a --no-times --checksum --delete --exclude target --exclude /tools --exclude .git --exclude tmp --exclude tletxt.com \
-        --exclude fuzz/corpus --exclude fuzz/artifacts ./ "$linux_host:neoteletext-check/"
+        --exclude fuzz/corpus --exclude fuzz/artifacts ./ "$(host_path neoteletext-check/)"
     # The Opus oracle's streams seed the fuzzer, which reaches the decoder's deep paths only
     # from real packets; the corpus itself is the host's and is never sent back.
     opus_seeds="${NEOTELETEXT_CORPUS:-target}/opus-oracle/fuzz-seeds"
     if [ -d "$opus_seeds" ]; then
-        ssh "$linux_host" 'mkdir -p neoteletext-check/fuzz/corpus/opus_packets'
-        rsync -a "$opus_seeds/" "$linux_host:neoteletext-check/fuzz/corpus/opus_packets/"
+        on_host 'mkdir -p neoteletext-check/fuzz/corpus/opus_packets'
+        rsync -a "$opus_seeds/" "$(host_path neoteletext-check/fuzz/corpus/opus_packets/)"
     fi
-    ssh "$linux_host" 'cd neoteletext-check && . ~/.cargo/env && cargo test --workspace --all-features --quiet'
+    on_host 'cd neoteletext-check && . ~/.cargo/env && cargo test --workspace --all-features --quiet'
 
     step "every target of REQ-GEN-015 on $linux_host"
-    ssh "$linux_host" 'cd neoteletext-check && scripts/build-targets.sh'
+    on_host 'cd neoteletext-check && scripts/build-targets.sh'
 
     step "linked Cortex-M0 test image on $linux_host: size and symbols (REQ-GEN-009, REQ-GEN-019)"
-    ssh "$linux_host" 'cd neoteletext-check && . ~/.cargo/env && cargo xtask size'
+    on_host 'cd neoteletext-check && . ~/.cargo/env && cargo xtask size'
 
     step "core line coverage on $linux_host, at least 90% (REQ-TST-041)"
-    ssh "$linux_host" 'cd neoteletext-check && . ~/.cargo/env && . scripts/tools.sh && \
+    on_host 'cd neoteletext-check && . ~/.cargo/env && . scripts/tools.sh && \
         cargo llvm-cov -p neoteletext-core --summary-only --fail-under-lines 90 > coverage.log 2>&1 \
             || { tail -40 coverage.log; exit 1; }; \
         grep -E "^TOTAL" coverage.log'
 
     seconds="${NEOTELETEXT_FUZZ_SECONDS:-20}"
     step "fuzzing on $linux_host, $seconds seconds per target, side by side, with overflow checks (REQ-TST-040, DEC-2384)"
-    ssh "$linux_host" "cd neoteletext-check && . ~/.cargo/env && . scripts/tools.sh && scripts/fuzz-all.sh $seconds $FUZZ_NIGHTLY"
+    on_host "cd neoteletext-check && . ~/.cargo/env && . scripts/tools.sh && scripts/fuzz-all.sh $seconds $FUZZ_NIGHTLY"
 }
 
 full_steps() {
