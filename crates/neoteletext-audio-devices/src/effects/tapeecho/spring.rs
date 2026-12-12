@@ -300,8 +300,8 @@ impl Spring {
         // blocks' two-pole, whose products round down: fed zeros once the
         // loop has emptied, it keeps a remainder of a few units below a
         // 16-bit step for ever, so the spring's output would never reach
-        // the exact zero every effect's decay ends at (effect-path.md section
-        // 8 item 2). Once the spring rests it is emptied: a step of at
+        // the exact zero every effect's decay ends at (effects.md
+        // EFX-11). Once the spring rests it is emptied: a step of at
         // most a 64th of a 16-bit sample, which no 16-bit output holds.
         if self.is_idle(history) {
             self.output.reset();

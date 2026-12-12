@@ -77,8 +77,8 @@ pub fn accepts_of_code(code: u8, message: &Message<'_>) -> bool {
 const MOST_FIELDS: usize = TAPEECHO_PARAMETERS.len();
 const _: () = assert!(HALLREVERB_PARAMETERS.len() <= MOST_FIELDS && BANDVOCODER_PARAMETERS.len() <= MOST_FIELDS);
 /// The bits of the take mask's value that are kept: one for each of the
-/// four input channels, the low bits of a channel number (effect-path.md
-/// section 3).
+/// four input channels, the low bits of a channel number (effects.md
+/// EFX-3).
 const TAKE_BITS: u8 = CHANNEL_MASK;
 /// The bits of the fine half of a 14-bit pair (MIDI-75).
 const FINE_BITS: u32 = 7;

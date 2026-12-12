@@ -33,7 +33,7 @@ pub type Vocoder = BandVocoder<[i16; 0], [i32; 0]>;
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;
-/// An effect's full scale as f64 (effect-path.md section 8).
+/// An effect's full scale as f64 (effects.md EFX-11).
 pub const FULL: f64 = FULL_SCALE as f64;
 /// A level's or a gain's one, Q28.
 pub const ONE_Q28: f64 = (1_i64 << 28) as f64;
@@ -97,7 +97,7 @@ pub fn bend(vocoder: &mut Vocoder, value: u16) -> Outcome {
 }
 
 /// Renders `length` samples: `input(channel, sample)` gives each channel's
-/// tap sample (already at its input level, effect-path.md section 8), in
+/// tap sample (already at its input level, effects.md EFX-2 and EFX-11), in
 /// blocks of `block` samples (at most [`PULLED_BLOCK_SAMPLES`]); after each
 /// block `after` sees the vocoder and the number of samples rendered.
 pub fn render_with(

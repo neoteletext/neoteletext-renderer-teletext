@@ -59,7 +59,7 @@ impl Family {
         }
     }
 
-    /// The family's name (effect-path.md section 1).
+    /// The family's name (effects.md EFX-6).
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {

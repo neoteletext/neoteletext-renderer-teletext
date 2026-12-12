@@ -42,7 +42,7 @@ impl VolumeGain {
 
     /// A gain standing at `gain`, Q28, with no slew to it: where a
     /// setting starts, as an effect's input levels start at nothing
-    /// (`neoteletext-common/docs/audio/effects.md` at ad429e1, section 3).
+    /// (`neoteletext-common/docs/audio/effects.md`, EFX-3).
     #[must_use]
     pub const fn at(gain: i32) -> Self {
         Self { gain }

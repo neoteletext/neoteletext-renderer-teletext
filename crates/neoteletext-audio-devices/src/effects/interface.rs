@@ -24,7 +24,7 @@
 use crate::midi::controller::{ALL_NOTES_OFF, ALL_SOUND_OFF, OMNI_OFF, POLY_ON, RESET_ALL_CONTROLLERS};
 use crate::midi::{ChannelMessage, DATA_MAX, Linear, Message, PatchField, Unit, status};
 
-/// The return level (effect-path.md section 3; MIDI-82's square law).
+/// The return level (effects.md EFX-3; MIDI-82's square law).
 pub const RETURN_LEVEL: u8 = crate::midi::controller::VOLUME;
 /// The input level of input 0; input `c`'s is this plus `c`.
 pub const INPUT_LEVEL_FIRST: u8 = 20;
@@ -59,8 +59,8 @@ const TIME_MOST: i32 = (1 << (2 * FINE_BITS)) - 1;
 /// A controller's whole range as a field reads it.
 const VALUE_MOST: i32 = DATA_MAX as i32;
 
-/// The fields every family has first, in this order (effect-path.md section
-/// 3): the return level, the four input levels, the take mask and the mix.
+/// The fields every family has first, in this order (effects.md
+/// EFX-13): the return level, the four input levels, the take mask and the mix.
 const COMMON_FIELDS: usize = 7;
 
 /// Where a field's value comes from: the controller or controllers that
@@ -107,8 +107,8 @@ const fn controlled(controller: u8, start: u8) -> Setting {
 }
 
 /// The common settings at the start: the return at the top, every input
-/// level at nothing, no take, and the wet sound alone (effect-path.md section
-/// 3, the table's column "Default").
+/// level at nothing, no take, and the wet sound alone (effects.md
+/// EFX-3, the table's column "At the start").
 const COMMON: [Setting; COMMON_FIELDS] = [
     controlled(RETURN_LEVEL, DATA_MAX),
     controlled(INPUT_LEVEL_FIRST, 0),
@@ -525,7 +525,7 @@ pub const MOST_SET_MESSAGES: usize = 2;
 /// [`parameters`] give): one control change, or for the tape echo's time
 /// the coarse controller with the seven high bits and then the fine one
 /// with the low seven. Each is on MIDI channel 1, since every channel
-/// addresses an effect (effect-path.md section 3). `None` for a setting past
+/// addresses an effect (effects.md EFX-3). `None` for a setting past
 /// the family's table and a value outside the setting's range. The tape
 /// length is given too, for the setup before the start: after the start
 /// the effect passes it over ([`Setting::settable_after_start`]).
@@ -553,7 +553,7 @@ pub fn set_messages(kind: Kind, number: u16, value: i32) -> Option<([ChannelMess
 }
 
 /// Whether effect family `kind` acts on `message`
-/// (effect-path.md section 3, and each effect's document): on any MIDI
+/// (effects.md EFX-3, and each effect's document): on any MIDI
 /// channel, a control change of a setting's controller ([`settings`]: the
 /// common ones, 7 and 20 to 25, and the family's own from
 /// [`FAMILY_FIRST`], with the tape echo's time pair and tape length), or

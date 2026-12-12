@@ -41,7 +41,7 @@ use neoteletext_audio_devices::midi::{ChannelMessage, Message, status};
 
 /// The piece's length in seconds.
 const LENGTH: f64 = 32.0;
-/// The input level from channel 0 (effect-path.md section 3): heard at full.
+/// The input level from channel 0 (effects.md EFX-3): heard at full.
 const INPUT_LEVEL_FROM_CHANNEL_0: u8 = 20;
 /// The phrase's notes: their start in seconds from the phrase's start and
 /// their frequency in hertz (D minor: D4, F4, A4, C5, A4).
