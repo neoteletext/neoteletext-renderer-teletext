@@ -311,14 +311,17 @@ mod tests {
     }
 
     // SRV-9: a length in microseconds gives its blocks, and a sound longer
-    // than a stored sound may be is refused.
+    // than a stored sound may be is refused: since DEC-7904 item 14 (gap
+    // M8), every block the OBJECT's field holds, 65,535 blocks of 20 ms,
+    // and no longer SRV-8's two minutes.
     #[test]
     fn a_length_gives_its_blocks_within_the_bound() {
         let empty = |length: &str| format!(r#"{{"length": {length}, "music": {{"form": "events", "events": []}}}}"#);
         assert_eq!(blocks_of(empty(r#"{"length_us": 20001}"#).as_bytes()).unwrap().len(), 2);
         assert_eq!(blocks_of(empty(r#"{"tail_us": 0}"#).as_bytes()).unwrap().len(), 1);
-        assert_eq!(blocks_of(empty(r#"{"length_us": 120000000}"#).as_bytes()).unwrap().len(), 6_000);
-        assert!(blocks_of(empty(r#"{"length_us": 120000001}"#).as_bytes()).is_err());
+        assert_eq!(blocks_of(empty(r#"{"length_us": 120000001}"#).as_bytes()).unwrap().len(), 6_001);
+        assert_eq!(blocks_of(empty(r#"{"length_us": 1310700000}"#).as_bytes()).unwrap().len(), 65_535);
+        assert!(blocks_of(empty(r#"{"length_us": 1310700001}"#).as_bytes()).is_err());
         assert!(blocks_of(empty(r#"{"length_us": 0}"#).as_bytes()).is_err());
     }
 
