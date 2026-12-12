@@ -58,7 +58,12 @@ impl<R: RandomSource> UserAgent<'_, R> {
             } else if let Some(url) = self.front_door.take() {
                 (Purpose::FrontDoor, url, Method::Get)
             } else if let Some((page, subcode, file)) = self.second_try.take() {
-                let Some(request) = self.second_try_request(page, subcode, file, sink) else { continue };
+                let Some(request) = self.second_try_request(page, subcode, file, sink) else {
+                    // The page's request ended unread: its channel-file
+                    // script goes as before (TODO-7413).
+                    self.release_page_script(false, sink);
+                    continue;
+                };
                 request
             } else if let Some(url) = self.contents.take() {
                 (Purpose::Contents, url, Method::Get)
@@ -85,7 +90,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             self.next_fetch_at = Instant(now.0.saturating_add(self.config.fetch_interval_us));
             if let Some(failure) = self.refusal(&url) {
                 Self::report_refusal(ConnectionId::Fetch, &url, failure, sink);
-                Self::finish_purpose(purpose, Err(failure), sink);
+                self.finish_purpose(purpose, Err(failure), sink);
                 continue;
             }
             self.fetch.exchange = Some(Exchange {
@@ -143,7 +148,9 @@ impl<R: RandomSource> UserAgent<'_, R> {
             return None;
         }
         // The page's scripts follow it (DEC-7254), whether its file is
-        // asked for or the copy held is still fresh.
+        // asked for or the copy held is still fresh; the channel file's for
+        // the page only once its file is known to name none of its own
+        // (TODO-7413).
         self.scripts_with_page(page, subcode, sink);
         let descriptor = self.descriptor.as_ref()?;
         // A sub-page of a page whose list answered is a file of its
@@ -157,7 +164,9 @@ impl<R: RandomSource> UserAgent<'_, R> {
         let cached = if sub_page.is_some() { Cached::SubPage } else { Cached::Page };
         let entry = self.cache_entry(page, subcode, cached);
         if entry.is_some_and(|entry| entry.fresh_until.is_some_and(|until| now < until)) {
+            let own = entry.is_some_and(|entry| entry.own_script);
             event(sink, Event::PageCurrent { page, subcode });
+            self.release_page_script(own, sink);
             return None;
         }
         let (address, file) = match (self.channel, sub_page) {
@@ -181,6 +190,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             Ok(url) => url,
             Err(error) => {
                 event(sink, Event::FetchFailed { page, subcode, failure: Failure::Address(error) });
+                self.release_page_script(false, sink);
                 return None;
             }
         };

@@ -111,7 +111,10 @@ pub enum Input<'a> {
     /// fetched from the file of that name directly in the channel's folder
     /// ([`crate::scripts::script_url`]). Answered by [`Event::Script`] or
     /// [`Event::ScriptFailed`]. The scripts a channel's `channel.ttx`
-    /// names need no asking: each follows its page.
+    /// names need no asking: each follows its page, a page's only when its
+    /// page file names no script of its own (script-api.md section 12.6),
+    /// so a port asks here for the one a page file names and receives no
+    /// second script for that page.
     FetchScript {
         /// The page whose script it is.
         page: PageAddress,

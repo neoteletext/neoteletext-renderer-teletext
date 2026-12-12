@@ -3,21 +3,27 @@
 //! `channel.ttx`, and each script fetched from the channel's own folder.
 //!
 //! A script is asked for three ways: the one the channel file names for a
-//! page, when that page is asked for; the channel's own, with the
-//! channel's first page; and one by its file name, when a page file names
-//! it ([`Input::FetchScript`](super::Input::FetchScript)). Each is one
-//! `GET` of the file of that name directly in the channel's folder, after
-//! the page it goes with, so that a page is shown before its script
-//! starts. Every rule on where a script may come from and what its file
-//! must be is one function of [`crate::scripts`], asked here.
+//! page, when that page is asked for and its file names no script of its
+//! own; the channel's own, with the channel's first page; and one by its
+//! file name, when a page file names it
+//! ([`Input::FetchScript`](super::Input::FetchScript)). Each is one `GET`
+//! of the file of that name directly in the channel's folder, after the
+//! page it goes with, so that a page is shown before its script starts.
+//! Every rule on where a script may come from and what its file must be is
+//! one function of [`crate::scripts`], asked here.
 
+use neoteletext_core::consts::PACKET_BYTES;
+use neoteletext_core::packet::Packet;
 use neoteletext_core::types::{PageAddress, ScriptName, SubCode};
+use neoteletext_formats::item::{Item, Reader};
+use neoteletext_formats::tti::TtiReader;
 
 use super::{Event, Exchange, Failure, Method, Purpose, ScriptsIgnored, Sink, UserAgent, event};
 use crate::consts::STATUS_OK;
 use crate::descriptor::page_scripts;
 use crate::http::ResponseHead;
 use crate::port::RandomSource;
+use crate::records::{ChannelRecord, Read, RecordReader};
 use crate::scripts::{self, ScriptLevel};
 use crate::url::Url;
 
@@ -45,12 +51,60 @@ pub(super) struct ScriptState {
     table_len: usize,
     /// The channel's own script, until it is asked for.
     channel_due: Option<ScriptName>,
+    /// The script the channel file names for the page being fetched, held
+    /// until the page's file is read: it is fetched only when that file
+    /// names no script of its own (script-api.md section 12.6, TODO-7413).
+    /// One page is fetched at a time, so one is held at most.
+    after_page: Option<ScriptWanted>,
     waiting: [Option<ScriptWanted>; SCRIPT_QUEUE],
 }
 
 impl ScriptState {
     pub(super) const fn new() -> Self {
-        Self { table_len: 0, channel_due: None, waiting: [None; SCRIPT_QUEUE] }
+        Self { table_len: 0, channel_due: None, after_page: None, waiting: [None; SCRIPT_QUEUE] }
+    }
+
+    /// Whether `bytes`, the page file that answered for the page whose
+    /// channel-file script is held, names a script of its own for that
+    /// page (section 12.4). `false` when no script is held: then nothing
+    /// depends on the answer, and the file is not read.
+    pub(super) fn page_file_names_own(&self, bytes: &[u8], t42: bool) -> bool {
+        self.after_page.is_some_and(|held| names_own_script(bytes, t42, held.page, held.subcode))
+    }
+}
+
+/// Whether the page file `bytes` (T42 when `t42`, otherwise TTI) names a
+/// script of its own for `page` asked for with the sub-code `key`
+/// (script-api.md section 12.4): a TTI `JS` line within that page's `PN`
+/// block, or a T42 `SCRIPT_REF` record (type 37) for that page, each read
+/// by the engine's one reader of it, which bounds what it reads. With a
+/// sub-code, only a reference for exactly that sub-page counts, as keys are
+/// exact (section 12.1). With none, the page was asked for as its own file
+/// whole, so a reference for any of its sub-pages counts: the decoder takes
+/// that script from the file by its name (section 12.5 step 2), and the
+/// page file's reference wins over the channel file's (section 12.6).
+fn names_own_script(bytes: &[u8], t42: bool, page: PageAddress, key: Option<SubCode>) -> bool {
+    let for_page = |at: PageAddress, subcode: SubCode| at == page && key.is_none_or(|wanted| wanted == subcode);
+    if t42 {
+        let mut reader = RecordReader::new();
+        let (packets, _) = bytes.as_chunks::<PACKET_BYTES>();
+        packets.iter().any(|&packet| {
+            matches!(
+                reader.push(&Packet { bytes: packet }),
+                Read::Record(ChannelRecord::ScriptRef(record)) if for_page(record.page, record.subcode)
+            )
+        })
+    } else {
+        let mut reader = TtiReader::new();
+        let mut named = false;
+        let mut out = |item: Item<'_>| {
+            if let Item::Page(file) = item {
+                named |= file.script.is_some() && for_page(file.address, file.subcode);
+            }
+        };
+        reader.feed(bytes, &mut out);
+        reader.finish(&mut out);
+        named
     }
 }
 
@@ -116,9 +170,13 @@ impl<R: RandomSource> UserAgent<'_, R> {
     }
 
     /// A page of the open channel is being asked for: its scripts follow
-    /// it. The channel's own goes with the channel's first page, and the
-    /// one the channel file names for exactly this page and sub-code with
-    /// every request for it.
+    /// it. The channel's own goes with the channel's first page. The one
+    /// the channel file names for exactly this page and sub-code is held
+    /// until the page's file is read, and goes with every request for the
+    /// page whose file names no script of its own
+    /// ([`Self::release_page_script`]): when both name one, the page
+    /// file's is used and the channel file's is not fetched for it
+    /// (script-api.md section 12.6, TODO-7413).
     pub(super) fn scripts_with_page(&mut self, page: PageAddress, subcode: Option<SubCode>, sink: &mut Sink<'_>) {
         if self.channel.is_none() || self.live {
             return;
@@ -126,11 +184,26 @@ impl<R: RandomSource> UserAgent<'_, R> {
         if let Some(name) = self.scripts.channel_due.take() {
             self.want_script(ScriptWanted { level: ScriptLevel::Channel, page, subcode, name }, sink);
         }
+        // Every way a page's request ends lets its held script go, so none
+        // is held here; were one, it is fetched as before rather than lost.
+        self.release_page_script(false, sink);
         // 3F7F names no particular sub-page (EN 300 706 clause 9.6.1): the
         // page is asked for as with no sub-code.
         let key = subcode.filter(|subcode| !subcode.is_any());
-        if let Some(name) = self.page_script(page, key) {
-            self.want_script(ScriptWanted { level: ScriptLevel::Page, page, subcode: key, name }, sink);
+        self.scripts.after_page =
+            self.page_script(page, key).map(|name| ScriptWanted { level: ScriptLevel::Page, page, subcode: key, name });
+    }
+
+    /// The request for the page whose channel-file script is held has
+    /// ended: the script is fetched unless the page's file named a script
+    /// of its own (`names_own`, section 12.6). A page whose file was not
+    /// read (missing, as a JavaScript page's is, section 12.3; refused; or
+    /// failed) has its channel-file script fetched, as before.
+    pub(super) fn release_page_script(&mut self, names_own: bool, sink: &mut Sink<'_>) {
+        if let Some(held) = self.scripts.after_page.take()
+            && !names_own
+        {
+            self.want_script(held, sink);
         }
     }
 

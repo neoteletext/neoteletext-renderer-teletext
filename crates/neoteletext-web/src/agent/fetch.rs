@@ -220,17 +220,23 @@ impl<R: RandomSource> UserAgent<'_, R> {
         self.fetch.response = None;
         self.fetch.body = None;
         if let Some(exchange) = self.fetch.exchange.take() {
-            Self::finish_purpose(exchange.purpose, Err(failure), sink);
+            self.finish_purpose(exchange.purpose, Err(failure), sink);
         }
     }
 
-    pub(super) fn finish_purpose(purpose: Purpose, result: Result<(), Failure>, sink: &mut Sink<'_>) {
+    /// An exchange ended without an answer to act on. A page's held
+    /// channel-file script goes as it did before the page file was read
+    /// for it (TODO-7413): the file was not read.
+    pub(super) fn finish_purpose(&mut self, purpose: Purpose, result: Result<(), Failure>, sink: &mut Sink<'_>) {
         let Err(failure) = result else { return };
         match purpose {
             Purpose::Descriptor { .. } => event(sink, Event::DescriptorFailed(failure)),
             Purpose::FrontDoor => event(sink, Event::BundleFailed(failure)),
             Purpose::Contents => event(sink, Event::ContentsFailed(failure)),
-            Purpose::Page { page, subcode, .. } => event(sink, Event::FetchFailed { page, subcode, failure }),
+            Purpose::Page { page, subcode, .. } => {
+                event(sink, Event::FetchFailed { page, subcode, failure });
+                self.release_page_script(false, sink);
+            }
             Purpose::SubPages { page, part } => event(sink, Event::SubPagesFailed { page, part, failure }),
             Purpose::Resource(role) => event(sink, Event::ResourceFailed { role, failure }),
             Purpose::Script(wanted) => Self::script_failed(wanted, failure, sink),

@@ -128,13 +128,13 @@ impl<R: RandomSource> UserAgent<'_, R> {
     fn redirect(&mut self, now: Instant, mut exchange: Exchange, head: &ResponseHead, sink: &mut Sink<'_>) {
         self.fetch.exchange = None;
         if exchange.redirects >= MAX_REDIRECTS {
-            Self::finish_purpose(exchange.purpose, Err(Failure::TooManyRedirects), sink);
+            self.finish_purpose(exchange.purpose, Err(Failure::TooManyRedirects), sink);
             return;
         }
         let next = match redirect_location(&exchange.url, head) {
             Ok(next) => next,
             Err(failure) => {
-                Self::finish_purpose(exchange.purpose, Err(failure), sink);
+                self.finish_purpose(exchange.purpose, Err(failure), sink);
                 return;
             }
         };
@@ -144,13 +144,13 @@ impl<R: RandomSource> UserAgent<'_, R> {
         let failure = if downgrade { Some(Failure::Downgrade) } else { self.refusal(&next) };
         if let Some(failure) = failure {
             Self::report_refusal(ConnectionId::Fetch, &next, failure, sink);
-            Self::finish_purpose(exchange.purpose, Err(failure), sink);
+            self.finish_purpose(exchange.purpose, Err(failure), sink);
             return;
         }
         // Every request is a GET, which every redirect keeps (RFC 9110
         // section 15.4), so the same address is the same request again.
         if next.as_str() == exchange.url.as_str() {
-            Self::finish_purpose(exchange.purpose, Err(Failure::BadRedirect), sink);
+            self.finish_purpose(exchange.purpose, Err(Failure::BadRedirect), sink);
             return;
         }
         // A script comes only from the file of its name in its channel's
@@ -178,7 +178,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
         let resource = matches!(exchange.purpose, Purpose::Resource(_));
         if !resource && self.config.redirects_within_channel && !self.redirect_keeps_channel(&exchange.url, &next) {
             event(sink, Event::RedirectToOtherChannel { location: next.as_str() });
-            Self::finish_purpose(exchange.purpose, Err(Failure::RedirectToOtherChannel), sink);
+            self.finish_purpose(exchange.purpose, Err(Failure::RedirectToOtherChannel), sink);
             return;
         }
         exchange.url = next;
