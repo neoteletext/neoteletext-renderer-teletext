@@ -578,6 +578,7 @@ Where each crate's code lives, one sentence per directory (the reorganisation of
 - `local`: a local sound, a script's instrument or effect (RULE-60), with real-time messages, the most voices of DEC-7888 and its polyphony.
 - `inline`: a family's patch as the messages it stands for (MIDI-54, MIDI-60).
 - `packing`: a family's patch packed from its settings and read back to them (script-api.md 3.5.4, operations 26 and 27).
+- `placed`: messages placed at their sample inside a rendered pull by their time `at` (script-api.md 3.5.3, gap M2), which `local::Local::render_placed` and `render_effect_placed` render.
 
 **`neoteletext-opus`**
 - `packet`: the profile's packets (RFC 6716 §3.1), refused before anything changes.

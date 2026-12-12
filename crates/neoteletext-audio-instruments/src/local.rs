@@ -231,6 +231,38 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
     pub fn as_effect(&self) -> Option<&effects::AnyEffect<C, W>> {
         with_instrument!(self, _instrument => None, effect => Some(effect))
     }
+
+    /// Renders the next `out.len()` samples from `taps`, as
+    /// [`Local::render_effect`] does, with the messages `placed` given each
+    /// at its sample ([`crate::placed::place`]; `script-api.md` section
+    /// 3.5.3, gap M2): each segment hears its own part of every tap. Answers
+    /// how many of `placed` were given; those from the first whose sample is
+    /// at or past `out.len()` are left for the next pull.
+    pub fn render_effect_placed<P>(
+        &mut self,
+        taps: &[&[i16]; effects::CHANNELS],
+        out: &mut [i16],
+        placed: &[P],
+        offset_of: impl Fn(&P) -> usize,
+        give: impl FnMut(&mut Self, &P),
+    ) -> usize {
+        let length = out.len();
+        crate::placed::place(
+            self,
+            length,
+            placed,
+            offset_of,
+            |local, range| {
+                let parts: [&[i16]; effects::CHANNELS] = core::array::from_fn(|channel| {
+                    taps.get(channel).map_or(&[][..], |tap| crate::placed::tap_part(tap, length, range.clone()))
+                });
+                if let Some(segment) = out.get_mut(range) {
+                    local.render_effect(&parts, segment);
+                }
+            },
+            give,
+        )
+    }
 }
 
 impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
@@ -294,6 +326,40 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Local<C, W> {
             return Outcome::PassedOver;
         }
         self.midi(&Message::RealTime(byte), banks)
+    }
+
+    /// Renders the next `out.len()` samples with the messages `placed`
+    /// given each at its sample, from the pull's first (`script-api.md`
+    /// section 3.5.3, gap M2): the instrument is rendered up to a message's
+    /// sample, given the message by `give` (a channel message, a system
+    /// exclusive message, a real-time message, or a release, as the caller
+    /// holds it), and rendered on from there ([`crate::placed::place`]). A
+    /// note placed at sample 480 is heard from sample 480, exactly as if the
+    /// pull had been rendered in two calls around it. Answers how many of
+    /// `placed` were given; those from the first whose sample is at or past
+    /// `out.len()` are left for the next pull. An effect renders here with
+    /// silent taps ([`Instrument::render`]); `render_effect_placed` gives it
+    /// its taps.
+    pub fn render_placed<P>(
+        &mut self,
+        out: &mut [i16],
+        placed: &[P],
+        offset_of: impl Fn(&P) -> usize,
+        give: impl FnMut(&mut Self, &P),
+    ) -> usize {
+        let length = out.len();
+        crate::placed::place(
+            self,
+            length,
+            placed,
+            offset_of,
+            |local, range| {
+                if let Some(segment) = out.get_mut(range) {
+                    local.render(segment);
+                }
+            },
+            give,
+        )
     }
 
     /// Releases every note, lifts the sustain pedal on every part and
