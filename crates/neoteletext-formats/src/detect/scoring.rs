@@ -16,6 +16,17 @@ use crate::transport::TsPacketSize;
 use super::{DETECTION_BYTES, DETECTION_PACKETS, Detection, Format};
 /// Sync bytes that must agree before a transport stream is recognised.
 const TS_SYNCS: usize = 4;
+/// Sync bytes that must agree before a whole input too short to hold
+/// [`TS_SYNCS`] packets is recognised as a transport stream. ISO/IEC 13818-1
+/// clause 2.4.3.2 starts every packet with the sync byte, and clause 2.4.3.3
+/// gives it the fixed value 0x47; one 0x47 is a byte any other format can
+/// hold, so only a second one a packet later shows the packet structure.
+/// The reader finds a teletext stream through a PAT and a PMT before its PES
+/// packets (clauses 2.4.4.3, 2.4.4.8 and 2.4.3.6), so a stream it can read
+/// unaided has at least three packets; a one-packet stream is still read
+/// when its format is named, which skips detection.
+const TS_SYNCS_WHOLE_INPUT: usize = 2;
+const _: () = assert!(TS_SYNCS_WHOLE_INPUT > 1 && TS_SYNCS_WHOLE_INPUT <= TS_SYNCS);
 /// The UTF-8 byte order mark some editors write at the start of text files.
 const BYTE_ORDER_MARK: &[u8] = &[0xEF, 0xBB, 0xBF];
 /// A binary layout is accepted when at least this fraction of its packets
@@ -47,7 +58,10 @@ fn looks_like_tti(text: &[u8]) -> bool {
 }
 
 /// The first offset at which a transport stream of `size` keeps its sync
-/// bytes.
+/// bytes: [`TS_SYNCS`] of them one packet apart, or, in a whole input that
+/// ends first, every packet start it holds and at least
+/// [`TS_SYNCS_WHOLE_INPUT`] (REQ-INP-005: "the byte 0x47 every 188, 192 or
+/// 204 bytes").
 fn transport_offset(prefix: &[u8], size: usize, complete: bool) -> Option<usize> {
     (0..size).find(|&offset| {
         let mut syncs = 0usize;
@@ -62,7 +76,7 @@ fn transport_offset(prefix: &[u8], size: usize, complete: bool) -> Option<usize>
             }
             position = position.saturating_add(size);
         }
-        complete && syncs > 0
+        complete && syncs >= TS_SYNCS_WHOLE_INPUT
     })
 }
 
