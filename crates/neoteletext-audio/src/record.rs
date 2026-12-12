@@ -6,8 +6,8 @@
 use crate::port::Music;
 use crate::{
     CHANNELS, Codec, DUCK_PERCENT, FIRST_MAGAZINE, LAST_MAGAZINE, MAX_BODY, MAX_FADE_MS, MAX_GAIN, MOST_BANK_BYTES,
-    MOST_BANKS, MOST_EVENT_SOUND_BLOCKS, MOST_EVENT_SOUND_BYTES, MUSIC_SCOPE, PAGE_MUSIC_CHANNEL_OFF,
-    PAGE_MUSIC_MAGAZINE_OFF, PROFILE_VERSION, SERVICE_SCOPE, sample_rate,
+    MOST_BANKS, MUSIC_SCOPE, PAGE_MUSIC_CHANNEL_OFF, PAGE_MUSIC_MAGAZINE_OFF, PROFILE_VERSION, SERVICE_SCOPE,
+    sample_rate,
 };
 use frame::Fields;
 
@@ -281,7 +281,7 @@ pub const TAG_BANK_FAMILY: u8 = 6;
 /// has them from the OBJECT.
 pub const TAG_SYNTH8_KEYS: u8 = 7;
 /// Extension tag of the total bytes of a stored sound's blocks, 4 bytes,
-/// big-endian, 0 to [`MOST_EVENT_SOUND_BYTES`], on codecs 12 to 18 and 20
+/// big-endian, 0 to [`crate::MOST_EVENT_SOUND_BYTES`], on codecs 12 to 18 and 20
 /// to 24, the effects' one setup block among them (MIDI-41). Required on a stored sound of those codecs; a live sound's
 /// OBJECT must not carry it.
 pub const TAG_TOTAL_BYTES: u8 = 8;
@@ -727,12 +727,14 @@ fn check_synthesizer(object: &mut Object<'_>, codec: Codec) -> Result<(), Record
     if codec.is_event() {
         let live = object.samples == 0;
         let whole = u32::from(object.blocks).saturating_mul(crate::INSTRUMENT_BLOCK_SAMPLES);
-        if !live && (object.blocks > MOST_EVENT_SOUND_BLOCKS || object.samples != whole) {
+        // Any count the field holds (MOST_EVENT_SOUND_BLOCKS, DEC-7904 item
+        // 14): the store bounds what it takes.
+        if !live && object.samples != whole {
             return Err(RecordError::BadValue("block count"));
         }
         // A stored sound states its total, which bounds its store; a live
         // sound has none (MIDI-41).
-        let most = u32::from(object.blocks).saturating_mul(u32::from(object.block_bytes)).min(MOST_EVENT_SOUND_BYTES);
+        let most = u32::from(object.blocks).saturating_mul(u32::from(object.block_bytes));
         match (live, object.total) {
             (true, None) => {}
             (false, Some(total)) if total <= most => {}

@@ -316,14 +316,18 @@ pub const MOST_EVENT_BLOCK_BYTES: usize =
 const _: () = assert!(MOST_EVENT_BLOCK_BYTES == 1_005);
 #[cfg(feature = "midi")]
 const _: () = assert!(MOST_EVENT_BLOCK_BYTES == neoteletext_audio_instruments::midi::MOST_BLOCK_BYTES);
-/// The most blocks of a stored sound of an event codec: two minutes
-/// (MIDI-40, MIDI-104).
-pub const MOST_EVENT_SOUND_BLOCKS: u16 = 6_000;
+/// The most blocks of a stored sound of an event codec: what the OBJECT's
+/// two-byte blocks field holds, 65,535 blocks of 20 ms, about 21 minutes.
+/// The two-minute cap MIDI-40 and MIDI-104 set (6,000 blocks, with
+/// MIDI-41's 960,000 bytes) is dropped by DEC-7904 item 14
+/// (`script-api.md` section 10.6, `MAX_SOUND_SAMPLES`; gap M8): a sound's
+/// bytes are bounded by the receiver's store, which refuses an OBJECT it
+/// cannot hold, so a length cap bounded nothing the store did not.
+pub const MOST_EVENT_SOUND_BLOCKS: u16 = u16::MAX;
 /// The most bytes of all the blocks of a stored sound of an event codec
-/// (MIDI-41): 6,000 Opus blocks of the longest packet, the most store any
-/// stored sound took before the event codecs.
-pub const MOST_EVENT_SOUND_BYTES: u32 = MOST_EVENT_SOUND_BLOCKS as u32 * OPUS_MAX_PACKET as u32;
-const _: () = assert!(MOST_EVENT_SOUND_BYTES == 960_000);
+/// (MIDI-41): every block of the longest, which a `u32` total holds.
+pub const MOST_EVENT_SOUND_BYTES: u32 = MOST_EVENT_SOUND_BLOCKS as u32 * MOST_EVENT_BLOCK_BYTES as u32;
+const _: () = assert!(MOST_EVENT_SOUND_BYTES == 65_862_675);
 /// The bytes of a piece of a bank image: the most a DATA record of the
 /// fixed layout carries (MIDI-55).
 pub const BANK_PIECE_BYTES: usize = crate::MAX_BODY - crate::record::DATA_FIXED;

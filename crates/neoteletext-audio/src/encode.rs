@@ -21,8 +21,8 @@ use crate::record::{
     TYPE_PAGE_MUSIC, record_length, scope_of_music, write, write_version,
 };
 use crate::{
-    Codec, MAX_BODY, MOST_BANK_BYTES, MOST_BANKS, MOST_EVENT_BLOCK_BYTES, MOST_EVENT_SOUND_BLOCKS,
-    MOST_EVENT_SOUND_BYTES, PROFILE_VERSION, SERVICE_SCOPE, rate_code,
+    Codec, MAX_BODY, MOST_BANK_BYTES, MOST_BANKS, MOST_EVENT_BLOCK_BYTES, MOST_EVENT_SOUND_BYTES, PROFILE_VERSION,
+    SERVICE_SCOPE, rate_code,
 };
 
 /// A sound ready to publish.
@@ -255,7 +255,7 @@ impl Sound {
     }
 
     /// A stored sound of an event codec from its blocks' event lists
-    /// (MIDI-39 to MIDI-41): 1 to [`MOST_EVENT_SOUND_BLOCKS`] blocks of at
+    /// (MIDI-39 to MIDI-41): 1 to [`crate::MOST_EVENT_SOUND_BLOCKS`] blocks of at
     /// most [`MOST_EVENT_BLOCK_BYTES`] bytes, at most
     /// [`MOST_EVENT_SOUND_BYTES`] in all, each read whole by the receiver's
     /// reader (MIDI-21). Its banks, chip, variant and keyboard are set
@@ -275,7 +275,9 @@ impl Sound {
             return Err(EncodeError::Encoder);
         }
         let count = u16::try_from(blocks.len()).map_err(|_| EncodeError::Total)?;
-        if count == 0 || count > MOST_EVENT_SOUND_BLOCKS {
+        // The blocks field holds the count, and MOST_EVENT_SOUND_BLOCKS is
+        // all it holds (DEC-7904 item 14): no other cap.
+        if count == 0 {
             return Err(EncodeError::Total);
         }
         let mut data = Vec::new();
