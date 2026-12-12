@@ -211,6 +211,12 @@ struct CacheEntry {
     t42: bool,
     /// The file the validators are for.
     file: Cached,
+    /// The page file last read for this entry named a script of its own for
+    /// the page asked for (script-api.md section 12.4), so the channel
+    /// file's is not fetched when the copy held is still fresh or answers
+    /// 304 (section 12.6, TODO-7413). Read only when the channel file
+    /// names a script for the page; otherwise `false`, and nothing reads it.
+    own_script: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

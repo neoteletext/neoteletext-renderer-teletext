@@ -135,6 +135,148 @@ fn a_channels_scripts_follow_their_pages() {
     assert_eq!(scripts_given(&records), Vec::<String>::new());
 }
 
+/// Page 110's file naming a script of its own, `own.js`, for sub-page
+/// 0000, where the channel file names `boat.js` for page 110.
+const OWN_TTI: &[u8] = b"PN,11000\r\nSC,0000\r\nJS,own.js\r\nOL,1,HELLO\r\n";
+
+/// A T42 page file of page `mpp`: one packet, then a `SCRIPT_REF` record
+/// (type 37) naming `name` for its sub-page `subcode`.
+fn t42_naming(mpp: u16, subcode: u16, name: &str) -> Vec<u8> {
+    use neoteletext_core::types::ScriptName;
+    use neoteletext_web::records::script_ref::{ScriptRefRecord, encode};
+    let record = ScriptRefRecord {
+        page: page(mpp),
+        subcode: SubCode::new(subcode),
+        name: ScriptName::parse(name.as_bytes()).unwrap(),
+    };
+    let mut bytes = super::packet();
+    encode(record, 3, 1, &mut |packet| bytes.extend_from_slice(&packet.bytes)).unwrap();
+    bytes
+}
+
+// TODO-7413; script-api.md section 12.6: when a page's file names a script
+// of its own, the page file's is used and the channel file's entry for
+// that page is not fetched for it. The agent reads the page's file before
+// it asks for the channel file's script, by the engine's own readers of a
+// TTI `JS` line and a T42 `SCRIPT_REF` record; a page whose file names
+// none, and a JavaScript page, which has no file (section 12.3), still
+// bring the channel file's, after the page. Seen in the browser on
+// 23 November 2026 as `GET 101.tti`, `GET channel.js`, `GET other.js`,
+// `GET own.js`, with `other.js` fetched and never run. Fails on 8ea74d86,
+// which asked for the channel file's script as the page was asked for.
+#[test]
+fn a_page_whose_file_names_its_own_script_has_the_channel_files_not_fetched() {
+    let tti = |body: &[u8], headers: &[&str]| {
+        let mut all = std::vec!["Content-Type: text/x-teletext-tti"];
+        all.extend_from_slice(headers);
+        Reply::Bytes(response("200 OK", &all, body))
+    };
+
+    // A TTI page file with a `JS` line: the channel's own script comes with
+    // the first page, as ever, and `boat.js` is never asked for.
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, tti(OWN_TTI, &[]));
+    harness.replay().reply(SITE, javascript(b"channel"));
+    let records = fetch(&mut harness, 0x110, None);
+    assert_eq!(asked(&mut harness, 2), ["/news/110.tti", "/news/channel.js"]);
+    assert_eq!(
+        scripts_given(&records),
+        [
+            "Script { level: Channel, page: PageAddress { magazine: Magazine(1), page: PageNumber(16) }, subcode: None, name: \"channel.js\""
+        ]
+    );
+    // Nor with the page's next request.
+    harness.replay().reply(SITE, tti(OWN_TTI, &[]));
+    let records = fetch(&mut harness, 0x110, None);
+    assert_eq!(asked(&mut harness, 4), ["/news/110.tti"]);
+    assert_eq!(scripts_given(&records), Vec::<String>::new());
+    // The same page's file naming none brings the channel file's, after it.
+    harness.replay().reply(SITE, tti_response(&[]));
+    harness.replay().reply(SITE, javascript(b"boat"));
+    let records = fetch(&mut harness, 0x110, None);
+    assert_eq!(asked(&mut harness, 5), ["/news/110.tti", "/news/boat.js"]);
+    let order: Vec<&str> = records
+        .iter()
+        .filter_map(|record| match record {
+            Rec::Page { .. } => Some("page"),
+            Rec::Event(event) if event.starts_with("Script {") => Some("script"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(order, ["page", "script"], "{records:?}");
+
+    // A T42 page file with a `SCRIPT_REF` record for the page: its TTI file
+    // missing, its T42 file names `own.js`, and `boat.js` is never asked
+    // for.
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, not_found());
+    harness.replay().reply(SITE, ok("application/x-teletext-t42", &t42_naming(0x110, 0, "own.js")));
+    harness.replay().reply(SITE, javascript(b"channel"));
+    let records = fetch(&mut harness, 0x110, None);
+    assert!(records.iter().any(|record| matches!(record, Rec::Page { .. })), "{records:?}");
+    assert_eq!(asked(&mut harness, 2), ["/news/110.tti", "/news/110.t42", "/news/channel.js"]);
+    assert_eq!(scripts_given(&records).len(), 1, "{records:?}");
+    // A T42 file whose record names another page's script names none of
+    // this page's.
+    harness.replay().reply(SITE, ok("application/x-teletext-t42", &t42_naming(0x111, 0, "own.js")));
+    harness.replay().reply(SITE, javascript(b"boat"));
+    fetch(&mut harness, 0x110, None);
+    assert_eq!(asked(&mut harness, 5), ["/news/110.t42", "/news/boat.js"]);
+
+    // A JavaScript page, both of whose files are missing, still has the
+    // channel file's script, after its second file was tried.
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, not_found());
+    harness.replay().reply(SITE, not_found());
+    harness.replay().reply(SITE, javascript(b"channel"));
+    harness.replay().reply(SITE, javascript(b"boat"));
+    let records = fetch(&mut harness, 0x110, None);
+    assert!(has_event(&records, "PageNotInService"), "{records:?}");
+    assert_eq!(asked(&mut harness, 2), ["/news/110.tti", "/news/110.t42", "/news/channel.js", "/news/boat.js"]);
+    assert_eq!(scripts_given(&records).len(), 2, "{records:?}");
+
+    // Keys are exact (section 12.1): a sub-page asked for is kept from the
+    // channel file's script only by a reference for that sub-page.
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, tti(b"PN,1A001\r\nSC,0001\r\nJS,one.js\r\nOL,1,ONE\r\n", &[]));
+    harness.replay().reply(SITE, javascript(b"channel"));
+    harness.replay().reply(SITE, javascript(b"tides"));
+    fetch(&mut harness, 0x1A0, Some(2));
+    assert_eq!(asked(&mut harness, 2), ["/news/1A0.tti", "/news/channel.js", "/news/tides-2.js"]);
+    harness.replay().reply(SITE, tti(b"PN,1A002\r\nSC,0002\r\nJS,two.js\r\nOL,1,TWO\r\n", &[]));
+    fetch(&mut harness, 0x1A0, Some(2));
+    assert_eq!(asked(&mut harness, 5), ["/news/1A0.tti"]);
+
+    // A copy held and still fresh, and one the server says is unchanged
+    // (304), are what the file read last named: no channel-file script
+    // for a page whose file names its own, and the channel file's for one
+    // whose file names none.
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, tti(OWN_TTI, &["Cache-Control: max-age=600"]));
+    harness.replay().reply(SITE, javascript(b"channel"));
+    fetch(&mut harness, 0x110, None);
+    let records = fetch(&mut harness, 0x110, None);
+    assert!(has_event(&records, "PageCurrent"), "{records:?}");
+    assert_eq!(asked(&mut harness, 2), ["/news/110.tti", "/news/channel.js"]);
+    harness.replay().reply(SITE, tti(TTI, &["Cache-Control: max-age=600"]));
+    harness.replay().reply(SITE, javascript(b"home"));
+    harness.replay().reply(SITE, javascript(b"home"));
+    fetch(&mut harness, 0x100, None);
+    let records = fetch(&mut harness, 0x100, None);
+    assert!(has_event(&records, "PageCurrent"), "{records:?}");
+    assert_eq!(asked(&mut harness, 4), ["/news/100.tti", "/news/home.js", "/news/home.js"]);
+
+    let mut harness = harbour(Config::default());
+    harness.replay().reply(SITE, tti(OWN_TTI, &["ETag: \"v1\""]));
+    harness.replay().reply(SITE, javascript(b"channel"));
+    harness.replay().reply(SITE, Reply::Bytes(response("304 Not Modified", &["ETag: \"v1\""], b"")));
+    fetch(&mut harness, 0x110, None);
+    let records = fetch(&mut harness, 0x110, None);
+    assert!(has_event(&records, "PageCurrent"), "{records:?}");
+    assert_eq!(asked(&mut harness, 2), ["/news/110.tti", "/news/channel.js", "/news/110.tti"]);
+    assert_eq!(header_value(&harness.replay().requests_to(SITE)[4], "If-None-Match").as_deref(), Some("\"v1\""));
+}
+
 // DEC-7287 item 9, DEC-6599: keys are exact and nothing is inherited. The
 // entry "1A0/0002" is the script of that sub-page alone: page 1A0 with no
 // sub-code has none, nor has its sub-page 0001; and the entry "110" is not

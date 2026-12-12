@@ -96,8 +96,12 @@ impl<R: RandomSource> UserAgent<'_, R> {
         let key = (page, subcode, cached_as(file));
         let missing = status == STATUS_NOT_FOUND || (file != PageFile::Template && status == STATUS_GONE);
         if status == STATUS_NOT_MODIFIED {
-            self.update_cache(now, key, head, t42);
+            // The file is as when it was last read: what it named then, it
+            // names now.
+            let own = self.cache_entry(page, subcode, cached_as(file)).is_some_and(|entry| entry.own_script);
+            self.update_cache(now, key, head, t42, None);
             event(sink, Event::PageCurrent { page, subcode });
+            self.release_page_script(own, sink);
         } else if missing {
             match file {
                 // REQ-WEB-019: `NNN.tti`, then `NNN.t42`, or the
@@ -118,8 +122,16 @@ impl<R: RandomSource> UserAgent<'_, R> {
                 // sub-page only (REQ-1887).
                 _ => event(sink, Event::PageNotInService { page, subcode }),
             }
+            // Both files missing, the page names no script of its own: a
+            // JavaScript page (script-api.md section 12.3) has its
+            // channel-file script fetched. With its other file still to be
+            // tried, the script waits for that answer.
+            if self.second_try.is_none() {
+                self.release_page_script(false, sink);
+            }
         } else if status != STATUS_OK {
             event(sink, Event::FetchFailed { page, subcode, failure: Failure::Status(status) });
+            self.release_page_script(false, sink);
         } else {
             let checked = match file {
                 PageFile::Template => {
@@ -149,14 +161,21 @@ impl<R: RandomSource> UserAgent<'_, R> {
                         secure,
                         bytes: body,
                     }));
+                    // Read after the page's bytes are given, and only when
+                    // the channel file names a script for the page.
+                    let own = self.scripts.page_file_names_own(body, t42);
                     match file {
                         PageFile::Channel { .. } => self.t42_first = t42,
                         PageFile::SubPage { .. } => self.sub_page_t42_first = t42,
                         PageFile::Template => {}
                     }
-                    self.update_cache(now, key, head, t42);
+                    self.update_cache(now, key, head, t42, Some(own));
+                    self.release_page_script(own, sink);
                 }
-                Err(failure) => event(sink, Event::FetchFailed { page, subcode, failure }),
+                Err(failure) => {
+                    event(sink, Event::FetchFailed { page, subcode, failure });
+                    self.release_page_script(false, sink);
+                }
             }
         }
     }
@@ -178,7 +197,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
         let key = (page, None, Cached::SubPages(part));
         if status == STATUS_NOT_MODIFIED {
             self.set_catalogued(page, true);
-            self.update_cache(now, key, head, false);
+            self.update_cache(now, key, head, false, None);
             event(sink, Event::SubPagesCurrent { page, part });
         } else if status == STATUS_NOT_FOUND || status == STATUS_GONE {
             if part == PartNumber::FIRST {
@@ -193,7 +212,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             event(sink, Event::SubPagesFailed { page, part, failure: Failure::MediaType(head.media) });
         } else {
             self.set_catalogued(page, true);
-            self.update_cache(now, key, head, false);
+            self.update_cache(now, key, head, false, None);
             let body = self.buffers.body.get(..self.fetch.body_len).unwrap_or(&[]);
             event(sink, Event::SubPages { page, part, bytes: body });
         }
@@ -207,12 +226,16 @@ impl<R: RandomSource> UserAgent<'_, R> {
         }
     }
 
+    /// Keeps a response's validators. `own_script` is what the file read
+    /// named of its own script (`CacheEntry::own_script`), `None` when no
+    /// file was read and what was known is kept.
     fn update_cache(
         &mut self,
         now: Instant,
         (page, subcode, file): (PageAddress, Option<SubCode>, Cached),
         head: &ResponseHead,
         t42: bool,
+        own_script: Option<bool>,
     ) {
         let index = self
             .cache
@@ -242,6 +265,7 @@ impl<R: RandomSource> UserAgent<'_, R> {
             used: self.cache_tick,
             t42,
             file,
+            own_script: own_script.unwrap_or(previous.is_some_and(|p| p.own_script)),
         };
         let slot = index.or_else(|| self.cache.iter().position(Option::is_none)).or_else(|| {
             self.cache.iter().enumerate().min_by_key(|(_, slot)| slot.map_or(0, |e| e.used)).map(|(i, _)| i)
