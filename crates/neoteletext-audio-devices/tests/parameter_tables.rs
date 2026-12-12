@@ -116,7 +116,17 @@ fn picked(pick: impl Fn(&PatchField) -> bool) -> Vec<(&'static str, &'static str
 // reverb's size is the one setting accepted that changes no sample.
 #[test]
 fn the_hall_reverbs_size_alone_is_inert() {
-    assert_eq!(picked(|field| field.inert), [("hallreverb", "size")]);
+    assert_eq!(picked(|field| field.inert.is_some()), [("hallreverb", "size")]);
+}
+
+// Verifies HR-5 and script-api.md section 3.5.4 (gap M3): an inert
+// setting publishes why it changes nothing, in HR-5's own words, not a
+// bare yes or no, so a page can tell the viewer why the knob is dead.
+#[test]
+fn an_inert_setting_says_why_in_its_documents_words() {
+    let size = effects::HALLREVERB_PARAMETERS.iter().find(|field| field.name == "size");
+    assert_eq!(size.and_then(|field| field.inert), Some("accepted and changes nothing: the size is fixed at 0.80"));
+    assert_eq!(effects::SIZE_INERT, "accepted and changes nothing: the size is fixed at 0.80");
 }
 
 // Verifies DEC-7904 (the descriptions' `settable`), TE-3 and TE-10: the

@@ -293,6 +293,11 @@ pub mod echo {
     pub const TAPE_LENGTH: u8 = 7;
 }
 
+/// Why the hall reverb's `size` changes nothing, in the words HR-5 requires
+/// its description to publish (`neoteletext-common/docs/audio/hallreverb.md`,
+/// HR-5).
+pub const SIZE_INERT: &str = "accepted and changes nothing: the size is fixed at 0.80";
+
 /// The hall reverb's fields: the common ones, then its own in controller
 /// order (`neoteletext-common/docs/audio/hallreverb.md`, the design's section
 /// 6). `size` is accepted and changes nothing while the size is fixed.
@@ -308,8 +313,9 @@ pub const HALLREVERB_PARAMETERS: [PatchField; HALLREVERB_FIELDS] = {
         common[6],
         own("decay", CONTROLS).main(),
         own("pre_delay", CONTROLS).main(),
-        // Accepted at every value and changing no sample (HR-5).
-        own("size", CONTROLS).inert(),
+        // Accepted at every value and changing no sample (HR-5), which the
+        // description says in HR-5's own words.
+        own("size", CONTROLS).inert(SIZE_INERT),
         own("damping", CONTROLS),
         own("bass", CONTROLS),
         // 32 × v ÷ 127 samples (HR-3), in tenths of a sample.

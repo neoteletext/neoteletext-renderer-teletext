@@ -39,11 +39,25 @@ pub const WATCH_ENVELOPE_LEVEL: u8 = 3;
 /// Watch kind 4: a part's `voices`.
 pub const WATCH_VOICES: u8 = 4;
 
+/// The device a rule's value is read from: the channel's own, the first
+/// device started on it (`script-api.md` section 3.5.2, "Several devices on
+/// one channel"; DEC-7904 item 6). A page's rules reach only that device
+/// until the rule record gains a device slot; a script's devices are
+/// numbered from 1 by their local id.
+pub const CHANNEL_DEVICE: u16 = 0;
+
 /// One slot of a watch list (RULE-33 item 1): a metered value.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct WatchSlot {
     /// The audio channel, 0 to 3.
     pub channel: u8,
+    /// The device on the channel whose value is metered:
+    /// [`CHANNEL_DEVICE`] for every slot a rule table reads, a script's
+    /// local id for a slot its script watches (`script-api.md` sections
+    /// 3.5.2 and 3.5.8; gap M3). With it a meter is one device's, not the
+    /// sum of every device sharing the channel, so the browser merges the
+    /// table's slots and the scripts' into one list of one type.
+    pub device: u16,
     /// What is metered: 1 `level`, 2 `envelope_stage`, 3
     /// `envelope_level`, 4 `voices`.
     pub kind: u8,
@@ -57,7 +71,7 @@ impl WatchSlot {
     #[must_use]
     pub const fn of(value: &Value) -> Option<Self> {
         if value.space == SPACE_SOUND && value.b == SOUND_LEVEL {
-            return Some(Self { channel: value.a, kind: WATCH_LEVEL, part: 0 });
+            return Some(Self { channel: value.a, device: CHANNEL_DEVICE, kind: WATCH_LEVEL, part: 0 });
         }
         if value.space != SPACE_SYNTH {
             return None;
@@ -68,7 +82,7 @@ impl WatchSlot {
             CLASS_VOICES => WATCH_VOICES,
             _ => return None,
         };
-        Some(Self { channel: value.a, kind, part: value.part() })
+        Some(Self { channel: value.a, device: CHANNEL_DEVICE, kind, part: value.part() })
     }
 }
 
@@ -114,7 +128,7 @@ impl Index {
         let mut index = Self {
             values: Bounded::new(Value::NONE),
             targets: Bounded::new(Target::NONE),
-            watch: Bounded::new(WatchSlot { channel: 0, kind: WATCH_LEVEL, part: 0 }),
+            watch: Bounded::new(WatchSlot { channel: 0, device: CHANNEL_DEVICE, kind: WATCH_LEVEL, part: 0 }),
             interest: 0,
             painted: Bounded::new(NO_PAINTED),
             painted_page: false,
