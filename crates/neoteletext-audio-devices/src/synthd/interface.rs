@@ -821,4 +821,6 @@ pub const fn on_one_channel(message: ChannelMessage) -> ChannelMessage {
 // path from the crate root (lib.rs).
 #[path = "interface/parameters.rs"]
 mod parameters;
-pub use parameters::{PARAMETER_COUNT, PARAMETERS, PLACES, default_value, parameter, set_parameter, setting_messages};
+pub use parameters::{
+    PARAMETER_COUNT, PARAMETERS, PLACES, WAVEFORM_VALUES, default_value, parameter, set_parameter, setting_messages,
+};

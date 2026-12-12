@@ -5,7 +5,8 @@
 
 use super::{LAYOUT, PAIR_MAX, PATCH_BYTES, Role, byte, pair, pair_bytes};
 use crate::midi::{
-    DATA_MAX, Linear, MOST_SETTING_CHANNEL_MESSAGES, PatchField, SettingError, SettingMessages, Unit, control_change,
+    Bands, DATA_MAX, Linear, MOST_SETTING_CHANNEL_MESSAGES, PatchField, SettingError, SettingMessages, Unit,
+    control_change,
 };
 
 // The panel sections are those printed on the front panel and headed in
@@ -71,6 +72,53 @@ const CONTOUR: Linear = Linear::new(
 .in_parts(TENTHS)
 .held(PAIR_MIDDLE, PAIR_MOST);
 
+/// Oscillators 1 and 2's WAVEFORM positions, from the left: "triangular,
+/// sawtooth-triangular, sawtooth, square, wide rectangular, and narrow
+/// rectangular" (owner's manual, page 4; synthd.md SD-17 table D).
+const WAVEFORMS: [&str; 6] =
+    ["triangular", "sawtooth_triangular", "sawtooth", "square", "wide_rectangular", "narrow_rectangular"];
+/// Oscillator 3's: "Oscillator 3 substitutes a reverse sawtooth for the
+/// sawtooth-triangular" (owner's manual, page 4; SD-17 table D).
+const OSCILLATOR_3_WAVEFORMS: [&str; 6] =
+    ["triangular", "reverse_sawtooth", "sawtooth", "square", "wide_rectangular", "narrow_rectangular"];
+/// The canonical value of each WAVEFORM position, the lowest of its band:
+/// values 0 to 21 position 0, 22 to 42 position 1, 43 to 63 position 2,
+/// 64 to 85 position 3, 86 to 106 position 4 and 107 to 127 position 5
+/// (SD-20 item 5).
+pub const WAVEFORM_VALUES: [u8; 6] = [0, 22, 43, 64, 86, 107];
+/// The WAVEFORM selectors' bands: position `floor(value × 6 ÷ 128)`, each
+/// sent as the lowest value of its band (SD-20 item 5).
+const WAVEFORM_BANDS: Bands = Bands::each(&WAVEFORM_VALUES);
+const _: () =
+    assert!(WAVEFORMS.len() == WAVEFORM_VALUES.len() && OSCILLATOR_3_WAVEFORMS.len() == WAVEFORM_VALUES.len());
+
+/// The selector read in bands that byte `place` of the patch carries, if
+/// it carries one: the three WAVEFORM selectors (SD-20 item 5). Such a
+/// setting is a [`Unit::Choice`] of its positions, read as the position
+/// its byte's band selects and sent as the position's canonical value.
+const fn bands_at(place: usize) -> Option<Bands> {
+    match place {
+        byte::OSCILLATOR_1_WAVEFORM | byte::OSCILLATOR_2_WAVEFORM | byte::OSCILLATOR_3_WAVEFORM => Some(WAVEFORM_BANDS),
+        _ => None,
+    }
+}
+
+/// The value of a single control's byte at `place` in its setting's own
+/// scale: a selector read in bands is the position its band selects.
+fn single_value(place: usize, byte: u8) -> i32 {
+    bands_at(place).map_or(i32::from(byte), |bands| i32::from(bands.position(byte)))
+}
+
+/// The byte a single control at `place` is given for its setting's
+/// `value`, already checked against the setting's range: a selector read
+/// in bands sends its position's canonical value.
+fn single_byte(place: usize, value: u16) -> Result<u8, SettingError> {
+    match bands_at(place) {
+        Some(bands) => bands.value(usize::from(value)).ok_or(SettingError::OutOfRange),
+        None => u8::try_from(value).map_err(|_| SettingError::OutOfRange),
+    }
+}
+
 /// How many settings synthD has.
 pub const PARAMETER_COUNT: usize = 42;
 
@@ -83,9 +131,10 @@ pub const PARAMETER_COUNT: usize = 42;
 /// dial's own units, is published (SD-17's tables A and B for the units
 /// and spans). Oscillator 3's FREQUENCY reads 2.75 octaves either way
 /// with OSC. 3 CONTROL off, which its law, of the field in cents, does
-/// not say. The RANGE octave controllers and
-/// the WAVEFORM selectors are positions too: bands of 16 values and sixths
-/// of 128 (SD-20 items 1 and 5). Every two-position switch, LO/HI among
+/// not say. The RANGE octave controllers are positions too, bands of 16
+/// values (SD-20 item 1); the WAVEFORM selectors are choices of their six
+/// waveforms, named as the owner's manual names them (page 4), each sent
+/// as the lowest value of its sixth of 128 (SD-20 item 5). Every two-position switch, LO/HI among
 /// them, is off below 64 and on from 64 (SD-20 items 2 and 4), as
 /// [`Unit::Switch`] promises.
 pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
@@ -126,10 +175,10 @@ pub const PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("tune", 0, 16383).group(CONTROLLERS).law(pair_law(Unit::Cents, 1, -242, 484)),
     PatchField::range("modulation_mix", 0, 127).group(CONTROLLERS).law(SINGLE_DIAL),
     PatchField::range("oscillator_1_range_lo_hi", 0, 127).unit(Unit::Switch).group(OSCILLATOR_BANK),
-    PatchField::range("oscillator_1_waveform", 0, 127).group(OSCILLATOR_BANK),
+    PatchField::choice("oscillator_1_waveform", &WAVEFORMS).group(OSCILLATOR_BANK),
     PatchField::range("oscillator_2_range_lo_hi", 0, 127).unit(Unit::Switch).group(OSCILLATOR_BANK),
-    PatchField::range("oscillator_2_waveform", 0, 127).group(OSCILLATOR_BANK),
-    PatchField::range("oscillator_3_waveform", 0, 127).group(OSCILLATOR_BANK),
+    PatchField::choice("oscillator_2_waveform", &WAVEFORMS).group(OSCILLATOR_BANK),
+    PatchField::choice("oscillator_3_waveform", &OSCILLATOR_3_WAVEFORMS).group(OSCILLATOR_BANK),
     PatchField::range("main_output_volume", 0, 127).group(OUTPUT).law(SINGLE_DIAL),
     PatchField::range("oscillator_modulation", 0, 127).unit(Unit::Switch).group(CONTROLLERS),
     PatchField::range("noise_colour", 0, 127).unit(Unit::Switch).group(MIXER),
@@ -193,7 +242,7 @@ pub fn parameter(values: &[u8; PATCH_BYTES], number: u16) -> Option<i32> {
     let place = *PLACES.get(usize::from(number))?;
     let value = match LAYOUT.get(place)? {
         (_, Role::Coarse) => i32::from(pair(values, place)),
-        (_, Role::Single | Role::Fine) => i32::from(*values.get(place)?),
+        (_, Role::Single | Role::Fine) => single_value(place, *values.get(place)?),
     };
     Some(field.hold(value))
 }
@@ -215,8 +264,7 @@ pub fn set_parameter(values: &mut [u8; PATCH_BYTES], number: u16, value: i32) ->
             *values.get_mut(place.saturating_add(1)).ok_or(SettingError::NoSuchSetting)? = fine;
         }
         (_, Role::Single | Role::Fine) => {
-            *values.get_mut(place).ok_or(SettingError::NoSuchSetting)? =
-                u8::try_from(value).map_err(|_| SettingError::OutOfRange)?;
+            *values.get_mut(place).ok_or(SettingError::NoSuchSetting)? = single_byte(place, value)?;
         }
     }
     Ok(())
@@ -238,7 +286,8 @@ const _: () = assert!(PAIR_MESSAGES <= MOST_SETTING_CHANNEL_MESSAGES);
 /// MIDI channel 0 to 15: for a control of a pair, its coarse controller
 /// with the seven high bits, which also clears the fine part, and then its
 /// fine controller with the seven low bits (SD-18); for any other control,
-/// its one controller with the value (SD-19, SD-20).
+/// its one controller with the value (SD-19, SD-20), a WAVEFORM selector's
+/// the canonical value of its position (SD-20 item 5).
 ///
 /// # Errors
 /// [`SettingError::NoSuchSetting`] past the table;
@@ -255,7 +304,7 @@ pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMess
             [control_change(part, coarse, high)?, control_change(part, fine, low)?]
         }
         (single, Role::Single | Role::Fine) => {
-            let byte = u8::try_from(value).map_err(|_| SettingError::OutOfRange)?;
+            let byte = single_byte(place, value)?;
             return SettingMessages::channel(&[control_change(part, single, byte)?]).ok_or(SettingError::NoSuchSetting);
         }
     };

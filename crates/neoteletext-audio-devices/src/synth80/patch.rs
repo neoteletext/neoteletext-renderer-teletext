@@ -54,17 +54,7 @@ pub const GLIDE_BANDS: [u8; 3] = [0, 43, 85];
 /// The position, 0 upwards, of the band of `bands` (each band's lowest
 /// value, rising from 0) that holds `value`.
 const fn band(value: u8, bands: &[u8]) -> usize {
-    let mut position = 0;
-    let mut rest = bands;
-    let mut index: usize = 0;
-    while let [lowest, others @ ..] = rest {
-        if value >= *lowest {
-            position = index;
-        }
-        rest = others;
-        index = index.saturating_add(1);
-    }
-    position
+    crate::midi::band_of(bands, value)
 }
 
 /// What kind of control a byte is: how its value is read, and whether it

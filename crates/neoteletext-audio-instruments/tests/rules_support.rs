@@ -27,7 +27,7 @@
     reason = "test support, of which each test file uses a part: a test reports a failure by panicking"
 )]
 
-use neoteletext_audio_instruments::midi::{ChannelMessage, Message, controller, family, status};
+use neoteletext_audio_instruments::midi::{ChannelMessage, Message, SettingMessages, controller, family, status};
 use neoteletext_audio_instruments::{
     synth7, synth8, synth53, synth80, synth106, synth303, synth808, synth6581, synthd,
 };
@@ -146,6 +146,17 @@ const SYNTH106_SWITCHES: [synth106::interface::Switch; 9] = {
     ]
 };
 
+/// A family's messages for a setting, each a channel message.
+fn channel_messages(messages: &SettingMessages) -> Vec<Sent> {
+    messages
+        .iter()
+        .map(|message| match message {
+            Message::Channel(message) => Sent::Channel(message),
+            other => panic!("{other:?} is not a channel message"),
+        })
+        .collect()
+}
+
 /// The messages that set field `number` of `kind` to `value` on part
 /// `part`, as the family's document gives its control: the family's own
 /// control message, never a patch.
@@ -184,18 +195,9 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
             let value = switch.map_or(byte, |switch| canonical(byte, switch.positions()));
             vec![control(part, number, value)]
         }
-        // SD-18: a single controller, or a pair, coarse then fine.
-        family::SYNTHD => {
-            use synthd::interface::{LAYOUT, PLACES, Role, pair_bytes};
-            let place = PLACES[usize::from(number)];
-            match LAYOUT[place] {
-                (coarse, Role::Coarse) => {
-                    let [high, low] = pair_bytes(u16::try_from(value).unwrap());
-                    vec![control(part, coarse, high), control(part, LAYOUT[place + 1].0, low)]
-                }
-                (single, _) => vec![control(part, single, u8::try_from(value).unwrap())],
-            }
-        }
+        // SD-18 to SD-20: a single controller, or a pair, coarse then
+        // fine; a WAVEFORM selector at its position's canonical value.
+        family::SYNTHD => channel_messages(&synthd::interface::setting_messages(part, number, value).unwrap()),
         // S53-23: the program parameter's non-registered parameter number,
         // then its value by data entry, coarse and fine.
         family::SYNTH53 => {
@@ -207,16 +209,12 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
                 control(part, controller::DATA_ENTRY_FINE, byte & 0x7F),
             ]
         }
-        // S8-16: the control's controller, on the half's channel.
-        family::SYNTH8 => {
-            let param = synth8::interface::param_of(number).unwrap();
-            vec![control(part, param.controller(), byte)]
-        }
-        // S80-33: the control's controller.
-        family::SYNTH80 => {
-            let place = synth80::interface::place_of_parameter(number).unwrap();
-            vec![control(part, synth80::interface::controller_of(place).unwrap(), byte)]
-        }
+        // S8-16: the control's controller, on the half's channel; a
+        // selector at its position's canonical value (S8-21 item 4).
+        family::SYNTH8 => channel_messages(&synth8::interface::setting_messages(part, number, value).unwrap()),
+        // S80-33: the control's controller; a selector at the lowest value
+        // of its position's band (S80-15, S80-27).
+        family::SYNTH80 => channel_messages(&synth80::interface::setting_messages(part, number, value).unwrap()),
         // S303-15 and S303-17: the control's controller; the WAVEFORM
         // switch at the lowest value of its position's band, 0 or 64.
         family::SYNTH303 => {

@@ -29,7 +29,7 @@ mod setting;
     feature = "synth808"
 ))]
 pub(crate) use field::control_change;
-pub use field::{Law, Linear, PatchField, Priority, SettingError, Unit};
+pub use field::{Bands, Law, Linear, PatchField, Priority, SettingError, Unit, band_of};
 pub use instrument::{Banks, Instrument, METER_FULL, Meter, MeterStage, Outcome, meter_level};
 pub use setting::{MOST_SETTING_CHANNEL_MESSAGES, MOST_SETTING_EXCLUSIVE_BYTES, SettingMessages};
 

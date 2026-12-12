@@ -217,14 +217,15 @@ impl Tracker {
 const _: () = assert!(DATA_MAX >= PEDAL_DOWN);
 
 /// The present value of field `number` (RULE-29): the control's value as
-/// last moved, or as the patch last set has it, a program's read from
+/// last moved, or as the patch last set has it, a selector's the position
+/// its band selects, a program's read from
 /// `banks`. Every channel is the one instrument (S80-2), so there is no
 /// part. `None` for a number past the table.
 #[must_use]
 pub fn read_parameter(tracker: &Tracker, banks: &Banks<'_>, number: u16) -> Option<i32> {
     let place = place_of_parameter(number)?;
     if let Some(moved) = controller_of(place).and_then(|controller| tracker.moved(controller)) {
-        return Some(PARAMETERS.get(usize::from(number))?.hold(i32::from(moved)));
+        return byte_value(number, moved);
     }
     let patch = match tracker.base() {
         Base::Start => program_patch(banks, 0, 0).0,

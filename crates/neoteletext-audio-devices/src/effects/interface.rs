@@ -17,10 +17,11 @@
 //! A setting's value is its controller's, 0 to 127, as a synthesizer's
 //! knob is its byte; the tape echo's time is its 14-bit pair (controllers
 //! 27 and 59) in milliseconds, and its tape length the value set before
-//! the start, held to the longest tape; and the vocoder's band count is a
-//! choice named by its counts, the place of the range its controller's
-//! value falls in, each sent as its range's first value (BV-3), as a Juno's
-//! switch is sent as the first value of its position's band (S106-24). A setting's number is its place in
+//! the start, held to the longest tape; and the vocoder's band count and
+//! its own carrier's waveform are choices of their named positions, the
+//! place of the range their controller's value falls in, each sent as its
+//! range's first value (BV-3), as a Juno's switch is sent as the first
+//! value of its position's band (S106-24). A setting's number is its place in
 //! its family's table and is never reused or reordered; new settings are
 //! added at the end.
 
@@ -93,15 +94,8 @@ pub enum Source {
 /// `firsts` ([`Source::Ranges`]).
 #[must_use]
 pub const fn range_of(firsts: &[u8], value: u8) -> u16 {
-    let (mut rest, mut place, mut index) = (firsts, 0_u16, 0_u16);
-    while let Some((first, after)) = rest.split_first() {
-        if value >= *first {
-            place = index;
-        }
-        index = index.saturating_add(1);
-        rest = after;
-    }
-    place
+    let place = crate::midi::band_of(firsts, value);
+    if place > u16::MAX as usize { 0 } else { place as u16 }
 }
 
 /// One readable setting of a family: where it comes from and its value at
@@ -421,7 +415,9 @@ pub const BANDVOCODER_PARAMETERS: [PatchField; BANDVOCODER_FIELDS] = {
         // 0 off; otherwise −96 + v ÷ 2 dBFS (BV-3), in halves of a
         // decibel.
         own("gate", CONTROLS).law(Linear::new(Unit::Decibels, -192, 1, 1).in_parts(2).on_from(1)),
-        own("waveform", OWN_CARRIER),
+        // The own carrier's two waveforms, each sent as its range's first
+        // value (BV-3, [`WAVEFORM_RANGES_FROM`]).
+        PatchField::choice("waveform", &CARRIER_WAVEFORMS).group(OWN_CARRIER),
         // 30 × v ÷ 127 cents (BV-3), in tenths of a cent.
         own("detune", OWN_CARRIER).law(Linear::new(Unit::Cents, 0, 300, 127).in_parts(10)),
         own("carrier_noise", OWN_CARRIER),
@@ -439,6 +435,15 @@ pub const BAND_COUNTS: [&str; 6] = ["8", "12", "16", "20", "24", "32"];
 /// as. Asserted equal to the kernel's where it is built.
 pub const BAND_RANGES_FROM: [u8; 6] = [0, 22, 43, 64, 85, 106];
 const _: () = assert!(BAND_RANGES_FROM[0] == 0);
+/// The own carrier's waveforms, the positions of the vocoder's `waveform`
+/// setting, in the order of controller 112's ranges (BV-3).
+pub const CARRIER_WAVEFORMS: [&str; 2] = ["sawtooth", "pulse"];
+/// The first value of each of controller 112's ranges, in the order of
+/// [`CARRIER_WAVEFORMS`] (BV-3: "0 to 63 sawtooth, 64 to 127 pulse"): the
+/// value each waveform is sent as. Asserted equal to the kernel's where it
+/// is built.
+pub const WAVEFORM_RANGES_FROM: [u8; 2] = [0, 64];
+const _: () = assert!(WAVEFORM_RANGES_FROM[0] == 0 && WAVEFORM_RANGES_FROM.len() == CARRIER_WAVEFORMS.len());
 /// How many fields the vocoder has.
 const BANDVOCODER_FIELDS: usize = COMMON_FIELDS + VOCODER_OWN;
 
@@ -487,7 +492,7 @@ const BANDVOCODER: [Setting; BANDVOCODER_FIELDS] = {
         controlled(FAMILY_FIRST + 7, sibilance),
         controlled(FAMILY_FIRST + 8, air),
         controlled(FAMILY_FIRST + 9, gate),
-        controlled(FAMILY_FIRST + 10, waveform),
+        ranged(FAMILY_FIRST + 10, &WAVEFORM_RANGES_FROM, waveform),
         controlled(FAMILY_FIRST + 11, detune),
         controlled(FAMILY_FIRST + 12, noise),
     ]
@@ -731,4 +736,6 @@ const _: () = {
     assert!(same(&starts, &VOCODER_DEFAULTS));
     assert!(same(&kernel::BAND_RANGES_FROM, &BAND_RANGES_FROM));
     assert!(kernel::BANDS == FAMILY_FIRST + 2);
+    assert!(kernel::PULSE_FROM == WAVEFORM_RANGES_FROM[1]);
+    assert!(kernel::WAVEFORM == FAMILY_FIRST + 10);
 };

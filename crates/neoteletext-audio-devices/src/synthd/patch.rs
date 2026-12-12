@@ -22,7 +22,7 @@
 //! diagram; the dials' markings are those the 1974 sound charts write
 //! their settings in.
 
-use super::interface::{self, PATCH_BYTES, PatchFault, byte, pair, pair_bytes};
+use super::interface::{self, PATCH_BYTES, PatchFault, WAVEFORM_VALUES, byte, pair, pair_bytes};
 use super::law::{CONTOUR_TIMES, FREQUENCY_CENTS, KNOB_MAX, TUNE_CENTS};
 
 /// The largest time of a contour's dial, in milliseconds.
@@ -56,9 +56,19 @@ const OCTAVE_BAND: u8 = 16;
 /// `floor(value × 6 ÷ 128)` (SD-20 item 5).
 const WAVEFORM_POSITIONS: u16 = 6;
 const VALUES: u16 = 128;
-/// The canonical value of each waveform position, the lowest of its band
-/// (SD-20 item 5).
-const WAVEFORM_VALUES: [u8; 6] = [0, 22, 43, 64, 86, 107];
+// The canonical value of each waveform position, the lowest of its band
+// (SD-20 item 5), is the interface's WAVEFORM_VALUES, which its settings'
+// table sends each position as.
+// Each value's band among WAVEFORM_VALUES is SD-20 item 5's position
+// `floor(value × 6 ÷ 128)`, which the patch's reading below computes.
+const _: () = {
+    let mut value: u16 = 0;
+    while value < VALUES {
+        let position = value.saturating_mul(WAVEFORM_POSITIONS) / VALUES;
+        assert!(crate::midi::band_of(&WAVEFORM_VALUES, value as u8) == position as usize);
+        value = value.saturating_add(1);
+    }
+};
 
 /// A field of a pair from its number, linear over its range (SD-18 item
 /// 1): `lowest + floor((number × span + 8,191) ÷ 16,383)`.

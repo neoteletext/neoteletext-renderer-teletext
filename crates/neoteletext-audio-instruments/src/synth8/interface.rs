@@ -326,7 +326,7 @@ impl Tracker {
 
 /// The present value of field `number` of half `part`, 0 the upper and 1
 /// the lower (RULE-29): the byte as last moved, or as the half's program
-/// has it, read from `banks`. `None` for a part past the two halves or a
+/// has it, a selector's the position its band selects, read from `banks`. `None` for a part past the two halves or a
 /// number past the table.
 #[must_use]
 pub fn read_parameter(tracker: &Tracker, banks: &Banks<'_>, part: u8, number: u16) -> Option<i32> {
@@ -336,7 +336,7 @@ pub fn read_parameter(tracker: &Tracker, banks: &Banks<'_>, part: u8, number: u1
     let param = param_of(number)?;
     let (program, moved) = tracker.half(part)?;
     match moved.get(param.byte()).copied().flatten() {
-        Some(moved) => Some(PARAMETERS.get(usize::from(number))?.hold(i32::from(moved))),
+        Some(moved) => byte_value(number, moved),
         None => parameter(&program_patch(banks, program), number),
     }
 }

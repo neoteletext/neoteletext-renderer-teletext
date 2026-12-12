@@ -517,6 +517,6 @@ pub const fn patch_number_of_program(program: u8) -> Option<u8> {
 #[path = "interface/parameters.rs"]
 mod parameters;
 pub use parameters::{
-    PARAMETERS, PARTS, default_value, live_controller, live_parameter, param_of, parameter, program_patch,
+    PARAMETERS, PARTS, byte_value, default_value, live_controller, live_parameter, param_of, parameter, program_patch,
     set_live_parameter, set_parameter, setting_messages,
 };

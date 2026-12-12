@@ -5,8 +5,8 @@
 //! reused or reordered, and new settings are added at the end.
 
 use super::{PATCH_BYTES, Patch, controller_of};
-use crate::midi::{PatchField, SettingError, SettingMessages, Unit, control_change};
-use crate::synth80::patch::{GLOBAL_BYTES, TONE_BYTES};
+use crate::midi::{Bands, PatchField, SettingError, SettingMessages, Unit, control_change};
+use crate::synth80::patch::{GLIDE_BANDS, GLOBAL_BYTES, SELECTOR_BANDS, TONE_BYTES};
 
 // The panel sections are the owner's manual's: the list of controls under
 // the photograph inside its front cover, items [1] to [46], and the
@@ -63,6 +63,54 @@ const PANEL_II_VCA: &str = "PANEL II VCA";
 /// Channel II's TOUCH RESPONSE.
 const PANEL_II_TOUCH_RESPONSE: &str = "PANEL II TOUCH RESPONSE";
 
+/// FEET I's and FEET II's stops, from the top of the panel, 16′ to 2′
+/// (S80-15; owner's manual, page 8, item [5]).
+const FEET: [&str; 6] = ["feet_16", "feet_8", "feet_5_1_3", "feet_4", "feet_2_2_3", "feet_2"];
+/// SUB OSCILLATOR FUNCTION's waveforms, from the top of the panel: sine,
+/// sawtooth, inverted sawtooth, square, NOISE and EXT (S80-15; owner's
+/// manual, page 9, item [11] A).
+const FUNCTIONS: [&str; 6] = ["sine", "sawtooth", "inverted_sawtooth", "square", "noise", "external"];
+/// The PORTAMENTO/GLISSANDO selector's positions, left to right:
+/// PORTAMENTO, off and GLISSANDO (S80-27).
+const GLIDE_MODES: [&str; 3] = ["portamento", "off", "glissando"];
+const _: () = assert!(
+    FEET.len() == SELECTOR_BANDS.len()
+        && FUNCTIONS.len() == SELECTOR_BANDS.len()
+        && GLIDE_MODES.len() == GLIDE_BANDS.len()
+);
+
+/// The bands `field` is read in, if it is a selector read in bands: FEET,
+/// SUB OSCILLATOR FUNCTION (S80-15) and GLIDE MODE (S80-27). Such a
+/// setting is a [`Unit::Choice`] of its positions, read as the position
+/// its byte's band selects and sent as the lowest value of that band.
+fn bands_of(field: &PatchField) -> Option<Bands> {
+    match field.name {
+        "feet_1" | "feet_2" | "sub_oscillator_function" => Some(Bands::each(&SELECTOR_BANDS)),
+        "glide_mode" => Some(Bands::each(&GLIDE_BANDS)),
+        _ => None,
+    }
+}
+
+/// The value of setting `number` whose byte is `byte`, in the setting's
+/// own scale: a selector read in bands is the position its band selects,
+/// any other the byte held to the setting's range. `None` past the table.
+#[must_use]
+pub fn byte_value(number: u16, byte: u8) -> Option<i32> {
+    let field = PARAMETERS.get(usize::from(number))?;
+    Some(bands_of(field).map_or(field.hold(i32::from(byte)), |bands| i32::from(bands.position(byte))))
+}
+
+/// The byte setting `field` is given for `value`: the value checked
+/// against the field's range, and a selector read in bands its position's
+/// canonical value.
+fn value_byte(field: &PatchField, value: i32) -> Result<u8, SettingError> {
+    let value = field.check(value)?;
+    match bands_of(field) {
+        Some(bands) => usize::try_from(value).ok().and_then(|place| bands.value(place)).ok_or(SettingError::OutOfRange),
+        None => u8::try_from(value).map_err(|_| SettingError::OutOfRange),
+    }
+}
+
 /// The settings. The main controls are the master levers a player rides:
 /// BRILLIANCE, RESONANCE, MIX I-II and DETUNE CH II.
 ///
@@ -70,11 +118,11 @@ const PANEL_II_TOUCH_RESPONSE: &str = "PANEL II TOUCH RESPONSE";
 /// own curve, in octaves to the volt (S80-13). The switches are 0 to 64
 /// off and 65 to 127 on (S80-14, `patch::SWITCH_ON_FROM`). FEET, the sub
 /// oscillator's FUNCTION and GLIDE MODE are selectors read in bands of
-/// the controller's travel (S80-15, S80-27), so their number is a
-/// position along that travel too.
+/// the controller's travel (S80-15, S80-27), so they are choices of their
+/// positions, each sent as the lowest value of its band.
 pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
-    PatchField::range("feet_1", 0, 127).group(FEET_I_II),
-    PatchField::range("feet_2", 0, 127).group(FEET_I_II),
+    PatchField::choice("feet_1", &FEET).group(FEET_I_II),
+    PatchField::choice("feet_2", &FEET).group(FEET_I_II),
     PatchField::range("detune_channel_2", 0, 127).group(DETUNE_CH_II).main(),
     PatchField::range("mix", 0, 127).group(MIX_I_II).main(),
     PatchField::range("brilliance", 0, 127).group(BRILLIANCE).main(),
@@ -83,7 +131,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("keyboard_brilliance_high", 0, 127).group(KEYBOARD_CONTROL),
     PatchField::range("keyboard_level_low", 0, 127).group(KEYBOARD_CONTROL),
     PatchField::range("keyboard_level_high", 0, 127).group(KEYBOARD_CONTROL),
-    PatchField::range("sub_oscillator_function", 0, 127).group(SUB_OSCILLATOR),
+    PatchField::choice("sub_oscillator_function", &FUNCTIONS).group(SUB_OSCILLATOR),
     PatchField::range("sub_oscillator_speed", 0, 127).group(SUB_OSCILLATOR),
     PatchField::range("sub_oscillator_vco", 0, 127).group(SUB_OSCILLATOR),
     PatchField::range("sub_oscillator_vcf", 0, 127).group(SUB_OSCILLATOR),
@@ -99,7 +147,7 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES] = [
     PatchField::range("ring_modulator_modulation", 0, 127).group(RING_MODULATOR),
     PatchField::range("sustain_mode", 0, 127).unit(Unit::Switch).group(SUSTAIN),
     PatchField::range("sustain", 0, 127).group(SUSTAIN),
-    PatchField::range("glide_mode", 0, 127).group(PORTAMENTO_GLISSANDO),
+    PatchField::choice("glide_mode", &GLIDE_MODES).group(PORTAMENTO_GLISSANDO),
     PatchField::range("glide_speed", 0, 127).group(PORTAMENTO_GLISSANDO),
     PatchField::range("tremolo_chorus", 0, 127).unit(Unit::Switch).group(TREMOLO_CHORUS),
     PatchField::range("chorus", 0, 127).unit(Unit::Switch).group(TREMOLO_CHORUS),
@@ -183,8 +231,7 @@ pub fn place_of_parameter(number: u16) -> Option<usize> {
 /// The value of setting `number` in `patch`; `None` past the table.
 #[must_use]
 pub fn parameter(patch: &Patch, number: u16) -> Option<i32> {
-    let field = PARAMETERS.get(usize::from(number))?;
-    Some(field.hold(i32::from(patch.byte(place_of_parameter(number)?))))
+    byte_value(number, patch.byte(place_of_parameter(number)?))
 }
 
 /// Sets setting `number` of `patch` to `value`.
@@ -195,8 +242,7 @@ pub fn parameter(patch: &Patch, number: u16) -> Option<i32> {
 pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), SettingError> {
     let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
     let place = place_of_parameter(number).ok_or(SettingError::NoSuchSetting)?;
-    let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
-    patch.set_byte(place, value);
+    patch.set_byte(place, value_byte(field, value)?);
     Ok(())
 }
 
@@ -210,7 +256,8 @@ pub fn default_value(number: u16) -> Option<i32> {
 
 /// The message that sets setting `number` to `value` on part `part`, the
 /// MIDI channel 0 to 15: the control change of the controller of the
-/// setting's byte of the patch, its value the byte (S80-33).
+/// setting's byte of the patch, its value the byte (S80-33), a selector's
+/// the lowest value of its position's band (S80-15, S80-27).
 ///
 /// # Errors
 /// [`SettingError::NoSuchSetting`] past the table;
@@ -218,7 +265,7 @@ pub fn default_value(number: u16) -> Option<i32> {
 /// [`SettingError::NoSuchPart`] for a part above 15.
 pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
     let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
-    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let byte = value_byte(field, value)?;
     let place = place_of_parameter(number).ok_or(SettingError::NoSuchSetting)?;
     let controller = controller_of(place).ok_or(SettingError::NoSuchSetting)?;
     SettingMessages::channel(&[control_change(part, controller, byte)?]).ok_or(SettingError::NoSuchSetting)

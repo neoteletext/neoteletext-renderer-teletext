@@ -343,6 +343,73 @@ impl PatchField {
     }
 }
 
+/// The place, from 0, of the band of `firsts` (each band's lowest value,
+/// rising from 0, the last running to the top) that holds `value`.
+#[must_use]
+pub const fn band_of(firsts: &[u8], value: u8) -> usize {
+    let (mut rest, mut place, mut index) = (firsts, 0_usize, 0_usize);
+    while let Some((first, after)) = rest.split_first() {
+        if value >= *first {
+            place = index;
+        }
+        index = index.saturating_add(1);
+        rest = after;
+    }
+    place
+}
+
+/// A selector carried in one controller's values 0 to 127 and read in
+/// bands, which a table gives as a [`Unit::Choice`] of its positions: a
+/// position is sent as its canonical value and a value read as the
+/// position its band selects. Most selectors have one band a position,
+/// sent as the band's lowest value ([`Bands::each`]); where a band stands
+/// for a position the device modelled lacks, that band selects the nearest
+/// position the device has ([`Bands::folded`], synth8's waveforms, S8-21
+/// item 4).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Bands {
+    /// Each band's lowest value, rising from 0; the last runs to 127.
+    pub firsts: &'static [u8],
+    /// The position each band selects, band by band; empty where band `k`
+    /// is position `k`.
+    pub selects: &'static [u8],
+    /// Each position's canonical value, what it is sent as; empty where it
+    /// is its band's lowest value.
+    pub sent: &'static [u8],
+}
+
+impl Bands {
+    /// One band a position, each sent as its lowest value.
+    #[must_use]
+    pub const fn each(firsts: &'static [u8]) -> Self {
+        Self { firsts, selects: &[], sent: &[] }
+    }
+
+    /// Bands that select the positions `selects` gives them, each position
+    /// sent as its value in `sent`.
+    #[must_use]
+    pub const fn folded(firsts: &'static [u8], selects: &'static [u8], sent: &'static [u8]) -> Self {
+        Self { firsts, selects, sent }
+    }
+
+    /// The position a controller's `value` selects.
+    #[must_use]
+    pub fn position(&self, value: u8) -> u8 {
+        let band = band_of(self.firsts, value);
+        if self.selects.is_empty() {
+            u8::try_from(band).unwrap_or(0)
+        } else {
+            self.selects.get(band).copied().unwrap_or(0)
+        }
+    }
+
+    /// The value position `place` is sent as; `None` past the positions.
+    #[must_use]
+    pub fn value(&self, place: usize) -> Option<u8> {
+        if self.sent.is_empty() { self.firsts.get(place).copied() } else { self.sent.get(place).copied() }
+    }
+}
+
 /// Why a setting cannot be given a value.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SettingError {

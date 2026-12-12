@@ -207,8 +207,10 @@ const FREEZE: u8 = DATA_MAX;
 const _: () = assert!(RELEASE_MICROSECONDS.len() == FREEZE as usize);
 /// Controller 106's value that sets the attack by each band's centre.
 const AUTO_ATTACK: u8 = 0;
-/// Controller 112's first value that chooses the pulse.
-const PULSE_FROM: u8 = 64;
+/// Controller 112's first value that chooses the pulse (section 8), which
+/// the settings' table sends the pulse as
+/// (`effects::interface::WAVEFORM_RANGES_FROM`, asserted equal).
+pub const PULSE_FROM: u8 = 64;
 /// The formant shift's centre value, no shift; a shift of 64 values is an
 /// octave.
 const FORMANT_CENTRE: u8 = 64;

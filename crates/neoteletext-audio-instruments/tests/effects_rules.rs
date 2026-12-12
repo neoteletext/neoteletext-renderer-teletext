@@ -110,6 +110,24 @@ fn the_vocoders_band_count_reads_as_the_place_of_its_range() {
     assert_eq!(BANDVOCODER_PARAMETERS[usize::from(band_count)].name, "bands");
 }
 
+/// The own carrier's waveform reads as the place of the range controller
+/// 112's value falls in (BV-3: 0 to 63 sawtooth, 64 to 127 pulse), so a
+/// rule reads the waveform chosen whatever value chose it (appendix A.13;
+/// TODO-8006).
+#[test]
+fn the_vocoders_waveform_reads_as_the_place_of_its_range() {
+    let banks = Banks::none();
+    let mut watched = Watched::new(family::BANDVOCODER, 0, &banks).unwrap();
+    let waveform = 17;
+    let mut read = Vec::new();
+    for value in [0, 63, 64, 127, 1] {
+        watched.channel_message(status::CONTROL_CHANGE, 112, value, &banks);
+        read.push(watched.read(class::FIELD, 0, waveform, &banks));
+    }
+    assert_eq!(read, [0, 0, 1, 1, 0]);
+    assert_eq!(BANDVOCODER_PARAMETERS[usize::from(waveform)].name, "waveform");
+}
+
 /// The setup block and a rule's control changes set the fields; the take
 /// mask keeps its low four bits; reset all controllers and all sound off
 /// change no setting (effects.md section 3; MIDI-9, RP-015); a value

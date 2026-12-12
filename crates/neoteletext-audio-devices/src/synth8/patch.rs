@@ -181,11 +181,11 @@ pub enum Kind {
 /// The positions of the reference manual's lists for the six-way
 /// selectors (S8-21 item 4: LFO Waveform, VCO-1 Range, VCO-1 and VCO-2
 /// Waveform).
-const SIX: u8 = 6;
+pub(crate) const SIX: u8 = 6;
 /// The positions of VCO MODULATOR's and PULSE WIDTH MOD's selectors.
-const THREE: u8 = 3;
+pub(crate) const THREE: u8 = 3;
 /// The positions of VCA LFO MOD ("Amp Mod-Step, 0–3") and of ASSIGN MODE.
-const FOUR: u8 = 4;
+pub(crate) const FOUR: u8 = 4;
 /// VCO-2 RANGE's positions: 16′ and the 36 semitones above it to 2′
 /// (owner's manual, printed page 16; S8-30).
 pub const VCO2_RANGE_POSITIONS: u8 = 37;
@@ -514,7 +514,7 @@ pub enum LfoWave {
 /// The reference manual's LFO Waveform list, SINE, TRI, SAW-DW, SQR,
 /// RANDOM, CHAOS, as the instrument's: TRI folded to sine, CHAOS to random
 /// (S8-21 item 4).
-const LFO_WAVES: [LfoWave; SIX as usize] =
+pub(crate) const LFO_WAVES: [LfoWave; SIX as usize] =
     [LfoWave::Sine, LfoWave::Sine, LfoWave::Sawtooth, LfoWave::Square, LfoWave::Random, LfoWave::Random];
 
 /// VCO-1's ranges (owner's manual, printed page 15).
@@ -551,7 +551,7 @@ pub enum Vco1Wave {
 /// The reference manual's VCO-1 Waveform list, SINE, TRI, SAW, PW, SQR,
 /// NOISE, as the instrument's: SINE folded to triangle, NOISE to square
 /// (S8-21 item 4).
-const VCO1_WAVES: [Vco1Wave; SIX as usize] =
+pub(crate) const VCO1_WAVES: [Vco1Wave; SIX as usize] =
     [Vco1Wave::Triangle, Vco1Wave::Triangle, Vco1Wave::Sawtooth, Vco1Wave::Pulse, Vco1Wave::Square, Vco1Wave::Square];
 
 /// VCO-2's waveforms (owner's manual, printed page 16).
@@ -570,7 +570,7 @@ pub enum Vco2Wave {
 /// The reference manual's VCO-2 Waveform list, SINE, TRI, SAW, PW, SQR,
 /// NOISE, as the instrument's: TRI folded to sine, SQR to pulse (S8-21
 /// item 4).
-const VCO2_WAVES: [Vco2Wave; SIX as usize] =
+pub(crate) const VCO2_WAVES: [Vco2Wave; SIX as usize] =
     [Vco2Wave::Sine, Vco2Wave::Sine, Vco2Wave::Sawtooth, Vco2Wave::Pulse, Vco2Wave::Pulse, Vco2Wave::Noise];
 
 /// Which oscillators the VCO modulator reaches: the reference manual's

@@ -3,8 +3,14 @@
 //! holds ([`Live`]), each its controller's value too. A number is never
 //! reused or reordered, and new settings are added at the end.
 
-use super::{BANK_INDEX, LIVE_CONTROLLERS, LIVE_SETTINGS, Live, MOST_PATCHES, PATCH_BYTES, Param, Patch};
-use crate::midi::{Banks, PatchField, SettingError, SettingMessages, Unit, control_change};
+use super::{
+    ARPEGGIO_CLOCKS, ARPEGGIO_MODES, ARPEGGIO_OCTAVES, BANK_INDEX, KEY_MODES, LIVE_CONTROLLERS, LIVE_SETTINGS, Live,
+    MOST_PATCHES, PATCH_BYTES, Param, Patch, canonical,
+};
+use crate::midi::{Bands, Banks, PatchField, SettingError, SettingMessages, Unit, band_of, control_change};
+use crate::synth8::patch::{
+    AssignMode, FOUR, LFO_WAVES, LfoWave, SIX, THREE, VCO1_WAVES, VCO2_WAVES, Vco1Wave, Vco2Wave, position,
+};
 
 /// The low-frequency oscillator's section, by its label on the panel
 /// (owner's manual, printed page 17).
@@ -40,13 +46,149 @@ const KEY_MODE: &str = "KEY MODE";
 /// The arpeggio's section (owner's manual, printed page 12).
 const ARPEGGIO: &str = "ARPEGGIO";
 
+// The selectors read in bands (S8-21 item 4) are choices of the
+// instrument's own positions, named as the owner's manual names them: a
+// position is sent as its canonical value, and a value read as the
+// position its band selects, a band the instrument lacks folded to the
+// nearest it has.
+
+/// The lowest value of each band of a selector of three, four and six
+/// positions, `ceil(p × 128 ÷ n)` (S8-21 item 4).
+const THREE_FIRSTS: [u8; 3] = [canonical(0, THREE), canonical(1, THREE), canonical(2, THREE)];
+const FOUR_FIRSTS: [u8; 4] = [canonical(0, FOUR), canonical(1, FOUR), canonical(2, FOUR), canonical(3, FOUR)];
+const SIX_FIRSTS: [u8; 6] =
+    [canonical(0, SIX), canonical(1, SIX), canonical(2, SIX), canonical(3, SIX), canonical(4, SIX), canonical(5, SIX)];
+// The bands agree with the family's own reading, `floor(v × n ÷ 128)`.
+const _: () = {
+    let mut value: u8 = 0;
+    while value <= crate::midi::DATA_MAX {
+        assert!(band_of(&THREE_FIRSTS, value) == position(value, THREE) as usize);
+        assert!(band_of(&FOUR_FIRSTS, value) == position(value, FOUR) as usize);
+        assert!(band_of(&SIX_FIRSTS, value) == position(value, SIX) as usize);
+        value = value.wrapping_add(1);
+        if value == 0 {
+            break;
+        }
+    }
+};
+
+/// The low-frequency oscillator's waveforms: "a Sine Wave, inverted
+/// Sawtooth wave, Square wave and a Random output from the Sample & Hold
+/// circuit" (owner's manual, printed page 17; S8-16 byte 2).
+const LFO_WAVEFORMS: [&str; 4] = ["sine", "inverted_sawtooth", "square", "random"];
+/// The band of the reference manual's six each LFO waveform is, folded as
+/// the family reads it (S8-21 item 4: TRI to sine, CHAOS to random).
+const LFO_WAVE_SELECTS: [u8; 6] = [
+    LFO_WAVES[0] as u8,
+    LFO_WAVES[1] as u8,
+    LFO_WAVES[2] as u8,
+    LFO_WAVES[3] as u8,
+    LFO_WAVES[4] as u8,
+    LFO_WAVES[5] as u8,
+];
+/// Each LFO waveform's canonical value (S8-21 item 4: 0, 43, 64, 86).
+const LFO_WAVE_SENT: [u8; 4] =
+    [LfoWave::Sine.value(), LfoWave::Sawtooth.value(), LfoWave::Square.value(), LfoWave::Random.value()];
+/// VCO-1's waveforms: triangle, sawtooth, pulse and square (owner's manual,
+/// printed pages 15 and 16; S8-16 byte 10).
+const VCO1_WAVEFORMS: [&str; 4] = ["triangle", "sawtooth", "pulse", "square"];
+/// See [`LFO_WAVE_SELECTS`]: SINE folded to triangle, NOISE to square.
+const VCO1_WAVE_SELECTS: [u8; 6] = [
+    VCO1_WAVES[0] as u8,
+    VCO1_WAVES[1] as u8,
+    VCO1_WAVES[2] as u8,
+    VCO1_WAVES[3] as u8,
+    VCO1_WAVES[4] as u8,
+    VCO1_WAVES[5] as u8,
+];
+/// See [`LFO_WAVE_SENT`]: 22, 43, 64, 86.
+const VCO1_WAVE_SENT: [u8; 4] =
+    [Vco1Wave::Triangle.value(), Vco1Wave::Sawtooth.value(), Vco1Wave::Pulse.value(), Vco1Wave::Square.value()];
+/// VCO-2's waveforms: sine, sawtooth, pulse and noise (owner's manual,
+/// printed page 16; S8-16 byte 15).
+const VCO2_WAVEFORMS: [&str; 4] = ["sine", "sawtooth", "pulse", "noise"];
+/// See [`LFO_WAVE_SELECTS`]: TRI folded to sine, SQR to pulse.
+const VCO2_WAVE_SELECTS: [u8; 6] = [
+    VCO2_WAVES[0] as u8,
+    VCO2_WAVES[1] as u8,
+    VCO2_WAVES[2] as u8,
+    VCO2_WAVES[3] as u8,
+    VCO2_WAVES[4] as u8,
+    VCO2_WAVES[5] as u8,
+];
+/// See [`LFO_WAVE_SENT`]: 0, 43, 64, 107.
+const VCO2_WAVE_SENT: [u8; 4] =
+    [Vco2Wave::Sine.value(), Vco2Wave::Sawtooth.value(), Vco2Wave::Pulse.value(), Vco2Wave::Noise.value()];
+/// The ASSIGN MODE buttons, in the order of the table's parameter 40:
+/// Poly-1, Solo, Unison, Poly-2 (owner's manual, printed page 12; S8-19,
+/// S8-21 item 4).
+const ASSIGN_MODES: [&str; 4] = ["poly_1", "solo", "unison", "poly_2"];
+/// The KEY MODE buttons, in the order of S8-18's codes: whole, dual, split
+/// (owner's manual, printed page 11).
+const KEY_MODE_NAMES: [&str; 3] = ["whole", "dual", "split"];
+/// The arpeggio's MODE buttons: "UP, DOWN, U&D, RANDOM" (owner's manual,
+/// printed page 12; S8-32 item 2).
+const ARPEGGIO_MODE_NAMES: [&str; 4] = ["up", "down", "up_and_down", "random"];
+/// The arpeggio's RANGE buttons, named by their octaves, 1 to 4 (owner's
+/// manual, printed page 12; S8-32 item 3).
+const ARPEGGIO_RANGES: [&str; 4] = ["1", "2", "3", "4"];
+/// What steps the arpeggio: its own clock, or MIDI's timing clock at an
+/// eighth note, an eighth-note triplet or a sixteenth note a step (S8-32
+/// item 5), named as synth60's arpeggio clock names them.
+const ARPEGGIO_CLOCK_NAMES: [&str; 4] = ["internal", "eighths", "eighth_triplets", "sixteenths"];
+const _: () = assert!(
+    AssignMode::Poly2 as usize + 1 == ASSIGN_MODES.len()
+        && KEY_MODES as usize == KEY_MODE_NAMES.len()
+        && ARPEGGIO_MODES.len() == ARPEGGIO_MODE_NAMES.len()
+        && ARPEGGIO_OCTAVES as usize == ARPEGGIO_RANGES.len()
+        && ARPEGGIO_CLOCKS.len() == ARPEGGIO_CLOCK_NAMES.len()
+        && THREE as usize == KEY_MODE_NAMES.len()
+        && FOUR as usize == ASSIGN_MODES.len()
+);
+
+/// The bands `field` is read in, if it is a selector read in bands that
+/// the table gives as a choice.
+fn bands_of(field: &PatchField) -> Option<Bands> {
+    match field.name {
+        "lfo_waveform" => Some(Bands::folded(&SIX_FIRSTS, &LFO_WAVE_SELECTS, &LFO_WAVE_SENT)),
+        "vco1_waveform" => Some(Bands::folded(&SIX_FIRSTS, &VCO1_WAVE_SELECTS, &VCO1_WAVE_SENT)),
+        "vco2_waveform" => Some(Bands::folded(&SIX_FIRSTS, &VCO2_WAVE_SELECTS, &VCO2_WAVE_SENT)),
+        "key_mode" => Some(Bands::each(&THREE_FIRSTS)),
+        "assign_mode" | "arpeggio_mode" | "arpeggio_range" | "arpeggio_clock" => Some(Bands::each(&FOUR_FIRSTS)),
+        _ => None,
+    }
+}
+
+/// The value of setting `number` whose controller's value is `byte`, in
+/// the setting's own scale: a selector read in bands is the position its
+/// band selects, any other the byte held to the setting's range. `None`
+/// past the table.
+#[must_use]
+pub fn byte_value(number: u16, byte: u8) -> Option<i32> {
+    let field = PARAMETERS.get(usize::from(number))?;
+    Some(bands_of(field).map_or(field.hold(i32::from(byte)), |bands| i32::from(bands.position(byte))))
+}
+
+/// The controller's value setting `field` is given for `value`: the value
+/// checked against the field's range, and a selector read in bands its
+/// position's canonical value.
+fn value_byte(field: &PatchField, value: i32) -> Result<u8, SettingError> {
+    let value = field.check(value)?;
+    match bands_of(field) {
+        Some(bands) => usize::try_from(value).ok().and_then(|place| bands.value(place)).ok_or(SettingError::OutOfRange),
+        None => u8::try_from(value).map_err(|_| SettingError::OutOfRange),
+    }
+}
+
 /// The settings. The main controls are the low-pass filter, the
 /// cross-modulation and the assign mode.
 ///
 /// Every setting is a controller's value 0 to 127 that S8-21 turns into
 /// its control's place: a slider's or knob's travel (items 1 to 3), a
-/// selector's band (item 4), or a switch's side (item 5). Sliders, knobs
-/// and selectors are therefore `Unit::Position`; VCO-2 RANGE's bands are
+/// selector's band (item 4), or a switch's side (item 5). The waveform
+/// selectors, the assign and key modes and the arpeggio's mode, range and
+/// clock are choices of their named positions, each sent as its canonical
+/// value; the other sliders, knobs and selectors are `Unit::Position`; VCO-2 RANGE's bands are
 /// semitones above 16 feet (S8-30) but not one value a semitone. The
 /// switches that turn a thing on are `Unit::Switch`, off below 64 and on
 /// from it (S8-21 item 5, `patch.rs` `SWITCH_ON`), VCO-2's NORMAL / LOW
@@ -56,7 +198,7 @@ const ARPEGGIO: &str = "ARPEGGIO";
 pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("lfo_rate", 0, 127).group(LFO),
     PatchField::range("lfo_delay_time", 0, 127).group(LFO),
-    PatchField::range("lfo_waveform", 0, 127).group(LFO),
+    PatchField::choice("lfo_waveform", &LFO_WAVEFORMS).group(LFO),
     PatchField::range("vco_lfo_mod", 0, 127).group(VCO_MODULATOR),
     PatchField::range("vco_env_mod", 0, 127).group(VCO_MODULATOR),
     PatchField::range("vco_modulator", 0, 127).group(VCO_MODULATOR),
@@ -64,12 +206,12 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("pulse_width_mod_source", 0, 127).group(VCO_MODULATOR),
     PatchField::range("cross_mod", 0, 127).group(VCO_1).main(),
     PatchField::range("vco1_range", 0, 127).group(VCO_1),
-    PatchField::range("vco1_waveform", 0, 127).group(VCO_1),
+    PatchField::choice("vco1_waveform", &VCO1_WAVEFORMS).group(VCO_1),
     PatchField::range("vco2_sync", 0, 127).unit(Unit::Switch).group(VCO_2),
     PatchField::range("vco2_low_freq", 0, 127).unit(Unit::Switch).group(VCO_2),
     PatchField::range("vco2_range", 0, 127).group(VCO_2),
     PatchField::range("vco2_fine_tune", 0, 127).group(VCO_2),
-    PatchField::range("vco2_waveform", 0, 127).group(VCO_2),
+    PatchField::choice("vco2_waveform", &VCO2_WAVEFORMS).group(VCO_2),
     PatchField::range("vco1_level", 0, 127).group(SOURCE_MIX),
     PatchField::range("vco2_level", 0, 127).group(SOURCE_MIX),
     PatchField::range("hpf_cutoff", 0, 127).group(HPF),
@@ -91,19 +233,19 @@ pub const PARAMETERS: [PatchField; PATCH_BYTES + LIVE_SETTINGS] = [
     PatchField::range("env2_decay", 0, 127).group(ENV_2),
     PatchField::range("env2_sustain", 0, 127).group(ENV_2),
     PatchField::range("env2_release", 0, 127).group(ENV_2),
-    PatchField::range("assign_mode", 0, 127).group(ASSIGN_MODE).main(),
+    PatchField::choice("assign_mode", &ASSIGN_MODES).group(ASSIGN_MODE).main(),
     PatchField::range("env1_key_follow", 0, 127).unit(Unit::Switch).group(ENV_1),
     PatchField::range("env2_key_follow", 0, 127).unit(Unit::Switch).group(ENV_2),
     PatchField::range("vco1_bend", 0, 127).unit(Unit::Switch).group(BEND),
     PatchField::range("vco2_bend", 0, 127).unit(Unit::Switch).group(BEND),
     // The settings no patch holds, in the order of `LIVE_CONTROLLERS`.
-    PatchField::range("key_mode", 0, 127).group(KEY_MODE),
+    PatchField::choice("key_mode", &KEY_MODE_NAMES).group(KEY_MODE),
     PatchField::range("split_point", 0, 127).unit(Unit::Key).group(KEY_MODE),
     PatchField::range("arpeggio", 0, 127).unit(Unit::Switch).group(ARPEGGIO),
-    PatchField::range("arpeggio_mode", 0, 127).group(ARPEGGIO),
-    PatchField::range("arpeggio_range", 0, 127).group(ARPEGGIO),
+    PatchField::choice("arpeggio_mode", &ARPEGGIO_MODE_NAMES).group(ARPEGGIO),
+    PatchField::choice("arpeggio_range", &ARPEGGIO_RANGES).group(ARPEGGIO),
     PatchField::range("arpeggio_rate", 0, 127).group(ARPEGGIO),
-    PatchField::range("arpeggio_clock", 0, 127).group(ARPEGGIO),
+    PatchField::choice("arpeggio_clock", &ARPEGGIO_CLOCK_NAMES).group(ARPEGGIO),
 ];
 
 /// The control that field `number` is; `None` for a number past the table.
@@ -137,8 +279,7 @@ pub fn live_controller(number: u16) -> Option<u8> {
 /// a setting no patch holds ([`live_parameter`]).
 #[must_use]
 pub fn parameter(patch: &Patch, number: u16) -> Option<i32> {
-    let field = PARAMETERS.get(usize::from(number))?;
-    Some(field.hold(i32::from(patch.get(param_of(number)?))))
+    byte_value(number, patch.get(param_of(number)?))
 }
 
 /// Sets setting `number` of `patch` to `value`.
@@ -150,8 +291,7 @@ pub fn parameter(patch: &Patch, number: u16) -> Option<i32> {
 pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), SettingError> {
     let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
     let param = param_of(number).ok_or(SettingError::NoSuchSetting)?;
-    let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
-    patch.set(param, value);
+    patch.set(param, value_byte(field, value)?);
     Ok(())
 }
 
@@ -159,7 +299,7 @@ pub fn set_parameter(patch: &mut Patch, number: u16, value: i32) -> Result<(), S
 /// `None` for a patch's setting and past the table.
 #[must_use]
 pub fn live_parameter(live: &Live, number: u16) -> Option<i32> {
-    live.get(live_controller(number)?).map(i32::from)
+    byte_value(number, live.get(live_controller(number)?)?)
 }
 
 /// Sets setting `number` among the settings no patch holds to `value`, as
@@ -172,7 +312,7 @@ pub fn live_parameter(live: &Live, number: u16) -> Option<i32> {
 pub fn set_live_parameter(live: &mut Live, number: u16, value: i32) -> Result<(), SettingError> {
     let controller = live_controller(number).ok_or(SettingError::NoSuchSetting)?;
     let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
-    let value = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let value = value_byte(field, value)?;
     if live.set(controller, value) { Ok(()) } else { Err(SettingError::NoSuchSetting) }
 }
 
@@ -193,7 +333,8 @@ pub const PARTS: u8 = 2;
 
 /// The message that sets setting `number` to `value` on part `part`, the
 /// half's MIDI channel, 0 the upper and 1 the lower (S8-2): the control
-/// change of the control's controller, its value the control's (S8-16);
+/// change of the control's controller, its value the control's (S8-16), a
+/// choice's the canonical value of its position (S8-21 item 4);
 /// for a setting no patch holds, its controller's (DEC-7904 item 11).
 ///
 /// # Errors
@@ -205,7 +346,7 @@ pub fn setting_messages(part: u8, number: u16, value: i32) -> Result<SettingMess
         return Err(SettingError::NoSuchPart);
     }
     let field = PARAMETERS.get(usize::from(number)).ok_or(SettingError::NoSuchSetting)?;
-    let byte = u8::try_from(field.check(value)?).map_err(|_| SettingError::OutOfRange)?;
+    let byte = value_byte(field, value)?;
     // A setting no patch holds is its controller's value, taken on any
     // channel (S8-2 item 2); the part's channel carries it.
     let controller = match live_controller(number) {
