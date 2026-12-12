@@ -5,7 +5,7 @@
 //! ```text
 //! bytes 0-1   page: 0x100 to 0x8FF
 //! bytes 2-3   sub-code: 0x0000 to 0x3F7E
-//! byte  4     count: 1 to 64
+//! byte  4     count: 1 to 255, every count the byte holds but 0
 //! byte  5     reserved: 0
 //! bytes 6-    the operations
 //! ```
@@ -34,7 +34,7 @@ pub struct AnimateRecord<'a> {
     pub page: PageAddress,
     /// Its sub-code (RULE-112).
     pub subcode: SubCode,
-    /// How many operations: 1 to 64.
+    /// How many operations: 1 to 255.
     pub count: u8,
     /// The record's body, which a receiver applies as it applies the same
     /// record run from a group (RULE-118).
@@ -55,7 +55,7 @@ impl<'a> AnimateRecord<'a> {
 ///
 /// # Errors
 /// A page or a sub-code outside its range, the sub-code `0x3F7F`, a count
-/// of 0 or over 64, a reserved byte that is not 0, an operation
+/// of 0, a reserved byte that is not 0, an operation
 /// [`neoteletext_rules::animate::read`] refuses, or bytes after the last
 /// operation.
 pub fn read(body: &[u8]) -> Result<AnimateRecord<'_>, RecordFault> {
@@ -69,8 +69,9 @@ pub fn read(body: &[u8]) -> Result<AnimateRecord<'_>, RecordFault> {
 /// Returns the packets written.
 ///
 /// # Errors
-/// What the reader would refuse: no operation, more than 64, or one out
-/// of range.
+/// What the reader would refuse: no operation, more than 255
+/// (`neoteletext_rules::animate::MAX_RECORD_OPERATIONS`), or one out of
+/// range.
 pub fn encode(
     page: PageAddress,
     subcode: SubCode,

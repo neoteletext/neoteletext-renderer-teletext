@@ -1006,8 +1006,11 @@ fn fill(kind: u8, body: &[u8], bindings: &[Binding], fill: &Fill<'_>, out: &mut 
 }
 
 // RULE-106: an `ANIMATE` operation's place has a bit in the word that
-// marks those left out.
-const _: () = assert!(crate::limits::MAX_ANIMATE_OPERATIONS <= u64::BITS as usize);
+// marks those left out. A command's body is at most `MAX_COMMAND_BYTES`,
+// and every operation takes at least its code and its target, so a group's
+// `ANIMATE` holds at most 62 operations, whatever its count byte could
+// say (an `ANIMATE` record the server sends is never bound).
+const _: () = assert!((MAX_COMMAND_BYTES - animate::RECORD_FIXED) / animate::OPERATION_FIXED <= u64::BITS as usize);
 
 /// Applies a command's bindings (RULE-106): `out` is given the body with
 /// each bound field holding its constant plus its source's value, added

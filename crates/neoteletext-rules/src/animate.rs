@@ -239,8 +239,14 @@ pub const fn length_of(code: u8) -> Option<usize> {
 pub const RECORD_FIXED: usize = 2 + 2 + 1 + 1;
 /// The place of the count of operations in an `ANIMATE` record's body.
 pub const RECORD_COUNT_AT: usize = 4;
+/// The most operations one `ANIMATE` record carries (ANIM-6): every count
+/// its one-byte count field holds, 255. REQ-7743 item 4, imposed by the
+/// format. It bounds the server's record alone: a script's step names its
+/// operations in no record, and is bounded by its bytes and the decoder's
+/// output rate (DEC-8009 item 1).
+pub const MAX_RECORD_OPERATIONS: usize = u8::MAX as usize;
 /// The most bytes of an `ANIMATE` record's body.
-pub const MAX_RECORD_BYTES: usize = RECORD_FIXED + crate::limits::MAX_ANIMATE_OPERATIONS * MAX_OPERATION_BYTES;
+pub const MAX_RECORD_BYTES: usize = RECORD_FIXED + MAX_RECORD_OPERATIONS * MAX_OPERATION_BYTES;
 
 /// What an `ANIMATE` record's body says before its operations (ANIM-6).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -250,7 +256,7 @@ pub struct RecordHeader {
     /// The sub-code, `0x0000` to `0x3F7E`: the first form's `0x3F7F`,
     /// "whichever sub-page is shown", is refused (DEC-6599).
     pub sub: u16,
-    /// How many operations, 1 to 64.
+    /// How many operations, 1 to 255.
     pub count: u8,
 }
 
@@ -259,14 +265,13 @@ pub struct RecordHeader {
 /// one after another.
 ///
 /// # Errors
-/// A page or a sub-code outside its range, a count of 0 or over
-/// `MAX_ANIMATE_OPERATIONS`, a reserved byte that is not 0, an operation
+/// A page or a sub-code outside its range, a count of 0, a reserved byte that is not 0, an operation
 /// [`read`] refuses, or bytes after the last operation.
 pub fn read_record(body: &[u8]) -> Result<(RecordHeader, &[u8]), Fault> {
     let mut reader = Reader::new(body);
     let (page, sub) = crate::command::read_page(&mut reader)?;
     let count = reader.u8()?;
-    if count == 0 || usize::from(count) > crate::limits::MAX_ANIMATE_OPERATIONS {
+    if count == 0 {
         return Err(Fault::Range("animate count"));
     }
     if reader.u8()? != 0 {

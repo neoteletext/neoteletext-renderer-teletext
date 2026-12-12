@@ -282,8 +282,6 @@ pub const MAX_SYNTH_CLASS: u8 = 9;
 pub const MAX_PARAMETER: u16 = 255;
 /// The highest key or controller number of a synthesizer value (RULE-28).
 pub const MAX_MIDI_NUMBER: u16 = 127;
-/// Operations an `ANIMATE` record carries (ANIM-6).
-pub const MAX_ANIMATE_OPERATIONS: usize = 64;
 /// The largest body of a record in the audio profile's frame (REQ-AUD-003;
 /// page-rules.md section 8). The audio crate's `MAX_FRAMED_BODY` is
 /// asserted equal where both are linked.
