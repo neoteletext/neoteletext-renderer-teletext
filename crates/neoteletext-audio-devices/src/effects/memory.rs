@@ -19,6 +19,11 @@ use super::{EFFECT_MEMORY_PERCENT, MEBIBYTE, MOST_EFFECT_BYTES, PERCENT, REFEREN
 /// `EFFECT_MEMORY_PERCENT` (one per cent) of it, the rule that gives
 /// [`MOST_EFFECT_BYTES`] on oldvga (DEC-7769 item 10). A machine too small
 /// for even one byte of share gets 0, and holds no effect.
+///
+/// `memory_bytes` is a `usize` because the effects are held in the
+/// process's own address space: a process whose machine has more memory
+/// than a `usize` counts, such as a 32-bit process on a machine of more than
+/// 4 GiB, passes `usize::MAX`, and holds 32 MiB on 32 bits (DEC-8103).
 #[must_use]
 pub const fn most_effect_bytes(memory_bytes: usize) -> usize {
     let Some(share) = memory_bytes.saturating_mul(EFFECT_MEMORY_PERCENT).checked_div(PERCENT) else { return 0 };
