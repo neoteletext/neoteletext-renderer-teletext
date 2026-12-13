@@ -82,7 +82,10 @@ fn cost(mut effect: AnyEffect<Vec<i16>, Vec<i32>>, taps: &[Vec<i16>; 3]) -> f64 
 // the same as an insert at mix 64 behind a delay), each held to the budget
 // and printed beside the writer's oldvga figures.
 #[test]
-#[cfg_attr(debug_assertions, ignore = "it measures a release build: run it with --release")]
+#[cfg_attr(
+    any(debug_assertions, all(target_os = "linux", not(target_arch = "x86_64"))),
+    ignore = "it measures a release build run natively: run it with --release on the machine itself; the full gate runs the Arm and RISC-V Linux targets' tests under qemu-user (scripts/build-targets.sh), whose wall time measures the emulator"
+)]
 fn the_paths_cost_a_block() {
     let silent: [Vec<i16>; 3] = [vec![0; BLOCK], vec![0; BLOCK], vec![0; BLOCK]];
     let sounding: [Vec<i16>; 3] = core::array::from_fn(|channel| {
