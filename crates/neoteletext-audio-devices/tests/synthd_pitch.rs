@@ -1,4 +1,4 @@
-//! synthD's pitch: every key in every range against the service
+//! synthd's pitch: every key in every range against the service
 //! manual's tuning, the knobs and the wheel that move it, and oscillator
 //! 3 off the keyboard (TODO-6432).
 

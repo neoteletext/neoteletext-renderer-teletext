@@ -33,9 +33,9 @@ fn setup(controls: &[(u8, u8)]) -> Vec<u8> {
 #[test]
 fn each_effects_wire_vector_is_a_local_sound_of_its_codec_with_no_bank() {
     let rows = [
-        ("tapeecho_local", Codec::TapeEcho, 22, setup(&[(20, 127), (27, 2), (59, 119), (102, 50)])),
-        ("hallreverb_local", Codec::HallReverb, 23, setup(&[(20, 127), (21, 127), (102, 80)])),
-        ("bandvocoder_local", Codec::BandVocoder, 24, setup(&[(20, 127), (24, 1), (102, 0), (104, 127)])),
+        ("tapeecho_local", Codec::tapeecho, 22, setup(&[(20, 127), (27, 2), (59, 119), (102, 50)])),
+        ("hallreverb_local", Codec::hallreverb, 23, setup(&[(20, 127), (21, 127), (102, 80)])),
+        ("bandvocoder_local", Codec::bandvocoder, 24, setup(&[(20, 127), (24, 1), (102, 0), (104, 127)])),
     ];
     for (name, codec, code, bytes) in rows {
         assert_eq!(codec.code(), code, "{name}");

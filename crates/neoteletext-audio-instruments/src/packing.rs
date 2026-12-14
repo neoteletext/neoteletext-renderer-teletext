@@ -70,13 +70,13 @@ pub enum Refused {
 #[must_use]
 pub fn patch_fields(code: u8, variant: u8) -> Option<&'static [PatchField]> {
     match (code, variant) {
-        (family::SYNTH7, 0) => synth7::PARAMETERS.get(..crate::synth7::patch::VOICE_PARAMETERS),
-        (family::SYNTH6581, 0 | SECOND_VARIANT) => synth6581::PARAMETERS.get(..synth6581::FULL_UPDATE_IDS),
-        (family::SYNTH106, 0 | SECOND_VARIANT)
-        | (family::SYNTHD | family::SYNTH8 | family::SYNTH80 | family::SYNTH303 | family::SYNTH808, 0) => {
+        (family::synth7, 0) => synth7::PARAMETERS.get(..crate::synth7::patch::VOICE_PARAMETERS),
+        (family::synth6581, 0 | SECOND_VARIANT) => synth6581::PARAMETERS.get(..synth6581::FULL_UPDATE_IDS),
+        (family::synth106, 0 | SECOND_VARIANT)
+        | (family::synthd | family::synth8 | family::synth80 | family::synth303 | family::synth808, 0) => {
             crate::watch::fields(code, variant)
         }
-        (family::SYNTH53, variant) if synth53::Variant::from_tag(variant).is_some() => {
+        (family::synth53, variant) if synth53::Variant::from_tag(variant).is_some() => {
             crate::watch::fields(code, variant)
         }
         _ => None,
@@ -130,13 +130,13 @@ pub fn pack(
 ) -> Result<usize, Refused> {
     let carried = patch_fields(code, variant).ok_or(Refused::NoPatch)?.len();
     match (code, variant) {
-        (family::SYNTH6581, _) => {
+        (family::synth6581, _) => {
             let patch = apply(synth6581::Patch::default(), pairs, carried, |patch, number, value| {
                 synth6581::set_parameter(patch, number, value).is_ok()
             })?;
             Ok(written(&synth6581::pack_patch(&patch), out))
         }
-        (family::SYNTH7, _) => {
+        (family::synth7, _) => {
             let patch = apply(synth7::Patch::DEFAULT, pairs, carried, |patch, number, value| {
                 // The functions are the part's, and no dump carries them:
                 // `carried` holds the pairs to the voice's fields.
@@ -145,8 +145,8 @@ pub fn pack(
             })?;
             Ok(written(&synth7::pack_patch(&patch, 0), out))
         }
-        (family::SYNTH106, _) => {
-            let model = if variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
+        (family::synth106, _) => {
+            let model = if variant == 0 { synth106::Model::synth106 } else { synth106::Model::synth60 };
             let patch = apply(synth106::Patch::default_for(model), pairs, carried, |patch, number, value| {
                 synth106::set_parameter(model, patch, number, value).is_ok()
             })?;
@@ -154,38 +154,38 @@ pub fn pack(
             let length = synth106::pack_patch(model, &patch, 0, 0, &mut packed);
             Ok(written(packed.get(..length).unwrap_or(&[]), out))
         }
-        (family::SYNTH53, _) => {
+        (family::synth53, _) => {
             let start = synth53::Variant::from_tag(variant).ok_or(Refused::NoPatch)?;
             let program = apply(synth53::Program::default_for(start), pairs, carried, |program, number, value| {
                 synth53::set_parameter(program, number, value).is_ok()
             })?;
             Ok(written(&synth53::edit_buffer_dump(&program), out))
         }
-        (family::SYNTHD, _) => {
+        (family::synthd, _) => {
             let values = apply(synthd::DEFAULT_PATCH, pairs, carried, |values, number, value| {
                 synthd::set_parameter(values, number, value).is_ok()
             })?;
             Ok(written(&values, out))
         }
-        (family::SYNTH8, _) => {
+        (family::synth8, _) => {
             let patch = apply(synth8::Patch::DEFAULT, pairs, carried, |patch, number, value| {
                 synth8::set_parameter(patch, number, value).is_ok()
             })?;
             Ok(written(&synth8::pack_patch(&patch), out))
         }
-        (family::SYNTH80, _) => {
+        (family::synth80, _) => {
             let patch = apply(synth80::Patch::DEFAULT, pairs, carried, |patch, number, value| {
                 synth80::set_parameter(patch, number, value).is_ok()
             })?;
             Ok(written(&synth80::pack_patch(&patch), out))
         }
-        (family::SYNTH303, _) => {
+        (family::synth303, _) => {
             let patch = apply(synth303::Patch::default(), pairs, carried, |patch, number, value| {
                 synth303::set_parameter(patch, number, value).is_ok()
             })?;
             Ok(written(&synth303::pack_patch(&patch), out))
         }
-        (family::SYNTH808, _) => {
+        (family::synth808, _) => {
             let patch = apply(synth808::Patch::default(), pairs, carried, |patch, number, value| {
                 synth808::set_parameter(patch, number, value).is_ok()
             })?;
@@ -208,11 +208,11 @@ pub fn unpack(code: u8, variant: u8, bytes: &[u8], out: &mut dyn FnMut(u16, u16)
     let carried = patch_fields(code, variant).ok_or(Refused::NoPatch)?.len();
     let mut give = |read: &dyn Fn(u16) -> Option<i32>| give(carried, out, read);
     match (code, variant) {
-        (family::SYNTH6581, _) => {
+        (family::synth6581, _) => {
             let patch = synth6581::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(&|number| synth6581::parameter(&patch, number)))
         }
-        (family::SYNTH7, _) => {
+        (family::synth7, _) => {
             let patch = synth7::check_patch(bytes).map_err(|_| Refused::Patch)?;
             // The functions and the operator switch are read as they stand
             // at their defaults, but `carried` stops before them.
@@ -220,32 +220,32 @@ pub fn unpack(code: u8, variant: u8, bytes: &[u8], out: &mut dyn FnMut(u16, u16)
             let all_on = crate::synth7::patch::ALL_OPERATORS_ON;
             Ok(give(&|number| synth7::parameter(&patch, &functions, all_on, number)))
         }
-        (family::SYNTH106, _) => {
-            let model = if variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
+        (family::synth106, _) => {
+            let model = if variant == 0 { synth106::Model::synth106 } else { synth106::Model::synth60 };
             let patch = synth106::check_patch(model, bytes).map_err(|_| Refused::Patch)?;
             Ok(give(&|number| synth106::parameter(model, &patch, number)))
         }
-        (family::SYNTH53, _) => {
+        (family::synth53, _) => {
             let program = synth53::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(&|number| synth53::parameter(&program, number)))
         }
-        (family::SYNTHD, _) => {
+        (family::synthd, _) => {
             let values = synthd::check_values(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(&|number| synthd::parameter(&values, number)))
         }
-        (family::SYNTH8, _) => {
+        (family::synth8, _) => {
             let patch = synth8::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(&|number| synth8::parameter(&patch, number)))
         }
-        (family::SYNTH80, _) => {
+        (family::synth80, _) => {
             let patch = synth80::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(&|number| synth80::parameter(&patch, number)))
         }
-        (family::SYNTH303, _) => {
+        (family::synth303, _) => {
             let patch = synth303::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(&|number| synth303::parameter(&patch, number)))
         }
-        (family::SYNTH808, _) => {
+        (family::synth808, _) => {
             let patch = synth808::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(&|number| synth808::parameter(&patch, number)))
         }

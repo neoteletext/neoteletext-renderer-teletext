@@ -22,7 +22,7 @@ impl<const OBJECTS: usize> Store<'_, OBJECTS> {
             blocks: if live { crate::LIVE_RING_BLOCKS } else { object.blocks },
             setting: object.chip.or(object.variant).or(object.family).unwrap_or(0),
             // S8-18: without the tag, the whole keyboard and key 60.
-            keys: object.keys.unwrap_or([crate::record::SYNTH8_KEYS_WHOLE, crate::record::SYNTH8_SPLIT_DEFAULT]),
+            keys: object.keys.unwrap_or([crate::record::synth8_KEYS_WHOLE, crate::record::synth8_SPLIT_DEFAULT]),
             banks: object.banks,
             bank_count: object.bank_count,
             total: object.total.unwrap_or(0),

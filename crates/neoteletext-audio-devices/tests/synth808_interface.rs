@@ -18,11 +18,11 @@ use neoteletext_audio_devices::midi::common::Selected;
 use neoteletext_audio_devices::midi::{
     Banks, ChannelMessage, Instrument, Message, Outcome, RPN_PITCH_BEND_SENSITIVITY, controller, status,
 };
-use neoteletext_audio_devices::synth808::Synth808;
 use neoteletext_audio_devices::synth808::interface::{
     CONTROLLERS, MOST_BANK_IMAGE_BYTES, PATCH_BYTES, Patch, accepts, build_bank, drum_of_key,
 };
 use neoteletext_audio_devices::synth808::midi::Midi;
+use neoteletext_audio_devices::synth808::synth808;
 
 /// The samples rendered after a message to hear what it changed: 20 ms.
 const HEARD: usize = 960;
@@ -59,7 +59,7 @@ fn image(patches: &[Patch]) -> Vec<u8> {
 }
 
 fn started(banks: &Banks<'_>) -> Midi {
-    let mut midi = Midi::new(Synth808::new());
+    let mut midi = Midi::new(synth808::new());
     assert_eq!(midi.start(banks), Outcome::Applied);
     midi
 }

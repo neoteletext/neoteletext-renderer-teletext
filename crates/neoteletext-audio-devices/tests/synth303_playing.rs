@@ -21,7 +21,7 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use neoteletext_audio_devices::synth303::{Patch, Probe, Synth303};
+use neoteletext_audio_devices::synth303::{Patch, Probe, synth303};
 use support::{
     ACCENTED, CONTROL, NOTE_OFF, NOTE_ON, PITCH_BEND, PLAIN, RATE, instrument, octaves, peak, probes, q28, q30, render,
     samples,
@@ -119,7 +119,7 @@ fn the_slide_switch_controller_65_slides_every_note_from_the_last() {
 #[test]
 fn the_newest_key_sounds_and_a_released_one_hands_back_to_the_one_still_held() {
     let mut synth303 = instrument(&Patch::DEFAULT);
-    let settle = |synth303: &mut Synth303| pitch(&probes(synth303, 0.3)[samples(0.3) - 1]);
+    let settle = |synth303: &mut synth303| pitch(&probes(synth303, 0.3)[samples(0.3) - 1]);
     synth303.event(NOTE_ON, 45, PLAIN);
     assert!(settle(&mut synth303).abs() < 1e-3);
     synth303.event(NOTE_ON, 52, PLAIN);

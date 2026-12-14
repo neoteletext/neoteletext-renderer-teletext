@@ -25,7 +25,7 @@
 // `share_u32` are added, for the part of a block that synth7 advances
 // when a message splits it.
 
-//! The DX7's parameter layer: what turns a patch, a key and a velocity
+//! synth7's parameter layer: what turns a patch, a key and a velocity
 //! into the levels and frequencies of six operators as time passes.
 //!
 //! Every file in this directory is translated from Google's

@@ -18,7 +18,7 @@
 )]
 
 #[cfg(feature = "synth6581")]
-use neoteletext_audio_devices::synth6581::{ChipClock, REGISTERS, Synth6581, Variant};
+use neoteletext_audio_devices::synth6581::{ChipClock, REGISTERS, Variant, synth6581};
 
 /// Register images a second: the PAL machine's frame rate, to the nearest
 /// whole number.
@@ -146,15 +146,15 @@ fn main() -> std::process::ExitCode {
         return std::process::ExitCode::FAILURE;
     };
     let model = match chip.as_str() {
-        "6581" => Variant::Synth6581,
-        "8580" => Variant::Synth8580,
+        "6581" => Variant::synth6581,
+        "8580" => Variant::synth8580,
         other => {
             eprintln!("unknown chip {other}: 6581 or 8580");
             return std::process::ExitCode::FAILURE;
         }
     };
     let clock = ChipClock::Pal;
-    let mut synth6581 = Synth6581::new(model, clock);
+    let mut synth6581 = synth6581::new(model, clock);
     let per_image = (SAMPLE_RATE as usize).checked_div(IMAGES_PER_SECOND).unwrap_or(0);
     let images = (BARS * STEPS_PER_BAR * IMAGES_PER_STEP).saturating_add(TAIL_IMAGES);
     let mut samples = vec![0i16; images.saturating_mul(per_image)];

@@ -5,7 +5,7 @@
 //! documents (`synthesizer-reference/tb-303/specification.md`, cited here
 //! as "specification" with its section), which names the service notes'
 //! page or the schematic's component for each, and from the circuit
-//! simulations beside it (`tb-303/validation/`, cited by file). Where a
+//! simulations beside it (`synthesizer-reference/tb-303/validation/`, cited by file). Where a
 //! figure was fitted to a simulation's table, or chosen, its constant says
 //! so and why.
 //!
@@ -36,7 +36,7 @@ use crate::midi::DATA_MAX;
 /// output's band, as they do the oscillator's harmonics. Nothing is done
 /// to it before them.
 ///
-/// Source: own choice, as synthD's ladder, whose measurements were the
+/// Source: own choice, as synthd's ladder, whose measurements were the
 /// reason for it there. For the oscillation: own choice, measured on this
 /// filter standing in oscillation at every 10 uA from 340 to 630 uA and
 /// brought to the output rate by the voice's two decimators: below 20 kHz
@@ -120,7 +120,7 @@ const LOG_SHIFT: u32 = OCTAVE_BITS + 14 - 32;
 /// below a whole octave, the table's rounding and [`LN2_Q14`]'s, which
 /// is rounded up, make the ratio two itself, whose double is nothing in a
 /// word: the step collapsed to zero there, and the oscillator or the
-/// filter whose control stood on it stopped. synthD, whose converter this
+/// filter whose control stood on it stopped. synthd, whose converter this
 /// is too, was found silent so on every B (TODO-8182).
 const RATIO_BELOW_TWO: u32 = u32::MAX >> 1;
 const _: () = assert!(RATIO_BELOW_TWO as u64 == 2 * ONE_Q30 - 1);

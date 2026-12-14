@@ -102,7 +102,7 @@ pub const MIN_OPUS_DECODERS: usize = 2;
 /// where they are built in, 13,552 bytes together, and room for the largest
 /// analogue synthesizer built in with its bank: 20,456 bytes more with the
 /// synth80, 13,744 with synth8, 13,288 with synth106, 6,008 with the
-/// synth53 and 3,784 with synthD (measured on x86-64, 17 November
+/// synth53 and 3,784 with synthd (measured on x86-64, 17 November
 /// 2026). With every instrument the four are 136,032 bytes.
 pub const INSTRUMENT_LANES: usize = CHANNELS as usize;
 
@@ -127,29 +127,29 @@ pub const fn local_charge(codec: crate::Codec) -> Option<u64> {
     use crate::Codec;
     Some(match codec {
         // synth808, all eleven circuits struck every block.
-        Codec::Synth808 => 3_532_773,
+        Codec::synth808 => 3_532_773,
         // synth8, eight voices.
-        Codec::Synth8 => 2_975_954,
+        Codec::synth8 => 2_975_954,
         // synth106 and synth60, six voices.
-        Codec::Synth106 => 2_104_000,
+        Codec::synth106 => 2_104_000,
         // The synth53 family, five voices.
-        Codec::Synth53 => 2_053_000,
+        Codec::synth53 => 2_053_000,
         // bandvocoder, 32 bands and eight carrier notes.
-        Codec::BandVocoder => 1_596_907,
+        Codec::bandvocoder => 1_596_907,
         // synthd, as costly idle.
-        Codec::SynthD => 1_352_000,
+        Codec::synthd => 1_352_000,
         // synth303, as costly idle.
-        Codec::Synth303 => 1_253_000,
+        Codec::synth303 => 1_253_000,
         // synth80, eight voices.
-        Codec::Synth80 => 900_180,
+        Codec::synth80 => 900_180,
         // hallreverb, at its heaviest.
-        Codec::HallReverb => 857_889,
+        Codec::hallreverb => 857_889,
         // synth7, sixteen notes.
-        Codec::Synth7 => 764_666,
+        Codec::synth7 => 764_666,
         // The synth6581 family, three voices, always about this.
-        Codec::Synth6581 => 752_000,
+        Codec::synth6581 => 752_000,
         // tapeecho, at its heaviest, with the spring.
-        Codec::TapeEcho => 734_994,
+        Codec::tapeecho => 734_994,
         Codec::Pcm16 | Codec::ImaAdpcm | Codec::Opus | Codec::Bank => return None,
     })
 }

@@ -42,12 +42,12 @@ fn at(levels: &[f64], seconds: f64) -> f64 {
 fn documented(model: Model, steps: f64) -> (f64, f64) {
     let lasts = (13.0f64 / 3.0).ln();
     let attack = match model {
-        Model::Synth53 => {
+        Model::synth53 => {
             let (series, down, shunt) = (24_300.0, 13_000.0, 806.0);
             let pin = ((10.0 - steps / 12.0) / series - 5.0 / down) / (1.0 / series + 1.0 / down + 1.0 / shunt);
             lasts * 24_300.0 * 0.039e-6 * 10f64.powf(-pin / 0.060)
         }
-        Model::Synth52 | Model::Synth51 => 0.9 * 10f64.powf((steps - 75.0) / 24.0),
+        Model::synth52 | Model::synth51 => 0.9 * 10f64.powf((steps - 75.0) / 24.0),
     };
     (attack, attack / lasts)
 }
@@ -119,11 +119,11 @@ fn the_documents_figures_of_time_are_met() {
         passed * (13.0f64 / 3.0).ln() / (1.3f64 / 0.4).ln()
     };
     let (six, five, least) =
-        (rise(Model::Synth53, dial(60), 2.0), rise(Model::Synth53, dial(50), 1.0), rise(Model::Synth53, 0, 0.1));
-    let two = rise(Model::Synth52, 75, 2.0);
+        (rise(Model::synth53, dial(60), 2.0), rise(Model::synth53, dial(50), 1.0), rise(Model::synth53, 0, 0.1));
+    let two = rise(Model::synth52, 75, 2.0);
     println!("revision 3: attack at 6 {six:.3} s (about 1), at 5 {five:.3} s, at 0 {least:.4} s (about 0.001)");
     println!("revision 2: attack at 6.25 V {two:.3} s (0.9)");
-    let (at_six, at_five) = (documented(Model::Synth53, 72.0).0, documented(Model::Synth53, 60.0).0);
+    let (at_six, at_five) = (documented(Model::synth53, 72.0).0, documented(Model::synth53, 60.0).0);
     assert!((0.65..0.75).contains(&at_six) && (0.20..0.24).contains(&at_five), "{at_six} {at_five}");
     assert!((six / at_six - 1.0).abs() < 0.05 && (five / at_five - 1.0).abs() < 0.07, "{six} {five}");
     // The shortest attack is over inside the first window.
@@ -131,10 +131,10 @@ fn the_documents_figures_of_time_are_met() {
 
     // The longest release, heard for five seconds: it has fallen as far
     // as 49 s of time constant let it, and so sounds beyond 20 s.
-    let patch = pure(Model::Synth53).with(Knob::AmplifierRelease, 127);
-    let levels = peaks(&play(Model::Synth53, &patch, KEY, 0.2, 5.2), WINDOW);
+    let patch = pure(Model::synth53).with(Knob::AmplifierRelease, 127);
+    let levels = peaks(&play(Model::synth53, &patch, KEY, 0.2, 5.2), WINDOW);
     let left = at(&levels, 5.2) / at(&levels, 0.2 + 0.05);
-    let constant = documented(Model::Synth53, 120.0).1;
+    let constant = documented(Model::synth53, 120.0).1;
     println!(
         "revision 3: release at 10: time constant {constant:.1} s; after 5 s {left:.3} is left ({:.3})",
         (-4.95 / constant).exp()

@@ -380,7 +380,8 @@ enum Fade {
     clippy::struct_excessive_bools,
     reason = "four separate facts: frozen, the two halves of the idle test, and whether it has sounded"
 )]
-pub struct BandVocoder<C, W> {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct bandvocoder<C, W> {
     /// Held as a kernel holds its storage; always empty.
     cells: C,
     words: W,
@@ -439,7 +440,7 @@ pub struct BandVocoder<C, W> {
     sounding: bool,
 }
 
-impl<C: AsMut<[i16]>, W: AsMut<[i32]>> BandVocoder<C, W> {
+impl<C: AsMut<[i16]>, W: AsMut<[i32]>> bandvocoder<C, W> {
     /// The layout in use.
     fn bands(&self) -> usize {
         LAYOUTS.get(self.layout).map_or(0, |layout| layout.bands.len())
@@ -710,7 +711,7 @@ fn smoothed(now: i32, wanted: i32) -> i32 {
     if step == 0 { wanted } else { now.saturating_add(step) }
 }
 
-impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for BandVocoder<C, W> {
+impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for bandvocoder<C, W> {
     type Cells = C;
     type Words = W;
     type Setup = ();
@@ -1021,7 +1022,7 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for BandVocoder<C, W> {
     }
 }
 
-impl<C, W> BandVocoder<C, W> {
+impl<C, W> bandvocoder<C, W> {
     /// The carrier's audio channel: the one controller 103 names, unless it
     /// is the modulator's, which is taken as the own carrier.
     fn carrier_channel(&self) -> Option<usize> {

@@ -35,14 +35,14 @@ use neoteletext_audio_instruments::midi::{
     Banks, ChannelMessage, Instrument, MOST_SYSTEM_EXCLUSIVE_BYTES, Message, Outcome, class, family, status,
 };
 use neoteletext_audio_instruments::synth6581::interface::{
-    CLOCK_NTSC, CLOCK_PAL, FULL_UPDATE_IDS, Patch, VARIANT_SYNTH6581, VARIANT_SYNTH8580, pack_patch,
+    CLOCK_NTSC, CLOCK_PAL, FULL_UPDATE_IDS, Patch, VARIANT_synth6581, VARIANT_synth8580, pack_patch,
 };
 use neoteletext_audio_instruments::watch::{Watched, accepts};
 
 /// The samples rendered to hear a write: one block of 20 milliseconds.
 const BLOCK: usize = 960;
 /// The effects' codes.
-const EFFECTS: [u8; 3] = [family::TAPEECHO, family::HALLREVERB, family::BANDVOCODER];
+const EFFECTS: [u8; 3] = [family::tapeecho, family::hallreverb, family::bandvocoder];
 
 /// A full register update, the bytes after its `0xF0` (S6581-50), that
 /// sounds voice 1: a frequency near 440 Hz on the PAL clock, a sawtooth
@@ -80,10 +80,10 @@ fn sounds(pcm: &[i16]) -> bool {
 fn a_local_synth6581_is_played_by_register_writes() {
     let banks = Banks::none();
     let mut heard = Vec::new();
-    for variant in [VARIANT_SYNTH6581, VARIANT_SYNTH8580] {
+    for variant in [VARIANT_synth6581, VARIANT_synth8580] {
         for clock in [CLOCK_PAL, CLOCK_NTSC] {
-            let mut local = Local::new(family::SYNTH6581, variant, clock, 0).unwrap();
-            let mut watched = Watched::new(family::SYNTH6581, variant, &banks).unwrap();
+            let mut local = Local::new(family::synth6581, variant, clock, 0).unwrap();
+            let mut watched = Watched::new(family::synth6581, variant, &banks).unwrap();
             local.start_with(&banks, &[]);
             assert!(!sounds(&block(&mut local)), "a new chip is reset and silent (S6581-36)");
             // A note is no message of the family's (S6581-26, S6581-52).
@@ -106,8 +106,8 @@ fn a_local_synth6581_is_played_by_register_writes() {
     for (one, other) in [(0, 1), (0, 2), (1, 3), (2, 3)] {
         assert_ne!(heard[one], heard[other], "{one} and {other}");
     }
-    assert!(Local::new(family::SYNTH6581, VARIANT_SYNTH8580 + 1, CLOCK_PAL, 0).is_none());
-    assert!(Local::new(family::SYNTH6581, VARIANT_SYNTH6581, CLOCK_NTSC + 1, 0).is_none());
+    assert!(Local::new(family::synth6581, VARIANT_synth8580 + 1, CLOCK_PAL, 0).is_none());
+    assert!(Local::new(family::synth6581, VARIANT_synth6581, CLOCK_NTSC + 1, 0).is_none());
 }
 
 // Verifies DEC-7830 gap N2 (RULE-60 as revised; MIDI-27): a local sound
@@ -119,13 +119,13 @@ fn a_local_synth6581_is_played_by_register_writes() {
 #[test]
 fn a_local_sound_takes_one_whole_system_exclusive_message() {
     let banks = Banks::none();
-    let mut local = Local::new(family::SYNTH7, 0, 0, 0).unwrap();
-    let mut watched = Watched::new(family::SYNTH7, 0, &banks).unwrap();
+    let mut local = Local::new(family::synth7, 0, 0, 0).unwrap();
+    let mut watched = Watched::new(family::synth7, 0, &banks).unwrap();
     local.start_with(&banks, &[]);
     let algorithm =
         u16::try_from(watched.fields().iter().position(|field| field.name == "algorithm").unwrap()).unwrap();
     let before = watched.read(class::FIELD, 0, algorithm, &banks);
-    // The DX7's voice parameter change on MIDI channel 1: parameter 134,
+    // synth7's voice parameter change on MIDI channel 1: parameter 134,
     // the algorithm, to 5 (DX7 manual, page 31; S7-41).
     let change = [0x43, 0x10, 0x01, 0x06, 5, 0xF7];
     let refused: [&[u8]; 5] = [
@@ -161,32 +161,32 @@ fn a_message_is_checked_against_its_familys_interface() {
     let write = voice_1_sounding();
     let asid = Message::SystemExclusive(&write);
     // synth7 takes its parameter change and notes; the synth6581 family
-    // takes ASID and no note; synthD takes notes and no system exclusive.
-    assert!(accepts(family::SYNTH7, 0, &change) && accepts(family::SYNTH7, 0, &note));
-    assert!(accepts(family::SYNTH6581, VARIANT_SYNTH8580, &asid) && !accepts(family::SYNTH6581, 0, &note));
-    assert!(!accepts(family::SYNTH6581, 0, &change));
-    assert!(accepts(family::SYNTHD, 0, &note) && !accepts(family::SYNTHD, 0, &change));
-    for code in [family::SYNTH106, family::SYNTH53, family::SYNTH8, family::SYNTH80, family::SYNTH303] {
+    // takes ASID and no note; synthd takes notes and no system exclusive.
+    assert!(accepts(family::synth7, 0, &change) && accepts(family::synth7, 0, &note));
+    assert!(accepts(family::synth6581, VARIANT_synth8580, &asid) && !accepts(family::synth6581, 0, &note));
+    assert!(!accepts(family::synth6581, 0, &change));
+    assert!(accepts(family::synthd, 0, &note) && !accepts(family::synthd, 0, &change));
+    for code in [family::synth106, family::synth53, family::synth8, family::synth80, family::synth303] {
         assert!(accepts(code, 0, &note), "{code}");
     }
     // synth808 takes the notes of its drum map alone.
-    assert!(accepts(family::SYNTH808, 0, &Message::Channel(ChannelMessage::new(status::NOTE_ON, 0, 36, 100))));
+    assert!(accepts(family::synth808, 0, &Message::Channel(ChannelMessage::new(status::NOTE_ON, 0, 36, 100))));
     // A variant the family lacks and a code that is no family's take nothing.
-    assert!(!accepts(family::SYNTH7, 1, &note) && !accepts(19, 0, &note) && !accepts(0, 0, &note));
+    assert!(!accepts(family::synth7, 1, &note) && !accepts(19, 0, &note) && !accepts(0, 0, &note));
     // An effect takes its settings' controllers and the mode messages; the
     // vocoder alone takes notes; none takes a program change.
     let control = |controller| Message::Channel(ChannelMessage::new(status::CONTROL_CHANGE, 3, controller, 64));
     for code in EFFECTS {
         assert!(accepts(code, 0, &control(7)) && accepts(code, 0, &control(25)) && accepts(code, 0, &control(120)));
         assert!(!accepts(code, 0, &control(122)) && !accepts(code, 0, &control(1)), "{code}");
-        assert_eq!(accepts(code, 0, &note), code == family::BANDVOCODER, "{code}");
+        assert_eq!(accepts(code, 0, &note), code == family::bandvocoder, "{code}");
         assert!(!accepts(code, 0, &Message::Channel(ChannelMessage::new(status::PROGRAM_CHANGE, 0, 1, 0))));
         assert_eq!(effect_accepts(code, &control(7)), accepts(code, 0, &control(7)));
     }
     assert!(
-        accepts(family::TAPEECHO, 0, &control(ECHO_TIME_COARSE))
-            && accepts(family::TAPEECHO, 0, &control(ECHO_TIME_FINE))
+        accepts(family::tapeecho, 0, &control(ECHO_TIME_COARSE))
+            && accepts(family::tapeecho, 0, &control(ECHO_TIME_FINE))
     );
-    assert!(!accepts(family::HALLREVERB, 0, &control(ECHO_TIME_COARSE)));
-    assert!(!accepts(family::HALLREVERB, 0, &change));
+    assert!(!accepts(family::hallreverb, 0, &control(ECHO_TIME_COARSE)));
+    assert!(!accepts(family::hallreverb, 0, &change));
 }

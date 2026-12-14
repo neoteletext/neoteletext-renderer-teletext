@@ -21,11 +21,11 @@ use crate::midi::{ChannelMessage, MOST_EVENTS, Message};
 pub const fn family_of_code(code: u8) -> Option<Family> {
     match code {
         #[cfg(feature = "tapeecho")]
-        crate::midi::family::TAPEECHO => Some(Family::TapeEcho),
+        crate::midi::family::tapeecho => Some(Family::tapeecho),
         #[cfg(feature = "hallreverb")]
-        crate::midi::family::HALLREVERB => Some(Family::HallReverb),
+        crate::midi::family::hallreverb => Some(Family::hallreverb),
         #[cfg(feature = "bandvocoder")]
-        crate::midi::family::BANDVOCODER => Some(Family::BandVocoder),
+        crate::midi::family::bandvocoder => Some(Family::bandvocoder),
         _ => None,
     }
 }

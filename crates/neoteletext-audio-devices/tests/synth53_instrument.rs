@@ -18,7 +18,7 @@ mod synth53_support;
 use neoteletext_audio_devices::SAMPLE_RATE;
 use neoteletext_audio_devices::synth53::interface::{PROGRAM_BYTES, Program};
 use neoteletext_audio_devices::synth53::patch::{KNOB_PARAMETERS, SWITCH_PARAMETERS};
-use neoteletext_audio_devices::synth53::{Knob, Model, Patch, Switch, Synth53, VOICES};
+use neoteletext_audio_devices::synth53::{Knob, Model, Patch, Switch, VOICES, synth53};
 use synth53_programs::SHEETS;
 use synth53_support::{
     CONTROL, MODELS, NOTE_OFF, NOTE_ON, PITCH_BEND, amplitude, instrument, plain, pure, render, rms,
@@ -102,7 +102,7 @@ fn a_repeated_key_takes_its_own_voice_again_and_a_new_key_the_voice_let_go_longe
 
 #[test]
 fn the_messages_it_hears_and_those_it_counts() {
-    let mut synth53 = instrument(Model::Synth53, &plain(Model::Synth53));
+    let mut synth53 = instrument(Model::synth53, &plain(Model::synth53));
     // A note on with no velocity is a note off; velocity changes nothing.
     synth53.event(NOTE_ON, 60, 1);
     let soft = rms(&render(&mut synth53, 0.2));
@@ -139,8 +139,8 @@ fn the_messages_it_hears_and_those_it_counts() {
     synth53.release_all();
     synth53.reset();
     assert_eq!((synth53.ignored_events(), synth53.sounding_voices()), (0, 0));
-    assert_eq!(synth53.patch(), &plain(Model::Synth53));
-    assert_eq!(synth53.model(), Model::Synth53);
+    assert_eq!(synth53.patch(), &plain(Model::synth53));
+    assert_eq!(synth53.model(), Model::synth53);
 }
 
 #[test]
@@ -198,7 +198,7 @@ impl Random {
 fn random_patches_and_random_messages_neither_panic_nor_leave_the_bounds() {
     for model in MODELS {
         let mut random = Random(0x5eed + model as u64);
-        let mut synth53 = Synth53::new(model);
+        let mut synth53 = synth53::new(model);
         let (mut out, mut loud) = (vec![0i16; 480], 0u32);
         for round in 0..600 {
             if round % 8 == 0 {
@@ -352,7 +352,7 @@ fn no_run_of_keys_pedals_and_patches_leaves_a_note_sounding() {
     for model in MODELS {
         for seed in 1..=60u64 {
             let mut random = Random(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
-            let mut synth53 = Synth53::new(model);
+            let mut synth53 = synth53::new(model);
             let mut out = vec![0i16; 3000];
             for _ in 0..20 + random.next() % 60 {
                 let key = 36 + (random.next() % 12) as u8;
@@ -389,7 +389,7 @@ fn no_run_of_keys_pedals_and_patches_leaves_a_note_sounding() {
 #[test]
 fn the_same_messages_give_the_same_samples_however_they_are_rendered() {
     for model in MODELS {
-        let score = |synth53: &mut Synth53, lengths: &[usize]| {
+        let score = |synth53: &mut synth53, lengths: &[usize]| {
             let mut random = Random(77);
             synth53.set_patch(&SHEETS[4].program(model));
             let mut samples = Vec::new();
@@ -413,10 +413,10 @@ fn the_same_messages_give_the_same_samples_however_they_are_rendered() {
             }
             samples
         };
-        let whole = score(&mut Synth53::new(model), &[960]);
-        let pieces = score(&mut Synth53::new(model), &[1, 7, 64, 333]);
+        let whole = score(&mut synth53::new(model), &[960]);
+        let pieces = score(&mut synth53::new(model), &[1, 7, 64, 333]);
         assert!(whole == pieces, "{model:?}");
-        let mut again = Synth53::new(model);
+        let mut again = synth53::new(model);
         score(&mut again, &[960]);
         again.reset();
         assert!(whole == score(&mut again, &[100]), "{model:?}: after a reset");
@@ -425,7 +425,7 @@ fn the_same_messages_give_the_same_samples_however_they_are_rendered() {
 
 #[test]
 fn the_factory_programs_have_their_knobs_where_the_sheets_draw_them() {
-    // Seven pointers measured again on the scans of Sequential's patch
+    // Seven pointers measured again on the scans of the original patch
     // sheets (the disc's middle and the direction of what stands out of
     // it, on the dial's 300 degrees), in tenths of the dial: each is at
     // a printed number or between two, and the fixture is within two

@@ -1,28 +1,27 @@
 //! A patch: the panel of the instrument as a fixed record, and its 18
 //! values (S106-17, S106-18, S106-22).
 //!
-//! A synth106 patch is the Juno-106's 18 values: sixteen sliders and two
+//! A synth106 patch is 18 values: sixteen sliders and two
 //! bytes of switches, which [`Patch::from_bytes`] reads exactly, checking
 //! each. synth60's panel has the same sliders and three settings more
 //! (the sub-oscillator switch, the envelope as the pulse width's source,
 //! and chorus I+II), which the same record holds and which a synth60
-//! patch carries as three JU-06A controller values after the 18 (S106-31,
+//! patch carries as three panel controller values after the 18 (S106-31,
 //! [`super::interface`]).
 //!
-//! Source: Roland JUNO-106 owner's manual, page 35, "MIDI
-//! Implementation", sections 3.1 to 3.4: the patch messages of 18 value
-//! bytes and the parameter number table. Roland's JUNO-106/SYSTEM-8
-//! Parameter Correspondence Table (2016) lists the same controls. Roland
-//! JUNO-60 service notes, page 16, tables 3 and 4: synth60's
-//! programmable switches.
+//! Source: JUNO-106 owner's manual, page 35, "MIDI Implementation", sections 3.1 to 3.4: the patch messages
+//! of 18 value bytes and the parameter number table. The "JUNO-106/SYSTEM-8 Parameter Correspondence Table"
+//! (2016) lists the same controls. JUNO-60 service notes, page 16, tables 3 and 4: synth60's programmable
+//! switches.
 
 /// Which instrument.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Model {
     /// synth106.
-    Synth106,
+    synth106,
     /// synth60.
-    Synth60,
+    synth60,
 }
 
 /// Bytes of a synth106 patch.
@@ -136,7 +135,7 @@ pub enum PatchError {
     Range,
     /// The second switch byte has one of its three top bits set.
     Switches,
-    /// No parameter has this number: the Juno-106's are 0 to 17.
+    /// No parameter has this number: synth106's are 0 to 17.
     Parameter(u8),
 }
 
@@ -238,14 +237,14 @@ impl Patch {
     /// Hz, which would leave its plain sound without its bass.
     ///
     /// Source: S106-21, own choice of a plain starting sound; the
-    /// positions are the schematics' (`law::SYNTH106` and `law::SYNTH60`,
+    /// positions are the schematics' (`law::synth106` and `law::synth60`,
     /// `hpf`).
     #[must_use]
     pub const fn default_for(model: Model) -> Self {
         let mut patch = Self::DEFAULT;
         patch.hpf = match model {
-            Model::Synth106 => Self::DEFAULT.hpf,
-            Model::Synth60 => 0,
+            Model::synth106 => Self::DEFAULT.hpf,
+            Model::synth60 => 0,
         };
         patch
     }
@@ -270,7 +269,7 @@ impl Patch {
         Ok(patch)
     }
 
-    /// Sets parameter `number`, 0 to 17, to `value`, as the Juno-106's
+    /// Sets parameter `number`, 0 to 17, to `value`, as synth106's
     /// function type `32` message does (S106-17): a slider, or one of the
     /// two switch bytes whole. The sub-oscillator switch is left as it is;
     /// a switch byte sets the pulse width's source to LFO or manual and the

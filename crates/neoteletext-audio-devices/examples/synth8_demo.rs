@@ -3,8 +3,9 @@
 //! `cargo run --release -p neoteletext-audio-devices --features synth8 --example synth8_demo -- out.wav`
 //!
 //! The file is 48 kHz, 16 bits, mono, about 17 seconds. The piece is
-//! written here, and played on five of Roland's factory patches as they
-//! were read from the patch sheets (`tests/synth8_factory.rs`): three
+//! written here, and played on five of the factory patches of the
+//! instrument synth8 models, as they were read from its patch sheets
+//! (`tests/synth8_factory.rs`): three
 //! bars with the keyboard split, MID STRINGS above and LO BRASS below;
 //! a line on SYNC SWEEP with all eight voices in unison and a little
 //! portamento; and three strokes of GONG, which is cross modulation. It
@@ -23,7 +24,7 @@
 mod factory;
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::synth8::{KeyMode, Param, Patch, Performance, Portamento, Synth8};
+use neoteletext_audio_devices::synth8::{KeyMode, Param, Patch, Performance, Portamento, synth8};
 
 /// Seconds in a beat: 100 beats a minute.
 const BEAT: f64 = 0.6;
@@ -115,7 +116,7 @@ fn parts() -> Vec<(&'static str, Vec<Timed>, f64)> {
 
 /// Renders a score for a length on an instrument, which goes on from
 /// where the part before left it.
-fn render(synth8: &mut Synth8, mut score: Vec<Timed>, length: f64) -> Vec<i16> {
+fn render(synth8: &mut synth8, mut score: Vec<Timed>, length: f64) -> Vec<i16> {
     score.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut samples = vec![0i16; (length * f64::from(SAMPLE_RATE)) as usize];
     let mut done = 0;
@@ -146,7 +147,7 @@ fn levels(name: &str, samples: &[i16]) {
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: synth8_demo OUTPUT.wav");
-    let mut synth8 = Synth8::new();
+    let mut synth8 = synth8::new();
     let mut samples = Vec::new();
     for (name, score, length) in parts() {
         let part = render(&mut synth8, score, length);

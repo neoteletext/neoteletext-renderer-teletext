@@ -34,9 +34,9 @@ const NOISE_BITS: u32 = 23;
 const NOISE_MASK: u32 = (1 << NOISE_BITS) - 1;
 /// The two register bits whose exclusive-or enters at bit 0 on a shift.
 ///
-/// Source: Alstrup, "Examination of SID noise waveform" ("the bits 22 and
-/// 17 of the internal register provides the feed for bit 0 through an
-/// eor-gate"); oxyron.de SID reference says the same.
+/// Source: Alstrup, "Examination of SID noise waveform"
+/// ("the bits 22 and 17 of the internal register provides the feed for bit 0 through an eor-gate");
+/// oxyron.de's "SID 6581/8580 (Sound Interface Device) reference" says the same.
 const NOISE_FEEDBACK: (u32, u32) = (22, 17);
 /// The register bits read as the upper eight bits of the noise waveform,
 /// highest output bit first.
@@ -352,12 +352,12 @@ impl Oscillator {
             return value;
         }
         match model {
-            Variant::Synth6581 => pulled_6581(value, selected),
+            Variant::synth6581 => pulled_6581(value, selected),
             // Source: the 8580's combinations "come very close to matching
             // the original SID specification (which stated that they will
-            // be combined as a binary AND)" (retroisle.com, "The SID
-            // (Sound Interface Device) Chip").
-            Variant::Synth8580 => value,
+            // be combined as a binary AND)"
+            // (retroisle.com, "The SID (Sound Interface Device) Chip").
+            Variant::synth8580 => value,
         }
     }
 
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn the_sawtooth_is_the_accumulators_upper_twelve_bits() {
         // Frequency $1000 advances the upper twelve bits by one a cycle.
-        let wave = run(&mut oscillator(0x1000, control::SAWTOOTH), 8192, Variant::Synth6581);
+        let wave = run(&mut oscillator(0x1000, control::SAWTOOTH), 8192, Variant::synth6581);
         for (cycle, &value) in wave.iter().enumerate() {
             assert_eq!(usize::from(value), (cycle + 1) % 4096);
         }
@@ -526,7 +526,7 @@ mod tests {
 
     #[test]
     fn the_triangle_rises_and_falls_in_steps_of_two() {
-        let wave = run(&mut oscillator(0x1000, control::TRIANGLE), 4096, Variant::Synth6581);
+        let wave = run(&mut oscillator(0x1000, control::TRIANGLE), 4096, Variant::synth6581);
         for (cycle, &value) in wave.iter().enumerate() {
             let phase = (cycle + 1) % 4096;
             let expected = if phase < 2048 { phase * 2 } else { (4095 - phase) * 2 };
@@ -541,7 +541,7 @@ mod tests {
             let mut oscillator = oscillator(0x1000, control::PULSE);
             oscillator.write_pulse_low(width as u8);
             oscillator.write_pulse_high((width >> 8) as u8);
-            let wave = run(&mut oscillator, 4096, Variant::Synth6581);
+            let wave = run(&mut oscillator, 4096, Variant::synth6581);
             assert!(wave.iter().all(|&value| value == 0 || value == WAVEFORM_MAX));
             // Set past the width, so low at the inverted output for the
             // width's share of the period.
@@ -553,14 +553,14 @@ mod tests {
     #[test]
     fn the_test_bit_holds_the_oscillator_at_zero_and_the_pulse_high() {
         let mut oscillator = oscillator(0x4321, control::SAWTOOTH);
-        run(&mut oscillator, 1000, Variant::Synth6581);
+        run(&mut oscillator, 1000, Variant::synth6581);
         oscillator.write_control(control::SAWTOOTH | control::TEST);
-        assert!(run(&mut oscillator, 100, Variant::Synth6581).iter().all(|&value| value == 0));
+        assert!(run(&mut oscillator, 100, Variant::synth6581).iter().all(|&value| value == 0));
         oscillator.write_control(control::PULSE | control::TEST);
-        assert!(run(&mut oscillator, 100, Variant::Synth6581).iter().all(|&value| value == WAVEFORM_MAX));
+        assert!(run(&mut oscillator, 100, Variant::synth6581).iter().all(|&value| value == WAVEFORM_MAX));
         // Released, it starts from zero.
         oscillator.write_control(control::SAWTOOTH);
-        assert_eq!(run(&mut oscillator, 2, Variant::Synth6581), [4, 8]);
+        assert_eq!(run(&mut oscillator, 2, Variant::synth6581), [4, 8]);
     }
 
     #[test]
@@ -578,7 +578,7 @@ mod tests {
             // The source's top bit rises every 512 cycles, first at 256.
             if cycle % 512 == 256 {
                 assert!(source.msb_rose());
-                assert_eq!(synced.waveform(false, Variant::Synth6581), 0, "cycle {cycle}");
+                assert_eq!(synced.waveform(false, Variant::synth6581), 0, "cycle {cycle}");
                 resets += 1;
             } else {
                 assert!(!source.msb_rose());
@@ -586,7 +586,7 @@ mod tests {
         }
         assert_eq!(resets, 4);
         // The oscillator without the sync bit ran free.
-        assert_eq!(usize::from(free.waveform(false, Variant::Synth6581)), (2048 * 0x1234) >> 12);
+        assert_eq!(usize::from(free.waveform(false, Variant::synth6581)), (2048 * 0x1234) >> 12);
     }
 
     #[test]
@@ -596,11 +596,11 @@ mod tests {
         for _ in 0..4096 {
             plain.advance();
             ring.advance();
-            let value = plain.waveform(true, Variant::Synth6581);
+            let value = plain.waveform(true, Variant::synth6581);
             // Without the ring bit the source changes nothing.
-            assert_eq!(value, plain.waveform(false, Variant::Synth6581));
-            assert_eq!(ring.waveform(false, Variant::Synth6581), value);
-            assert_eq!(ring.waveform(true, Variant::Synth6581), (WAVEFORM_MAX - 1) - value);
+            assert_eq!(value, plain.waveform(false, Variant::synth6581));
+            assert_eq!(ring.waveform(false, Variant::synth6581), value);
+            assert_eq!(ring.waveform(true, Variant::synth6581), (WAVEFORM_MAX - 1) - value);
         }
     }
 
@@ -609,7 +609,7 @@ mod tests {
         // Alstrup's Table 1: frequency $8000 changes the value every $20
         // cycles, and his listing of the first values read at $1B.
         let mut oscillator = oscillator(0x8000, control::NOISE);
-        let wave = run(&mut oscillator, 32 * 40, Variant::Synth6581);
+        let wave = run(&mut oscillator, 32 * 40, Variant::synth6581);
         let values: Vec<u8> = wave.chunks(32).map(|chunk| (chunk[16] >> 4) as u8).collect();
         for chunk in wave[15..].as_chunks::<32>().0 {
             assert!(chunk.iter().all(|&value| value == chunk[0]));
@@ -668,18 +668,18 @@ mod tests {
     #[test]
     fn noise_with_another_waveform_locks_up_until_the_test_bit_resets_it() {
         let mut oscillator = oscillator(0xFFFF, control::NOISE | control::SAWTOOTH);
-        run(&mut oscillator, 20_000, Variant::Synth8580);
+        run(&mut oscillator, 20_000, Variant::synth8580);
         assert_eq!(oscillator.noise, 0);
         oscillator.write_control(control::NOISE);
-        assert!(run(&mut oscillator, 20_000, Variant::Synth8580).iter().all(|&value| value == 0));
+        assert!(run(&mut oscillator, 20_000, Variant::synth8580).iter().all(|&value| value == 0));
         // A short test pulse does not reset it; a long one does.
         oscillator.write_control(control::NOISE | control::TEST);
-        run(&mut oscillator, usize::from(NOISE_RESET_CYCLES) - 1, Variant::Synth8580);
+        run(&mut oscillator, usize::from(NOISE_RESET_CYCLES) - 1, Variant::synth8580);
         assert_eq!(oscillator.noise, 0);
-        run(&mut oscillator, 1, Variant::Synth8580);
+        run(&mut oscillator, 1, Variant::synth8580);
         assert_eq!(oscillator.noise, NOISE_RESET);
         oscillator.write_control(control::NOISE);
-        assert!(run(&mut oscillator, 20_000, Variant::Synth8580).iter().any(|&value| value != 0));
+        assert!(run(&mut oscillator, 20_000, Variant::synth8580).iter().any(|&value| value != 0));
     }
 
     #[test]
@@ -690,14 +690,14 @@ mod tests {
         // time (NOISE_RESET_CYCLES).
         let frame = ChipClock::Pal.hz() as usize * crate::BLOCK_SAMPLES / crate::SAMPLE_RATE as usize;
         let mut oscillator = oscillator(0x7514, control::NOISE);
-        run(&mut oscillator, frame, Variant::Synth6581);
+        run(&mut oscillator, frame, Variant::synth6581);
         let before = oscillator.noise;
         assert_ne!(before, NOISE_RESET);
         oscillator.write_control(control::TEST);
-        run(&mut oscillator, frame, Variant::Synth6581);
+        run(&mut oscillator, frame, Variant::synth6581);
         assert_eq!(oscillator.noise, before, "one frame of the test bit reset the noise");
         // A second frame of it is past the top of the measured range.
-        run(&mut oscillator, frame, Variant::Synth6581);
+        run(&mut oscillator, frame, Variant::synth6581);
         assert_eq!(oscillator.noise, NOISE_RESET);
     }
 
@@ -722,10 +722,10 @@ mod tests {
                 let mut and = WAVEFORM_MAX;
                 for part in &mut parts {
                     part.advance();
-                    and &= part.waveform(false, Variant::Synth8580);
+                    and &= part.waveform(false, Variant::synth8580);
                 }
-                assert_eq!(combined.waveform(false, Variant::Synth8580), and);
-                let pulled = old.waveform(false, Variant::Synth6581);
+                assert_eq!(combined.waveform(false, Variant::synth8580), and);
+                let pulled = old.waveform(false, Variant::synth6581);
                 assert_eq!(pulled & !and, 0, "the 6581 only pulls bits low");
                 if selected == 0x30 {
                     assert_eq!(pulled & 0x800, 0, "sawtooth with triangle never sets the top bit");
@@ -752,14 +752,14 @@ mod tests {
     fn no_waveform_holds_the_last_value_and_lets_it_fall() {
         // Stopped at zero with a width of zero, the pulse is set.
         let mut oscillator = oscillator(0, control::PULSE);
-        assert_eq!(run(&mut oscillator, 10, Variant::Synth6581)[9], WAVEFORM_MAX);
+        assert_eq!(run(&mut oscillator, 10, Variant::synth6581)[9], WAVEFORM_MAX);
         oscillator.write_control(0);
         // Two scan lines later the value is still there.
-        assert_eq!(run(&mut oscillator, 126, Variant::Synth6581)[125], WAVEFORM_MAX);
+        assert_eq!(run(&mut oscillator, 126, Variant::synth6581)[125], WAVEFORM_MAX);
         // After two seconds it is nearly gone, and after three it is.
-        let later = run(&mut oscillator, 2_000_000, Variant::Synth6581);
+        let later = run(&mut oscillator, 2_000_000, Variant::synth6581);
         assert!(later[1_999_999] < WAVEFORM_MAX / 8);
         assert!(later.windows(2).all(|pair| pair[1] <= pair[0]));
-        assert_eq!(run(&mut oscillator, 1_000_000, Variant::Synth6581)[999_999], 0);
+        assert_eq!(run(&mut oscillator, 1_000_000, Variant::synth6581)[999_999], 0);
     }
 }

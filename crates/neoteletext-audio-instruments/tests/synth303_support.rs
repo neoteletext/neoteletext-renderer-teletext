@@ -18,7 +18,7 @@
 
 use neoteletext_audio_instruments::SAMPLE_RATE;
 use neoteletext_audio_instruments::synth303::law::{OCTAVE, RATE as VOICE_RATE};
-use neoteletext_audio_instruments::synth303::{Patch, Probe, Synth303};
+use neoteletext_audio_instruments::synth303::{Patch, Probe, synth303};
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;
@@ -45,14 +45,14 @@ pub fn samples(seconds: f64) -> usize {
 
 /// An instrument playing a patch, at rest.
 #[must_use]
-pub fn instrument(patch: &Patch) -> Synth303 {
-    let mut synth303 = Synth303::new();
+pub fn instrument(patch: &Patch) -> synth303 {
+    let mut synth303 = synth303::new();
     synth303.set_patch(patch);
     synth303
 }
 
 /// Renders so many seconds as f64, each sample over full scale.
-pub fn render(synth303: &mut Synth303, seconds: f64) -> Vec<f64> {
+pub fn render(synth303: &mut synth303, seconds: f64) -> Vec<f64> {
     let mut out = vec![0i16; samples(seconds)];
     synth303.render(&mut out);
     out.iter().map(|&sample| f64::from(sample) / 32_768.0).collect()
@@ -60,7 +60,7 @@ pub fn render(synth303: &mut Synth303, seconds: f64) -> Vec<f64> {
 
 /// Renders so many seconds a sample at a time, giving the probe after
 /// each sample.
-pub fn probes(synth303: &mut Synth303, seconds: f64) -> Vec<Probe> {
+pub fn probes(synth303: &mut synth303, seconds: f64) -> Vec<Probe> {
     let mut one = [0i16; 1];
     (0..samples(seconds))
         .map(|_| {
@@ -72,7 +72,7 @@ pub fn probes(synth303: &mut Synth303, seconds: f64) -> Vec<Probe> {
 
 /// Renders so many seconds a sample at a time, giving each sample and
 /// the probe after it.
-pub fn probed(synth303: &mut Synth303, seconds: f64) -> (Vec<f64>, Vec<Probe>) {
+pub fn probed(synth303: &mut synth303, seconds: f64) -> (Vec<f64>, Vec<Probe>) {
     let mut one = [0i16; 1];
     (0..samples(seconds))
         .map(|_| {

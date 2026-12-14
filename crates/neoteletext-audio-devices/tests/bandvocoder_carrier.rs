@@ -276,7 +276,7 @@ fn a_ninth_note_takes_the_voice_released_longest_ago() {
 // Verifies DEC-7772, design section 8 controller 103 ("0 to 3: that audio
 // channel, below the vocoder's own and not the modulator's; 4 and above:
 // the own carrier") where it names the modulator's own channel: the kernel
-// takes it as the own carrier (`BandVocoder::carrier_channel`). Its notes
+// takes it as the own carrier (`bandvocoder::carrier_channel`). Its notes
 // are played, it reads only the modulator's channel, and its output is
 // the own carrier's sample for sample.
 #[test]

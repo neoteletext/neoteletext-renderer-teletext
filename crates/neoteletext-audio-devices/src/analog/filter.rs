@@ -17,10 +17,9 @@
 //!
 //! # The distortion of the four-pole filters
 //!
-//! A stage of the transistor ladder follows `dy/dt = w (tanh(x) -
-//! tanh(y))` (Stinchcombe, "Analysis of the Moog Transistor Ladder and
-//! Derivative Filters", section 2.1.1, equation 5: the current of a
-//! differential pair is the hyperbolic tangent of the voltage across it),
+//! A stage of the transistor ladder follows `dy/dt = w (tanh(x) - tanh(y))`
+//! (Stinchcombe, "Analysis of the Moog Transistor Ladder and Derivative Filters", section 2.1.1,
+//! equation 5: the current of a differential pair is the hyperbolic tangent of the voltage across it),
 //! and a stage of the amplifier cascade `dy/dt = w tanh(x - y)`, its
 //! amplifier having both the input and the output across its inputs. The
 //! trapezoidal equations are then implicit in a curve, and are solved by
@@ -85,10 +84,9 @@ pub const CUTOFF_LIMIT: u32 = 1_932_735_283;
 const _: () = assert!(CUTOFF_LIMIT as u64 == ((45u64 << 32) / 100));
 
 /// The highest resonance of the four-pole filters, in Q28. A linear
-/// four-pole loop oscillates at four (Zavalishin, section 5.1; Stilson
-/// and Smith, "Analyzing the Moog VCF with considerations for digital
-/// implementation", ICMC 1996, section 2), and what is above four sets
-/// how hard the oscillation is driven into the curve.
+/// four-pole loop oscillates at four (Zavalishin, section 5.1; Stilson and Smith,
+/// "Analyzing the Moog VCF with considerations for digital implementation", ICMC 1996, section 2),
+/// and what is above four sets how hard the oscillation is driven into the curve.
 ///
 /// Source: own choice of the bound, half as much again as oscillation
 /// needs.
@@ -355,7 +353,7 @@ impl Loop {
 /// The transistor ladder: a four-pole low-pass of 24 dB an octave whose
 /// every stage saturates, with feedback from the last stage to the first
 /// that gives resonance and, from four up, oscillation at the cutoff
-/// (synthD's filter).
+/// (synthd's filter).
 ///
 /// Small signals pass as through `1 / (k + (1 + s)⁴)` (Zavalishin,
 /// equation 5.1; Stilson and Smith 1996, section 2): the gain below the
@@ -429,16 +427,17 @@ pub struct Slopes {
 
 /// The cascade of four transconductance amplifier stages with feedback
 /// around all four, tapped after the second and the fourth stage: the
-/// filter of Roland's IR3109, and of the Curtis CEM3320 and the SSM2040
+/// filter of the IR3109 chip, and of the Curtis CEM3320 and the SSM2040
 /// wired the same way.
 ///
 /// Each stage is an amplifier that charges a capacitor with the
 /// hyperbolic tangent of the difference between its input and its own
 /// buffered output; the feedback passes through one more such amplifier,
 /// whose soft clipping "acts to limit the amount of feedback that's
-/// possible" (Electric Druid, "Roland filter designs with the IR3109 or
-/// AS3109", on the Juno-6's resonance amplifier). synth8 takes
-/// both the two-pole and the four-pole output (the same article).
+/// possible"
+/// (Electric Druid, "Roland filter designs with the IR3109 or AS3109", the section on the Juno-6's
+/// resonance amplifier).
+/// synth8 takes both the two-pole and the four-pole output (the same article).
 ///
 /// Small signals pass as through the ladder, `1 / (k + (1 + s)⁴)` at the
 /// fourth stage and `(1 + s)² / (k + (1 + s)⁴)` at the second.

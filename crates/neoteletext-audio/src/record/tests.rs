@@ -129,15 +129,15 @@ fn stored_tags(total: u32) -> Vec<u8> {
 #[test]
 fn the_synthesizer_codes_and_the_retired_ones() {
     for (codec, built) in [
-        (Codec::Synth6581, cfg!(feature = "synth6581")),
-        (Codec::Synth7, cfg!(feature = "synth7")),
-        (Codec::Synth106, cfg!(feature = "synth106")),
-        (Codec::SynthD, cfg!(feature = "synthd")),
-        (Codec::Synth53, cfg!(feature = "synth53")),
-        (Codec::Synth8, cfg!(feature = "synth8")),
-        (Codec::Synth80, cfg!(feature = "synth80")),
-        (Codec::Synth303, cfg!(feature = "synth303")),
-        (Codec::Synth808, cfg!(feature = "synth808")),
+        (Codec::synth6581, cfg!(feature = "synth6581")),
+        (Codec::synth7, cfg!(feature = "synth7")),
+        (Codec::synth106, cfg!(feature = "synth106")),
+        (Codec::synthd, cfg!(feature = "synthd")),
+        (Codec::synth53, cfg!(feature = "synth53")),
+        (Codec::synth8, cfg!(feature = "synth8")),
+        (Codec::synth80, cfg!(feature = "synth80")),
+        (Codec::synth303, cfg!(feature = "synth303")),
+        (Codec::synth808, cfg!(feature = "synth808")),
     ] {
         assert_eq!(Codec::from_code(codec.code()), built.then_some(codec));
         let tags = if codec.has_banks() { stored_tags(10) } else { stored_tags(10)[3..].to_vec() };
@@ -161,7 +161,7 @@ fn the_synthesizer_codes_and_the_retired_ones() {
 #[cfg(feature = "synth7")]
 #[test]
 fn an_event_sound_states_its_longest_block_and_total() {
-    let code = Codec::Synth7.code();
+    let code = Codec::synth7.code();
     let object = read(&event_body(code, 1_005, 6_000, &stored_tags(960_000))).unwrap();
     assert_eq!(
         (object.block_bytes, object.blocks, object.total, object.banks()),
@@ -213,18 +213,18 @@ fn the_synthesizers_tags() {
         read(&event_body(codec.code(), 0, 1, &all))
     };
     let ten: Vec<u8> = [TAG_BANKS, 10].into_iter().chain(1..=10).collect();
-    assert_eq!(with(Codec::Synth53, &ten).unwrap().banks(), &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert_eq!(with(Codec::synth53, &ten).unwrap().banks(), &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     let eleven: Vec<u8> = [TAG_BANKS, 11].into_iter().chain(1..=11).collect();
-    assert_eq!(with(Codec::Synth53, &eleven), Err(RecordError::BadValue("banks")));
-    assert_eq!(with(Codec::Synth53, &[TAG_BANKS, 0]), Err(RecordError::BadValue("banks")));
-    assert_eq!(with(Codec::Synth53, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 2]).unwrap().variant, Some(2));
-    assert_eq!(with(Codec::Synth53, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 3]), Err(RecordError::BadValue("variant")));
-    assert_eq!(with(Codec::Synth106, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 1]).unwrap().variant, Some(1));
-    assert_eq!(with(Codec::Synth106, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 2]), Err(RecordError::BadValue("variant")));
-    assert_eq!(with(Codec::Synth8, &[TAG_BANKS, 1, 4, TAG_SYNTH8_KEYS, 2, 2, 60]).unwrap().keys, Some([2, 60]));
-    assert_eq!(with(Codec::Synth6581, &[TAG_SYNTH6581_CHIP, 1, 3]).unwrap().chip, Some(3));
+    assert_eq!(with(Codec::synth53, &eleven), Err(RecordError::BadValue("banks")));
+    assert_eq!(with(Codec::synth53, &[TAG_BANKS, 0]), Err(RecordError::BadValue("banks")));
+    assert_eq!(with(Codec::synth53, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 2]).unwrap().variant, Some(2));
+    assert_eq!(with(Codec::synth53, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 3]), Err(RecordError::BadValue("variant")));
+    assert_eq!(with(Codec::synth106, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 1]).unwrap().variant, Some(1));
+    assert_eq!(with(Codec::synth106, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 2]), Err(RecordError::BadValue("variant")));
+    assert_eq!(with(Codec::synth8, &[TAG_BANKS, 1, 4, TAG_synth8_KEYS, 2, 2, 60]).unwrap().keys, Some([2, 60]));
+    assert_eq!(with(Codec::synth6581, &[TAG_synth6581_CHIP, 1, 3]).unwrap().chip, Some(3));
     // The synth6581 family names no bank, and its banks tag is skipped.
-    let chip = with(Codec::Synth6581, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 7]).unwrap();
+    let chip = with(Codec::synth6581, &[TAG_BANKS, 1, 4, TAG_VARIANT, 1, 7]).unwrap();
     assert_eq!((chip.banks(), chip.variant), (&[][..], None));
 }
 
@@ -233,7 +233,7 @@ fn the_synthesizers_tags() {
 #[cfg(feature = "synth7")]
 #[test]
 fn a_bank_states_its_image_and_family() {
-    let family = [TAG_BANK_FAMILY, 1, Codec::Synth7.code()];
+    let family = [TAG_BANK_FAMILY, 1, Codec::synth7.code()];
     for (piece, bytes) in [(1, 1), (1_011, 1_011), (1_011, 1_012), (1_011, 16_384)] {
         let object = read(&bank_body(piece, bytes, &family)).unwrap();
         assert_eq!((object.codec, object.samples, object.family), (Some(Codec::Bank), bytes, Some(13)));

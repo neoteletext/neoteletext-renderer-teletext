@@ -157,8 +157,8 @@ fn rack_with(algorithm: u8, change: impl FnOnce(&mut VoiceParams)) -> Rack {
 
 /// The bit of voice parameter 155, the operator switch, of the operator at
 /// `index` (0 for operator 1): bit 5 is operator 1 and bit 0 operator 6
-/// (`neoteletext-common/docs/audio/synth7.md`, S7-30; DX7 manual, page 31; TX7
-/// manual, printed page 39, note *7).
+/// (`neoteletext-common/docs/audio/synth7.md`, S7-30; DX7 manual, page 31;
+/// TX7 manual, printed page 39, note *7).
 fn switch(index: usize) -> u8 {
     1 << (5 - index)
 }

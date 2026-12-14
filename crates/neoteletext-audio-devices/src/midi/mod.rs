@@ -34,11 +34,11 @@ pub use instrument::{Banks, Instrument, METER_FULL, Meter, MeterStage, Outcome, 
 pub use setting::{MOST_SETTING_CHANNEL_MESSAGES, MOST_SETTING_EXCLUSIVE_BYTES, SettingMessages};
 
 /// The most bytes of a system exclusive message after its `0xF0`
-/// (MIDI-28): the DX7's single-voice dump, the longest timed message of
+/// (MIDI-28): synth7's single-voice dump, the longest timed message of
 /// any family's interface, is 162.
 pub const MOST_SYSTEM_EXCLUSIVE_BYTES: usize = 256;
 /// The most banks an instrument's program changes choose from (MIDI-57):
-/// the Prophet-5's ten groups, the most of any family's interface.
+/// synth53's ten groups, the most of any family's interface.
 pub const MOST_BANKS: usize = 10;
 /// The most bytes of a bank image (MIDI-55).
 pub const MOST_BANK_BYTES: usize = 16_384;

@@ -216,7 +216,7 @@ fn a_sender_cannot_name_a_reserved_bank_or_play_a_reserved_sound() {
     let mut receiver = Receiver::<8, 2>::new(&mut arena);
     let mut sink = Recorder::default();
     receiver.reserve(Some(RESERVED), &mut sink);
-    let mut local = Sound::local(SENDERS, 1, Codec::Synth7, &[]).unwrap();
+    let mut local = Sound::local(SENDERS, 1, Codec::synth7, &[]).unwrap();
     local.banks = vec![LOADED];
     receiver.push_record(&local.object_record().unwrap(), &mut sink);
     assert!(receiver.store().entry(SENDERS).is_none());

@@ -49,19 +49,19 @@ fn acts(kind: Kind) -> (bool, bool) {
     match kind.family {
         // S80-1, S80-5 and S80-6: both, each key's pressure on its own
         // note.
-        Family::Synth80 => (true, true),
+        Family::synth80 => (true, true),
         // S7-5 and S7-22: channel pressure through AFTER TOUCH RANGE and
         // ASSIGN; S7-23: no key pressure.
-        Family::Synth7 => (false, true),
+        Family::synth7 => (false, true),
         // S106-30, SD-7, S53-7, S8-6, S303-7, S808-7: neither. S6581-26:
         // only ASID messages, every channel message passed over.
-        Family::Synth106
-        | Family::SynthD
-        | Family::Synth53
-        | Family::Synth8
-        | Family::Synth303
-        | Family::Synth808
-        | Family::Synth6581 => (false, false),
+        Family::synth106
+        | Family::synthd
+        | Family::synth53
+        | Family::synth8
+        | Family::synth303
+        | Family::synth808
+        | Family::synth6581 => (false, false),
     }
 }
 
@@ -72,8 +72,8 @@ fn acts(kind: Kind) -> (bool, bool) {
 /// sensitivity is above 0: the carrier's at its most.
 fn pressure_heard(kind: Kind) -> Vec<Sent> {
     let named: &[(&str, i32)] = match kind.family {
-        Family::Synth80 => &[("channel_1_after_level", 127), ("channel_1_after_brilliance", 127)],
-        Family::Synth7 => &[("op1_amplitude_sensitivity", 3), ("after_touch_range", 99), ("after_touch_assign", 4)],
+        Family::synth80 => &[("channel_1_after_level", 127), ("channel_1_after_brilliance", 127)],
+        Family::synth7 => &[("op1_amplitude_sensitivity", 3), ("after_touch_range", 99), ("after_touch_assign", 4)],
         _ => &[],
     };
     named.iter().flat_map(|&(name, value)| set_field(kind, 0, field(kind, name), value)).collect()
@@ -87,8 +87,8 @@ fn holding(kind: Kind, banks: &Banks<'_>) -> Box<dyn Instrument> {
     for sent in pressure_heard(kind) {
         assert_eq!(played.midi(&sent.message(), banks), Outcome::Applied, "{}: the family's own setting", kind.name);
     }
-    let key = if kind.family == Family::Synth808 { BASS_DRUM } else { KEY };
-    if kind.family != Family::Synth6581 {
+    let key = if kind.family == Family::synth808 { BASS_DRUM } else { KEY };
+    if kind.family != Family::synth6581 {
         assert_eq!(played.midi(&note_on(0, key, VELOCITY).message(), banks), Outcome::Applied, "{}", kind.name);
     }
     played
@@ -114,7 +114,7 @@ fn rendered(kind: Kind, pressure: Option<ChannelMessage>) -> (Vec<i16>, Option<O
 #[test]
 fn every_family_acts_on_pressure_as_its_document_says() {
     for kind in KINDS {
-        let key = if kind.family == Family::Synth808 { BASS_DRUM } else { KEY };
+        let key = if kind.family == Family::synth808 { BASS_DRUM } else { KEY };
         let messages = [
             ("key pressure", ChannelMessage::new(status::KEY_PRESSURE, 0, key, FIRM)),
             ("channel pressure", ChannelMessage::new(status::CHANNEL_PRESSURE, 0, FIRM, 0)),
@@ -140,7 +140,7 @@ fn every_family_acts_on_pressure_as_its_document_says() {
 // that is not held moves nothing; channel pressure moves every held note.
 #[test]
 fn synth80_key_pressure_is_the_pressed_keys_alone() {
-    let kind = KINDS.into_iter().find(|kind| kind.family == Family::Synth80).unwrap();
+    let kind = KINDS.into_iter().find(|kind| kind.family == Family::synth80).unwrap();
     let banks = Banks::none();
     let play = |pressures: &[ChannelMessage]| {
         let mut played = holding(kind, &banks);

@@ -24,7 +24,7 @@
 )]
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PwmSource, Range, Slider, Synth106};
+use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PwmSource, Range, Slider, synth106};
 
 /// Seconds in a beat: 100 beats a minute.
 const BEAT: f64 = 0.6;
@@ -43,8 +43,8 @@ const CHORDS: [([u8; 4], u8); BARS] = [([57, 60, 64, 69], 33), ([57, 60, 65, 69]
 /// and 17.2 octaves to 127.
 fn slider(model: Model, hertz: f64) -> u8 {
     let position = match model {
-        Model::Synth106 => 127.0 * (hertz / 5.0).log2() / 10_000.0f64.log2(),
-        Model::Synth60 => 127.0 * (hertz / 6.94).log2() / 17.2,
+        Model::synth106 => 127.0 * (hertz / 5.0).log2() / 10_000.0f64.log2(),
+        Model::synth60 => 127.0 * (hertz / 6.94).log2() / 17.2,
     };
     position.round().clamp(0.0, 127.0) as u8
 }
@@ -166,7 +166,7 @@ fn second_half(model: Model) -> Vec<Timed> {
 fn render(model: Model, mut score: Vec<Timed>) -> Vec<i16> {
     score.sort_by(|a, b| a.0.total_cmp(&b.0));
     let length = BARS as f64 * BEAT * BEATS as f64 + TAIL;
-    let mut synth106 = Synth106::new(model);
+    let mut synth106 = synth106::new(model);
     let mut samples = vec![0i16; (length * f64::from(SAMPLE_RATE)) as usize];
     let mut done = 0;
     for Timed(time, change) in score {
@@ -192,8 +192,8 @@ fn levels(name: &str, samples: &[i16]) {
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let (model, path) = match arguments.as_slice() {
-        [model, path] if model == "106" => (Model::Synth106, path.clone()),
-        [model, path] if model == "60" => (Model::Synth60, path.clone()),
+        [model, path] if model == "106" => (Model::synth106, path.clone()),
+        [model, path] if model == "60" => (Model::synth60, path.clone()),
         _ => {
             eprintln!("usage: synth106_demo 106|60 OUTPUT.wav");
             std::process::exit(2);

@@ -23,13 +23,13 @@
 use core::f64::consts::PI;
 
 use neoteletext_audio_devices::SAMPLE_RATE;
+use neoteletext_audio_devices::effects::bandvocoder;
 use neoteletext_audio_devices::effects::bandvocoder::tables::LAYOUTS;
-use neoteletext_audio_devices::effects::bandvocoder::{self, BandVocoder};
 use neoteletext_audio_devices::effects::{CHANNELS, FULL_SCALE, Inputs, Kernel, PULLED_BLOCK_SAMPLES};
 use neoteletext_audio_devices::midi::{ChannelMessage, Outcome, status};
 
 /// The vocoder over no storage, which is all it takes (design section 9).
-pub type Vocoder = BandVocoder<[i16; 0], [i32; 0]>;
+pub type Vocoder = bandvocoder::bandvocoder<[i16; 0], [i32; 0]>;
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;

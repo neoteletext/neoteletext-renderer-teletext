@@ -13,9 +13,9 @@ use crate::midi::{
     Banks, ChannelMessage, Instrument, Message, Meter, Outcome, RPN_PITCH_BEND_SENSITIVITY, controller, status,
 };
 
-use super::Synth303;
 use super::interface::CONFIG;
 use super::patch::{self, bank_patch};
+use super::synth303;
 
 /// A switch pedal's value to the voice: down or up.
 const fn pedal(down: bool) -> u8 {
@@ -25,20 +25,20 @@ const fn pedal(down: bool) -> u8 {
 /// synth303 as a player plays it.
 #[derive(Clone, Debug)]
 pub struct Midi {
-    synth303: Synth303,
+    synth303: synth303,
     common: Common,
 }
 
 impl Midi {
     /// `synth303`, behind a fresh common layer.
     #[must_use]
-    pub fn new(synth303: Synth303) -> Self {
+    pub fn new(synth303: synth303) -> Self {
         Self { synth303, common: Common::new(CONFIG) }
     }
 
     /// The instrument.
     #[must_use]
-    pub const fn synth303(&self) -> &Synth303 {
+    pub const fn synth303(&self) -> &synth303 {
         &self.synth303
     }
 

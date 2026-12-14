@@ -214,10 +214,9 @@ const RESONANCE_TOP: i32 = (ONE_Q28 as i64 * 395 / 100) as i32;
 /// Half: the share of the resonance that is added to the filter's input
 /// gain, so that the passband falls less as the resonance rises.
 ///
-/// Source: Electric Druid, "Roland filter designs with the IR3109 or
-/// AS3109": of synth8's filter, "the slightly-later Juno 6 ...
-/// uses basically the same design, except without the option of a 12dB
-/// output", and of the Juno-6's, the input is also fed to the resonance
+/// Source: Electric Druid, "Roland filter designs with the IR3109 or AS3109": of synth8's filter,
+/// "the slightly-later Juno 6 ... uses basically the same design, except without the option of a 12dB output",
+/// and of that later filter, the input is also fed to the resonance
 /// amplifier, so "as you increase the amount of resonance, you also add
 /// more input signal". Own choice of the amount, as for this crate's
 /// synth106: the resistors that set it were not read.
@@ -274,9 +273,9 @@ const THOUSAND: u64 = 1_000;
 /// charges towards a level above its peak.
 ///
 /// Source: own choice. Service notes, adjustment 20, draws the attack as
-/// a curve still rising when it ends, and `AMSynths` ("Roland IR3R01
-/// Design & Replica") gives the chip a reference pin "tied to ... +10V
-/// (Jupiter)" without the level the attack aims at; the building block's
+/// a curve still rising when it ends, and
+/// `AMSynths` ("Roland IR3R01 Design & Replica") gives the chip a reference pin "tied to ... +10V (Jupiter)"
+/// without the level the attack aims at; the building block's
 /// asymptote, the CEM3310's 1.3 times the peak, is used.
 const ATTACK_TIME_CONSTANTS_THOUSANDTHS: u64 = RcEnvelope::ATTACK_TIME_CONSTANTS_THOUSANDTHS as u64;
 const _: () = assert!(ATTACK_TIME_CONSTANTS_THOUSANDTHS > 0);
@@ -290,8 +289,8 @@ const SHAPE_SHIFT: u32 = 28 - LEVEL.trailing_zeros();
 /// Source: computed by `validation/derive_tables.py` of the reference
 /// folder: least squares with the value at one held to one. The
 /// instrument makes its sine from the triangle too, which it makes from
-/// the sawtooth (Mod Wiggler, "An in depth look at the Roland Jupiter
-/// 8's VCO": "the triangle waveform convertor").
+/// the sawtooth
+/// (Mod Wiggler, "An in depth look at the Roland Jupiter 8's VCO": "the triangle waveform convertor").
 const SINE: [i32; 3] = [421_534_070, -172_364_298, 19_265_684];
 
 /// The sine of a triangle: `LEVEL * sin(π t / 2)` for a triangle t

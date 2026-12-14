@@ -1,5 +1,5 @@
 //! synth8's envelopes and low-frequency oscillator against
-//! Roland's figures: the times' documented points, the key follow, the
+//! the documents' figures: the times' documented points, the key follow, the
 //! oscillator's rates, shapes and delay (TODO-6435).
 
 // Without the feature there is nothing here to test.
@@ -18,7 +18,7 @@ mod support;
 
 use neoteletext_audio_devices::synth8::law::{KEY_FOLLOW, KEY_FOLLOW_ONE};
 use neoteletext_audio_devices::synth8::patch::{slider_byte, vca_lfo_mod_value};
-use neoteletext_audio_devices::synth8::{Param, Patch, Synth8};
+use neoteletext_audio_devices::synth8::{Param, Patch, synth8};
 use support::{A2, C0, C5, NOTE_ON, ON, cents, instrument, lfo_wave, peaks, pitch, play, render, samples, square};
 
 /// The window the amplifier's level is read in, in seconds.
@@ -239,7 +239,7 @@ fn a_shorter_delay_set_while_waiting_shortens_the_wait() {
     // modulation is there within its rise, not after the 4 s that were
     // running. The oscillator's swing of the pitch in each half second.
     let slow = square().with(Param::LfoDelay, 127).with(Param::LfoRate, 100).with(Param::VcoLfoMod, 40);
-    let swings = |synth8: &mut Synth8| -> Vec<f64> {
+    let swings = |synth8: &mut synth8| -> Vec<f64> {
         (0..3)
             .map(|_| {
                 let track: Vec<f64> =

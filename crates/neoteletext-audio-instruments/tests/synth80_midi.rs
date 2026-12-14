@@ -28,7 +28,7 @@ use neoteletext_audio_instruments::synth80::interface::{
 
 use neoteletext_audio_instruments::synth80::presets::PRESETS;
 
-use neoteletext_audio_instruments::synth80::{Control, Global, PATCH_BYTES, Patch, PatchError, Synth80};
+use neoteletext_audio_instruments::synth80::{Control, Global, PATCH_BYTES, Patch, PatchError, synth80};
 
 /// A channel message.
 const fn channel(status: u8, data1: u8, data2: u8) -> Message<'static> {
@@ -41,12 +41,12 @@ const fn cc(number: u8, value: u8) -> Message<'static> {
 }
 
 /// Gives `synth80` each message with `banks`, and answers the outcomes.
-fn give(synth80: &mut Synth80, messages: &[Message<'_>], banks: &Banks<'_>) -> Vec<Outcome> {
+fn give(synth80: &mut synth80, messages: &[Message<'_>], banks: &Banks<'_>) -> Vec<Outcome> {
     messages.iter().map(|message| synth80.midi(message, banks)).collect()
 }
 
 /// `seconds` of raw samples.
-fn raw(synth80: &mut Synth80, seconds: f64) -> Vec<i16> {
+fn raw(synth80: &mut synth80, seconds: f64) -> Vec<i16> {
     let mut out = vec![0; samples(seconds)];
     synth80.render(&mut out);
     out
@@ -139,7 +139,7 @@ fn s80_46_the_restatement_brings_a_fresh_instrument_to_the_state() {
     let second = image(&distinct(8).into_iter().rev().collect::<Vec<_>>());
     let banks = Banks::new(&[&first, &second]);
     let mut tracker = Tracker::new();
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     synth80.start(&banks);
     for message in busy_score() {
         tracker.take(&message);
@@ -161,7 +161,7 @@ fn s80_46_the_restatement_brings_a_fresh_instrument_to_the_state() {
         [3, 5, 8, 25, 27, 28, 40, 48, 95, 110]
     );
     assert_eq!(said[said.len() - 2..], [cc(93, 70), cc(94, 50)]);
-    let mut fresh = Synth80::new();
+    let mut fresh = synth80::new();
     fresh.start(&banks);
     for message in &said {
         fresh.midi(message, &banks);
@@ -173,7 +173,7 @@ fn s80_46_the_restatement_brings_a_fresh_instrument_to_the_state() {
     // After an inline patch the patch is restated as its 85 controls, in
     // byte order, then what moved since.
     let mut tracker = Tracker::new();
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     let mut inline = Patch::with_tones(PRESETS[0].1, PRESETS[12].1);
     inline.set(Global::SubVco, 30);
     let messages: Vec<_> = patch_messages(&inline, 0).collect();
@@ -185,7 +185,7 @@ fn s80_46_the_restatement_brings_a_fresh_instrument_to_the_state() {
     }
     let said = restatement(&tracker);
     assert_eq!(said[..PATCH_BYTES], messages[..]);
-    let mut fresh = Synth80::new();
+    let mut fresh = synth80::new();
     give(&mut fresh, &said, &banks);
     assert_eq!(*fresh.patch(), *synth80.patch());
     assert_eq!(fresh.common().channel(0), synth80.common().channel(0));
@@ -197,7 +197,7 @@ fn s80_46_and_midi_97_a_restatement_changes_nothing_where_the_state_is_held() {
     let banks = Banks::new(&[&first]);
     let run = |restate: bool| {
         let mut tracker = Tracker::new();
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         synth80.start(&banks);
         let mut out = Vec::new();
         let notes = [(60u8, 100u8), (64, 90), (67, 80), (72, 70)];

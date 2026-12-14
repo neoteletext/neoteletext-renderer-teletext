@@ -1,5 +1,5 @@
 //! synth53, synth52 and synth51 played as a player plays them, through
-//! the Prophet-5's MIDI interface
+//! their MIDI interface
 //! (`neoteletext-common/docs/audio/synth53-synth52-synth51.md`, cited as
 //! "S53-n").
 
@@ -18,13 +18,13 @@ mod synth53_support;
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
 use neoteletext_audio_devices::synth53::interface::{Program, Variant, edit_buffer_dump, parameter, program_dump};
 use neoteletext_audio_devices::synth53::midi::Midi;
-use neoteletext_audio_devices::synth53::{Model, Synth53};
+use neoteletext_audio_devices::synth53::{Model, synth53};
 use synth53_support::{cents, pitch, samples};
 
 /// An instrument of `model` started on `program` as its bank's program 0.
 fn started(model: Model, program: &Program) -> Midi {
     let image = program_dump(0, 0, program).unwrap();
-    let mut midi = Midi::new(Synth53::new(model));
+    let mut midi = Midi::new(synth53::new(model));
     assert_eq!(midi.start(&Banks::new(&[&image])), Outcome::Applied);
     midi
 }
@@ -51,8 +51,8 @@ fn render(midi: &mut Midi, seconds: f64) -> Vec<f64> {
 /// The default program with both frequency knobs two octaves up, where
 /// key 69 is 440 Hz on synth53 (S53-6).
 fn plain() -> Program {
-    let mut program = Program::default_for(Variant::Synth53);
-    let knob = Model::Synth53.frequency_knob(24);
+    let mut program = Program::default_for(Variant::synth53);
+    let knob = Model::synth53.frequency_knob(24);
     program.set(parameter::OSC_A_FREQUENCY, knob);
     program.set(parameter::OSC_B_FREQUENCY, knob);
     program
@@ -82,9 +82,9 @@ fn equal(key: u8) -> f64 {
 // Verifies S53-1: synth52 and synth51 are one model and synth53 another.
 #[test]
 fn s53_1_synth52_and_synth51_sound_alike_and_synth53_does_not() {
-    let program = Program::default_for(Variant::Synth52);
+    let program = Program::default_for(Variant::synth52);
     let [three, two, one] =
-        [Model::Synth53, Model::Synth52, Model::Synth51].map(|model| note(model, &program, &[], 60, 0.3));
+        [Model::synth53, Model::synth52, Model::synth51].map(|model| note(model, &program, &[], 60, 0.3));
     assert_eq!(two, one);
     assert_ne!(three, two);
 }
@@ -94,7 +94,7 @@ fn s53_1_synth52_and_synth51_sound_alike_and_synth53_does_not() {
 #[test]
 fn s53_3_s53_4_channels_and_velocity_change_nothing() {
     let play = |channel_number: u8, velocity: u8, off: Message<'static>| {
-        let mut midi = started(Model::Synth53, &plain());
+        let mut midi = started(Model::synth53, &plain());
         take(&mut midi, &Message::Channel(ChannelMessage::new(status::NOTE_ON, channel_number, 60, velocity)));
         let mut signal = render(&mut midi, 0.2);
         take(&mut midi, &off);
@@ -114,7 +114,7 @@ fn s53_3_s53_4_channels_and_velocity_change_nothing() {
 /// The pitch of key 69 under a bend of `value` after `range`.
 fn bent(range: &[Message<'_>], value: u16) -> f64 {
     let bend = channel(status::PITCH_BEND, (value & 0x7F) as u8, (value >> 7) as u8);
-    let signal = note(Model::Synth53, &plain(), &[range, &[bend]].concat(), 69, 0.6);
+    let signal = note(Model::synth53, &plain(), &[range, &[bend]].concat(), 69, 0.6);
     pitch(&signal[samples(0.1)..])
 }
 
@@ -138,7 +138,7 @@ fn s53_8_the_pitch_wheel_bends_by_its_range() {
         check(&[cc(101, 0), cc(100, 0), cc(6, semitones)], held);
     }
     let image = program_dump(0, 0, &with(plain(), parameter::PITCH_WHEEL_RANGE, 0)).unwrap();
-    let mut midi = started(Model::Synth53, &plain());
+    let mut midi = started(Model::synth53, &plain());
     take(&mut midi, &cc(70, 2));
     midi.midi(&channel(status::PROGRAM_CHANGE, 0, 0), &Banks::new(&[&image]));
     assert_eq!(midi.family().bend_range_cents(), 300);
@@ -149,7 +149,7 @@ fn s53_8_the_pitch_wheel_bends_by_its_range() {
 #[test]
 fn s53_12_brightness_is_steps_of_the_cutoff() {
     let at = |cutoff: u8, before: &[Message<'_>]| {
-        note(Model::Synth53, &with(plain(), parameter::CUTOFF, cutoff), before, 57, 0.3)
+        note(Model::synth53, &with(plain(), parameter::CUTOFF, cutoff), before, 57, 0.3)
     };
     assert_eq!(at(40, &[cc(74, 30)]), at(70, &[]));
     assert_eq!(at(100, &[cc(74, 127)]), at(120, &[]));
@@ -163,7 +163,7 @@ fn s53_12_brightness_is_steps_of_the_cutoff() {
 fn s53_15_all_notes_off_and_the_mode_messages() {
     for number in 123..=127 {
         for pedal in [false, true] {
-            let mut midi = started(Model::Synth53, &plain());
+            let mut midi = started(Model::synth53, &plain());
             if pedal {
                 take(&mut midi, &cc(64, 127));
             }
@@ -188,7 +188,7 @@ fn s53_15_all_notes_off_and_the_mode_messages() {
 // switches are carried and not heard.
 #[test]
 fn s53_38_s53_39_the_revision_and_vintage_are_carried_and_not_heard() {
-    for model in [Model::Synth53, Model::Synth52, Model::Synth51] {
+    for model in [Model::synth53, Model::synth52, Model::synth51] {
         let heard = |program: Program| note(model, &program, &[], 60, 0.2);
         let base = heard(plain());
         assert_eq!(heard(with(plain(), parameter::FILTER_REV_SELECT, 0)), base, "{model:?}");
@@ -208,7 +208,7 @@ fn s53_41_half_keyboard_tracking() {
         program.set(parameter::OSC_A_SAW, 0);
         program.set(parameter::RESONANCE, 120);
         program.set(parameter::CUTOFF, 48);
-        let signal = note(Model::Synth53, &program, &[], key, 1.0);
+        let signal = note(Model::synth53, &program, &[], key, 1.0);
         pitch(&signal[samples(0.5)..])
     };
     for (track, semitones) in [(0, 0.0), (1, 12.0), (2, 24.0)] {
@@ -223,7 +223,7 @@ fn s53_41_half_keyboard_tracking() {
 fn s53_42_unison_count_and_key_priority() {
     for count in 0..=10u8 {
         let program = with(with(plain(), parameter::UNISON, 1), parameter::UNISON_VOICE_COUNT, count);
-        let mut midi = started(Model::Synth53, &program);
+        let mut midi = started(Model::synth53, &program);
         take(&mut midi, &channel(status::NOTE_ON, 60, 100));
         render(&mut midi, 0.5);
         assert_eq!(midi.family().sounding_voices(), usize::from(count.min(4) + 1), "count {count}");
@@ -232,7 +232,7 @@ fn s53_42_unison_count_and_key_priority() {
         // The filter closed to the note's own pitch and following the keys
         // leaves little but the fundamental, whose pitch reads cleanly.
         let program = with(with(plain(), parameter::UNISON, 1), parameter::RETRIGGER_AND_UNISON, mode);
-        let mut midi = started(Model::Synth53, &with(program, parameter::CUTOFF, 36));
+        let mut midi = started(Model::synth53, &with(program, parameter::CUTOFF, 36));
         let mut heard = Vec::new();
         for (key, down) in [(60, true), (64, true), (55, true), (55, false)] {
             take(&mut midi, &channel(if down { status::NOTE_ON } else { status::NOTE_OFF }, key, 100));
@@ -260,7 +260,7 @@ fn s53_42_retrigger_restarts_the_envelopes() {
         let mut program = with(with(plain(), parameter::UNISON, 1), parameter::RETRIGGER_AND_UNISON, mode);
         program.set(parameter::SUSTAIN_VCA, 0);
         program.set(parameter::DECAY_VCA, 40);
-        let mut midi = started(Model::Synth53, &program);
+        let mut midi = started(Model::synth53, &program);
         let mut heard = Vec::new();
         for (key, down) in [(60, true), (64, true), (55, true), (55, false)] {
             take(&mut midi, &channel(if down { status::NOTE_ON } else { status::NOTE_OFF }, key, 100));
@@ -279,7 +279,7 @@ fn s53_42_detune_spreads_the_voices_about_the_note() {
     let unison = |count: u8, detune: u8| {
         let mut program = with(with(plain(), parameter::UNISON, 1), parameter::UNISON_VOICE_COUNT, count);
         program.set(parameter::UNISON_DETUNE, detune);
-        note(Model::Synth53, &with(program, parameter::CUTOFF, 36), &[], 69, 1.0)
+        note(Model::synth53, &with(program, parameter::CUTOFF, 36), &[], 69, 1.0)
     };
     assert_eq!(unison(0, 7), unison(0, 0));
     assert_ne!(unison(4, 7), unison(4, 0));
@@ -290,9 +290,9 @@ fn s53_42_detune_spreads_the_voices_about_the_note() {
 fn s53_43_the_initial_amount_adds_to_the_wheel() {
     let vibrato = |initial: u8, wheel: u8| {
         let program = with(with(plain(), parameter::LFO_FREQ_A, 1), parameter::LFO_INITIAL_AMOUNT, initial);
-        note(Model::Synth53, &program, &[cc(1, wheel)], 69, 0.5)
+        note(Model::synth53, &program, &[cc(1, wheel)], 69, 0.5)
     };
-    let still = note(Model::Synth53, &with(plain(), parameter::LFO_FREQ_A, 1), &[], 69, 0.5);
+    let still = note(Model::synth53, &with(plain(), parameter::LFO_FREQ_A, 1), &[], 69, 0.5);
     assert_eq!(vibrato(0, 0), still);
     assert_ne!(vibrato(60, 0), still);
     assert_eq!(vibrato(120, 0), vibrato(0, 127));
@@ -307,21 +307,21 @@ fn s53_43_the_initial_amount_adds_to_the_wheel() {
 fn s53_29_an_edit_buffer_dump_sets_the_program() {
     let dull = with(plain(), parameter::CUTOFF, 20);
     let dump = edit_buffer_dump(&dull);
-    let mut midi = started(Model::Synth53, &plain());
+    let mut midi = started(Model::synth53, &plain());
     assert_eq!(take(&mut midi, &Message::SystemExclusive(&dump[1..])), Outcome::Applied);
     assert_eq!(midi.family().program(), &dull);
     let short = [&dump[1..155], &[0xF7]].concat();
     assert_eq!(take(&mut midi, &Message::SystemExclusive(&short)), Outcome::PatchRefused);
-    assert_eq!(midi.family().program(), &Program::default_for(Variant::Synth53));
+    assert_eq!(midi.family().program(), &Program::default_for(Variant::synth53));
     let program = program_dump(0, 0, &dull).unwrap();
     assert_eq!(take(&mut midi, &Message::SystemExclusive(&program[1..])), Outcome::PassedOver);
-    assert_eq!(midi.family().program(), &Program::default_for(Variant::Synth53));
+    assert_eq!(midi.family().program(), &Program::default_for(Variant::synth53));
 }
 
 /// Plays `events` (a sample and a message each) for `length` samples,
 /// rendered in calls of at most `chunk` samples.
 fn played(events: &[(usize, Message<'_>)], length: usize, chunk: usize) -> Vec<i16> {
-    let mut midi = started(Model::Synth53, &plain());
+    let mut midi = started(Model::synth53, &plain());
     let mut out = vec![0i16; length];
     let mut done = 0;
     for (at, message) in events.iter().map(|(at, message)| (*at, Some(message))).chain([(length, None)]) {
@@ -379,7 +379,7 @@ fn s53_19_a_unison_switched_off_and_on_in_one_tick_lets_go_of_nothing() {
     let image = [program_dump(0, 0, &unison).unwrap(), program_dump(0, 1, &plain()).unwrap()].concat();
     let banks = Banks::new(&[&image]);
     let run = |switch: bool| {
-        let mut midi = Midi::new(Synth53::new(Model::Synth53));
+        let mut midi = Midi::new(synth53::new(Model::synth53));
         midi.start(&banks);
         midi.midi(&channel(status::NOTE_ON, 60, 100), &banks);
         let mut signal = render(&mut midi, 0.2);
@@ -396,7 +396,7 @@ fn s53_19_a_unison_switched_off_and_on_in_one_tick_lets_go_of_nothing() {
 // Verifies S53-46: after lost input, a data entry changes nothing.
 #[test]
 fn s53_46_after_lost_input_a_data_entry_changes_nothing() {
-    let mut midi = started(Model::Synth53, &plain());
+    let mut midi = started(Model::synth53, &plain());
     take(&mut midi, &cc(99, 0));
     take(&mut midi, &cc(98, parameter::CUTOFF));
     midi.lost();

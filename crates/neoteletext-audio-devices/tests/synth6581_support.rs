@@ -16,10 +16,10 @@
 )]
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::synth6581::{ChipClock, Synth6581, Variant};
+use neoteletext_audio_devices::synth6581::{ChipClock, Variant, synth6581};
 
 /// Both models.
-pub const MODELS: [Variant; 2] = [Variant::Synth6581, Variant::Synth8580];
+pub const MODELS: [Variant; 2] = [Variant::synth6581, Variant::synth8580];
 /// Both clocks.
 pub const CLOCKS: [ChipClock; 2] = [ChipClock::Pal, ChipClock::Ntsc];
 
@@ -43,14 +43,14 @@ pub fn pitch(register: u16, clock: ChipClock) -> f64 {
 }
 
 /// Sets a voice's frequency register.
-pub fn set_frequency(synth6581: &mut Synth6581, index: u8, register: u16) {
+pub fn set_frequency(synth6581: &mut synth6581, index: u8, register: u16) {
     synth6581.write(voice(index), register as u8);
     synth6581.write(voice(index) + 1, (register >> 8) as u8);
 }
 
 /// Starts a voice at once and at full level: the fastest attack, sustain
 /// at the peak, the control register as given with its gate set.
-pub fn start(synth6581: &mut Synth6581, index: u8, register: u16, control: u8) {
+pub fn start(synth6581: &mut synth6581, index: u8, register: u16, control: u8) {
     set_frequency(synth6581, index, register);
     synth6581.write(voice(index) + 5, 0x00);
     synth6581.write(voice(index) + 6, 0xF0);
@@ -59,7 +59,7 @@ pub fn start(synth6581: &mut Synth6581, index: u8, register: u16, control: u8) {
 
 /// Renders `seconds` of samples.
 #[must_use]
-pub fn render(synth6581: &mut Synth6581, seconds: f64) -> Vec<i16> {
+pub fn render(synth6581: &mut synth6581, seconds: f64) -> Vec<i16> {
     let mut samples = vec![0i16; (seconds * f64::from(SAMPLE_RATE)).round() as usize];
     synth6581.render(&mut samples);
     samples

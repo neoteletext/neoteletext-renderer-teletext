@@ -31,7 +31,7 @@ use crate::midi::{MeterStage, meter_level};
 ///
 /// Source: derived. The parameter layer's kernel gives a level of `L`
 /// doublings a gain of `2^(L - 14)` where 1.0 is one turn of phase
-/// (`dx7note.cc`: `Exp2::lookup(level - (14 * (1 << 24)))`); this kernel's
+/// (music-synthesizer-for-android's `dx7note.cc`: `Exp2::lookup(level - (14 * (1 << 24)))`); this kernel's
 /// sample at no attenuation is 2^14 against a turn of 2^12, four turns,
 /// which is that gain at `L = 16`.
 const LEVEL_CEILING: i32 = 16 * Q24_ONE;

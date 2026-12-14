@@ -5,10 +5,10 @@
 //!
 //! The instrument modelled has no MIDI and no documented patch format: its
 //! memories go to tape as tones (owner's manual, printed page 23). Its
-//! adopted interface is Roland's MIDI implementation chart for the
-//! JUPITER-08, read with that product's reference manual (DEC-6457,
+//! adopted interface is the MIDI implementation chart for the
+//! JUPITER-08, read with the JUPITER-08 reference manual (DEC-6457,
 //! DEC-6476), which gives a controller for 40 of the 42 controls a patch
-//! holds; a patch is those controllers' values in the order of Roland's
+//! holds; a patch is those controllers' values in the order of the
 //! "JUPITER-8/SYSTEM-8 Parameter Correspondence Table" (decision A4,
 //! S8-23). [`Param`] names each byte, [`Param::controller`] its controller
 //! and [`Param::kind`] its law.
@@ -65,7 +65,7 @@ use crate::midi::DATA_MAX;
 /// Bytes of a patch (S8-23).
 pub const PATCH_BYTES: usize = 42;
 
-/// The controller of VCO-2 RANGE in the JUPITER-08's LO FREQ mode, which
+/// The controller of VCO-2 RANGE in the chart's LO FREQ mode, which
 /// moves byte 13 by the same bands as controller 62 (S8-16; the chart's
 /// "VCO-2 LO FREQ").
 pub const VCO2_RANGE_LOW_FREQUENCY: u8 = 63;
@@ -610,7 +610,7 @@ pub enum AssignMode {
     /// Every voice, shared among the keys held.
     Unison,
     /// A voice for each key; a new key silences what was released. Its
-    /// band is the JUPITER-08's SOLO UNISON's.
+    /// band is the chart's SOLO UNISON's.
     Poly2,
 }
 

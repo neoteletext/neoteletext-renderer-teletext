@@ -54,7 +54,7 @@
 #[path = "synth106_support.rs"]
 mod support;
 
-use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PwmSource, Range, Slider, Synth106};
+use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PwmSource, Range, Slider, synth106};
 use support::{CONTROL, MODELS, NOTE_OFF, NOTE_ON, PITCH_BEND, flat, instrument, samples};
 
 /// The sliders, with the names the table prints.
@@ -142,7 +142,7 @@ struct Change {
     /// the difference of the two outputs then has no edge that the sound
     /// has not, and its largest step is held to the bound too.
     level: bool,
-    apply: Box<dyn Fn(&mut Synth106)>,
+    apply: Box<dyn Fn(&mut synth106)>,
 }
 
 impl Change {
@@ -182,8 +182,8 @@ impl Change {
 /// synth60's.
 const fn cutoff(model: Model, on_106: u8, on_60: u8) -> u8 {
     match model {
-        Model::Synth106 => on_106,
-        Model::Synth60 => on_60,
+        Model::synth106 => on_106,
+        Model::synth60 => on_60,
     }
 }
 
@@ -284,7 +284,7 @@ fn sound(model: Model, name: &str) -> (Patch, &'static [u8]) {
 struct Sounding {
     /// The instrument at each of [`PHASES`], with the last sample before
     /// each.
-    instants: Vec<(Synth106, i16)>,
+    instants: Vec<(synth106, i16)>,
     /// The largest step and the largest magnitude of the [`BEFORE`]
     /// seconds before the first of them, full scale 1.
     step: f64,
@@ -299,7 +299,7 @@ fn sounding(
     name: &str,
     patch: &Patch,
     prelude: Prelude,
-    early: Option<&dyn Fn(&mut Synth106)>,
+    early: Option<&dyn Fn(&mut synth106)>,
 ) -> Sounding {
     let (_, keys) = sound(model, name);
     let mut synth106 = instrument(model, patch);
@@ -315,7 +315,7 @@ fn sounding(
     if let Some(early) = early {
         early(&mut synth106);
     }
-    let run = |synth106: &mut Synth106, seconds: f64| synth106.render(&mut vec![0i16; samples(seconds)]);
+    let run = |synth106: &mut synth106, seconds: f64| synth106.render(&mut vec![0i16; samples(seconds)]);
     run(&mut synth106, 0.05);
     for &key in keys {
         synth106.event(NOTE_ON, key, 100);
@@ -520,7 +520,7 @@ fn changes(patch: &Patch) -> Vec<Change> {
         from,
         lasting: false,
         level: false,
-        apply: Box::new(Synth106::reset),
+        apply: Box::new(synth106::reset),
     });
     all.push(Change {
         control: "release_all()".to_owned(),
@@ -529,7 +529,7 @@ fn changes(patch: &Patch) -> Vec<Change> {
         from,
         lasting: false,
         level: false,
-        apply: Box::new(Synth106::release_all),
+        apply: Box::new(synth106::release_all),
     });
     all
 }
@@ -546,7 +546,7 @@ fn largest(signal: &[i32]) -> f64 {
 
 /// The next [`AFTER`] seconds of an instrument, with the last sample
 /// before them at their head.
-fn following(synth106: &Synth106, last: i16) -> Vec<i32> {
+fn following(synth106: &synth106, last: i16) -> Vec<i32> {
     let mut synth106 = synth106.clone();
     let mut out = vec![0i16; samples(AFTER)];
     synth106.render(&mut out);
@@ -710,7 +710,7 @@ const THE_INSTRUMENTS_OWN: [(&str, &str, Option<Model>, &str, &str); 7] = [
     (
         "VCF FREQ",
         "0 to 127",
-        Some(Model::Synth106),
+        Some(Model::synth106),
         "resonant",
         "the cutoff's voltage goes to its place over the 1 ms of R113 and C61 (JUNO-106 service notes, module \
          board schematic) and the resonant filter rings on the sawtooth's edges as it opens",
@@ -721,7 +721,7 @@ const THE_INSTRUMENTS_OWN: [(&str, &str, Option<Model>, &str, &str); 7] = [
     (
         "PATCH",
         "to the plain patch",
-        Some(Model::Synth60),
+        Some(Model::synth60),
         "release",
         "synth60's cutoff voltage is held on C14, 4,700 pF, straight from the switch IC47 with no resistor \
          before it (service notes, CPU board schematic, printed page 9), so the filter opens at once, on a note \
@@ -733,7 +733,7 @@ const THE_INSTRUMENTS_OWN: [(&str, &str, Option<Model>, &str, &str); 7] = [
     (
         "DCO PWM",
         "0 to 127",
-        Some(Model::Synth60),
+        Some(Model::synth60),
         "chord",
         "the width is the voltage at a comparator (JUNO-60 service notes, page 14, \"Variable pulse width\"), \
          held on C13 with no resistor before it (CPU board schematic): moved at once, six comparators change \
@@ -742,7 +742,7 @@ const THE_INSTRUMENTS_OWN: [(&str, &str, Option<Model>, &str, &str); 7] = [
     (
         "DCO PWM",
         "127 to 0",
-        Some(Model::Synth60),
+        Some(Model::synth60),
         "chord",
         "the width is the voltage at a comparator (JUNO-60 service notes, page 14, \"Variable pulse width\"), \
          held on C13 with no resistor before it (CPU board schematic): moved at once, six comparators change \
@@ -862,7 +862,7 @@ fn everything_at_once(model: Model, chunk: usize) -> (Vec<i16>, usize) {
     patch.hpf = 0;
     let mut synth106 = instrument(model, &patch);
     let mut out = Vec::new();
-    let run = |synth106: &mut Synth106, count: usize, out: &mut Vec<i16>| {
+    let run = |synth106: &mut synth106, count: usize, out: &mut Vec<i16>| {
         let mut piece = vec![0i16; count];
         for part in piece.chunks_mut(chunk) {
             synth106.render(part);

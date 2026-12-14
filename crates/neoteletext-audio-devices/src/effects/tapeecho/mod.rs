@@ -452,7 +452,8 @@ const SLOWEST_PASS_DIVISOR: u64 = HEADS as u64 * SLOWEST.1 as u64;
 /// The tape echo over its storage: [`Setup::cells`] cells and
 /// [`Setup::blocks`] words.
 #[derive(Clone, Debug)]
-pub struct TapeEcho<C, W> {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct tapeecho<C, W> {
     setup: Setup,
     cells: C,
     words: W,
@@ -507,7 +508,7 @@ pub struct TapeEcho<C, W> {
     started: bool,
 }
 
-impl<C, W> TapeEcho<C, W> {
+impl<C, W> tapeecho<C, W> {
     /// The time in milliseconds the controllers set, held to its range.
     fn time_ms(&self) -> u32 {
         u32::from(self.time).clamp(TIME_SHORTEST_MS, self.setup.tape_ms())
@@ -543,7 +544,7 @@ impl<C, W> TapeEcho<C, W> {
     }
 }
 
-impl<C: AsMut<[i16]>, W: AsMut<[i32]>> TapeEcho<C, W> {
+impl<C: AsMut<[i16]>, W: AsMut<[i32]>> tapeecho<C, W> {
     /// Lays the tape out at the set time, standing still there, and
     /// starts the heads from its oldest cell: at the first sample, and
     /// whenever the tape is silent after being idle, when whatever time
@@ -611,7 +612,7 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> TapeEcho<C, W> {
     }
 }
 
-impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for TapeEcho<C, W> {
+impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for tapeecho<C, W> {
     type Cells = C;
     type Words = W;
     type Setup = Setup;

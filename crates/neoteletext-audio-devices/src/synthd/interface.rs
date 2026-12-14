@@ -1,9 +1,9 @@
-//! synthD's programming interface without its synthesis: the controller
-//! map, the 60-byte patch, the bank image, which messages synthD takes, and
+//! synthd's programming interface without its synthesis: the controller
+//! map, the 60-byte patch, the bank image, which messages synthd takes, and
 //! its settings (`neoteletext-common/docs/audio/synthd.md`, cited here as
 //! "SD-n").
 //!
-//! Everything here is what a program needs to write and check synthD's
+//! Everything here is what a program needs to write and check synthd's
 //! bytes; it holds no oscillator, filter or contour and builds behind the
 //! crate's `interface` feature alone. The instrument (`synthd::midi`) uses
 //! the same tables, so that a program's check is the instrument's own
@@ -11,8 +11,8 @@
 //!
 //! # The patch
 //!
-//! A patch is the values of synthD's 60 panel controllers, one byte each,
-//! 0 to 127, in the order of [`LAYOUT`] (SD-22): the Voyager's controllers
+//! A patch is the values of synthd's 60 panel controllers, one byte each,
+//! 0 to 127, in the order of [`LAYOUT`] (SD-22): the adopted map's controllers
 //! in ascending order of number, each fine controller after its coarse
 //! controller, then this family's own. Every 60 bytes of 0 to 127 is a
 //! patch; nothing else is.
@@ -21,10 +21,10 @@ use crate::midi::common::Config;
 use crate::midi::{Banks, ChannelMessage, DATA_MAX, MOST_BANK_PATCHES, Message, Outcome, controller, status};
 
 /// Bytes of a patch: the 60 controllers of SD-22's table, 46 the
-/// Voyager's and 14 this family's own.
+/// adopted map's and 14 this family's own.
 pub const PATCH_BYTES: usize = 60;
-/// The Voyager's controllers among them, which come first (SD-22).
-pub const VOYAGER_BYTES: usize = 46;
+/// The adopted map's controllers among them, which come first (SD-22).
+pub const ADOPTED_BYTES: usize = 46;
 /// The most patches a bank holds: program changes 0 to 127 (SD-12, SD-27).
 pub const MOST_PATCHES: usize = MOST_BANK_PATCHES;
 /// The most bytes of a bank image: 128 patches of 60 bytes (SD-27).
@@ -36,10 +36,10 @@ const _: () = assert!(MOST_BANK_BYTES <= crate::midi::MOST_BANK_BYTES);
 /// (SD-6 item 4).
 pub const DEFAULT_BEND_RANGE_CENTS: u16 = 797;
 /// The largest pitch bend range, in cents: 31 semitones, the largest of
-/// the Voyager's ten choices (SD-6 item 2, section 13 item 11).
+/// the adopted interface's ten choices (SD-6 item 2, section 13 item 11).
 pub const MOST_BEND_RANGE_CENTS: u16 = 3_100;
 
-/// synthD's figures for the common layer (SD-6, SD-12): no bank select
+/// synthd's figures for the common layer (SD-6, SD-12): no bank select
 /// (controllers 0 and 32 counted as ignored, MIDI-64), and controllers 99
 /// and 98 select a non-registered parameter, to which data entry then
 /// changes nothing (SD-6 items 1 and 3).
@@ -67,7 +67,7 @@ pub enum Role {
 pub const LAYOUT: [(u8, Role); PATCH_BYTES] = {
     use Role::{Coarse, Fine, Single};
     [
-        // Table A, the Voyager's pairs, in ascending order of number.
+        // Table A, the adopted map's pairs, in ascending order of number.
         (5, Coarse),  // GLIDE (2): GLIDE RATE
         (37, Fine),   //
         (10, Coarse), // Oscillator 2 FREQUENCY (7): OSC 2 FREQ
@@ -102,7 +102,7 @@ pub const LAYOUT: [(u8, Role); PATCH_BYTES] = {
         (61, Fine),   //
         (30, Coarse), // Loudness contour SUSTAIN LEVEL (25)
         (62, Fine),   //
-        // The Voyager's single controllers, tables C and E.
+        // The adopted map's single controllers, tables C and E.
         (65, Single), // GLIDE switch (38): GLIDE SWITCH
         (74, Single), // Oscillator 1 RANGE (4), octave: OSC 1 OCTAVE
         (75, Single), // Oscillator 2 RANGE (6), octave: OSC 2 OCTAVE
@@ -225,13 +225,13 @@ pub mod byte {
 /// The modulation wheel's fine controller (SD-9; MIDI 1.0 4.2, Table III,
 /// PDF 102: controller 1 plus 32).
 pub const MODULATION_FINE: u8 = 33;
-/// The fine part of the Voyager's MASTER VOLUME, counted as ignored
+/// The fine part of the adopted map's MASTER VOLUME, counted as ignored
 /// (SD-10, SD-17 table F).
 pub const VOLUME_FINE: u8 = 39;
 
-/// The Voyager's controllers for controls synthD lacks, each counted as
+/// The adopted map's controllers for controls synthd lacks, each counted as
 /// ignored and refused by the strict check (SD-1, SD-17 table F).
-pub const IGNORED_VOYAGER: [u8; 34] = [
+pub const IGNORED_ADOPTED: [u8; 34] = [
     2,
     34, // MOD 1
     3,
@@ -270,7 +270,7 @@ pub const IGNORED_VOYAGER: [u8; 34] = [
 
 /// The controllers of this project's own, SD-17 rule (c): taken from those
 /// MIDI 1.0 4.2's Table III leaves undefined (85 to 90 and 102 to 119
-/// among those above 31) less those the Voyager's map uses (85 to 88).
+/// among those above 31) less those the adopted map uses (85 to 88).
 const OWN_CONTROLLERS: [u8; 14] = [89, 90, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113];
 
 /// Whether `number` is undefined in MIDI 1.0 4.2's Table III (PDF 102)
@@ -279,15 +279,15 @@ const fn undefined_in_table_iii(number: u8) -> bool {
     matches!(number, 85..=90 | 102..=119)
 }
 
-/// The Voyager's controllers synthD takes (SD-17 rule a) or counts as
+/// The adopted map's controllers synthd takes (SD-17 rule a) or counts as
 /// ignored (table F), and 6, 38 (its MW AMOUNT): every number its map uses.
-const fn on_voyager_map(number: u8) -> bool {
+const fn on_adopted_map(number: u8) -> bool {
     matches!(number, 1..=31 | 33..=63 | 65 | 67..=88)
 }
 
 // SD-17's verification: no controller appears twice among the patch's,
 // the common layer's and table F's; every number of rule (c) is one Table
-// III leaves undefined and the Voyager's map does not use; the Voyager's
+// III leaves undefined and the adopted map does not use; the adopted map's
 // come first and this project's after, each in ascending order; a coarse
 // byte is followed by its fine byte.
 #[allow(
@@ -323,20 +323,20 @@ const _: () = {
             assert!(index == 0 || last < number);
             last = number;
         }
-        if index < VOYAGER_BYTES {
-            assert!(on_voyager_map(number));
+        if index < ADOPTED_BYTES {
+            assert!(on_adopted_map(number));
         } else {
-            assert!(undefined_in_table_iii(number) && !on_voyager_map(number));
-            assert!(OWN_CONTROLLERS[index - VOYAGER_BYTES] == number);
+            assert!(undefined_in_table_iii(number) && !on_adopted_map(number));
+            assert!(OWN_CONTROLLERS[index - ADOPTED_BYTES] == number);
         }
         match role {
             Role::Coarse => {
                 assert!(index + 1 < PATCH_BYTES);
                 assert!(matches!(LAYOUT[index + 1].1, Role::Fine));
-                // MIDI 1.0's pairing for the Voyager's, two consecutive
+                // MIDI 1.0's pairing for the adopted map's, two consecutive
                 // numbers for this project's TUNE (SD-17 rule c).
                 let fine = LAYOUT[index + 1].0;
-                assert!(fine == number + 32 || (index >= VOYAGER_BYTES && fine == number + 1));
+                assert!(fine == number + 32 || (index >= ADOPTED_BYTES && fine == number + 1));
             }
             Role::Fine => assert!(index > 0 && matches!(LAYOUT[index - 1].1, Role::Coarse)),
             Role::Single => {}
@@ -350,16 +350,16 @@ const _: () = {
         index += 1;
     }
     let mut index = 0;
-    while index < IGNORED_VOYAGER.len() {
-        assert!(!seen[IGNORED_VOYAGER[index] as usize] && on_voyager_map(IGNORED_VOYAGER[index]));
-        seen[IGNORED_VOYAGER[index] as usize] = true;
+    while index < IGNORED_ADOPTED.len() {
+        assert!(!seen[IGNORED_ADOPTED[index] as usize] && on_adopted_map(IGNORED_ADOPTED[index]));
+        seen[IGNORED_ADOPTED[index] as usize] = true;
         index += 1;
     }
-    // Every controller of the Voyager's map is then placed: taken, the
+    // Every controller of the adopted map is then placed: taken, the
     // common layer's, or ignored.
     let mut number = 0;
     while number < 128 {
-        assert!(!on_voyager_map(number) || seen[number as usize]);
+        assert!(!on_adopted_map(number) || seen[number as usize]);
         number += 1;
     }
 };
@@ -439,7 +439,7 @@ pub fn set_value(values: &mut [u8; PATCH_BYTES], number: u8, value: u8) -> Optio
     Some(changed)
 }
 
-/// Why bytes are not a synthD patch (SD-22, MIDI-63).
+/// Why bytes are not a synthd patch (SD-22, MIDI-63).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PatchFault {
     /// The patch is not 60 bytes long: its length.
@@ -467,7 +467,7 @@ pub fn check_values(bytes: &[u8]) -> Result<[u8; PATCH_BYTES], PatchFault> {
     }
 }
 
-/// A synthD patch as named fields, each the value of its controller or
+/// A synthd patch as named fields, each the value of its controller or
 /// pair as the interface carries it: a pair is 0
 /// to 16,383 (`coarse × 128 + fine`, SD-18), every other field 0 to 127.
 /// What a value means is SD-18, SD-19 and SD-20's law; [`super::Patch`]
@@ -675,7 +675,7 @@ pub fn check_patch(bytes: &[u8]) -> Result<Patch, PatchFault> {
     check_values(bytes).map(|values| Patch::from_values(&values))
 }
 
-/// Why bytes or patches are not a synthD bank (SD-27).
+/// Why bytes or patches are not a synthd bank (SD-27).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BankFault {
     /// No patch: a bank holds 1 to 128.
@@ -760,7 +760,7 @@ pub fn bank_patch(banks: &Banks<'_>, program: u8) -> ([u8; PATCH_BYTES], Outcome
     }
 }
 
-/// Whether synthD acts on a control change of `number` itself, as a panel
+/// Whether synthd acts on a control change of `number` itself, as a panel
 /// control (SD-17) or the modulation wheel (SD-9), beside the common
 /// layer's controllers.
 #[must_use]
@@ -768,7 +768,7 @@ pub fn takes_controller(number: u8) -> bool {
     number == controller::MODULATION || number == MODULATION_FINE || place(number).is_some()
 }
 
-/// Whether synthD takes `message` (SD-1): note off and on, program change, pitch bend,
+/// Whether synthd takes `message` (SD-1): note off and on, program change, pitch bend,
 /// and control changes of the panel controllers of SD-17, the modulation
 /// wheel's 1 and 33, volume 7, the pedal 64, the registered parameter
 /// controllers 6, 38 and 96 to 101, and 120, 121 and 123 to 127. Every
@@ -809,7 +809,7 @@ pub fn control_changes(values: &[u8; PATCH_BYTES], channel: u8, out: &mut dyn Fn
     }
 }
 
-/// A message on channel 0: synthD's sixteen channels are one keyboard and
+/// A message on channel 0: synthd's sixteen channels are one keyboard and
 /// one panel (SD-2), so its state is kept once.
 #[must_use]
 pub const fn on_one_channel(message: ChannelMessage) -> ChannelMessage {

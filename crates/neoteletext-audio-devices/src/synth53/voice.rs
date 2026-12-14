@@ -949,7 +949,7 @@ mod tests {
             .with_switch(Switch::PolyModFrequencyA, true)
             .with(Knob::PolyModOscB, 120)
             .with(Knob::MixerOscB, 120);
-        for (model, from_top) in [(Model::Synth53, false), (Model::Synth52, true)] {
+        for (model, from_top) in [(Model::synth53, false), (Model::synth52, true)] {
             let settings = Settings::new(&patch, model);
             let voice = Voice::new(model, [0; 3]);
             let (start, middle) = (voice.source(&settings, 0), voice.source(&settings, super::HALF_CYCLE));
@@ -978,7 +978,7 @@ mod tests {
             .with_switch(Switch::OscBPulse, true)
             .with_switch(Switch::PolyModPulseWidthA, true)
             .with(Knob::PolyModOscB, 120);
-        for model in [Model::Synth53, Model::Synth52] {
+        for model in [Model::synth53, Model::synth52] {
             let settings = Settings::new(&patch, model);
             let mut voice = Voice::new(model, [0; 3]);
             voice.configure(&settings);
@@ -1016,8 +1016,8 @@ mod tests {
             .with_switch(Switch::WheelPulseWidthB, true)
             .with(Knob::OscAPulseWidth, 60)
             .with(Knob::OscBPulseWidth, 60);
-        let settings = Settings::new(&patch, Model::Synth52);
-        let mut voice = Voice::new(Model::Synth52, [0; 3]);
+        let settings = Settings::new(&patch, Model::synth52);
+        let mut voice = Voice::new(Model::synth52, [0; 3]);
         voice.start(24);
         voice.tick(&settings, Controls { wheel: UNIT / 10, pitch: 0, unison: None, pedal: false });
         let share = |width: f64| width / f64::from(UNIT);

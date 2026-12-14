@@ -38,14 +38,15 @@ fn values(field: &PatchField) -> Vec<i32> {
 }
 
 /// A patch of one of the families whose settings are set on a patch.
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 enum Settable {
-    Synth106(synth106::Model, synth106::Patch, synth106::interface::Live),
-    SynthD([u8; synthd::interface::PATCH_BYTES]),
-    Synth53(synth53::interface::Program),
-    Synth8(synth8::Patch, synth8::interface::Live),
-    Synth80(synth80::Patch),
-    Synth303(synth303::Patch),
-    Synth808(synth808::Patch),
+    synth106(synth106::Model, synth106::Patch, synth106::interface::Live),
+    synthd([u8; synthd::interface::PATCH_BYTES]),
+    synth53(synth53::interface::Program),
+    synth8(synth8::Patch, synth8::interface::Live),
+    synth80(synth80::Patch),
+    synth303(synth303::Patch),
+    synth808(synth808::Patch),
 }
 
 impl Settable {
@@ -53,54 +54,54 @@ impl Settable {
     /// family, whose settings are not set on a patch here.
     fn of(kind: Kind) -> Option<Self> {
         Some(match kind.family {
-            Family::Synth6581 | Family::Synth7 => return None,
-            Family::Synth106 => {
-                Self::Synth106(synth106_model(kind), synth106::Patch::DEFAULT, synth106::interface::Live::DEFAULT)
+            Family::synth6581 | Family::synth7 => return None,
+            Family::synth106 => {
+                Self::synth106(synth106_model(kind), synth106::Patch::DEFAULT, synth106::interface::Live::DEFAULT)
             }
-            Family::SynthD => Self::SynthD(synthd::interface::DEFAULT_PATCH),
-            Family::Synth53 => Self::Synth53(synth53::interface::Program::default_for(
+            Family::synthd => Self::synthd(synthd::interface::DEFAULT_PATCH),
+            Family::synth53 => Self::synth53(synth53::interface::Program::default_for(
                 synth53::interface::Variant::from_tag(kind.variant).unwrap(),
             )),
-            Family::Synth8 => Self::Synth8(synth8::Patch::DEFAULT, synth8::interface::Live::DEFAULT),
-            Family::Synth80 => Self::Synth80(synth80::Patch::DEFAULT),
-            Family::Synth303 => Self::Synth303(synth303::Patch::DEFAULT),
-            Family::Synth808 => Self::Synth808(synth808::Patch::DEFAULT),
+            Family::synth8 => Self::synth8(synth8::Patch::DEFAULT, synth8::interface::Live::DEFAULT),
+            Family::synth80 => Self::synth80(synth80::Patch::DEFAULT),
+            Family::synth303 => Self::synth303(synth303::Patch::DEFAULT),
+            Family::synth808 => Self::synth808(synth808::Patch::DEFAULT),
         })
     }
 
     fn get(&self, number: u16) -> Option<i32> {
         match self {
-            Self::Synth106(model, patch, live) => synth106::interface::parameter(*model, patch, number)
+            Self::synth106(model, patch, live) => synth106::interface::parameter(*model, patch, number)
                 .or_else(|| synth106::interface::live_parameter(*model, live, number)),
-            Self::SynthD(patch) => synthd::interface::parameter(patch, number),
-            Self::Synth53(program) => synth53::interface::parameter(program, number),
-            Self::Synth8(patch, live) => {
+            Self::synthd(patch) => synthd::interface::parameter(patch, number),
+            Self::synth53(program) => synth53::interface::parameter(program, number),
+            Self::synth8(patch, live) => {
                 synth8::interface::parameter(patch, number).or_else(|| synth8::interface::live_parameter(live, number))
             }
-            Self::Synth80(patch) => synth80::interface::parameter(patch, number),
-            Self::Synth303(patch) => synth303::interface::parameter(patch, number),
-            Self::Synth808(patch) => synth808::interface::parameter(patch, number),
+            Self::synth80(patch) => synth80::interface::parameter(patch, number),
+            Self::synth303(patch) => synth303::interface::parameter(patch, number),
+            Self::synth808(patch) => synth808::interface::parameter(patch, number),
         }
     }
 
     fn set(&mut self, number: u16, value: i32) -> Result<(), SettingError> {
         match self {
-            Self::Synth106(model, patch, live) => {
+            Self::synth106(model, patch, live) => {
                 if synth106::interface::is_live(*model, number) {
                     synth106::interface::set_live_parameter(*model, live, number, value)
                 } else {
                     synth106::interface::set_parameter(*model, patch, number, value)
                 }
             }
-            Self::SynthD(patch) => synthd::interface::set_parameter(patch, number, value),
-            Self::Synth53(program) => synth53::interface::set_parameter(program, number, value),
-            Self::Synth8(patch, live) => match synth8::interface::live_controller(number) {
+            Self::synthd(patch) => synthd::interface::set_parameter(patch, number, value),
+            Self::synth53(program) => synth53::interface::set_parameter(program, number, value),
+            Self::synth8(patch, live) => match synth8::interface::live_controller(number) {
                 Some(_) => synth8::interface::set_live_parameter(live, number, value),
                 None => synth8::interface::set_parameter(patch, number, value),
             },
-            Self::Synth80(patch) => synth80::interface::set_parameter(patch, number, value),
-            Self::Synth303(patch) => synth303::interface::set_parameter(patch, number, value),
-            Self::Synth808(patch) => synth808::interface::set_parameter(patch, number, value),
+            Self::synth80(patch) => synth80::interface::set_parameter(patch, number, value),
+            Self::synth303(patch) => synth303::interface::set_parameter(patch, number, value),
+            Self::synth808(patch) => synth808::interface::set_parameter(patch, number, value),
         }
     }
 }
@@ -251,7 +252,7 @@ fn synth303s_settings_are_its_patch_bytes() {
     assert_eq!(read, [1, 2, 3, 4, 5, 6, 1, 7]);
 }
 
-// Verifies DEC-7904 item 1g: the TB-303's ACCENT knob and the TR-808's
+// Verifies DEC-7904 item 1g: synth303's ACCENT knob and synth808's
 // ACCENT LEVEL knob are both `accent_level`, at the numbers they had, so
 // that neither is taken for a step's accent flag; no setting is `accent`.
 #[test]

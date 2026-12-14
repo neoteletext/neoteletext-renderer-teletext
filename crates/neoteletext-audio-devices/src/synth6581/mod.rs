@@ -5,7 +5,7 @@
 //! Which instrument it models is said in
 //! `neoteletext-common/docs/audio/synthesizers.md`.
 //!
-//! A [`Synth6581`] takes register writes, as a program on the machine would make
+//! A [`synth6581`] takes register writes, as a program on the machine would make
 //! them, and renders samples; it advances the chip by exactly the chip
 //! clock's cycles for each second rendered. Any byte in any register is
 //! valid, nothing here panics or allocates, and a sample costs the same
@@ -34,8 +34,8 @@
 //! why. The documents:
 //!
 //! - MOS Technology, "6581 Sound Interface Device (SID)" data sheet, and
-//!   its text as appendix O of the "Commodore 64 Programmer's Reference
-//!   Guide" (1982): <https://www.zimmers.net/cbmpics/cbm/c64/c64prg.txt>,
+//!   its text as appendix O of the "Commodore 64 Programmer's Reference Guide" (1982):
+//!   <https://www.zimmers.net/cbmpics/cbm/c64/c64prg.txt>,
 //!   and the transcription at
 //!   <https://www.bellesondes.fr/wiki/doku.php?id=mos6581>.
 //! - Andreas Varga, "Interview with Bob Yannes" (August 1996), the chip's
@@ -44,8 +44,8 @@
 //! - US patent 4,677,890, "Sound interface circuit" (Yannes, Commodore),
 //!   for the register descriptions and the envelope's divider:
 //!   <https://patents.google.com/patent/US4677890A/en>.
-//! - Asger Alstrup, "Examination of SID noise waveform" and "Examination
-//!   of SID triangle waveform", measurements through register $1B:
+//! - Asger Alstrup, "Examination of SID noise waveform" and
+//!   "Examination of SID triangle waveform", measurements through register $1B:
 //!   <http://www.sidmusic.org/sid/sidtech5.html> and `sidtech4.html`.
 //! - Kevin Horton, "New SID ADSR Info!" (2 August 2008), the envelope's
 //!   rate table read from the die:
@@ -56,27 +56,27 @@
 //! - Robin Harbron, Levente Harsfalvi and Stephen Judd, "The C64 Digi",
 //!   C=Hacking 20, voltages measured at a 6581's output:
 //!   <http://www.ffd2.com/fridge/chacking/c=hacking20.txt>.
-//! - codebase64: "Classic hard-restart and about ADSR in generally", "A
-//!   new kind of hard-restart", "Vicious Sid Demo Routine Explained" and
+//! - codebase64: "Classic hard-restart and about ADSR in generally",
+//!   "A new kind of hard-restart", "Vicious Sid Demo Routine Explained" and
 //!   "detecting sid type":
 //!   <https://codebase64.net/doku.php?id=base:sid_programming>.
 //! - oxyron.de, "SID 6581/8580 (Sound Interface Device) reference":
 //!   <https://www.oxyron.de/html/registers_sid.html>.
 //! - Commodore 64 schematic for assembly 250469, redrawn by Falk Brunner:
 //!   <http://www.zimmers.net/anonftp/pub/cbm/schematics/computers/c64/250469-rev.A.pdf>.
-//! - On how the two chips differ, in prose: Wikipedia, "MOS Technology
-//!   6581"; <https://retroisle.com/general/sidchip.php>;
-//!   <https://www.c64-wiki.com/wiki/SID>; Michiel Boland, "SID filter
-//!   measurements", <http://www.michiel.boland.org/sid/filter_log_sweep.html>;
+//! - On how the two chips differ, in prose: Wikipedia, "MOS Technology 6581";
+//!   <https://retroisle.com/general/sidchip.php>;
+//!   <https://www.c64-wiki.com/wiki/SID>; Michiel Boland, "SID filter measurements",
+//!   <http://www.michiel.boland.org/sid/filter_log_sweep.html>;
 //!   and the forum thread "6581 filter curves",
 //!   <https://csdb.dk/forums/?roomid=14&topicid=105719>.
 //! - Real chips, measured from what their owners published. Michiel
 //!   Boland's spectrogram of four 6581s and three 8580s on the page
 //!   above. Stone Oakvalley's recordings of his 6581 R2, R3 and R4 and
 //!   8580 R5, <https://www.6581-8580.com>: two of the chips playing a
-//!   test program ("The SID Chips visualized & benched", 1 September
-//!   2015), and all four playing tunes. The test program is Plogue's
-//!   one-page BASIC SID benchmark,
+//!   test program ("The SID Chips visualized & benched", 1 September 2015),
+//!   and all four playing tunes. The test program is Plogue's
+//!   "one-page BASIC SID benchmark",
 //!   <https://ploguechipsounds.blogspot.com/2010/05/one-page-basic-sid-benchmark.html>.
 //!
 //! # What is not the chip
@@ -136,13 +136,14 @@ pub const ENVELOPE_3: u8 = 0x1C;
 
 /// Which chip.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Variant {
     /// synth6581: a filter whose cutoff bends and
     /// which distorts, and offsets that make the volume register audible.
-    Synth6581,
+    synth6581,
     /// synth8580: a straight, clean filter with
     /// more resonance, and next to no offsets.
-    Synth8580,
+    synth8580,
 }
 
 /// The clock the chip runs on, which sets its pitch and its timing.
@@ -172,13 +173,13 @@ const PAL_HZ: u32 = PAL_CRYSTAL.0 / PAL_CRYSTAL.1;
 const NTSC_HZ: u32 = NTSC_CRYSTAL.0 / NTSC_CRYSTAL.1;
 
 impl Variant {
-    /// The chip a sound's variant names ([`interface::VARIANT_SYNTH6581`]
-    /// or [`interface::VARIANT_SYNTH8580`]); `None` for any other.
+    /// The chip a sound's variant names ([`interface::VARIANT_synth6581`]
+    /// or [`interface::VARIANT_synth8580`]); `None` for any other.
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
-            interface::VARIANT_SYNTH6581 => Some(Self::Synth6581),
-            interface::VARIANT_SYNTH8580 => Some(Self::Synth8580),
+            interface::VARIANT_synth6581 => Some(Self::synth6581),
+            interface::VARIANT_synth8580 => Some(Self::synth8580),
             _ => None,
         }
     }
@@ -243,7 +244,8 @@ enum Route {
 /// One synth6581, its board's output stage, and the decimator that brings
 /// its output to [`SAMPLE_RATE`](crate::SAMPLE_RATE).
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Synth6581 {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct synth6581 {
     model: Variant,
     clock: ChipClock,
     levels: Levels,
@@ -258,7 +260,7 @@ pub struct Synth6581 {
     cycles: u64,
 }
 
-impl Synth6581 {
+impl synth6581 {
     /// A chip of `model` on `clock`, as its reset line leaves it: every
     /// register zero, so silent until the volume and a voice are written.
     #[must_use]
@@ -298,7 +300,7 @@ impl Synth6581 {
     }
 
     /// Puts the chip, the output stage and the decimator back as
-    /// [`Synth6581::new`] makes them.
+    /// [`synth6581::new`] makes them.
     pub fn reset(&mut self) {
         *self = Self::new(self.model, self.clock);
     }
@@ -445,7 +447,7 @@ impl Synth6581 {
 #[cfg(test)]
 #[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects, clippy::unwrap_used, reason = "a test")]
 mod tests {
-    use super::{ChipClock, ENVELOPE_3, OSCILLATOR_3, Route, Synth6581, Variant};
+    use super::{ChipClock, ENVELOPE_3, OSCILLATOR_3, Route, Variant, synth6581};
 
     #[test]
     fn the_clocks_are_the_crystals_divided() {
@@ -455,7 +457,7 @@ mod tests {
 
     #[test]
     fn the_registers_decode_to_their_voices() {
-        let mut synth6581 = Synth6581::new(Variant::Synth6581, ChipClock::Pal);
+        let mut synth6581 = synth6581::new(Variant::synth6581, ChipClock::Pal);
         // Voice 3: a sawtooth at the top frequency, gated at once to the
         // peak; the other voices silent.
         synth6581.write(14, 0xFF);
@@ -476,7 +478,7 @@ mod tests {
 
     #[test]
     fn voices_are_routed_by_the_filter_registers() {
-        let mut synth6581 = Synth6581::new(Variant::Synth8580, ChipClock::Ntsc);
+        let mut synth6581 = synth6581::new(Variant::synth8580, ChipClock::Ntsc);
         assert_eq!(synth6581.routes, [Route::Direct; 3]);
         synth6581.write(23, 0x02);
         synth6581.write(24, 0x8F);

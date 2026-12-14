@@ -23,7 +23,7 @@ mod support;
 use std::time::Instant;
 
 use analog::Random;
-use neoteletext_audio_devices::synth8::{KeyMode, PATCH_BYTES, Param, Patch, Performance, Portamento, Synth8, VOICES};
+use neoteletext_audio_devices::synth8::{KeyMode, PATCH_BYTES, Param, Patch, Performance, Portamento, VOICES, synth8};
 use neoteletext_audio_devices::{BLOCK_SAMPLES, SAMPLE_RATE};
 use support::{
     A2, CONTROL, NOTE_OFF, NOTE_ON, ON, PITCH_BEND, cents, component, decibels, instrument, pitch, render, rms,
@@ -67,7 +67,7 @@ fn random_event(random: &mut Random) -> (u8, u8, u8) {
 /// sample.
 fn random_run(seed: u64, blocks: usize, cut: usize) -> Vec<i16> {
     let mut random = Random(seed);
-    let mut synth8 = Synth8::new();
+    let mut synth8 = synth8::new();
     let mut out = vec![0i16; blocks * BLOCK_SAMPLES];
     for block in out.chunks_mut(BLOCK_SAMPLES) {
         match random.word() % 32 {
@@ -126,7 +126,7 @@ fn the_same_input_gives_the_same_samples_however_the_calls_are_cut() {
 
 /// The levels, in decibels against the first, of the notes of some keys
 /// in what an instrument plays for half a second.
-fn heard(synth8: &mut Synth8, keys: &[u8]) -> Vec<f64> {
+fn heard(synth8: &mut synth8, keys: &[u8]) -> Vec<f64> {
     let signal = render(synth8, 0.5);
     let level = |key: u8| component(&signal[samples(0.1)..], 440.0 * ((f64::from(key) - 69.0) / 12.0).exp2());
     keys.iter().map(|&key| decibels(level(key), level(keys[0]).max(1.0e-9))).collect()
@@ -339,10 +339,10 @@ fn dual_layers_the_two_patches_and_split_shares_the_keyboard() {
     // two octaves up at 2': which half plays is heard from the pitch.
     let upper = Patch::DEFAULT.with(Param::Vco1Wave, vco1_wave(0));
     let lower = upper.with(Param::Vco1Range, vco1_range(3));
-    let mut synth8 = Synth8::new();
+    let mut synth8 = synth8::new();
     synth8.set_patch(&upper);
     synth8.set_lower_patch(&lower);
-    let both = |synth8: &mut Synth8, key: u8| {
+    let both = |synth8: &mut synth8, key: u8| {
         synth8.event(NOTE_ON, key, 100);
         let levels = heard(synth8, &[key, key + 24]);
         let voices = synth8.sounding_voices();
@@ -474,7 +474,7 @@ fn s8_11_the_pedal_holds_the_whole_keyboard_in_every_key_mode_and_outlasts_a_cha
     // split (owner's manual, printed page 13).
     let patch = square().with(Param::Env2Release, 0);
     let (low, high) = (A2 - 24, A2 + 12);
-    let tap = |synth8: &mut Synth8, key: u8| {
+    let tap = |synth8: &mut synth8, key: u8| {
         let _ = synth8.event(NOTE_ON, key, 100);
         render(synth8, 0.05);
         let _ = synth8.event(NOTE_OFF, key, 0);
@@ -558,7 +558,7 @@ fn the_hold_holds_and_the_controllers_do_what_midi_says() {
     let after = render(&mut synth8, 0.1);
     assert_eq!((synth8.sounding_voices(), rms(&after[samples(0.02)..]) < 1.0e-4), (0, true));
     // The volume is the square of the controller's share.
-    let level = |synth8: &mut Synth8| {
+    let level = |synth8: &mut synth8| {
         synth8.event(NOTE_ON, A2, 100);
         let level = rms(&render(synth8, 0.3)[samples(0.1)..]);
         synth8.event(CONTROL, 120, 0);
@@ -587,7 +587,7 @@ fn the_hold_holds_and_the_controllers_do_what_midi_says() {
 
 #[test]
 fn what_is_no_message_of_the_instrument_is_counted_and_changes_nothing() {
-    let mut synth8 = Synth8::new();
+    let mut synth8 = synth8::new();
     for (status, first, second) in
         [(0xc0, 1, 0), (0xa0, 60, 9), (0xd0, 9, 0), (CONTROL, 10, 5), (0xf8, 0, 0), (NOTE_ON, 200, 9)]
     {

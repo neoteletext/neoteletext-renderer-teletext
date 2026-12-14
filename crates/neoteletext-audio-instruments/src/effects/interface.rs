@@ -14,9 +14,9 @@ pub use neoteletext_audio_devices::effects::interface::*;
 #[must_use]
 pub const fn kind_of_code(code: u8) -> Option<Kind> {
     match code {
-        family::TAPEECHO => Some(Kind::TapeEcho),
-        family::HALLREVERB => Some(Kind::HallReverb),
-        family::BANDVOCODER => Some(Kind::BandVocoder),
+        family::tapeecho => Some(Kind::tapeecho),
+        family::hallreverb => Some(Kind::hallreverb),
+        family::bandvocoder => Some(Kind::bandvocoder),
         _ => None,
     }
 }
@@ -25,9 +25,9 @@ pub const fn kind_of_code(code: u8) -> Option<Kind> {
 #[must_use]
 pub const fn code_of_kind(kind: Kind) -> u8 {
     match kind {
-        Kind::TapeEcho => family::TAPEECHO,
-        Kind::HallReverb => family::HALLREVERB,
-        Kind::BandVocoder => family::BANDVOCODER,
+        Kind::tapeecho => family::tapeecho,
+        Kind::hallreverb => family::hallreverb,
+        Kind::bandvocoder => family::bandvocoder,
     }
 }
 
@@ -74,8 +74,8 @@ pub fn accepts_of_code(code: u8, message: &Message<'_>) -> bool {
 }
 
 /// The most fields of any effect family: the tracker's room.
-const MOST_FIELDS: usize = TAPEECHO_PARAMETERS.len();
-const _: () = assert!(HALLREVERB_PARAMETERS.len() <= MOST_FIELDS && BANDVOCODER_PARAMETERS.len() <= MOST_FIELDS);
+const MOST_FIELDS: usize = tapeecho_PARAMETERS.len();
+const _: () = assert!(hallreverb_PARAMETERS.len() <= MOST_FIELDS && bandvocoder_PARAMETERS.len() <= MOST_FIELDS);
 /// The bits of the take mask's value that are kept: one for each of the
 /// four input channels, the low bits of a channel number (effects.md
 /// EFX-3).

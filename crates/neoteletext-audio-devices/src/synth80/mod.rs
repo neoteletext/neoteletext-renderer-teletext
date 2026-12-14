@@ -96,7 +96,7 @@
 //! # Whose work this is
 //!
 //! It is written under the clean-room procedure of DEC-6428, from
-//! Yamaha's service manual (KEC-4223), its adjustment procedure and its
+//! the service manual (KEC-4223), its adjustment procedure and its
 //! owner's manual, the pages of its CS-series servicing guide that Jürgen
 //! Haible published, and Haible's analysis of the filter, with no
 //! code and no table from any emulator or plugin. One reference program
@@ -231,7 +231,7 @@ pub mod presets;
 mod voice;
 
 #[cfg(feature = "synth80")]
-pub use engine::{OUTPUT_GAIN, Synth80, VOICES, WHEEL_CENTS};
+pub use engine::{OUTPUT_GAIN, VOICES, WHEEL_CENTS, synth80};
 pub use patch::{Control, Feet, Function, GlideMode, Global, PATCH_BYTES, Patch, PatchError, TONE_BYTES, Tone};
 #[cfg(feature = "synth80")]
 pub use voice::{OVERSAMPLING, RATE};

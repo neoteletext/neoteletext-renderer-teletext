@@ -1,4 +1,4 @@
-//! synthD's voice: the sound engine and its reader of channel messages.
+//! synthd's voice: the sound engine and its reader of channel messages.
 
 use crate::analog::allocator::{Allocator, Mode, Priority, Stage as KeyStage, Trigger};
 use crate::analog::decimator::Decimator;
@@ -319,13 +319,14 @@ impl Settings {
     }
 }
 
-/// synthD.
+/// synthd.
 ///
 /// It holds no reference and allocates nothing. Two instruments given
 /// the same patch, drift and messages and rendered in calls of any
 /// lengths give the same samples.
 #[derive(Clone, Debug)]
-pub struct SynthD {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct synthd {
     patch: Patch,
     settings: Settings,
     /// The potentiometers as they stand, on their way to where the patch
@@ -395,13 +396,13 @@ pub struct SynthD {
     ignored: u64,
 }
 
-impl Default for SynthD {
+impl Default for synthd {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl SynthD {
+impl synthd {
     /// An instrument at rest playing [`Patch::DEFAULT`], its oscillators
     /// drifting by [`law::DRIFT_DEFAULT_CENTS`].
     #[must_use]
@@ -464,7 +465,7 @@ impl SynthD {
         synthd
     }
 
-    /// Puts the instrument back as [`SynthD::new`] made it, but for
+    /// Puts the instrument back as [`synthd::new`] made it, but for
     /// the patch and the drift, which it keeps: silent, its controllers
     /// at rest, the count of ignored messages at zero.
     pub fn reset(&mut self) {
@@ -482,7 +483,7 @@ impl SynthD {
     /// between. With no note sounding, all of it is there at once.
     ///
     /// The patch is held as its 60 values (SD-22), each field at its
-    /// canonical value: [`SynthD::patch`] then gives it back as those
+    /// canonical value: [`synthd::patch`] then gives it back as those
     /// values read.
     pub fn set_patch(&mut self, patch: &Patch) {
         self.set_values(&patch.to_values());
@@ -617,7 +618,7 @@ impl SynthD {
         }
     }
 
-    /// How many messages [`SynthD::event`] has ignored since the
+    /// How many messages [`synthd::event`] has ignored since the
     /// instrument was made or reset.
     #[must_use]
     pub const fn ignored_events(&self) -> u64 {
@@ -649,7 +650,7 @@ impl SynthD {
     ///   `neoteletext-common/docs/audio/synthd.md` says: the lowest held
     ///   sounds (SD-14), the contours start only from silence (SD-15).
     /// - Control change (0xBn) of a panel controller of SD-17 (the
-    ///   Voyager's, and this project's 89, 90 and 102 to 113), read by
+    ///   adopted map's, and this project's 89, 90 and 102 to 113), read by
     ///   SD-18 to SD-20; the modulation wheel, 1 and 33 (SD-9); volume, 7,
     ///   whose gain moves to its new place over 5.3 ms at the most (SD-10);
     ///   the sustain pedal, 64; all sound off, 120, which takes the sound
@@ -659,10 +660,10 @@ impl SynthD {
     ///   switch off (SD-13 item 3); all notes off and the mode messages,
     ///   123 to 127 (SD-11, SD-13 item 4).
     /// - Pitch bend (0xEn), 14 bits, `data1` the low seven, at the range of
-    ///   [`SynthD::set_bend_range_cents`] (SD-6).
+    ///   [`synthd::set_bend_range_cents`] (SD-6).
     ///
     /// Anything else is ignored and counted
-    /// ([`SynthD::ignored_events`]): any other status or controller, a
+    /// ([`synthd::ignored_events`]): any other status or controller, a
     /// data byte above 127. Nothing is an error. Registered parameter
     /// numbers and program changes are the player's front end's
     /// ([`super::midi::Midi`]).

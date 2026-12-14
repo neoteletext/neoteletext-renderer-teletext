@@ -13,7 +13,7 @@ use super::{ChannelMessage, Message};
 /// The most channel messages one setting takes: synth53's non-registered
 /// parameter number, coarse then fine, and its value by data entry, coarse
 /// then fine, four control changes (S53-22, S53-23). Every other family
-/// takes one control change, or synthD's pair two (SD-18); each family
+/// takes one control change, or synthd's pair two (SD-18); each family
 /// asserts that its longest fits.
 pub const MOST_SETTING_CHANNEL_MESSAGES: usize = 4;
 

@@ -61,14 +61,14 @@ fn bank(handle: u8, label: &str) -> Sound {
     let mut image = vec![0xF0, 0x43, 0x00, 0x09, 0x20, 0x00];
     image.extend_from_slice(&data);
     image.extend([sum.wrapping_neg() & 0x7F, 0xF7]);
-    let mut sound = Sound::bank(handle, 1, Codec::Synth7, &image).unwrap();
+    let mut sound = Sound::bank(handle, 1, Codec::synth7, &image).unwrap();
     sound.label = Some(label.as_bytes().to_vec());
     sound
 }
 
 /// A labelled synth7 local sound naming `banks`.
 fn local(handle: u8, label: &str, banks: &[u8]) -> Sound {
-    let mut sound = Sound::local(handle, 1, Codec::Synth7, &SETUP).unwrap();
+    let mut sound = Sound::local(handle, 1, Codec::synth7, &SETUP).unwrap();
     sound.banks = banks.to_vec();
     sound.label = Some(label.as_bytes().to_vec());
     sound
@@ -149,17 +149,17 @@ fn a_sound_file_round_trips_through_the_receiver() {
 #[cfg(feature = "synth6581")]
 #[test]
 fn a_sound_files_sounds_report_their_codec_variant_and_locality() {
-    use neoteletext_audio::record::{SYNTH6581_CHIP_8580, SYNTH6581_CLOCK_NTSC};
+    use neoteletext_audio::record::{synth6581_CHIP_8580, synth6581_CLOCK_NTSC};
     let chip = |handle: u8, label: &str, chip: Option<u8>| {
-        let mut sound = Sound::local(handle, 1, Codec::Synth6581, &[]).unwrap();
+        let mut sound = Sound::local(handle, 1, Codec::synth6581, &[]).unwrap();
         sound.chip = chip;
         sound.label = Some(label.as_bytes().to_vec());
         sound
     };
     let sounds = [
-        chip(1, "sid", None),
-        chip(2, "sid ntsc", Some(SYNTH6581_CLOCK_NTSC)),
-        chip(3, "eighty-five eighty", Some(SYNTH6581_CHIP_8580 | SYNTH6581_CLOCK_NTSC)),
+        chip(1, "synth6581", None),
+        chip(2, "synth6581 ntsc", Some(synth6581_CLOCK_NTSC)),
+        chip(3, "eighty-five eighty", Some(synth6581_CHIP_8580 | synth6581_CLOCK_NTSC)),
         opus(4, "click", 3),
     ];
     let file = sound_file(&sounds).unwrap();
@@ -168,9 +168,9 @@ fn a_sound_files_sounds_report_their_codec_variant_and_locality() {
     assert_eq!(
         kinds,
         [
-            (Codec::Synth6581, 0, true),
-            (Codec::Synth6581, 0, true),
-            (Codec::Synth6581, 1, true),
+            (Codec::synth6581, 0, true),
+            (Codec::synth6581, 0, true),
+            (Codec::synth6581, 1, true),
             (Codec::Opus, 0, false)
         ]
     );

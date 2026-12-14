@@ -103,7 +103,7 @@
 //! # Whose work this is
 //!
 //! It is written under the clean-room procedure of DEC-6428 and DEC-7017,
-//! from the specification filed with the instrument's documents (Roland's
+//! from the specification filed with the instrument's documents (its
 //! service notes of 1981 and their schematics, the parts' data sheets,
 //! Werner, Abel and Smith's papers on the bass drum and the cymbal) and
 //! the ngspice simulations of the schematics filed beside it, with no code
@@ -169,5 +169,5 @@ mod snare;
 mod tom;
 
 #[cfg(feature = "synth808")]
-pub use engine::{OUTPUT_GAIN, Probe, Synth808};
+pub use engine::{OUTPUT_GAIN, Probe, synth808};
 pub use patch::{Circuit, Drum, PATCH_BYTES, Patch, PatchFault};

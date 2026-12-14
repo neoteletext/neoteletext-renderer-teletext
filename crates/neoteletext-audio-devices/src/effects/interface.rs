@@ -20,7 +20,7 @@
 //! the start, held to the longest tape; and the vocoder's band count and
 //! its own carrier's waveform are choices of their named positions, the
 //! place of the range their controller's value falls in, each sent as its
-//! range's first value (BV-3), as a Juno's switch is sent as the first
+//! range's first value (BV-3), as synth106's switch is sent as the first
 //! value of its position's band (S106-24). A setting's number is its place in
 //! its family's table and is never reused or reordered; new settings are
 //! added at the end.
@@ -190,7 +190,8 @@ const fn own(name: &'static str, group: &'static str) -> PatchField {
 
 /// The tape echo's fields: the common ones, then its own in controller
 /// order (`neoteletext-common/docs/audio/tapeecho.md`, the design's section 6).
-pub const TAPEECHO_PARAMETERS: [PatchField; TAPEECHO_FIELDS] = {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const tapeecho_PARAMETERS: [PatchField; tapeecho_FIELDS] = {
     let common = common_fields!();
     [
         common[0],
@@ -243,7 +244,8 @@ pub const TAPEECHO_PARAMETERS: [PatchField; TAPEECHO_FIELDS] = {
     ]
 };
 /// How many fields the tape echo has.
-const TAPEECHO_FIELDS: usize = COMMON_FIELDS + 19;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const tapeecho_FIELDS: usize = COMMON_FIELDS + 19;
 /// The shortest time the echo's law reads, in milliseconds (TE-3).
 const ECHO_TIME_LEAST_MS: i32 = 20;
 /// The most feedback, in per cent: 121 to 127 hold at it (TE-3).
@@ -252,7 +254,8 @@ const ECHO_FEEDBACK_MOST: i32 = 120;
 const TAPE_HALF_SECOND_MS: i32 = 500;
 
 /// The tape echo's settings at the start, field by field.
-const TAPEECHO: [Setting; TAPEECHO_FIELDS] = [
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const tapeecho: [Setting; tapeecho_FIELDS] = [
     COMMON[0],
     COMMON[1],
     COMMON[2],
@@ -325,7 +328,8 @@ pub const SIZE_INERT: &str = "accepted and changes nothing: the size is fixed at
 /// The hall reverb's fields: the common ones, then its own in controller
 /// order (`neoteletext-common/docs/audio/hallreverb.md`, the design's section
 /// 6). `size` is accepted and changes nothing while the size is fixed.
-pub const HALLREVERB_PARAMETERS: [PatchField; HALLREVERB_FIELDS] = {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const hallreverb_PARAMETERS: [PatchField; hallreverb_FIELDS] = {
     let common = common_fields!();
     [
         common[0],
@@ -352,7 +356,8 @@ pub const HALLREVERB_PARAMETERS: [PatchField; HALLREVERB_FIELDS] = {
 /// The hall reverb's own controllers, 102 to 110.
 const REVERB_OWN: usize = 9;
 /// How many fields the hall reverb has.
-const HALLREVERB_FIELDS: usize = COMMON_FIELDS + REVERB_OWN;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const hallreverb_FIELDS: usize = COMMON_FIELDS + REVERB_OWN;
 
 /// The hall reverb's values at the start, from controller 102 on: decay
 /// 1.99 s, pre-delay 19.4 ms, size 0.80, damping 0.40, bass 1.20, depth
@@ -364,7 +369,8 @@ const HALLREVERB_FIELDS: usize = COMMON_FIELDS + REVERB_OWN;
 pub const REVERB_DEFAULTS: [u8; REVERB_OWN] = [59, 25, 106, 50, 80, 48, 64, 98, 29];
 
 /// The hall reverb's settings at the start, field by field.
-const HALLREVERB: [Setting; HALLREVERB_FIELDS] = {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const hallreverb: [Setting; hallreverb_FIELDS] = {
     let [decay, pre_delay, size, damping, bass, depth, early, high_cut, low_cut] = REVERB_DEFAULTS;
     [
         COMMON[0],
@@ -389,7 +395,8 @@ const HALLREVERB: [Setting; HALLREVERB_FIELDS] = {
 /// The channel vocoder's fields: the common ones, then its own in
 /// controller order (`neoteletext-common/docs/audio/bandvocoder.md`, the
 /// design's section 8).
-pub const BANDVOCODER_PARAMETERS: [PatchField; BANDVOCODER_FIELDS] = {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const bandvocoder_PARAMETERS: [PatchField; bandvocoder_FIELDS] = {
     let common = common_fields!();
     [
         common[0],
@@ -445,7 +452,8 @@ pub const CARRIER_WAVEFORMS: [&str; 2] = ["sawtooth", "pulse"];
 pub const WAVEFORM_RANGES_FROM: [u8; 2] = [0, 64];
 const _: () = assert!(WAVEFORM_RANGES_FROM[0] == 0 && WAVEFORM_RANGES_FROM.len() == CARRIER_WAVEFORMS.len());
 /// How many fields the vocoder has.
-const BANDVOCODER_FIELDS: usize = COMMON_FIELDS + VOCODER_OWN;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const bandvocoder_FIELDS: usize = COMMON_FIELDS + VOCODER_OWN;
 
 /// The vocoder's values at the start, from controller 102 on: the
 /// modulator on channel 0, the own carrier, 20 bands, a release of 29.7 ms,
@@ -458,7 +466,8 @@ const BANDVOCODER_FIELDS: usize = COMMON_FIELDS + VOCODER_OWN;
 pub const VOCODER_DEFAULTS: [u8; VOCODER_OWN] = [0, 127, 74, 36, 0, 64, 64, 64, 32, 24, 0, 25, 0];
 
 /// The vocoder's settings at the start, field by field.
-const BANDVOCODER: [Setting; BANDVOCODER_FIELDS] = {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const bandvocoder: [Setting; bandvocoder_FIELDS] = {
     let [
         modulator,
         carrier,
@@ -500,26 +509,27 @@ const BANDVOCODER: [Setting; BANDVOCODER_FIELDS] = {
 
 /// An effect family, as its settings know it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Kind {
     /// The tape echo, `tapeecho`.
-    TapeEcho,
+    tapeecho,
     /// The hall reverb, `hallreverb`.
-    HallReverb,
+    hallreverb,
     /// The channel vocoder, `bandvocoder`.
-    BandVocoder,
+    bandvocoder,
 }
 
 /// Every effect family, in the order a listing shows them.
-pub const KINDS: [Kind; 3] = [Kind::TapeEcho, Kind::HallReverb, Kind::BandVocoder];
+pub const KINDS: [Kind; 3] = [Kind::tapeecho, Kind::hallreverb, Kind::bandvocoder];
 
 impl Kind {
     /// The family's name, which a person names it by.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::TapeEcho => "tapeecho",
-            Self::HallReverb => "hallreverb",
-            Self::BandVocoder => "bandvocoder",
+            Self::tapeecho => "tapeecho",
+            Self::hallreverb => "hallreverb",
+            Self::bandvocoder => "bandvocoder",
         }
     }
 
@@ -535,9 +545,9 @@ impl Kind {
 #[must_use]
 pub const fn parameters(kind: Kind) -> &'static [PatchField] {
     match kind {
-        Kind::TapeEcho => &TAPEECHO_PARAMETERS,
-        Kind::HallReverb => &HALLREVERB_PARAMETERS,
-        Kind::BandVocoder => &BANDVOCODER_PARAMETERS,
+        Kind::tapeecho => &tapeecho_PARAMETERS,
+        Kind::hallreverb => &hallreverb_PARAMETERS,
+        Kind::bandvocoder => &bandvocoder_PARAMETERS,
     }
 }
 
@@ -547,9 +557,9 @@ pub const fn parameters(kind: Kind) -> &'static [PatchField] {
 #[must_use]
 pub const fn settings(kind: Kind) -> &'static [Setting] {
     match kind {
-        Kind::TapeEcho => &TAPEECHO,
-        Kind::HallReverb => &HALLREVERB,
-        Kind::BandVocoder => &BANDVOCODER,
+        Kind::tapeecho => &tapeecho,
+        Kind::hallreverb => &hallreverb,
+        Kind::bandvocoder => &bandvocoder,
     }
 }
 
@@ -637,7 +647,7 @@ pub fn accepts(kind: Kind, message: &Message<'_>) -> bool {
                     Source::Tape => controller == ECHO_TAPE_LENGTH,
                 })
         }
-        status::NOTE_OFF | status::NOTE_ON | status::PITCH_BEND => kind == Kind::BandVocoder,
+        status::NOTE_OFF | status::NOTE_ON | status::PITCH_BEND => kind == Kind::bandvocoder,
         _ => false,
     }
 }

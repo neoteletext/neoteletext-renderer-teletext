@@ -49,7 +49,7 @@ pub struct Sound {
     /// A label, at most [`crate::record::MAX_LABEL`] bytes.
     pub label: Option<Vec<u8>>,
     /// A sound of the synth6581 family's chip and clock byte
-    /// ([`crate::record::TAG_SYNTH6581_CHIP`]).
+    /// ([`crate::record::TAG_synth6581_CHIP`]).
     pub chip: Option<u8>,
     /// The handles of the banks a sound names, bank index 0 first
     /// ([`crate::record::TAG_BANKS`]): 1 to [`MOST_BANKS`] for a family with
@@ -62,7 +62,7 @@ pub struct Sound {
     /// [`Sound::bank`] sets it.
     pub family: Option<Codec>,
     /// A synth8 sound's key mode and split point
-    /// ([`crate::record::TAG_SYNTH8_KEYS`]).
+    /// ([`crate::record::TAG_synth8_KEYS`]).
     pub keys: Option<[u8; 2]>,
     /// A local sound ([`crate::record::TAG_LOCAL`], RULE-60);
     /// [`Sound::local`] sets it.
@@ -510,7 +510,7 @@ impl Sound {
             body.extend_from_slice(label);
         }
         for (tag, value) in [
-            (crate::record::TAG_SYNTH6581_CHIP, self.chip),
+            (crate::record::TAG_synth6581_CHIP, self.chip),
             (crate::record::TAG_VARIANT, self.variant),
             (crate::record::TAG_BANK_FAMILY, self.family.map(Codec::code)),
         ] {
@@ -532,7 +532,7 @@ impl Sound {
             body.extend_from_slice(&self.banks);
         }
         if let Some([mode, split]) = self.keys {
-            body.extend_from_slice(&[crate::record::TAG_SYNTH8_KEYS, 2, mode, split]);
+            body.extend_from_slice(&[crate::record::TAG_synth8_KEYS, 2, mode, split]);
         }
         if self.codec.is_event() && self.samples != 0 {
             let total =

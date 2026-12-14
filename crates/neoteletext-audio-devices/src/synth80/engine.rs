@@ -49,7 +49,7 @@ const CENTS_PER_OCTAVE: i64 = 1_200;
 /// before this revision", this one, where the law reaches nothing at the
 /// ribbon's far left. Owner's manual, page 14, item [19]: "you can move
 /// the highest note on the keyboard down to a sub-audio frequency"; eight
-/// octaves below the CS-80's highest key at 2' (4,186 Hz) is 16 Hz.
+/// octaves below synth80's highest key at 2' (4,186 Hz) is 16 Hz.
 const RIBBON_FLOOR: u16 = interface::RIBBON_CENTRE >> 8;
 /// The bits of the ribbon's position below its most significant seven
 /// (MIDI 1.0 4.2, printed page 11: a controller pair's least significant
@@ -465,7 +465,8 @@ fn classify(action: Action) -> Outcome {
 /// same patch and messages and rendered in calls of any lengths give the
 /// same samples.
 #[derive(Clone, Debug)]
-pub struct Synth80 {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct synth80 {
     /// The patch the instrument was given.
     wanted: Patch,
     /// A patch given by messages and not yet set: messages at one instant
@@ -475,7 +476,7 @@ pub struct Synth80 {
     pending: Option<Patch>,
     /// The panel as it stands and is played: the given patch's switches
     /// and selectors, and its levers each on its way to where the patch
-    /// has it ([`Synth80::slide`]).
+    /// has it ([`synth80::slide`]).
     patch: Patch,
     /// All sound off has come and the sound is on its way out: the gain
     /// that takes it there, which the voices are cut at the end of; and
@@ -538,13 +539,13 @@ pub struct Synth80 {
     ignored: u64,
 }
 
-impl Default for Synth80 {
+impl Default for synth80 {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Synth80 {
+impl synth80 {
     /// An instrument at rest playing [`Patch::DEFAULT`].
     #[must_use]
     pub fn new() -> Self {
@@ -600,7 +601,7 @@ impl Synth80 {
         synth80
     }
 
-    /// Puts the instrument back as [`Synth80::new`] made it, but for the
+    /// Puts the instrument back as [`synth80::new`] made it, but for the
     /// patch, which it keeps: silent, its controllers at rest, the count
     /// of ignored messages at zero.
     pub fn reset(&mut self) {
@@ -807,7 +808,7 @@ impl Synth80 {
         (self.wheel, self.volume)
     }
 
-    /// Takes one MIDI 1.0 channel message, as [`Synth80::midi`] does, with
+    /// Takes one MIDI 1.0 channel message, as [`synth80::midi`] does, with
     /// no bank: a program change then sets the default patch. The tests'
     /// and the examples' way in.
     pub fn event(&mut self, status: u8, data1: u8, data2: u8) {
@@ -1168,8 +1169,8 @@ impl Synth80 {
             tuned = tuned.saturating_add(tuning.octaves());
         }
         let controls = Controls { sub, pwm, bend: tuned, wheel: law::share(law::cents(WHEEL_CENTS), self.wheel) };
-        // S80-48, from the owner's manual, page 14, item [19]: "When the
-        // CS-80 is in SUSTAIN I mode, the ribbon only changes the pitch
+        // S80-48, from the owner's manual, page 14, item [19]: "When the CS-80 is in SUSTAIN I mode,
+        // the ribbon only changes the pitch
         // while you are holding down a key. In SUSTAIN II mode, the ribbon
         // will also change the pitch during the sustain (after you let go
         // of the keys)." A key the pedal holds is held (S80-26, MIDI-87).
@@ -1288,8 +1289,8 @@ impl Synth80 {
 )]
 mod tests {
     use super::{
-        EFFECT_DELAY, EFFECT_FASTEST, EFFECT_WET, EFFECT_WET_FILTER, Global, OCTAVE, Patch, SAMPLE_RATE, Synth80,
-        effect_speed_volts,
+        EFFECT_DELAY, EFFECT_FASTEST, EFFECT_WET, EFFECT_WET_FILTER, Global, OCTAVE, Patch, SAMPLE_RATE,
+        effect_speed_volts, synth80,
     };
 
     /// The frequencies in hertz of the effect's two oscillators under a
@@ -1300,7 +1301,7 @@ mod tests {
         patch.set(Global::Tremolo, tremolo * super::patch::ON);
         patch.set(Global::Chorus, chorus * super::patch::ON);
         patch.set(Global::EffectSpeed, knob);
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         synth80.set_patch(&patch);
         synth80.effect.map(|wave| f64::from(wave.step) * f64::from(SAMPLE_RATE) / 4_294_967_296.0)
     }

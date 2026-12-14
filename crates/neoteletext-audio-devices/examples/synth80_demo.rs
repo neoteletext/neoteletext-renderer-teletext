@@ -24,7 +24,7 @@
 use neoteletext_audio_devices::SAMPLE_RATE;
 use neoteletext_audio_devices::synth80::patch::ON;
 use neoteletext_audio_devices::synth80::presets::PRESETS;
-use neoteletext_audio_devices::synth80::{Feet, Function, GlideMode, Global, Patch, Synth80, Tone};
+use neoteletext_audio_devices::synth80::{Feet, Function, GlideMode, Global, Patch, Tone, synth80};
 
 /// Seconds each chord of the first half is held, and between two chords.
 const CHORD: f64 = 1.7;
@@ -135,7 +135,7 @@ fn score() -> Vec<Timed> {
 
 fn main() {
     let output = std::env::args().nth(1).expect("usage: synth80_demo OUT.wav");
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     let mut samples = vec![0i16; (2.0 * HALF * f64::from(SAMPLE_RATE)) as usize];
     let mut done = 0;
     for Timed(time, change) in score() {

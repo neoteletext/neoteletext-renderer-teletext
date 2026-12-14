@@ -1,4 +1,4 @@
-//! What synthD leaves below 20 kHz that is no harmonic of its note:
+//! What synthd leaves below 20 kHz that is no harmonic of its note:
 //! the aliasing of the whole instrument, its oscillators through the
 //! ladder and the amplifier's curve after it (TODO-6438).
 //!

@@ -23,10 +23,10 @@ use control_sweep_support::{
 };
 use neoteletext_audio_devices::synth8::patch::canonical;
 use neoteletext_audio_devices::synth8::{
-    KeyMode, Kind, Param, Patch, Performance, Portamento, Synth8, Vco1Wave, Vco2Wave,
+    KeyMode, Kind, Param, Patch, Performance, Portamento, Vco1Wave, Vco2Wave, synth8,
 };
 
-impl Instrument for Synth8 {
+impl Instrument for synth8 {
     fn play(&mut self, out: &mut [i16]) {
         self.render(out);
     }
@@ -48,8 +48,8 @@ const PANEL: Performance = Performance {
 
 /// An instrument playing an upper and a lower patch in a key mode, its
 /// modulation wheel at `wheel`.
-fn instrument(key_mode: KeyMode, upper: &Patch, lower: &Patch, wheel: u8) -> Synth8 {
-    let mut synth8 = Synth8::new();
+fn instrument(key_mode: KeyMode, upper: &Patch, lower: &Patch, wheel: u8) -> synth8 {
+    let mut synth8 = synth8::new();
     synth8.set_key_mode(key_mode);
     synth8.set_patch(upper);
     synth8.set_lower_patch(lower);
@@ -59,7 +59,7 @@ fn instrument(key_mode: KeyMode, upper: &Patch, lower: &Patch, wheel: u8) -> Syn
 }
 
 /// Sends a message, for the support's tables, which want no answer.
-fn event(synth8: &mut Synth8, status: u8, data1: u8, data2: u8) {
+fn event(synth8: &mut synth8, status: u8, data1: u8, data2: u8) {
     let _ = synth8.event(status, data1, data2);
 }
 
@@ -117,11 +117,11 @@ const WHEEL: u8 = 40;
 /// The keys of the chord: no two share a harmonic below the fifth.
 const CHORD: [u8; 5] = [45, 52, 59, 66, 73];
 
-fn sounds() -> Vec<Sound<Synth8>> {
+fn sounds() -> Vec<Sound<synth8>> {
     let held = |name, key_mode, upper: fn() -> Patch, lower: fn() -> Patch, keys: &'static [u8], wheel: u8| Sound {
         name,
         make: Box::new(move || instrument(key_mode, &upper(), &lower(), wheel)),
-        play: Box::new(move |synth8: &mut Synth8, clock: &mut Clock| {
+        play: Box::new(move |synth8: &mut synth8, clock: &mut Clock| {
             for &key in keys {
                 event(synth8, NOTE_ON, key, 100);
             }
@@ -139,7 +139,7 @@ fn sounds() -> Vec<Sound<Synth8>> {
         Sound {
             name: "release",
             make: Box::new(|| instrument(KeyMode::Whole, &everything(), &everything(), WHEEL)),
-            play: Box::new(|synth8: &mut Synth8, clock: &mut Clock| {
+            play: Box::new(|synth8: &mut synth8, clock: &mut Clock| {
                 event(synth8, NOTE_ON, 60, 100);
                 to_crest(synth8, 4 * AFTER, clock);
                 event(synth8, NOTE_OFF, 60, 0);
@@ -149,7 +149,7 @@ fn sounds() -> Vec<Sound<Synth8>> {
         Sound {
             name: "silence",
             make: Box::new(|| instrument(KeyMode::Whole, &bright(), &bright(), 0)),
-            play: Box::new(|synth8: &mut Synth8, _clock: &mut Clock| {
+            play: Box::new(|synth8: &mut synth8, _clock: &mut Clock| {
                 event(synth8, NOTE_ON, 60, 100);
                 run(synth8, 2 * AFTER);
                 event(synth8, NOTE_OFF, 60, 0);
@@ -160,7 +160,7 @@ fn sounds() -> Vec<Sound<Synth8>> {
 }
 
 /// Every change there is, from where `synth8` has its controls.
-fn changes(synth8: &Synth8) -> Vec<Change<Synth8>> {
+fn changes(synth8: &synth8) -> Vec<Change<synth8>> {
     let wheel = if *synth8.patch() == everything() { i32::from(WHEEL) } else { 0 };
     let mut all = Vec::new();
     for (half, patch) in [("upper", *synth8.patch()), ("lower", *synth8.lower_patch())] {
@@ -172,20 +172,20 @@ fn changes(synth8: &Synth8) -> Vec<Change<Synth8>> {
             let name = format!("{half} {param:?}");
             match param.kind() {
                 Kind::Slider | Kind::Modulation | Kind::Centred => {
-                    let set = move |synth8: &mut Synth8, value: i32| {
+                    let set = move |synth8: &mut synth8, value: i32| {
                         event(synth8, CONTROL | channel, param.controller(), value as u8);
                     };
                     all.extend(continuous(&name, (0, 127), patch.get(param).into(), set));
                 }
                 Kind::Selector(positions) => {
-                    let set = move |synth8: &mut Synth8, position: i32| {
+                    let set = move |synth8: &mut synth8, position: i32| {
                         event(synth8, CONTROL | channel, param.controller(), canonical(position as u8, positions));
                     };
                     let at = patch.position(param).into();
                     all.extend(switch(&name, positions.into(), at, |position| position.to_string(), set));
                 }
                 Kind::Switch => {
-                    let set = move |synth8: &mut Synth8, position: i32| {
+                    let set = move |synth8: &mut synth8, position: i32| {
                         event(synth8, CONTROL | channel, param.controller(), if position == 0 { 0 } else { 127 });
                     };
                     all.extend(switch(&name, 2, patch.on(param).into(), |position| position.to_string(), set));
@@ -194,7 +194,7 @@ fn changes(synth8: &Synth8) -> Vec<Change<Synth8>> {
         }
     }
     let panel = |set: fn(&mut Performance, i32)| {
-        move |synth8: &mut Synth8, value: i32| {
+        move |synth8: &mut synth8, value: i32| {
             let mut performance = *synth8.performance();
             set(&mut performance, value);
             synth8.set_performance(&performance);
@@ -217,18 +217,18 @@ fn changes(synth8: &Synth8) -> Vec<Change<Synth8>> {
         3,
         KEY_MODES.iter().zip(0i32..).find(|&(&mode, _)| mode == synth8.key_mode()).map_or(0, |(_, position)| position),
         |position| format!("{:?}", KEY_MODES[position as usize]),
-        |synth8: &mut Synth8, value: i32| synth8.set_key_mode(KEY_MODES[value as usize]),
+        |synth8: &mut synth8, value: i32| synth8.set_key_mode(KEY_MODES[value as usize]),
     ));
-    all.extend(continuous("split point", (0, 127), 60, |synth8: &mut Synth8, value: i32| {
+    all.extend(continuous("split point", (0, 127), 60, |synth8: &mut synth8, value: i32| {
         synth8.set_split(value as u8);
     }));
-    all.extend(continuous("balance", (0, 127), 64, |synth8: &mut Synth8, value: i32| {
+    all.extend(continuous("balance", (0, 127), 64, |synth8: &mut synth8, value: i32| {
         synth8.set_balance(value as u8);
     }));
 
     // The messages. A controller's place before the change is given by
     // a message before the keys, as a slider's is by the patch.
-    let controller = |number: u8| move |synth8: &mut Synth8, value: i32| event(synth8, CONTROL, number, value as u8);
+    let controller = |number: u8| move |synth8: &mut synth8, value: i32| event(synth8, CONTROL, number, value as u8);
     all.extend(continuous("modulation wheel (1)", (0, 127), wheel, controller(1)));
     all.extend(continuous("portamento time (5)", (0, 127), 40, controller(5)));
     all.extend(continuous("volume (7)", (0, 127), 127, controller(7)));
@@ -236,18 +236,18 @@ fn changes(synth8: &Synth8) -> Vec<Change<Synth8>> {
     all.extend(continuous("expression (11)", (0, 127), 127, controller(11)));
     all.extend(continuous("VCO bend depth (41)", (0, 127), 21, controller(41)));
     for (name, number) in [("pedal (64)", 64), ("portamento (118)", 118)] {
-        all.extend(switch(name, 2, 0, on_off, move |synth8: &mut Synth8, value| {
+        all.extend(switch(name, 2, 0, on_off, move |synth8: &mut synth8, value| {
             event(synth8, CONTROL, number, if value == 0 { 0 } else { 127 });
         }));
     }
-    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth8: &mut Synth8, value: i32| {
+    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth8: &mut synth8, value: i32| {
         event(synth8, PITCH_BEND, (value & 0x7f) as u8, (value >> 7) as u8);
     }));
     let message = |name: &str, status: u8, data1: u8, data2: u8| {
-        Change::new(name, "sent", move |synth8: &mut Synth8| event(synth8, status, data1, data2))
+        Change::new(name, "sent", move |synth8: &mut synth8| event(synth8, status, data1, data2))
     };
     all.push(message("all sound off (120)", CONTROL, 120, 0));
-    all.push(Change::starting("all sound off (120), then a key", "sent", |synth8: &mut Synth8| {
+    all.push(Change::starting("all sound off (120), then a key", "sent", |synth8: &mut synth8| {
         event(synth8, CONTROL, 120, 0);
         event(synth8, NOTE_ON, 64, 100);
     }));
@@ -255,12 +255,12 @@ fn changes(synth8: &Synth8) -> Vec<Change<Synth8>> {
     all.push(message("all notes off (123)", CONTROL, 123, 0));
     all.push(message("note off", NOTE_OFF, 60, 0));
     let strike = |name: &str, key: u8| {
-        Change::starting(name, "sent", move |synth8: &mut Synth8| event(synth8, NOTE_ON, key, 100))
+        Change::starting(name, "sent", move |synth8: &mut synth8| event(synth8, NOTE_ON, key, 100))
     };
     all.push(strike("note on, the key again", 60));
     all.push(strike("note on, a key below", 31));
     all.push(strike("note on, a key above", 100));
-    all.push(Change::starting("note on, nine more keys", "sent", |synth8: &mut Synth8| {
+    all.push(Change::starting("note on, nine more keys", "sent", |synth8: &mut synth8| {
         for key in [40, 47, 54, 61, 68, 75, 82, 89, 94] {
             event(synth8, NOTE_ON, key, 100);
         }
@@ -272,8 +272,8 @@ fn changes(synth8: &Synth8) -> Vec<Change<Synth8>> {
     all.push(message("controller 74 (ignored)", CONTROL, 74, 127));
     all.push(message("portamento switch 65 (ignored)", CONTROL, 65, 127));
     all.push(message("cutoff on channel 3 (ignored)", CONTROL | 2, 3, 0));
-    all.push(Change::new("release_all", "called", Synth8::release_all));
-    all.push(Change::new("reset", "called", Synth8::reset));
+    all.push(Change::new("release_all", "called", synth8::release_all));
+    all.push(Change::new("reset", "called", synth8::reset));
     all
 }
 
@@ -294,7 +294,7 @@ fn no_control_steps_the_signal_but_the_switches_that_do() {
             // The sounds here have the release sliders at 0, where the
             // amplifier closes in a thousandth of a second, as the patch
             // asks. A change of the key mode or of an assign mode
-            // releases the voices (Synth8::set_key_mode, set_patch),
+            // releases the voices (synth8::set_key_mode, set_patch),
             // and is the same release.
             Allowed {
                 controls: &[
@@ -326,7 +326,7 @@ fn no_control_steps_the_signal_but_the_switches_that_do() {
 
 #[test]
 fn all_sound_off_takes_the_sound_out_and_leaves_silence() {
-    all_sound_off_silences(&sounds(), &|synth8: &mut Synth8| event(synth8, CONTROL, 120, 0), 256 + 64);
+    all_sound_off_silences(&sounds(), &|synth8: &mut synth8| event(synth8, CONTROL, 120, 0), 256 + 64);
 }
 
 #[test]

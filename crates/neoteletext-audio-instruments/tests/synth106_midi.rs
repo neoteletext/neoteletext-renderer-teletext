@@ -17,17 +17,17 @@ mod support;
 
 use neoteletext_audio_instruments::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
 
-use neoteletext_audio_instruments::synth106::interface::{self, ju06a};
+use neoteletext_audio_instruments::synth106::interface::{self, panel};
 
 use neoteletext_audio_instruments::synth106::midi::Midi;
 
-use neoteletext_audio_instruments::synth106::{Model, Slider, Synth106};
+use neoteletext_audio_instruments::synth106::{Model, Slider, synth106};
 
 use support::{MODELS, flat, square};
 
 /// An instrument started on a bank whose program 0 is `patch`.
 fn started(model: Model, image: &[u8]) -> Midi {
-    let mut midi = Midi::new(Synth106::new(model));
+    let mut midi = Midi::new(synth106::new(model));
     assert_eq!(midi.start(&Banks::new(&[image])), Outcome::Applied);
     midi
 }
@@ -56,14 +56,14 @@ fn render(midi: &mut Midi, count: usize) -> Vec<i16> {
 fn busy(block: usize) -> Vec<Message<'static>> {
     match block {
         0 => vec![note_on(60, 100), note_on(67, 100)],
-        3 => vec![cc(ju06a::VCF_FREQUENCY, 70), cc(ju06a::CHORUS, 96)],
+        3 => vec![cc(panel::VCF_FREQUENCY, 70), cc(panel::CHORUS, 96)],
         5 => vec![cc(87, 50), channel(status::PITCH_BEND, 0, 0, 90)],
         7 => vec![cc(64, 127), channel(status::NOTE_OFF, 0, 60, 0)],
-        9 => vec![cc(7, 90), cc(1, 64), cc(ju06a::DCO_PWM_SOURCE, 86)],
+        9 => vec![cc(7, 90), cc(1, 64), cc(panel::DCO_PWM_SOURCE, 86)],
         11 => vec![note_on(64, 100), cc(64, 0)],
         13 => vec![cc(101, 0), cc(100, 0), cc(6, 4), cc(101, 127), cc(100, 127)],
         15 => vec![channel(status::PROGRAM_CHANGE, 0, 1, 0), note_on(72, 100)],
-        17 => vec![cc(ju06a::ENV_RELEASE, 90)],
+        17 => vec![cc(panel::ENV_RELEASE, 90)],
         _ => vec![],
     }
 }

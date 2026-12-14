@@ -27,8 +27,8 @@ fn on_revision_3_the_pulse_enters_the_mixer_upside_down() {
     // the square upside down the odd ones are 6 / (pi n): the first is
     // six times the second, 15.6 dB.
     // The pulse width knob at 57 of its 120 steps is 49.7% of a cycle.
-    let patch = plain(Model::Synth53).with_switch(Switch::OscAPulse, true).with(Knob::OscAPulseWidth, 57);
-    let signal = play(Model::Synth53, &patch, 57, 1.0, 0.0);
+    let patch = plain(Model::synth53).with_switch(Switch::OscAPulse, true).with(Knob::OscAPulseWidth, 57);
+    let signal = play(Model::synth53, &patch, 57, 1.0, 0.0);
     let steady = &signal[samples(0.5)..];
     let hertz = pitch(steady);
     let ratio = 20.0 * (amplitude(steady, hertz) / amplitude(steady, 2.0 * hertz)).log10();

@@ -17,7 +17,7 @@
 mod support;
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, Slider, Synth106, VOICES};
+use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, Slider, VOICES, synth106};
 use support::{CONTROL, MODELS, NOTE_OFF, NOTE_ON, flat, instrument, play, render, rms, samples, square, whistle};
 
 #[test]
@@ -64,8 +64,8 @@ fn the_chorus_switched_under_a_note_goes_and_comes_without_a_click() {
         // The filter's own oscillation near middle C, a sine: its
         // largest step is its slope, and anything sudden is larger.
         let cutoff = match model {
-            Model::Synth106 => 62,
-            Model::Synth60 => 44,
+            Model::synth106 => 62,
+            Model::synth60 => 44,
         };
         let sine = flat(model, whistle(cutoff));
         for from in modes {
@@ -197,8 +197,8 @@ fn the_amplifiers_level_moved_under_a_note_does_not_step() {
         // level set in one sample stepped the output by 0.13 of full
         // scale where the sine's own steps are 0.016 (TODO-6438).
         let cutoff = match model {
-            Model::Synth106 => 62,
-            Model::Synth60 => 44,
+            Model::synth106 => 62,
+            Model::synth60 => 44,
         };
         let sine = flat(model, whistle(cutoff));
         for level in [0, 48, 80, 127] {
@@ -241,8 +241,8 @@ fn the_chorus_switched_at_random_however_fast_does_not_click() {
     for model in MODELS {
         // The filter's own oscillation near middle C, a sine.
         let cutoff = match model {
-            Model::Synth106 => 62,
-            Model::Synth60 => 44,
+            Model::synth106 => 62,
+            Model::synth60 => 44,
         };
         let sine = flat(model, whistle(cutoff));
         // The sine's largest step with the chorus on, which adds to it.
@@ -338,8 +338,8 @@ fn the_high_pass_switch_moved_under_a_note_does_not_step() {
         // where the sine's own are 0.008 to 0.016, and under a low
         // sawtooth 0.15 (TODO-6438).
         let cutoff = match model {
-            Model::Synth106 => 62,
-            Model::Synth60 => 44,
+            Model::synth106 => 62,
+            Model::synth60 => 44,
         };
         let sine = whistle(cutoff);
         for from in 0..=3u8 {
@@ -473,8 +473,8 @@ fn the_high_pass_switch_moved_at_random_however_fast_does_not_click() {
     for model in MODELS {
         // The filter's own oscillation near middle C, a sine.
         let cutoff = match model {
-            Model::Synth106 => 62,
-            Model::Synth60 => 44,
+            Model::synth106 => 62,
+            Model::synth60 => 44,
         };
         let sine = whistle(cutoff);
         // The sine's largest step at each position of the switch.
@@ -517,7 +517,7 @@ fn the_high_pass_switch_moved_at_random_however_fast_does_not_click() {
 /// next `within` samples, in units of a 16-bit sample: the instrument's
 /// output with the patch set, less its output left alone, from nothing
 /// before the instant on.
-fn difference_step(synth106: &Synth106, patch: &Patch, within: usize) -> i32 {
+fn difference_step(synth106: &synth106, patch: &Patch, within: usize) -> i32 {
     let (mut moved, mut alone) = (synth106.clone(), synth106.clone());
     moved.set_patch(patch);
     let (mut first, mut second) = (vec![0i16; within], vec![0i16; within]);
@@ -634,8 +634,8 @@ fn a_switch_moved_while_the_signal_hovers_about_the_quiet_level_steps_by_a_unit_
 fn the_chorus_comes_back_whole_and_keeps_nothing_of_how_it_was_switched() {
     for model in MODELS {
         let cutoff = match model {
-            Model::Synth106 => 62,
-            Model::Synth60 => 44,
+            Model::synth106 => 62,
+            Model::synth60 => 44,
         };
         let sine = flat(model, whistle(cutoff));
         let with = |mode: ChorusMode| {
@@ -654,7 +654,7 @@ fn the_chorus_comes_back_whole_and_keeps_nothing_of_how_it_was_switched() {
             (ChorusMode::Both, ChorusMode::One),
         ] {
             // On synth106 both buttons are II, and I to II is no fade.
-            if model == Model::Synth106 && (home == ChorusMode::Both || away == ChorusMode::Both) {
+            if model == Model::synth106 && (home == ChorusMode::Both || away == ChorusMode::Both) {
                 continue;
             }
             for gone in [1usize, 100, 479] {
@@ -741,8 +741,8 @@ fn the_amplifiers_level_arrives_exactly_wherever_it_was_sent_on_the_way() {
     let step = |signal: &[i16]| signal.windows(2).map(|pair| (pair[1] - pair[0]).unsigned_abs()).max().unwrap_or(0);
     for model in MODELS {
         let cutoff = match model {
-            Model::Synth106 => 62,
-            Model::Synth60 => 44,
+            Model::synth106 => 62,
+            Model::synth60 => 44,
         };
         let sine = flat(model, whistle(cutoff));
         // From end to end and back, and sent elsewhere 1, 20, 64 and 300
@@ -845,8 +845,8 @@ fn the_high_pass_switch_moved_away_and_back_comes_back_to_the_samples_of_one_nev
                     moved.render(&mut back);
                     never.render(&mut same);
                     let filtered = match model {
-                        Model::Synth106 => home >= 2,
-                        Model::Synth60 => home >= 1,
+                        Model::synth106 => home >= 2,
+                        Model::synth60 => home >= 1,
                     };
                     let name = format!("{model:?}: {home} to {away} for {gap} samples and back");
                     if filtered {

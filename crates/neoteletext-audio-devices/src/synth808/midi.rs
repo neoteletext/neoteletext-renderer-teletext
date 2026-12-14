@@ -13,27 +13,27 @@ use crate::midi::{
     Banks, ChannelMessage, Instrument, Message, Meter, Outcome, RPN_PITCH_BEND_SENSITIVITY, controller, status,
 };
 
-use super::Synth808;
 use super::interface::CONFIG;
 use super::patch::{self, bank_patch, drum_of_key};
+use super::synth808;
 
 /// synth808 as a player plays it.
 #[derive(Clone, Debug)]
 pub struct Midi {
-    synth808: Synth808,
+    synth808: synth808,
     common: Common,
 }
 
 impl Midi {
     /// `synth808`, behind a fresh common layer.
     #[must_use]
-    pub fn new(synth808: Synth808) -> Self {
+    pub fn new(synth808: synth808) -> Self {
         Self { synth808, common: Common::new(CONFIG) }
     }
 
     /// The instrument.
     #[must_use]
-    pub const fn synth808(&self) -> &Synth808 {
+    pub const fn synth808(&self) -> &synth808 {
         &self.synth808
     }
 

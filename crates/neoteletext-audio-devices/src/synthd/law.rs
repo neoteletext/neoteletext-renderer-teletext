@@ -2,12 +2,12 @@
 //! octaves, hertz, seconds and levels, and the arithmetic that turns an
 //! interval in octaves into a frequency.
 //!
-//! The figures come from Moog's service manual of synthD
+//! The figures come from the service manual of the instrument synthd models
 //! (`Minimoog_Service_Manual_synthfool.pdf`: the schematics, figures 9-2
 //! to 9-17, and the parts lists of section 7), R. J. Folkman's Technical
 //! Service Manual of 1973 (the adjustment procedures of its section VII)
-//! and the owner's manual, "A guide to the operation of the Mini Moog
-//! Model D". Each constant names its figure and component; where the
+//! and the owner's manual, "A guide to the operation of the Mini Moog Model D".
+//! Each constant names its figure and component; where the
 //! drawings give two ends and not the travel between them, or could not
 //! be read, the constant says that it is an own choice and why.
 
@@ -355,8 +355,8 @@ pub const CONTOUR: i32 = octaves(400, 47);
 /// trimpot ... until regeneration starts."
 pub const REGENERATION_DIAL: u8 = 75;
 /// The loop's feedback at that position, in Q28: a four-pole loop
-/// oscillates at four (Stinchcombe, "Analysis of the Moog Transistor
-/// Ladder and Derivative Filters", section 2.3, equation 22).
+/// oscillates at four
+/// (Stinchcombe, "Analysis of the Moog Transistor Ladder and Derivative Filters", section 2.3, equation 22).
 pub const REGENERATION: i32 = 4 * ONE_Q28;
 /// The feedback with the EMPHASIS at 10, in Q28: 4.3.
 ///

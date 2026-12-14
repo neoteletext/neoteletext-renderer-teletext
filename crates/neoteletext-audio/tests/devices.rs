@@ -91,15 +91,15 @@ fn a_channel_holds_several_devices_each_by_its_number() {
     receiver.open_page(Some(PAGE), &mut sink);
 
     let bank = [0_u8; 4_104];
-    assert_eq!(receiver.start_device(CHANNEL, 7, start(Codec::Synth7, &[]), &[&bank], &mut sink), Ok(()));
-    assert_eq!(receiver.start_device(CHANNEL, 3, start(Codec::TapeEcho, &SETUP), &[], &mut sink), Ok(()));
-    assert_eq!(receiver.start_device(CHANNEL, 7, start(Codec::Synth7, &[]), &[], &mut sink), Ok(()));
+    assert_eq!(receiver.start_device(CHANNEL, 7, start(Codec::synth7, &[]), &[&bank], &mut sink), Ok(()));
+    assert_eq!(receiver.start_device(CHANNEL, 3, start(Codec::tapeecho, &SETUP), &[], &mut sink), Ok(()));
+    assert_eq!(receiver.start_device(CHANNEL, 7, start(Codec::synth7, &[]), &[], &mut sink), Ok(()));
     assert_eq!(sink.started, [(CHANNEL, 7, 13), (CHANNEL, 3, 22), (CHANNEL, 7, 13)]);
     assert_eq!(sink.banks, [(CHANNEL, 7, 0, 4_104)]);
     assert_eq!(receiver.devices(CHANNEL).collect::<Vec<_>>(), [7, 3], "the restart replaced device 7 alone");
     assert_eq!(receiver.devices(0).count(), 0);
 
-    let refused = receiver.start_device(CHANNEL, CHANNEL_DEVICE, start(Codec::Synth7, &[]), &[], &mut sink);
+    let refused = receiver.start_device(CHANNEL, CHANNEL_DEVICE, start(Codec::synth7, &[]), &[], &mut sink);
     assert_eq!(refused, Err(DeviceRefusal::ChannelsOwn));
     assert_eq!(receiver.statistics().local_refused, 1);
     assert_eq!(sink.own, 0, "no further device touches the channel's own sound");
@@ -121,18 +121,18 @@ fn a_device_ends_with_its_page() {
     let mut sink = Recorder::default();
     receiver.add_device_table(&mut table, &mut sink);
     assert_eq!(
-        receiver.start_device(CHANNEL, 1, start(Codec::Synth7, &[]), &[], &mut sink),
+        receiver.start_device(CHANNEL, 1, start(Codec::synth7, &[]), &[], &mut sink),
         Err(DeviceRefusal::NoPage)
     );
     receiver.open_page(Some(PAGE), &mut sink);
-    receiver.start_device(CHANNEL, 1, start(Codec::Synth7, &[]), &[], &mut sink).unwrap();
-    receiver.start_device(2, 2, start(Codec::Synth7, &[]), &[], &mut sink).unwrap();
+    receiver.start_device(CHANNEL, 1, start(Codec::synth7, &[]), &[], &mut sink).unwrap();
+    receiver.start_device(2, 2, start(Codec::synth7, &[]), &[], &mut sink).unwrap();
     receiver.open_page(Some(OTHER_PAGE), &mut sink);
     assert_eq!(sink.ended, [(CHANNEL, 1), (2, 2)]);
     assert_eq!(receiver.devices(CHANNEL).count() + receiver.devices(2).count(), 0);
     receiver.set_page_sounds(false, &mut sink);
     assert_eq!(
-        receiver.start_device(CHANNEL, 1, start(Codec::Synth7, &[]), &[], &mut sink),
+        receiver.start_device(CHANNEL, 1, start(Codec::synth7, &[]), &[], &mut sink),
         Err(DeviceRefusal::NoPage)
     );
 }
@@ -143,7 +143,7 @@ fn a_device_ends_with_its_page() {
 // other bound, and a full table refuses.
 #[test]
 fn every_device_counts_toward_the_capacity_and_the_table_is_the_ports() {
-    let synth7 = local_charge(Codec::Synth7).unwrap();
+    let synth7 = local_charge(Codec::synth7).unwrap();
     let mut arena = vec![0; 16 * 1024];
     let mut table = [DeviceSlot::EMPTY; 2];
     let mut receiver = Receiver::<8, 2>::new(&mut arena);
@@ -151,13 +151,13 @@ fn every_device_counts_toward_the_capacity_and_the_table_is_the_ports() {
     receiver.add_device_table(&mut table, &mut sink);
     receiver.open_page(Some(PAGE), &mut sink);
     receiver.set_local_capacity(Some(synth7 * 2));
-    receiver.start_device(0, 1, start(Codec::Synth7, &[]), &[], &mut sink).unwrap();
-    receiver.start_device(0, 2, start(Codec::Synth7, &[]), &[], &mut sink).unwrap();
+    receiver.start_device(0, 1, start(Codec::synth7, &[]), &[], &mut sink).unwrap();
+    receiver.start_device(0, 2, start(Codec::synth7, &[]), &[], &mut sink).unwrap();
     // A restart of a held device replaces its charge rather than adding.
-    receiver.start_device(0, 2, start(Codec::Synth7, &[]), &[], &mut sink).unwrap();
-    assert_eq!(receiver.start_device(1, 3, start(Codec::Synth7, &[]), &[], &mut sink), Err(DeviceRefusal::Capacity));
+    receiver.start_device(0, 2, start(Codec::synth7, &[]), &[], &mut sink).unwrap();
+    assert_eq!(receiver.start_device(1, 3, start(Codec::synth7, &[]), &[], &mut sink), Err(DeviceRefusal::Capacity));
     receiver.set_local_capacity(None);
-    assert_eq!(receiver.start_device(1, 3, start(Codec::Synth7, &[]), &[], &mut sink), Err(DeviceRefusal::TableFull));
+    assert_eq!(receiver.start_device(1, 3, start(Codec::synth7, &[]), &[], &mut sink), Err(DeviceRefusal::TableFull));
     assert_eq!(receiver.statistics().local_refused, 2);
     const { assert!(DeviceSlot::BYTES > 0) };
 }
@@ -175,13 +175,13 @@ fn the_device_table_is_given_back_empty_for_the_next_receiver() {
     let mut first = Receiver::<8, 2>::new(&mut first_arena);
     first.add_device_table(&mut table, &mut sink);
     first.open_page(Some(PAGE), &mut sink);
-    first.start_device(CHANNEL, 1, start(Codec::Synth7, &[]), &[], &mut sink).unwrap();
+    first.start_device(CHANNEL, 1, start(Codec::synth7, &[]), &[], &mut sink).unwrap();
     let taken = first.take_device_table();
     assert_eq!(taken.len(), 2);
     assert!(taken.iter().all(|slot| *slot == DeviceSlot::EMPTY), "the table comes back empty");
     assert_eq!(first.limits().local_devices, 0);
     assert_eq!(
-        first.start_device(CHANNEL, 2, start(Codec::Synth7, &[]), &[], &mut sink),
+        first.start_device(CHANNEL, 2, start(Codec::synth7, &[]), &[], &mut sink),
         Err(DeviceRefusal::TableFull)
     );
     assert!(sink.ended.is_empty(), "taking the table tells no sink");
@@ -190,6 +190,6 @@ fn the_device_table_is_given_back_empty_for_the_next_receiver() {
     let mut second = Receiver::<8, 2>::new(&mut second_arena);
     second.add_device_table(taken, &mut sink);
     second.open_page(Some(PAGE), &mut sink);
-    assert_eq!(second.start_device(CHANNEL, 1, start(Codec::Synth7, &[]), &[], &mut sink), Ok(()));
+    assert_eq!(second.start_device(CHANNEL, 1, start(Codec::synth7, &[]), &[], &mut sink), Ok(()));
     assert_eq!(second.devices(CHANNEL).collect::<Vec<_>>(), [1]);
 }

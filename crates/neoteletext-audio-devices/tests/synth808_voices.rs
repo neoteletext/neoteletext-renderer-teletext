@@ -1,5 +1,5 @@
 //! synth808's eleven voice circuits against the circuit reference, the
-//! ngspice simulations of the TR-808's schematics in
+//! ngspice simulations of the service notes' schematics in
 //! `synthesizer-reference/tr-808/validation/` (DEC-7774; DEC-7018 item 2,
 //! stages 3 and 4; TODO-7019): pitch and its sweep, decay to a tenth, the
 //! height at the unaccented trigger and at full accent, the clap's teeth

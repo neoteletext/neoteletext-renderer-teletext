@@ -59,7 +59,7 @@ songs in one go each become FOLDER/NAME.wav.
 
 Options:
   --patch FILE        start from this patch or bank, in the device's own
-                      file form: for synth7 a DX7 voice (.syx, 163 bytes)
+                      file form: for synth7 a single voice (.syx, 163 bytes)
                       or 32-voice bank (.syx, 4,104 bytes); for the others
                       what `neottx-audio patch` writes
   --set NAME=VALUE    change one setting of the patch; repeat for more.
@@ -97,7 +97,8 @@ neottx-audio patch DEVICE [--patch FILE] [--set NAME=VALUE ...] [--preset NAME] 
 
 Writes a device's patch in its own file form: the default patch, or the
 patch read with --patch, with the settings changed. For synth7 the file is
-a DX7 single voice dump (.syx) any DX7 librarian reads.
+a single voice dump (.syx) in the instrument's own format, which its
+librarians read.
 ";
 
 /// The tail when none is given: one second.

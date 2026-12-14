@@ -17,7 +17,7 @@ use neoteletext_audio_devices::BLOCK_SAMPLES;
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
 use neoteletext_audio_devices::synth6581::interface::{self, FULL_UPDATE_IDS, MOST_MESSAGE_BYTES, RegisterData};
 use neoteletext_audio_devices::synth6581::midi::Midi;
-use neoteletext_audio_devices::synth6581::{ChipClock, ENVELOPE_3, Synth6581, Variant};
+use neoteletext_audio_devices::synth6581::{ChipClock, ENVELOPE_3, Variant, synth6581};
 
 /// The ASID ID of the mode and volume register (S6581-11).
 const MODE_VOLUME_ID: u8 = 21;
@@ -91,7 +91,7 @@ fn play(model: Variant, clock: ChipClock, blocks: &[Vec<Event<'_>>]) -> (Vec<i16
 
 /// [`play`] on synth6581 and the PAL clock.
 fn play_pal(blocks: &[Vec<Event<'_>>]) -> (Vec<i16>, Vec<usize>) {
-    play(Variant::Synth6581, ChipClock::Pal, blocks)
+    play(Variant::synth6581, ChipClock::Pal, blocks)
 }
 
 /// The opening update's bytes after `0xF0`.
@@ -238,7 +238,7 @@ fn s6581_15_both_control_writes_are_made() {
     release.set(VOICE_3_CONTROL, SAWTOOTH | GATE);
     release.set(VOICE_3_CONTROL_SECOND, SAWTOOTH);
     for (message, rises) in [(retrigger, true), (release, false)] {
-        let mut midi = Midi::new(Variant::Synth6581, ChipClock::Pal);
+        let mut midi = Midi::new(Variant::synth6581, ChipClock::Pal);
         let banks = Banks::none();
         let mut out = [0_i16; BLOCK_SAMPLES];
         assert_eq!(midi.midi(&Message::SystemExclusive(&opening_bytes()), &banks), Outcome::Applied);
@@ -278,8 +278,8 @@ fn s6581_18_start_and_stop_change_nothing() {
 #[test]
 fn s6581_38_the_two_kinds_differ() {
     let opening = opening_bytes();
-    let (synth6581, _) = play(Variant::Synth6581, ChipClock::Pal, &opened(&opening, 2));
-    let (synth8580, _) = play(Variant::Synth8580, ChipClock::Pal, &opened(&opening, 2));
+    let (synth6581, _) = play(Variant::synth6581, ChipClock::Pal, &opened(&opening, 2));
+    let (synth8580, _) = play(Variant::synth8580, ChipClock::Pal, &opened(&opening, 2));
     assert_ne!(synth6581, synth8580);
 }
 
@@ -287,8 +287,8 @@ fn s6581_38_the_two_kinds_differ() {
 #[test]
 fn s6581_39_the_clock_changes_the_sound() {
     let opening = opening_bytes();
-    let (pal, _) = play(Variant::Synth6581, ChipClock::Pal, &opened(&opening, 2));
-    let (ntsc, _) = play(Variant::Synth6581, ChipClock::Ntsc, &opened(&opening, 2));
+    let (pal, _) = play(Variant::synth6581, ChipClock::Pal, &opened(&opening, 2));
+    let (ntsc, _) = play(Variant::synth6581, ChipClock::Ntsc, &opened(&opening, 2));
     assert_ne!(pal, ntsc);
 }
 
@@ -303,7 +303,7 @@ fn s6581_40_a_message_lands_on_its_sample() {
     for place in 0..200 {
         let at = place * BLOCK_SAMPLES / 200;
         let (heard, _) = play_pal(&[vec![(at, Message::SystemExclusive(&bytes))]]);
-        let mut chip = Synth6581::new(Variant::Synth6581, ChipClock::Pal);
+        let mut chip = synth6581::new(Variant::synth6581, ChipClock::Pal);
         let mut expected = [0_i16; BLOCK_SAMPLES];
         chip.render(&mut expected[..at]);
         chip.write(MODE_VOLUME, 0x0F);
@@ -324,8 +324,8 @@ fn s6581_40_a_message_lands_on_its_sample() {
 #[test]
 fn s6581_48_a_lost_block_sounds_on() {
     let banks = Banks::none();
-    let mut lost = Midi::new(Variant::Synth6581, ChipClock::Pal);
-    let mut kept = Midi::new(Variant::Synth6581, ChipClock::Pal);
+    let mut lost = Midi::new(Variant::synth6581, ChipClock::Pal);
+    let mut kept = Midi::new(Variant::synth6581, ChipClock::Pal);
     let mut out = [0_i16; BLOCK_SAMPLES];
     let opening = opening_bytes();
     for midi in [&mut lost, &mut kept] {

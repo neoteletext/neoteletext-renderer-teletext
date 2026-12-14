@@ -50,8 +50,8 @@ fn every_effect_setting_is_set_by_its_controller() {
     }
     // The tape echo's time, 375 ms, is the coarse controller with 375 ÷ 128
     // and then the fine one with the remainder (TE-3).
-    let (time, _) = setting(Kind::TapeEcho, "time").unwrap();
-    let (messages, count) = set_messages(Kind::TapeEcho, time, 375).unwrap();
+    let (time, _) = setting(Kind::tapeecho, "time").unwrap();
+    let (messages, count) = set_messages(Kind::tapeecho, time, 375).unwrap();
     assert_eq!(count, 2);
     assert_eq!(
         [(messages[0].data1, messages[0].data2), (messages[1].data1, messages[1].data2)],

@@ -16,9 +16,9 @@
 mod support;
 
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
-use neoteletext_audio_devices::synth106::interface::{self, MOST_PATCH_BYTES, arpeggio as arp, ju06a};
+use neoteletext_audio_devices::synth106::interface::{self, MOST_PATCH_BYTES, arpeggio as arp, panel};
 use neoteletext_audio_devices::synth106::midi::Midi;
-use neoteletext_audio_devices::synth106::{Model, Patch, Slider, Synth106};
+use neoteletext_audio_devices::synth106::{Model, Patch, Slider, synth106};
 use support::{MODELS, cents, flat, pitch, samples, square};
 
 /// A bank of one patch, program 0, of `model`.
@@ -30,7 +30,7 @@ fn bank(model: Model, patch: &Patch) -> Vec<u8> {
 
 /// An instrument started on a bank whose program 0 is `patch`.
 fn started(model: Model, image: &[u8]) -> Midi {
-    let mut midi = Midi::new(Synth106::new(model));
+    let mut midi = Midi::new(synth106::new(model));
     assert_eq!(midi.start(&Banks::new(&[image])), Outcome::Applied);
     midi
 }
@@ -120,7 +120,7 @@ fn s106_2_all_channels_are_one_instrument() {
                 (status::PITCH_BEND, 0, 80),
                 (status::CONTROL_CHANGE, 64, 127),
                 (status::NOTE_OFF, 60, 0),
-                (status::CONTROL_CHANGE, ju06a::VCF_FREQUENCY, 40),
+                (status::CONTROL_CHANGE, panel::VCF_FREQUENCY, 40),
                 (status::CONTROL_CHANGE, 64, 0),
             ];
             messages
@@ -142,8 +142,8 @@ fn s106_2_all_channels_are_one_instrument() {
 // and a key is known by the key received.
 #[test]
 fn s106_5_keys_outside_the_range_sound_folded_by_octaves() {
-    let patch = flat(Model::Synth106, square());
-    let alone = |key| play(Model::Synth106, &patch, &[(0, vec![note_on(key, 100)])], 2 * TENTH);
+    let patch = flat(Model::synth106, square());
+    let alone = |key| play(Model::synth106, &patch, &[(0, vec![note_on(key, 100)])], 2 * TENTH);
     for (key, sounds) in
         [(0, 24), (11, 35), (12, 24), (23, 35), (24, 24), (108, 108), (109, 97), (120, 108), (127, 103)]
     {
@@ -184,7 +184,7 @@ fn bent_pitch(model: Model, messages: Vec<Message<'static>>) -> f64 {
 
 // Verifies S106-7 and S106-26: the bend uses all 14 bits of its range,
 // which controller 87 and registered parameter 0 set, at most twelve
-// semitones. The Juno-106's divider puts a bend within a cent or so.
+// semitones. synth106's divider puts a bend within a cent or so.
 #[test]
 fn s106_7_and_s106_26_the_bend_and_its_range() {
     for model in MODELS {
@@ -202,7 +202,7 @@ fn s106_7_and_s106_26_the_bend_and_its_range() {
         for (range, expected) in [(rpn(1), 100.0), (rpn(7), 700.0), (rpn(24), 1_200.0), (vec![cc(87, 30)], 300.0)] {
             let found = bend(127, 127, range);
             let mut wanted: f64 = expected * 8_191.0 / 8_192.0;
-            if model == Model::Synth60 {
+            if model == Model::synth60 {
                 // synth60's bend moves its master oscillator, which the
                 // service notes bound at 3.5 MHz from its 1.894 MHz at rest
                 // (page 14, "Master Oscillators": "from 1MHz to 3.5MHz"):
@@ -275,7 +275,7 @@ fn s106_35_the_assignment_controller_is_counted() {
         let banks = Banks::new(&[&image]);
         let mut midi = started(model, &image);
         for value in 0..=127 {
-            assert_eq!(midi.midi(&cc(ju06a::ASSIGN_MODE, value), &banks), Outcome::PassedOver);
+            assert_eq!(midi.midi(&cc(panel::ASSIGN_MODE, value), &banks), Outcome::PassedOver);
         }
         midi.midi(&note_on(60, 100), &banks);
         let plain = play(model, &patch, &[(0, vec![note_on(60, 100)])], TENTH);
@@ -291,7 +291,7 @@ fn s106_40_a_lost_block_releases_every_note() {
         let image = bank(model, &flat(model, square()));
         let banks = Banks::new(&[&image]);
         let mut midi = started(model, &image);
-        midi.midi(&cc(ju06a::VCF_FREQUENCY, 50), &banks);
+        midi.midi(&cc(panel::VCF_FREQUENCY, 50), &banks);
         midi.midi(&cc(64, 127), &banks);
         midi.midi(&note_on(60, 100), &banks);
         render(&mut midi, TENTH);
@@ -329,11 +329,11 @@ fn arpeggiated(midi: &mut Midi, steps: usize) -> Vec<u8> {
 
 // Verifies DEC-7904 item 11 on synth60: controllers 102 to 105 set the
 // arpeggio, which plays the keys held in the order of their pitch, in
-// each mode and range of the Juno-60's figure (owner's manual, printed
+// each mode and range of the figure in the Juno-60 owner's manual (printed
 // page 19), at its own rate.
 #[test]
 fn synth60_arpeggio_plays_each_mode_and_range() {
-    let image = bank(Model::Synth60, &flat(Model::Synth60, square()));
+    let image = bank(Model::synth60, &flat(Model::synth60, square()));
     let banks = Banks::new(&[&image]);
     let (c, e, g) = (60, 64, 67);
     let cases: [(u8, u8, Vec<u8>); 6] = [
@@ -345,7 +345,7 @@ fn synth60_arpeggio_plays_each_mode_and_range() {
         (2, 3, vec![g + 24, e + 24, c + 24, g + 12, e + 12, c + 12, g, e, c, g + 24]),
     ];
     for (mode, octaves, wanted) in cases {
-        let mut midi = started(Model::Synth60, &image);
+        let mut midi = started(Model::synth60, &image);
         for message in
             [cc(arp::MODE, band(mode, 3)), cc(arp::RANGE, band(octaves - 1, 3)), cc(arp::RATE, 127), cc(arp::ON, 127)]
         {
@@ -363,10 +363,10 @@ fn synth60_arpeggio_plays_each_mode_and_range() {
 // nothing, and its rate is the RATE knob's 1.5 Hz.
 #[test]
 fn synth60_arpeggio_sounds_its_keys_at_its_rate() {
-    let patch = flat(Model::Synth60, square());
-    let image = bank(Model::Synth60, &patch);
+    let patch = flat(Model::synth60, square());
+    let image = bank(Model::synth60, &patch);
     let banks = Banks::new(&[&image]);
-    let mut midi = started(Model::Synth60, &image);
+    let mut midi = started(Model::synth60, &image);
     midi.midi(&cc(arp::RATE, 0), &banks);
     midi.midi(&cc(arp::ON, 127), &banks);
     midi.midi(&note_on(64, 100), &banks);
@@ -374,7 +374,7 @@ fn synth60_arpeggio_sounds_its_keys_at_its_rate() {
     // 1.5 steps a second: 32,000 samples a step.
     let step = samples(1.0 / 1.5);
     let out = as_float(&render(&mut midi, 2 * step));
-    let plain = |key| pitch(&as_float(&play(Model::Synth60, &patch, &[(0, vec![note_on(key, 100)])], step))[TENTH..]);
+    let plain = |key| pitch(&as_float(&play(Model::synth60, &patch, &[(0, vec![note_on(key, 100)])], step))[TENTH..]);
     let first = pitch(&out[TENTH..step / 2]);
     let second = pitch(&out[step + TENTH..step + step / 2]);
     assert!(cents(first, plain(60)).abs() < 5.0, "{first}");
@@ -388,9 +388,9 @@ fn synth60_arpeggio_sounds_its_keys_at_its_rate() {
 // start begins the sequence again.
 #[test]
 fn synth60_arpeggio_follows_the_timing_clock() {
-    let image = bank(Model::Synth60, &flat(Model::Synth60, square()));
+    let image = bank(Model::synth60, &flat(Model::synth60, square()));
     let banks = Banks::new(&[&image]);
-    let mut midi = started(Model::Synth60, &image);
+    let mut midi = started(Model::synth60, &image);
     midi.midi(&cc(arp::CLOCK, band(3, 4)), &banks);
     midi.midi(&cc(arp::ON, 127), &banks);
     midi.midi(&note_on(64, 100), &banks);
@@ -421,9 +421,9 @@ fn synth60_arpeggio_follows_the_timing_clock() {
 // back to the voices.
 #[test]
 fn synth60_arpeggio_hold_and_turning_off() {
-    let image = bank(Model::Synth60, &flat(Model::Synth60, square()));
+    let image = bank(Model::synth60, &flat(Model::synth60, square()));
     let banks = Banks::new(&[&image]);
-    let mut midi = started(Model::Synth60, &image);
+    let mut midi = started(Model::synth60, &image);
     midi.midi(&cc(arp::RATE, 127), &banks);
     midi.midi(&cc(arp::ON, 127), &banks);
     midi.midi(&cc(64, 127), &banks);
@@ -452,7 +452,7 @@ fn the_arpeggio_off_changes_nothing() {
         let notes = [(0, vec![note_on(60, 100), note_on(64, 100)]), (2 * TENTH, vec![note_on(60, 0)])];
         let plain = play(model, &patch, &notes, 5 * TENTH);
         let mut controls = vec![cc(arp::MODE, 127), cc(arp::RANGE, 127), cc(arp::RATE, 127), cc(arp::CLOCK, 127)];
-        if model == Model::Synth106 {
+        if model == Model::synth106 {
             controls.push(cc(arp::ON, 127));
         }
         let timing = [status::START, status::TIMING_CLOCK, status::CONTINUE, status::STOP, status::TIMING_CLOCK]
@@ -461,7 +461,7 @@ fn the_arpeggio_off_changes_nothing() {
         score.extend(notes.iter().cloned());
         score.push((3 * TENTH, timing.to_vec()));
         assert_eq!(play(model, &patch, &score, 5 * TENTH), plain, "{model:?}");
-        if model == Model::Synth106 {
+        if model == Model::synth106 {
             let image = bank(model, &patch);
             let banks = Banks::new(&[&image]);
             let mut midi = started(model, &image);
@@ -479,14 +479,14 @@ fn the_arpeggio_off_changes_nothing() {
 // there; and a voice that has had no key starts at its own.
 #[test]
 fn synth106_portamento_glides_at_its_law() {
-    let model = Model::Synth106;
+    let model = Model::synth106;
     let patch = flat(model, square());
     let (from, to) = (57, 69);
     // The six voices take A3 and the five keys above it, the first voice
     // A3; let go, then A4 at 0.5 s, which goes to the first voice again
     // (S106-34).
     let mut score: Vec<(usize, Vec<Message<'static>>)> =
-        vec![(0, vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 127)])];
+        vec![(0, vec![cc(panel::PORTAMENTO_SWITCH, 127), cc(panel::PORTAMENTO_TIME, 127)])];
     score.push((1, (from..from + 6).map(|key| note_on(key, 100)).collect()));
     score.push((TENTH, (from..from + 6).map(|key| note_on(key, 0)).collect()));
     let start = samples(0.5);
@@ -506,7 +506,7 @@ fn synth106_portamento_glides_at_its_law() {
     let first = as_float(&play(
         model,
         &patch,
-        &[(0, vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 127), note_on(to, 100)])],
+        &[(0, vec![cc(panel::PORTAMENTO_SWITCH, 127), cc(panel::PORTAMENTO_TIME, 127), note_on(to, 100)])],
         samples(0.3),
     ));
     assert!((cents(reference, pitch(&first[TENTH..])) - 1_200.0).abs() < 5.0);
@@ -528,18 +528,18 @@ fn the_portamento_off_changes_nothing() {
             score
         };
         let plain = play(model, &patch, &notes(vec![]), 4 * TENTH);
-        let knob = notes(vec![cc(ju06a::PORTAMENTO_TIME, 127)]);
+        let knob = notes(vec![cc(panel::PORTAMENTO_TIME, 127)]);
         assert_eq!(play(model, &patch, &knob, 4 * TENTH), plain, "{model:?}");
-        let switch = notes(vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 0)]);
+        let switch = notes(vec![cc(panel::PORTAMENTO_SWITCH, 127), cc(panel::PORTAMENTO_TIME, 0)]);
         assert_eq!(play(model, &patch, &switch, 4 * TENTH), plain, "{model:?}");
         let image = bank(model, &patch);
         let banks = Banks::new(&[&image]);
         let mut midi = started(model, &image);
-        let wanted = if model == Model::Synth60 { Outcome::PassedOver } else { Outcome::Applied };
-        assert_eq!(midi.midi(&cc(ju06a::PORTAMENTO_SWITCH, 127), &banks), wanted);
-        assert_eq!(midi.midi(&cc(ju06a::PORTAMENTO_TIME, 127), &banks), wanted);
-        if model == Model::Synth60 {
-            let glided = notes(vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 127)]);
+        let wanted = if model == Model::synth60 { Outcome::PassedOver } else { Outcome::Applied };
+        assert_eq!(midi.midi(&cc(panel::PORTAMENTO_SWITCH, 127), &banks), wanted);
+        assert_eq!(midi.midi(&cc(panel::PORTAMENTO_TIME, 127), &banks), wanted);
+        if model == Model::synth60 {
+            let glided = notes(vec![cc(panel::PORTAMENTO_SWITCH, 127), cc(panel::PORTAMENTO_TIME, 127)]);
             assert_eq!(play(model, &patch, &glided, 4 * TENTH), plain);
         }
     }
@@ -552,12 +552,12 @@ fn the_portamento_off_changes_nothing() {
 // arpeggio controllers (S106-42).
 #[test]
 fn s106_29_reset_all_controllers_sets_the_portamento_switch_off_and_leaves_the_knob() {
-    let model = Model::Synth106;
+    let model = Model::synth106;
     let patch = flat(model, square());
     let image = bank(model, &patch);
     let banks = Banks::new(&[&image]);
     let mut midi = started(model, &image);
-    for message in [cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 64), cc(121, 0)] {
+    for message in [cc(panel::PORTAMENTO_SWITCH, 127), cc(panel::PORTAMENTO_TIME, 64), cc(121, 0)] {
         assert_eq!(midi.midi(&message, &banks), Outcome::Applied);
     }
     let portamento = midi.tracker().live().portamento;
@@ -574,13 +574,13 @@ fn s106_29_reset_all_controllers_sets_the_portamento_switch_off_and_leaves_the_k
         }
         score
     };
-    let plain = play(model, &patch, &notes(vec![cc(ju06a::PORTAMENTO_TIME, 127)]), 3 * TENTH);
-    let reset = notes(vec![cc(ju06a::PORTAMENTO_SWITCH, 127), cc(ju06a::PORTAMENTO_TIME, 127), cc(121, 0)]);
+    let plain = play(model, &patch, &notes(vec![cc(panel::PORTAMENTO_TIME, 127)]), 3 * TENTH);
+    let reset = notes(vec![cc(panel::PORTAMENTO_SWITCH, 127), cc(panel::PORTAMENTO_TIME, 127), cc(121, 0)]);
     assert_eq!(play(model, &patch, &reset, 3 * TENTH), plain);
     // synth60's arpeggio stays as its controllers set it.
-    let image = bank(Model::Synth60, &flat(Model::Synth60, square()));
+    let image = bank(Model::synth60, &flat(Model::synth60, square()));
     let banks = Banks::new(&[&image]);
-    let mut midi = started(Model::Synth60, &image);
+    let mut midi = started(Model::synth60, &image);
     for message in [
         cc(arp::MODE, band(2, 3)),
         cc(arp::RANGE, band(1, 3)),
@@ -602,7 +602,7 @@ fn s106_29_reset_all_controllers_sets_the_portamento_switch_off_and_leaves_the_k
 // fall in a step, and the timing clock steps nothing there.
 #[test]
 fn synth60_start_continue_and_stop_on_its_own_clock_change_nothing() {
-    let model = Model::Synth60;
+    let model = Model::synth60;
     let patch = flat(model, square());
     // 50 steps a second at the RATE knob's top: 960 samples a step.
     let setup = vec![cc(arp::RANGE, band(1, 3)), cc(arp::MODE, band(1, 3)), cc(arp::RATE, 127), cc(arp::ON, 127)];

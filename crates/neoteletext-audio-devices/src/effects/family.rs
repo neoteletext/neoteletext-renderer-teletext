@@ -5,42 +5,43 @@
 //! alone.
 
 #[cfg(feature = "bandvocoder")]
-use super::bandvocoder::BandVocoder;
+use super::bandvocoder::bandvocoder;
 #[cfg(feature = "hallreverb")]
-use super::hallreverb::HallReverb;
+use super::hallreverb::hallreverb;
 use super::interface::Kind;
 use super::passthrough::PassThrough;
 #[cfg(feature = "tapeecho")]
-use super::tapeecho::TapeEcho;
+use super::tapeecho::tapeecho;
 use super::{CHANNELS, Effect, Kernel, Storage};
 use crate::midi::{ChannelMessage, Message, Meter, Outcome, status};
 
 /// An effect family.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Family {
     /// The pass-through ([`super::passthrough`]): for testing the path
     /// alone.
     PassThrough,
     /// The tape echo, `tapeecho`.
     #[cfg(feature = "tapeecho")]
-    TapeEcho,
+    tapeecho,
     /// The hall reverb ([`super::hallreverb`]).
     #[cfg(feature = "hallreverb")]
-    HallReverb,
+    hallreverb,
     /// The channel vocoder ([`super::bandvocoder`]).
     #[cfg(feature = "bandvocoder")]
-    BandVocoder,
+    bandvocoder,
 }
 
 /// Every family this build has.
 pub const FAMILIES: &[Family] = &[
     Family::PassThrough,
     #[cfg(feature = "tapeecho")]
-    Family::TapeEcho,
+    Family::tapeecho,
     #[cfg(feature = "hallreverb")]
-    Family::HallReverb,
+    Family::hallreverb,
     #[cfg(feature = "bandvocoder")]
-    Family::BandVocoder,
+    Family::bandvocoder,
 ];
 
 impl Family {
@@ -51,11 +52,11 @@ impl Family {
         match self {
             Self::PassThrough => None,
             #[cfg(feature = "tapeecho")]
-            Self::TapeEcho => Some(Kind::TapeEcho),
+            Self::tapeecho => Some(Kind::tapeecho),
             #[cfg(feature = "hallreverb")]
-            Self::HallReverb => Some(Kind::HallReverb),
+            Self::hallreverb => Some(Kind::hallreverb),
             #[cfg(feature = "bandvocoder")]
-            Self::BandVocoder => Some(Kind::BandVocoder),
+            Self::bandvocoder => Some(Kind::bandvocoder),
         }
     }
 
@@ -65,11 +66,11 @@ impl Family {
         match self {
             Self::PassThrough => "passthrough",
             #[cfg(feature = "tapeecho")]
-            Self::TapeEcho => "tapeecho",
+            Self::tapeecho => "tapeecho",
             #[cfg(feature = "hallreverb")]
-            Self::HallReverb => "hallreverb",
+            Self::hallreverb => "hallreverb",
             #[cfg(feature = "bandvocoder")]
-            Self::BandVocoder => "bandvocoder",
+            Self::bandvocoder => "bandvocoder",
         }
     }
 
@@ -89,14 +90,14 @@ impl Family {
                 PassThrough::<[i16; 0], [i32; 0]>::storage(&setup_of::<PassThrough<[i16; 0], [i32; 0]>>(setup))
             }
             #[cfg(feature = "tapeecho")]
-            Self::TapeEcho => TapeEcho::<[i16; 0], [i32; 0]>::storage(&setup_of::<TapeEcho<[i16; 0], [i32; 0]>>(setup)),
+            Self::tapeecho => tapeecho::<[i16; 0], [i32; 0]>::storage(&setup_of::<tapeecho<[i16; 0], [i32; 0]>>(setup)),
             #[cfg(feature = "hallreverb")]
-            Self::HallReverb => {
-                HallReverb::<[i16; 0], [i32; 0]>::storage(&setup_of::<HallReverb<[i16; 0], [i32; 0]>>(setup))
+            Self::hallreverb => {
+                hallreverb::<[i16; 0], [i32; 0]>::storage(&setup_of::<hallreverb<[i16; 0], [i32; 0]>>(setup))
             }
             #[cfg(feature = "bandvocoder")]
-            Self::BandVocoder => {
-                BandVocoder::<[i16; 0], [i32; 0]>::storage(&setup_of::<BandVocoder<[i16; 0], [i32; 0]>>(setup))
+            Self::bandvocoder => {
+                bandvocoder::<[i16; 0], [i32; 0]>::storage(&setup_of::<bandvocoder<[i16; 0], [i32; 0]>>(setup))
             }
         }
     }
@@ -115,18 +116,19 @@ fn setup_of<K: Kernel>(setup: &[ChannelMessage]) -> K::Setup {
 /// allocates to the size [`Family::storage`] gives.
 #[derive(Clone, Debug)]
 #[allow(clippy::large_enum_variant, reason = "an effect is held in place: the crate has no allocator to box it with")]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum AnyEffect<C, W> {
     /// The pass-through.
     PassThrough(Effect<PassThrough<C, W>>),
     /// The tape echo.
     #[cfg(feature = "tapeecho")]
-    TapeEcho(Effect<TapeEcho<C, W>>),
+    tapeecho(Effect<tapeecho<C, W>>),
     /// The hall reverb.
     #[cfg(feature = "hallreverb")]
-    HallReverb(Effect<HallReverb<C, W>>),
+    hallreverb(Effect<hallreverb<C, W>>),
     /// The channel vocoder.
     #[cfg(feature = "bandvocoder")]
-    BandVocoder(Effect<BandVocoder<C, W>>),
+    bandvocoder(Effect<bandvocoder<C, W>>),
 }
 
 /// Does `$then` with the [`Effect`] `$value` holds, bound to `$effect`.
@@ -135,11 +137,11 @@ macro_rules! with_effect {
         match $value {
             AnyEffect::PassThrough($effect) => $then,
             #[cfg(feature = "tapeecho")]
-            AnyEffect::TapeEcho($effect) => $then,
+            AnyEffect::tapeecho($effect) => $then,
             #[cfg(feature = "hallreverb")]
-            AnyEffect::HallReverb($effect) => $then,
+            AnyEffect::hallreverb($effect) => $then,
             #[cfg(feature = "bandvocoder")]
-            AnyEffect::BandVocoder($effect) => $then,
+            AnyEffect::bandvocoder($effect) => $then,
         }
     };
 }
@@ -160,11 +162,11 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
         match family {
             Family::PassThrough => made::<PassThrough<C, W>>(setup, cells, words).map(Self::PassThrough),
             #[cfg(feature = "tapeecho")]
-            Family::TapeEcho => made::<TapeEcho<C, W>>(setup, cells, words).map(Self::TapeEcho),
+            Family::tapeecho => made::<tapeecho<C, W>>(setup, cells, words).map(Self::tapeecho),
             #[cfg(feature = "hallreverb")]
-            Family::HallReverb => made::<HallReverb<C, W>>(setup, cells, words).map(Self::HallReverb),
+            Family::hallreverb => made::<hallreverb<C, W>>(setup, cells, words).map(Self::hallreverb),
             #[cfg(feature = "bandvocoder")]
-            Family::BandVocoder => made::<BandVocoder<C, W>>(setup, cells, words).map(Self::BandVocoder),
+            Family::bandvocoder => made::<bandvocoder<C, W>>(setup, cells, words).map(Self::bandvocoder),
         }
     }
 
@@ -174,11 +176,11 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
         match self {
             Self::PassThrough(_) => Family::PassThrough,
             #[cfg(feature = "tapeecho")]
-            Self::TapeEcho(_) => Family::TapeEcho,
+            Self::tapeecho(_) => Family::tapeecho,
             #[cfg(feature = "hallreverb")]
-            Self::HallReverb(_) => Family::HallReverb,
+            Self::hallreverb(_) => Family::hallreverb,
             #[cfg(feature = "bandvocoder")]
-            Self::BandVocoder(_) => Family::BandVocoder,
+            Self::bandvocoder(_) => Family::bandvocoder,
         }
     }
 

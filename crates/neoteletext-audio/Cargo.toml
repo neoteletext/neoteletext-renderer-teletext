@@ -63,7 +63,7 @@ synth7 = ["midi", "neoteletext-audio-instruments/synth7"]
 analog = ["midi", "neoteletext-audio-instruments/analog"]
 # The synth106 family, synth106 and synth60 (codec 14).
 synth106 = ["analog", "neoteletext-audio-instruments/synth106"]
-# synthD (codec 15).
+# synthd (codec 15).
 synthd = ["analog", "neoteletext-audio-instruments/synthd"]
 # The synth53 family, synth53, synth52 and synth51 (codec 16).
 synth53 = ["analog", "neoteletext-audio-instruments/synth53"]

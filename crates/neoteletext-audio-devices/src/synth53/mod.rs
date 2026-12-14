@@ -127,15 +127,16 @@ const _: () = assert!(VOICES <= u8::MAX as usize);
 
 /// Which instrument.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Model {
     /// synth53: the later revision, with the Curtis chips.
-    Synth53,
+    synth53,
     /// synth52: the earlier revisions, with the SSM chips.
-    Synth52,
-    /// synth51: the same model as [`Self::Synth52`] today (DEC-6461 item
+    synth52,
+    /// synth51: the same model as [`Self::synth52`] today (DEC-6461 item
     /// 6): the two earliest revisions share their oscillator and filter
     /// chips, and nothing here tells them apart.
-    Synth51,
+    synth51,
 }
 
 impl Model {
@@ -143,8 +144,8 @@ impl Model {
     #[must_use]
     pub const fn law(self) -> &'static Law {
         match self {
-            Self::Synth53 => &law::SYNTH53,
-            Self::Synth52 | Self::Synth51 => &law::SYNTH52,
+            Self::synth53 => &law::synth53,
+            Self::synth52 | Self::synth51 => &law::synth52,
         }
     }
 
@@ -152,9 +153,9 @@ impl Model {
     #[must_use]
     pub const fn variant(self) -> Variant {
         match self {
-            Self::Synth53 => Variant::Synth53,
-            Self::Synth52 => Variant::Synth52,
-            Self::Synth51 => Variant::Synth51,
+            Self::synth53 => Variant::synth53,
+            Self::synth52 => Variant::synth52,
+            Self::synth51 => Variant::synth51,
         }
     }
 
@@ -162,9 +163,9 @@ impl Model {
     #[must_use]
     pub const fn of(variant: Variant) -> Self {
         match variant {
-            Variant::Synth53 => Self::Synth53,
-            Variant::Synth52 => Self::Synth52,
-            Variant::Synth51 => Self::Synth51,
+            Variant::synth53 => Self::synth53,
+            Variant::synth52 => Self::synth52,
+            Variant::synth51 => Self::synth51,
         }
     }
 
@@ -316,9 +317,9 @@ const CENTS_PER_OCTAVE: i32 = 1_200;
 /// when the sound has gone").
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Command {
-    /// A channel message for [`Synth53::event`].
+    /// A channel message for [`synth53::event`].
     Event(u8, u8, u8),
-    /// A whole program ([`Synth53::set_program`]).
+    /// A whole program ([`synth53::set_program`]).
     Program(Program),
     /// The pitch wheel's range, in cents.
     BendRange(u16),
@@ -462,7 +463,8 @@ impl Modulator {
 /// model given the same patch and messages and rendered in calls of any
 /// lengths give the same samples.
 #[derive(Clone, Debug)]
-pub struct Synth53 {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct synth53 {
     model: Model,
     /// The program of the adopted interface the patch was set from, whose
     /// additions the instrument modelled lacks (S53-41 to S53-43).
@@ -515,7 +517,7 @@ pub struct Synth53 {
     ignored: u64,
 }
 
-impl Synth53 {
+impl synth53 {
     /// An instrument at rest playing the model's default panel
     /// ([`Patch::default_for`]), with the default program's additions
     /// (S53-30).
@@ -619,7 +621,7 @@ impl Synth53 {
         self.model
     }
 
-    /// Puts the instrument back as [`Synth53::new`] made it, but for
+    /// Puts the instrument back as [`synth53::new`] made it, but for
     /// the patch and the master tune, which it keeps: silent, its
     /// controllers at rest, the next key on the first voice, the count
     /// of ignored messages at zero.
@@ -633,7 +635,7 @@ impl Synth53 {
 
     /// Gives the instrument a program of the adopted interface (S53-18,
     /// S53-29, S53-34): its panel by S53-35 to S53-37, as
-    /// [`Synth53::set_patch`] sets it, and its additions (S53-41 to
+    /// [`synth53::set_patch`] sets it, and its additions (S53-41 to
     /// S53-43). The pitch wheel's range is not taken from it (S53-8).
     /// While all sound off takes the sound out it waits for it to have
     /// gone.
@@ -764,7 +766,7 @@ impl Synth53 {
         self.lfo.step = frequency(rate, TICK_RATE);
     }
 
-    /// How many messages [`Synth53::event`] has ignored since the
+    /// How many messages [`synth53::event`] has ignored since the
     /// instrument was made or reset.
     #[must_use]
     pub const fn ignored_events(&self) -> u64 {
@@ -840,7 +842,7 @@ impl Synth53 {
     /// - Pitch bend (0xEn), 14 bits, `data1` the low seven.
     ///
     /// Anything else is ignored and counted
-    /// ([`Synth53::ignored_events`]): any other status or controller, a
+    /// ([`synth53::ignored_events`]): any other status or controller, a
     /// data byte above 127. Nothing is an error.
     pub fn event(&mut self, status: u8, data1: u8, data2: u8) {
         // While all sound off takes the sound out, a message waits for

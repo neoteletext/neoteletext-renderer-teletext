@@ -16,7 +16,7 @@
 )]
 
 use neoteletext_audio_instruments::SAMPLE_RATE;
-use neoteletext_audio_instruments::synth106::{Model, Patch, Slider, Synth106};
+use neoteletext_audio_instruments::synth106::{Model, Patch, Slider, synth106};
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;
@@ -29,7 +29,7 @@ pub const CONTROL: u8 = 0xb0;
 /// Pitch bend.
 pub const PITCH_BEND: u8 = 0xe0;
 /// Both models.
-pub const MODELS: [Model; 2] = [Model::Synth106, Model::Synth60];
+pub const MODELS: [Model; 2] = [Model::synth106, Model::synth60];
 
 /// Samples in so many seconds.
 #[must_use]
@@ -38,7 +38,7 @@ pub fn samples(seconds: f64) -> usize {
 }
 
 /// Renders so many seconds, as full scale 1.
-pub fn render(synth106: &mut Synth106, seconds: f64) -> Vec<f64> {
+pub fn render(synth106: &mut synth106, seconds: f64) -> Vec<f64> {
     let mut out = vec![0i16; samples(seconds)];
     synth106.render(&mut out);
     out.iter().map(|&sample| f64::from(sample) / 32_768.0).collect()
@@ -46,8 +46,8 @@ pub fn render(synth106: &mut Synth106, seconds: f64) -> Vec<f64> {
 
 /// An instrument playing a patch.
 #[must_use]
-pub fn instrument(model: Model, patch: &Patch) -> Synth106 {
-    let mut synth106 = Synth106::new(model);
+pub fn instrument(model: Model, patch: &Patch) -> synth106 {
+    let mut synth106 = synth106::new(model);
     synth106.set_patch(patch);
     synth106
 }
@@ -69,8 +69,8 @@ pub fn play(model: Model, patch: &Patch, key: u8, held: f64, after: f64) -> Vec<
 #[must_use]
 pub fn flat(model: Model, mut patch: Patch) -> Patch {
     patch.hpf = match model {
-        Model::Synth106 => 1,
-        Model::Synth60 => 0,
+        Model::synth106 => 1,
+        Model::synth60 => 0,
     };
     patch
 }

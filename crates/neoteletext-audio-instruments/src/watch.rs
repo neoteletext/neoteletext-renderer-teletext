@@ -37,25 +37,26 @@ const SECOND_VARIANT: u8 = 1;
     clippy::large_enum_variant,
     reason = "a sound's tracker is held in place: the crate has no allocator to box it with, and synth7's sixteen voices are the largest"
 )]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 enum Tracker {
     /// The synth6581 family: the chip's registers.
-    Synth6581(synth6581::Tracker),
+    synth6581(synth6581::Tracker),
     /// synth7: sixteen parts.
-    Synth7(synth7::Tracker),
+    synth7(synth7::Tracker),
     /// synth106 or synth60: one panel.
-    Synth106(synth106::Tracker),
-    /// synthD: one panel.
-    SynthD(synthd::Tracker),
+    synth106(synth106::Tracker),
+    /// synthd: one panel.
+    synthd(synthd::Tracker),
     /// The synth53 family: one part.
-    Synth53(synth53::Tracker),
+    synth53(synth53::Tracker),
     /// synth8: two halves.
-    Synth8(synth8::Tracker),
+    synth8(synth8::Tracker),
     /// synth80: one patch.
-    Synth80(synth80::Tracker),
+    synth80(synth80::Tracker),
     /// synth303: one panel.
-    Synth303(synth303::Tracker),
+    synth303(synth303::Tracker),
     /// synth808: one panel.
-    Synth808(synth808::Tracker),
+    synth808(synth808::Tracker),
     /// An effect (effects.md): its settings.
     Effect(effect::Tracker),
 }
@@ -74,9 +75,9 @@ enum Tracker {
 #[must_use]
 pub fn fields(code: u8, variant: u8) -> Option<&'static [PatchField]> {
     match (code, variant) {
-        (family::SYNTH106, 0) => Some(synth106_patch_fields(synth106::Model::Synth106)),
-        (family::SYNTH106, SECOND_VARIANT) => Some(synth106_patch_fields(synth106::Model::Synth60)),
-        (family::SYNTH8, 0) => synth8::PARAMETERS.get(..synth8::PATCH_BYTES),
+        (family::synth106, 0) => Some(synth106_patch_fields(synth106::Model::synth106)),
+        (family::synth106, SECOND_VARIANT) => Some(synth106_patch_fields(synth106::Model::synth60)),
+        (family::synth8, 0) => synth8::PARAMETERS.get(..synth8::PATCH_BYTES),
         _ => settings(code, variant),
     }
 }
@@ -98,16 +99,16 @@ fn synth106_patch_fields(model: synth106::Model) -> &'static [PatchField] {
 #[must_use]
 pub fn settings(code: u8, variant: u8) -> Option<&'static [PatchField]> {
     match (code, variant) {
-        (family::SYNTH6581, 0 | SECOND_VARIANT) => Some(&synth6581::PARAMETERS),
-        (family::SYNTH7, 0) => Some(&synth7::PARAMETERS),
-        (family::SYNTH106, 0) => Some(synth106::parameters(synth106::Model::Synth106)),
-        (family::SYNTH106, SECOND_VARIANT) => Some(synth106::parameters(synth106::Model::Synth60)),
-        (family::SYNTHD, 0) => Some(&synthd::PARAMETERS),
-        (family::SYNTH53, variant) if synth53::Variant::from_tag(variant).is_some() => Some(&synth53::PARAMETERS),
-        (family::SYNTH8, 0) => Some(&synth8::PARAMETERS),
-        (family::SYNTH80, 0) => Some(&synth80::PARAMETERS),
-        (family::SYNTH303, 0) => Some(&synth303::PARAMETERS),
-        (family::SYNTH808, 0) => Some(&synth808::PARAMETERS),
+        (family::synth6581, 0 | SECOND_VARIANT) => Some(&synth6581::PARAMETERS),
+        (family::synth7, 0) => Some(&synth7::PARAMETERS),
+        (family::synth106, 0) => Some(synth106::parameters(synth106::Model::synth106)),
+        (family::synth106, SECOND_VARIANT) => Some(synth106::parameters(synth106::Model::synth60)),
+        (family::synthd, 0) => Some(&synthd::PARAMETERS),
+        (family::synth53, variant) if synth53::Variant::from_tag(variant).is_some() => Some(&synth53::PARAMETERS),
+        (family::synth8, 0) => Some(&synth8::PARAMETERS),
+        (family::synth80, 0) => Some(&synth80::PARAMETERS),
+        (family::synth303, 0) => Some(&synth303::PARAMETERS),
+        (family::synth808, 0) => Some(&synth808::PARAMETERS),
         (code, 0) => effect::parameters_of_code(code),
         _ => None,
     }
@@ -121,22 +122,22 @@ pub fn settings(code: u8, variant: u8) -> Option<&'static [PatchField]> {
 #[must_use]
 pub const fn most_message_bytes(code: u8) -> usize {
     match code {
-        family::SYNTH7 => crate::synth7::patch::SYSEX_BYTES,
+        family::synth7 => crate::synth7::patch::SYSEX_BYTES,
         _ => MOST_SYSTEM_EXCLUSIVE_BYTES,
     }
 }
-const _: () = assert!(most_message_bytes(family::SYNTH7) == 4_104 && most_message_bytes(family::SYNTH8) == 256);
+const _: () = assert!(most_message_bytes(family::synth7) == 4_104 && most_message_bytes(family::synth8) == 256);
 
 /// Whether `message`, a whole system exclusive message from its `0xF0` to
 /// its `0xF7`, is one the family of codec code `code` takes as the bank
 /// its programs choose among rather than as a message (`script-api.md`
-/// section 3.5.7, `Dx7.bank`; DEC-7904 item 13, gap M7): synth7's 32-voice
+/// section 3.5.7, `synth7.bank`; DEC-7904 item 13, gap M7): synth7's 32-voice
 /// dump whose frame its check passes (S7-41, S7-45). A page's sound helper
 /// holds such a message as the local sound's bank and gives it with every
 /// message after; no other family has one.
 #[must_use]
 pub fn bank_message(code: u8, message: &[u8]) -> bool {
-    code == family::SYNTH7
+    code == family::synth7
         && message.len() <= most_message_bytes(code)
         && crate::synth7::sysex::check_bank_dump(message).is_ok()
 }
@@ -155,18 +156,18 @@ pub fn accepts(code: u8, variant: u8, message: &Message<'_>) -> bool {
         return false;
     }
     match code {
-        family::SYNTH6581 => synth6581::accepts(message).is_ok(),
-        family::SYNTH7 => synth7::accepts(message),
-        family::SYNTH106 => {
-            let model = if variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
+        family::synth6581 => synth6581::accepts(message).is_ok(),
+        family::synth7 => synth7::accepts(message),
+        family::synth106 => {
+            let model = if variant == 0 { synth106::Model::synth106 } else { synth106::Model::synth60 };
             synth106::accepts(model, message)
         }
-        family::SYNTHD => synthd::accepts(message),
-        family::SYNTH53 => synth53::accepts(message),
-        family::SYNTH8 => synth8::accepts(message).is_ok(),
-        family::SYNTH80 => synth80::accepts(message),
-        family::SYNTH303 => synth303::accepts(message),
-        family::SYNTH808 => synth808::accepts(message),
+        family::synthd => synthd::accepts(message),
+        family::synth53 => synth53::accepts(message),
+        family::synth8 => synth8::accepts(message).is_ok(),
+        family::synth80 => synth80::accepts(message),
+        family::synth303 => synth303::accepts(message),
+        family::synth808 => synth808::accepts(message),
         code => effect::accepts_of_code(code, message),
     }
 }
@@ -188,24 +189,24 @@ impl Watched {
     pub fn new(code: u8, variant: u8, banks: &Banks<'_>) -> Option<Self> {
         fields(code, variant)?;
         let tracker = match code {
-            family::SYNTH6581 => Tracker::Synth6581(synth6581::Tracker::new()),
-            family::SYNTH7 => Tracker::Synth7(synth7::Tracker::new(banks)),
-            family::SYNTH106 => {
-                let model = if variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
+            family::synth6581 => Tracker::synth6581(synth6581::Tracker::new()),
+            family::synth7 => Tracker::synth7(synth7::Tracker::new(banks)),
+            family::synth106 => {
+                let model = if variant == 0 { synth106::Model::synth106 } else { synth106::Model::synth60 };
                 let mut tracker = synth106::Tracker::new(model);
                 tracker.start(banks);
-                Tracker::Synth106(tracker)
+                Tracker::synth106(tracker)
             }
-            family::SYNTHD => Tracker::SynthD(synthd::Tracker::new(banks)),
-            family::SYNTH53 => {
+            family::synthd => Tracker::synthd(synthd::Tracker::new(banks)),
+            family::synth53 => {
                 let mut part = synth53::Tracker::new(synth53::Variant::from_tag(variant)?);
                 part.start(banks);
-                Tracker::Synth53(part)
+                Tracker::synth53(part)
             }
-            family::SYNTH8 => Tracker::Synth8(synth8::Tracker::new()),
-            family::SYNTH80 => Tracker::Synth80(synth80::Tracker::new()),
-            family::SYNTH303 => Tracker::Synth303(synth303::Tracker::new()),
-            family::SYNTH808 => Tracker::Synth808(synth808::Tracker::new()),
+            family::synth8 => Tracker::synth8(synth8::Tracker::new()),
+            family::synth80 => Tracker::synth80(synth80::Tracker::new()),
+            family::synth303 => Tracker::synth303(synth303::Tracker::new()),
+            family::synth808 => Tracker::synth808(synth808::Tracker::new()),
             code => Tracker::Effect(effect::Tracker::new(code)?),
         };
         Some(Self { code, variant, performance: Performance::new(), tracker })
@@ -237,25 +238,25 @@ impl Watched {
             self.performance.take(*channel);
         }
         match &mut self.tracker {
-            Tracker::Synth6581(tracker) => {
+            Tracker::synth6581(tracker) => {
                 if let Message::SystemExclusive(after_start) = message
                     && let Ok(asid) = synth6581::read(after_start)
                 {
                     tracker.take(&asid);
                 }
             }
-            Tracker::Synth7(tracker) => tracker.take(message, banks),
-            Tracker::Synth106(tracker) => {
+            Tracker::synth7(tracker) => tracker.take(message, banks),
+            Tracker::synth106(tracker) => {
                 tracker.take(message, banks);
             }
-            Tracker::SynthD(tracker) => tracker.take(message, banks),
-            Tracker::Synth53(part) => {
+            Tracker::synthd(tracker) => tracker.take(message, banks),
+            Tracker::synth53(part) => {
                 part.take(message, banks);
             }
-            Tracker::Synth8(tracker) => tracker.take(message),
-            Tracker::Synth80(tracker) => tracker.take(message),
-            Tracker::Synth303(tracker) => tracker.take(message),
-            Tracker::Synth808(tracker) => tracker.take(message),
+            Tracker::synth8(tracker) => tracker.take(message),
+            Tracker::synth80(tracker) => tracker.take(message),
+            Tracker::synth303(tracker) => tracker.take(message),
+            Tracker::synth808(tracker) => tracker.take(message),
             Tracker::Effect(tracker) => {
                 if let Message::Channel(channel) = message {
                     tracker.take(*channel);
@@ -311,8 +312,8 @@ impl Watched {
     pub fn release_all(&mut self) {
         self.performance.release_all();
         match &mut self.tracker {
-            Tracker::Synth106(tracker) => tracker.lost(),
-            Tracker::Synth53(part) => part.lost(),
+            Tracker::synth106(tracker) => tracker.lost(),
+            Tracker::synth53(part) => part.lost(),
             _ => {}
         }
     }
@@ -338,15 +339,15 @@ impl Watched {
     #[must_use]
     pub fn setting(&self, part: u8, number: u16, banks: &Banks<'_>) -> Option<i32> {
         match &self.tracker {
-            Tracker::Synth6581(tracker) => synth6581::read_parameter(tracker, number),
-            Tracker::Synth7(tracker) => synth7::read_parameter(tracker, part, number),
-            Tracker::Synth106(tracker) => synth106::read_parameter(tracker, number),
-            Tracker::SynthD(tracker) => synthd::read_parameter(tracker, number),
-            Tracker::Synth53(part) => synth53::read_parameter(part, number),
-            Tracker::Synth8(tracker) => synth8::read_parameter(tracker, banks, part, number),
-            Tracker::Synth80(tracker) => synth80::read_parameter(tracker, banks, number),
-            Tracker::Synth303(tracker) => synth303::read_parameter(tracker, banks, number),
-            Tracker::Synth808(tracker) => synth808::read_parameter(tracker, banks, number),
+            Tracker::synth6581(tracker) => synth6581::read_parameter(tracker, number),
+            Tracker::synth7(tracker) => synth7::read_parameter(tracker, part, number),
+            Tracker::synth106(tracker) => synth106::read_parameter(tracker, number),
+            Tracker::synthd(tracker) => synthd::read_parameter(tracker, number),
+            Tracker::synth53(part) => synth53::read_parameter(part, number),
+            Tracker::synth8(tracker) => synth8::read_parameter(tracker, banks, part, number),
+            Tracker::synth80(tracker) => synth80::read_parameter(tracker, banks, number),
+            Tracker::synth303(tracker) => synth303::read_parameter(tracker, banks, number),
+            Tracker::synth808(tracker) => synth808::read_parameter(tracker, banks, number),
             Tracker::Effect(tracker) => tracker.read(number),
         }
     }
@@ -364,7 +365,7 @@ impl Watched {
         if class == class::FIELD {
             return self.field(part, index, banks).unwrap_or(0);
         }
-        if self.code == family::SYNTH6581 {
+        if self.code == family::synth6581 {
             return 0;
         }
         self.performance.read(class, part, index).unwrap_or(0)

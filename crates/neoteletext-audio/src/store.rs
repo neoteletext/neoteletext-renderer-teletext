@@ -39,14 +39,14 @@ pub struct Entry {
     /// Blocks in the whole sound.
     pub blocks: u16,
     /// What its codec needs to know of it: a sound of the synth6581
-    /// family's chip and clock byte ([`crate::record::TAG_SYNTH6581_CHIP`]),
+    /// family's chip and clock byte ([`crate::record::TAG_synth6581_CHIP`]),
     /// a sound's variant ([`crate::record::TAG_VARIANT`]), or the code of
     /// the family a bank is for ([`crate::record::TAG_BANK_FAMILY`]); 0 for
     /// every other.
     pub setting: u8,
     /// A synth8 sound's key mode and split point
-    /// ([`crate::record::TAG_SYNTH8_KEYS`]); where absent, the whole
-    /// keyboard and [`crate::record::SYNTH8_SPLIT_DEFAULT`] (S8-18).
+    /// ([`crate::record::TAG_synth8_KEYS`]); where absent, the whole
+    /// keyboard and [`crate::record::synth8_SPLIT_DEFAULT`] (S8-18).
     pub keys: [u8; 2],
     /// The handles of the banks a sound names, bank index 0 first
     /// ([`crate::record::TAG_BANKS`]); [`Entry::banks`] gives them.
@@ -99,12 +99,12 @@ impl Entry {
     /// ([`crate::port::LocalStart::variant`]) number it: the value of
     /// [`crate::record::TAG_VARIANT`] on the families that have one; the
     /// synth6581 family's chip, 0 for synth6581 and 1 for synth8580 (its
-    /// bit [`crate::record::SYNTH6581_CHIP_8580`] of
-    /// [`crate::record::TAG_SYNTH6581_CHIP`], S6581-39); 0 for every other.
+    /// bit [`crate::record::synth6581_CHIP_8580`] of
+    /// [`crate::record::TAG_synth6581_CHIP`], S6581-39); 0 for every other.
     #[must_use]
     pub const fn variant(&self) -> u8 {
         match self.codec {
-            Codec::Synth6581 => (self.setting & crate::record::SYNTH6581_CHIP_8580 != 0) as u8,
+            Codec::synth6581 => (self.setting & crate::record::synth6581_CHIP_8580 != 0) as u8,
             codec if codec.variants() > 1 => self.setting,
             _ => 0,
         }

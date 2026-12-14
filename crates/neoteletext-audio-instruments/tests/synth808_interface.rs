@@ -20,7 +20,7 @@ use neoteletext_audio_instruments::midi::common::Selected;
 
 use neoteletext_audio_instruments::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, controller, status};
 
-use neoteletext_audio_instruments::synth808::Synth808;
+use neoteletext_audio_instruments::synth808::synth808;
 
 use neoteletext_audio_instruments::synth808::interface::{
     Base, CONTROLLERS, MOST_BANK_IMAGE_BYTES, PATCH_BYTES, Patch, RESTATEMENT_CHANNEL, Tracker, accepts, build_bank,
@@ -65,7 +65,7 @@ fn image(patches: &[Patch]) -> Vec<u8> {
 }
 
 fn started(banks: &Banks<'_>) -> Midi {
-    let mut midi = Midi::new(Synth808::new());
+    let mut midi = Midi::new(synth808::new());
     assert_eq!(midi.start(banks), Outcome::Applied);
     midi
 }

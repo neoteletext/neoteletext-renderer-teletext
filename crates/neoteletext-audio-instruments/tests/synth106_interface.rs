@@ -1,7 +1,7 @@
 //! The programming interface of synth106 and synth60, without the sound
 //! (`neoteletext-common/docs/audio/synth106-synth60.md`, "S106-n"): the
 //! three system exclusive messages with the Juno-106 manual's own examples
-//! as vectors, the JU-06A's controllers and bands, the bend range, the
+//! as vectors, the panel's controllers and bands, the bend range, the
 //! patch's forms, the banks and the restatement.
 
 // Without the feature there is nothing here to test.
@@ -15,14 +15,14 @@
 
 use neoteletext_audio_instruments::midi::{Banks, ChannelMessage, Message, Outcome, status};
 
-use neoteletext_audio_instruments::synth106::interface::{self, MOST_PATCH_BYTES, Tracker, ju06a};
+use neoteletext_audio_instruments::synth106::interface::{self, MOST_PATCH_BYTES, Tracker, panel};
 
 use neoteletext_audio_instruments::synth106::{ChorusMode, Model, Patch, Slider};
 
 // Verifies S106-10, S106-12, S106-38 and S106-39: banks of 1 and 128
 // patches of each model, byte for byte; program changes reach each patch;
 
-const MODELS: [Model; 2] = [Model::Synth106, Model::Synth60];
+const MODELS: [Model; 2] = [Model::synth106, Model::synth60];
 
 fn cc(number: u8, value: u8) -> Message<'static> {
     Message::Channel(ChannelMessage::new(status::CONTROL_CHANGE, 0, number, value))
@@ -78,9 +78,9 @@ fn s106_40_the_restatement_brings_a_fresh_part_to_the_state() {
         assert_eq!(restated(&sender), [Ok(ChannelMessage::new(status::PROGRAM_CHANGE, 0, 0, 0))]);
         for message in [
             on(3, status::PROGRAM_CHANGE, 2, 0),
-            cc(ju06a::VCF_FREQUENCY, 9),
-            cc(ju06a::CHORUS, 96),
-            cc(ju06a::BEND_RANGE, 99),
+            cc(panel::VCF_FREQUENCY, 9),
+            cc(panel::CHORUS, 96),
+            cc(panel::BEND_RANGE, 99),
             on(0, status::PITCH_BEND, 5, 70),
             cc(7, 90),
             cc(1, 3),
@@ -90,7 +90,7 @@ fn s106_40_the_restatement_brings_a_fresh_part_to_the_state() {
         }
         let messages = restated(&sender);
         let mut expected_panel = patches[2].with(Slider::VcfFrequency, 9);
-        expected_panel.chorus = if model == Model::Synth60 { ChorusMode::Both } else { ChorusMode::Two };
+        expected_panel.chorus = if model == Model::synth60 { ChorusMode::Both } else { ChorusMode::Two };
         let mut packed = [0; MOST_PATCH_BYTES];
         let length = interface::pack_patch(model, &expected_panel, 2, 0, &mut packed);
         let mut expected = vec![Ok(ChannelMessage::new(status::PROGRAM_CHANGE, 0, 2, 0)), Err(packed[1..24].to_vec())];

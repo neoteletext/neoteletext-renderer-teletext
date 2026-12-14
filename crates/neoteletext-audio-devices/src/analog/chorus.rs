@@ -1,8 +1,8 @@
 //! The bucket-brigade chorus: two delay lines of 256 stages whose clocks
-//! one slow oscillator sweeps in opposite directions, as in Roland's
-//! chorus ("two delay lines are modulated by the same LFO, but the
-//! modulation is inverted for one of the delay lines": Florian Anwander,
-//! "Roland choruses and ensemble effects").
+//! one slow oscillator sweeps in opposite directions, as in the chorus of
+//! the instruments synth106 and synth60 model
+//! ("two delay lines are modulated by the same LFO, but the modulation is inverted for one of the delay lines":
+//! Florian Anwander, "Roland choruses and ensemble effects").
 //!
 //! # The model
 //!
@@ -312,10 +312,10 @@ impl Chorus {
     }
 
     /// Chooses whether the second line is swept opposite to the first, as
-    /// it is until this is called, or along with it: the Juno-6 and the
-    /// synth60 with both chorus buttons down sweep the two alike ("In the
-    /// 'fast mode' the second BBD is controlled in a non inverted way":
-    /// Florian Anwander, "Roland choruses and ensemble effects").
+    /// it is until this is called, or along with it: synth60 with both
+    /// chorus buttons down sweeps the two alike ("In the 'fast mode' the
+    /// second BBD is controlled in a non inverted way":
+    /// Florian Anwander, "Roland choruses and ensemble effects", the section on the Juno-6 and the Juno-60).
     pub const fn set_opposite(&mut self, opposite: bool) {
         self.opposite = opposite;
     }

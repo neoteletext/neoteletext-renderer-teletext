@@ -5,7 +5,7 @@
 //!
 //! The circuit reference these figures come from is the ngspice
 //! simulation of the service notes' schematics filed with the instrument's
-//! documents (`tr-808/validation/`, cited here as "validation"), and the
+//! documents (`synthesizer-reference/tr-808/validation/`, cited here as "validation"), and the
 //! specification written from those documents (`tr-808/specification.md`,
 //! cited by section).
 

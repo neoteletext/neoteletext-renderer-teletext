@@ -1,4 +1,4 @@
-//! synthD as the receiver plays it: the Voyager's controller map and
+//! synthd as the receiver plays it: the adopted controller map (SD-22) and
 //! NeoTeletext's own, the common layer, the bank and the restatement
 //! (`synthd.md`, SD-1 to SD-28; `server.md`, SRV-24, SRV-68 and SRV-69).
 
@@ -23,7 +23,7 @@ use neoteletext_audio_instruments::synthd::interface::{self, DEFAULT_PATCH, Trac
 
 use neoteletext_audio_instruments::synthd::midi::Midi;
 
-use neoteletext_audio_instruments::synthd::SynthD;
+use neoteletext_audio_instruments::synthd::synthd;
 
 /// A control change on channel 0.
 fn cc(number: u8, value: u8) -> Message<'static> {
@@ -35,9 +35,9 @@ fn message(kind: u8, data1: u8, data2: u8) -> Message<'static> {
     Message::Channel(ChannelMessage::new(kind, 0, data1, data2))
 }
 
-/// A synthD behind its front end, its oscillators not drifting.
+/// A synthd behind its front end, its oscillators not drifting.
 fn fresh() -> Midi {
-    let mut synthd = SynthD::new();
+    let mut synthd = synthd::new();
     synthd.set_drift(0);
     Midi::new(synthd)
 }
@@ -83,7 +83,7 @@ fn performance() -> Vec<Message<'static>> {
 fn owned(message: Message<'_>) -> Message<'static> {
     match message {
         Message::Channel(message) => Message::Channel(message),
-        Message::SystemExclusive(_) => panic!("synthD writes no system exclusive"),
+        Message::SystemExclusive(_) => panic!("synthd writes no system exclusive"),
         Message::RealTime(byte) => panic!("no real-time message here: {byte:#04x}"),
     }
 }

@@ -2,7 +2,7 @@
 //! octaves and seconds on each model, and the arithmetic that turns an
 //! interval in octaves into a frequency.
 //!
-//! Roland's documents give the ends of most ranges and a few calibration
+//! The service notes and manuals give the ends of most ranges and a few calibration
 //! points; how a slider travels between the ends they do not say. Each
 //! figure below names its document, and each law between two documented
 //! ends says that it is an own choice and why.
@@ -16,7 +16,7 @@ pub use crate::analog::octave::{OCTAVE, OCTAVE_BITS, cents, keys, octaves, raise
 /// the position: `low + (high - low) * (slider / 127)³`.
 ///
 /// Source: own choice of the law for the times of both models' envelopes.
-/// Roland gives only the ends. A straight line would put half of every
+/// The service notes give only the ends. A straight line would put half of every
 /// range in the slider's first tenth of a second; the pure exponential
 /// between ends 2,000 to 8,000 times apart puts the slider's middle at
 /// 0.07 to 0.15 s. The cube lies between what the two reference programs
@@ -107,7 +107,8 @@ pub struct Law {
 const LOG2_TEN_THOUSAND: i32 = octaves(13_287_712, 1_000_000);
 
 /// synth106.
-pub const SYNTH106: Law = Law {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth106: Law = Law {
     // Source: JUNO-106 service notes, page 1, Specifications: "VCF CUTOFF
     // FREQ. 5Hz to 50kHz". Own choice: that the slider alone covers that
     // range, exponentially, as the chip's converter makes of a voltage
@@ -143,7 +144,7 @@ pub const SYNTH106: Law = Law {
     // What would settle it: the frequency of a real synth106's
     // oscillating filter at three or more known positions of the slider
     // with KYBD 10 at C4, from a recording or a measurement; or a
-    // document of Roland's that gives the slider's octaves. A sealed run
+    // service document or manual that gives the slider's octaves. A sealed run
     // of one reference program has 248 Hz at step 49 and 2,729 Hz at
     // step 80, 14.2 octaves for the slider, near this law and 3.5
     // octaves above the notes at step 80.
@@ -174,7 +175,8 @@ pub const SYNTH106: Law = Law {
 };
 
 /// synth60.
-pub const SYNTH60: Law = Law {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth60: Law = Law {
     // Source: JUNO-60 service notes, page 24. Adjustment 8-2: test patch
     // 84 (FREQ 3 of 10, RES 10, KYBD 0) is trimmed to 248 Hz. Adjustment
     // 8-7: patch 87 (FREQ 3.5) under the full LFO swings "between
@@ -189,7 +191,7 @@ pub const SYNTH60: Law = Law {
     cutoff_bounds: (4_000, 40_000_000),
     // Source: JUNO-60 service notes, adjustment 8-9: patch 93 (FREQ 0,
     // ENV 10, sustain 10) is trimmed to "approx. 30kHz": log₂ (30,000 /
-    // 6.94) = 12.08 octaves (the JUNO-6's Specifications say "ENV
+    // 6.94) = 12.08 octaves (the JUNO-6 service notes' Specifications say "ENV
     // modulation (10 octaves max.)" and "LFO modulation (6 octaves
     // max.)"). Adjustment 8-7 above: from 45 Hz to 4.5 kHz
     // is ±3.32 octaves.
@@ -228,7 +230,7 @@ pub const SYNTH60: Law = Law {
 /// synth60's arpeggio rate with its RATE knob at 0, in thousandths of a
 /// hertz, and the octaves to its rate at 127.
 ///
-/// Source: Roland's JUNO-60 technical specifications,
+/// Source: the JUNO-60 technical specifications,
 /// `synthesizer-reference/juno/writeups/roland-support-juno-60-technical-specifications.txt`,
 /// under ARPEGGIO: "RATE Knob (1.5Hz~50Hz)". Own choice: the rate is exponential in the knob, as the
 /// low-frequency oscillator's is ([`Law::lfo_rate`]). The octaves are

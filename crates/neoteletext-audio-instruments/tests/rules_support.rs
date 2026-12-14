@@ -45,19 +45,19 @@ pub struct Kind {
 
 /// Every family and variant with readable fields, in appendix A's order.
 pub const KINDS: [Kind; 13] = [
-    Kind { name: "synth6581", code: family::SYNTH6581, variant: 0 },
-    Kind { name: "synth8580", code: family::SYNTH6581, variant: 1 },
-    Kind { name: "synth7", code: family::SYNTH7, variant: 0 },
-    Kind { name: "synth106", code: family::SYNTH106, variant: 0 },
-    Kind { name: "synth60", code: family::SYNTH106, variant: 1 },
-    Kind { name: "synthd", code: family::SYNTHD, variant: 0 },
-    Kind { name: "synth53", code: family::SYNTH53, variant: 0 },
-    Kind { name: "synth52", code: family::SYNTH53, variant: 1 },
-    Kind { name: "synth51", code: family::SYNTH53, variant: 2 },
-    Kind { name: "synth8", code: family::SYNTH8, variant: 0 },
-    Kind { name: "synth80", code: family::SYNTH80, variant: 0 },
-    Kind { name: "synth303", code: family::SYNTH303, variant: 0 },
-    Kind { name: "synth808", code: family::SYNTH808, variant: 0 },
+    Kind { name: "synth6581", code: family::synth6581, variant: 0 },
+    Kind { name: "synth8580", code: family::synth6581, variant: 1 },
+    Kind { name: "synth7", code: family::synth7, variant: 0 },
+    Kind { name: "synth106", code: family::synth106, variant: 0 },
+    Kind { name: "synth60", code: family::synth106, variant: 1 },
+    Kind { name: "synthd", code: family::synthd, variant: 0 },
+    Kind { name: "synth53", code: family::synth53, variant: 0 },
+    Kind { name: "synth52", code: family::synth53, variant: 1 },
+    Kind { name: "synth51", code: family::synth53, variant: 2 },
+    Kind { name: "synth8", code: family::synth8, variant: 0 },
+    Kind { name: "synth80", code: family::synth80, variant: 0 },
+    Kind { name: "synth303", code: family::synth303, variant: 0 },
+    Kind { name: "synth808", code: family::synth808, variant: 0 },
 ];
 
 /// The families that play notes on a keyboard and hold them, which alone
@@ -67,7 +67,7 @@ pub const KINDS: [Kind; 13] = [
 /// tests that hold chords of keys 48 to 76 cannot play it. Its local sound
 /// is tested in `synth808_local.rs`.
 pub fn note_kinds() -> impl Iterator<Item = Kind> {
-    KINDS.into_iter().filter(|kind| kind.code != family::SYNTH6581 && kind.code != family::SYNTH808)
+    KINDS.into_iter().filter(|kind| kind.code != family::synth6581 && kind.code != family::synth808)
 }
 
 /// One message as a test holds it.
@@ -131,7 +131,8 @@ pub fn note_off(channel: u8, key: u8) -> Sent {
 
 /// The synth106 family's switches, in the order of their fields after the
 /// sliders (appendix A.3, A.4).
-const SYNTH106_SWITCHES: [synth106::interface::Switch; 9] = {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const synth106_SWITCHES: [synth106::interface::Switch; 9] = {
     use synth106::interface::Switch;
     [
         Switch::Range,
@@ -162,12 +163,12 @@ fn channel_messages(messages: &SettingMessages) -> Vec<Sent> {
 /// control message, never a patch.
 #[must_use]
 pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
-    // Every field's value fits a byte but synthD's pairs, which are split
+    // Every field's value fits a byte but synthd's pairs, which are split
     // into two below.
     let byte = u8::try_from(value).unwrap_or(u8::MAX);
     match kind.code {
         // S6581-10: a register data message carrying the one identifier.
-        family::SYNTH6581 => {
+        family::synth6581 => {
             let mut data = synth6581::interface::RegisterData::empty();
             data.set(u8::try_from(number).unwrap(), byte);
             let mut bytes = [0; synth6581::interface::MOST_MESSAGE_BYTES];
@@ -175,17 +176,17 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
             vec![Sent::Exclusive(bytes[1..length].to_vec())]
         }
         // S7-43: a parameter change.
-        family::SYNTH7 => {
+        family::synth7 => {
             let parameter = synth7::interface::parameter_of(number).unwrap();
             let change = synth7::sysex::ParameterChange { channel: part, parameter, value: byte };
             let bytes = synth7::sysex::parameter_change(change).expect("a value within the parameter's range");
             vec![Sent::Exclusive(bytes[1..].to_vec())]
         }
-        // S106-23 to S106-25: a JU-06A controller, a slider's value
+        // S106-23 to S106-25: a panel controller, a slider's value
         // unchanged and a switch's the lowest of its position's band.
-        family::SYNTH106 => {
+        family::synth106 => {
             use synth106::interface::{Control, canonical, panel_control};
-            let switch = usize::from(number).checked_sub(synth106::patch::SLIDERS).map(|at| SYNTH106_SWITCHES[at]);
+            let switch = usize::from(number).checked_sub(synth106::patch::SLIDERS).map(|at| synth106_SWITCHES[at]);
             let moves = |control: Control| match (control, switch) {
                 (Control::Slider(slider), None) => u16::from(slider as u8) == number,
                 (Control::Switch(moved), Some(switch)) => moved == switch,
@@ -197,10 +198,10 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
         }
         // SD-18 to SD-20: a single controller, or a pair, coarse then
         // fine; a WAVEFORM selector at its position's canonical value.
-        family::SYNTHD => channel_messages(&synthd::interface::setting_messages(part, number, value).unwrap()),
+        family::synthd => channel_messages(&synthd::interface::setting_messages(part, number, value).unwrap()),
         // S53-23: the program parameter's non-registered parameter number,
         // then its value by data entry, coarse and fine.
-        family::SYNTH53 => {
+        family::synth53 => {
             let parameter = synth53::interface::program_parameter(number).unwrap();
             vec![
                 control(part, controller::NRPN_COARSE, parameter >> 7),
@@ -211,13 +212,13 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
         }
         // S8-16: the control's controller, on the half's channel; a
         // selector at its position's canonical value (S8-21 item 4).
-        family::SYNTH8 => channel_messages(&synth8::interface::setting_messages(part, number, value).unwrap()),
+        family::synth8 => channel_messages(&synth8::interface::setting_messages(part, number, value).unwrap()),
         // S80-33: the control's controller; a selector at the lowest value
         // of its position's band (S80-15, S80-27).
-        family::SYNTH80 => channel_messages(&synth80::interface::setting_messages(part, number, value).unwrap()),
+        family::synth80 => channel_messages(&synth80::interface::setting_messages(part, number, value).unwrap()),
         // S303-15 and S303-17: the control's controller; the WAVEFORM
         // switch at the lowest value of its position's band, 0 or 64.
-        family::SYNTH303 => {
+        family::synth303 => {
             use synth303::interface::{CONTROLLERS, SWITCH_ON};
             let place = usize::from(number);
             let value = if place == synth303::patch::byte::WAVEFORM { byte * SWITCH_ON } else { byte };
@@ -225,7 +226,7 @@ pub fn set_field(kind: Kind, part: u8, number: u16, value: i32) -> Vec<Sent> {
         }
         // synth808's 22 knobs, each its controller and its byte (DEC-7774
         // item 6).
-        family::SYNTH808 => {
+        family::synth808 => {
             vec![control(part, synth808::patch::CONTROLLERS[usize::from(number)], byte)]
         }
         other => panic!("family {other} has no fields"),

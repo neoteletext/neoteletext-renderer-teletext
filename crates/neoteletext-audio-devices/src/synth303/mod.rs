@@ -84,7 +84,7 @@
 //! # Whose work this is
 //!
 //! It is written under the clean-room procedure of DEC-6428 and DEC-7017,
-//! from the specification filed with the instrument's documents (Roland's
+//! from the specification filed with the instrument's documents (its
 //! service notes and schematic, Stinchcombe's analysis of the filter,
 //! Whittle's measurements, Civolani and Fontana's equations of the diode
 //! ladder) and the circuit simulations made from the schematic, with no
@@ -129,4 +129,4 @@ mod voice;
 
 pub use patch::{PATCH_BYTES, Patch, PatchFault, Waveform};
 #[cfg(feature = "synth303")]
-pub use voice::{OUTPUT_GAIN, Probe, Synth303};
+pub use voice::{OUTPUT_GAIN, Probe, synth303};

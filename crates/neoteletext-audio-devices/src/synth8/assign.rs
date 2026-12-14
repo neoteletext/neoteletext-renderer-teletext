@@ -377,8 +377,8 @@ impl Assigner {
 
     /// Gives the keys held to the voices in solo and unison.
     ///
-    /// Source: owner's manual: "The Solo Assign Mode effectively turns
-    /// the Jupiter-8 into a single voice synthesizer ... allows solo
+    /// Source: owner's manual: "The Solo Assign Mode effectively turns the Jupiter-8 into a
+    /// single voice synthesizer ... allows solo
     /// playing using special solo synthesizer techniques such as holding
     /// one key while alternating another to get tight, fast trills ...
     /// The Solo Mode uses Low Note priority." And: "All 8 synthesizers

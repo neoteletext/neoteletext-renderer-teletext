@@ -116,7 +116,7 @@ fn coarse_and_fine_set_the_ratio() {
 }
 
 /// In fixed mode the frequency is `10^(coarse mod 4 + fine/100)` Hz
-/// whatever the key (`dx7note.cc`, `osc_freq`).
+/// whatever the key (music-synthesizer-for-android's `dx7note.cc`, `osc_freq`).
 #[test]
 fn a_fixed_frequency_ignores_the_key() {
     for (coarse, fine, expected) in
@@ -134,7 +134,7 @@ fn a_fixed_frequency_ignores_the_key() {
 }
 
 /// Detune moves a ratio oscillator by 12,606 parts in 2^24 of an octave
-/// each step either side of 7 (`dx7note.cc`, `osc_freq`): 0.9 cents.
+/// each step either side of 7 (music-synthesizer-for-android's `dx7note.cc`, `osc_freq`): 0.9 cents.
 #[test]
 fn detune_moves_pitch_a_little_each_way() {
     for detune in [0_u8, 6, 8, 14] {

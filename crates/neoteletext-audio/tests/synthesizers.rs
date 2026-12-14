@@ -31,7 +31,7 @@ use neoteletext_audio::encode::{
 use neoteletext_audio::port::{LocalStart, SoundFormat, SoundId, Start, VoiceSink};
 use neoteletext_audio::receiver::Receiver;
 use neoteletext_audio::record::{
-    Control, LOCAL_SOUND, Operation, Record, RecordError, SYNTH8_KEYS_SPLIT, TAG_LOCAL, TYPE_OBJECT, parse,
+    Control, LOCAL_SOUND, Operation, Record, RecordError, TAG_LOCAL, TYPE_OBJECT, parse, synth8_KEYS_SPLIT,
 };
 use neoteletext_audio::{
     Codec, INSTRUMENT_BLOCK_SAMPLES, INSTRUMENT_LEAD_MAX_BLOCKS, INSTRUMENT_LEAD_MIN_BLOCKS, INSTRUMENT_RATE,
@@ -186,7 +186,7 @@ struct Family {
     faulty: Vec<u8>,
 }
 
-/// The DX7's 32-voice bulk dump of `voices`, the rest the plain voice
+/// synth7's 32-voice bulk dump of `voices`, the rest the plain voice
 /// (DX7 manual, page 30): `F0 43 00 09 20 00`, 4,096 bytes, a checksum,
 /// `F7`.
 fn dump(voices: &[&[u8]]) -> Vec<u8> {
@@ -217,7 +217,7 @@ fn synth53_bank(programs: &[&[u8]]) -> Vec<u8> {
 }
 
 fn families() -> Vec<Family> {
-    let synth53_plain = synth53::interface::Program::default_for(synth53::interface::Variant::Synth53);
+    let synth53_plain = synth53::interface::Program::default_for(synth53::interface::Variant::synth53);
     let mut synth53_dull = synth53_plain;
     synth53_dull.set(synth53::interface::parameter::CUTOFF, 20);
     let concat: fn(&[&[u8]]) -> Vec<u8> = |patches| patches.concat();
@@ -240,7 +240,7 @@ fn families() -> Vec<Family> {
         |codec, plain: Vec<u8>, dull: Vec<u8>| Family { codec, faulty: faulty(&plain), plain, dull, image: concat };
     vec![
         Family {
-            codec: Codec::Synth7,
+            codec: Codec::synth7,
             plain: synth7::Patch::DEFAULT.to_packed().to_vec(),
             dull: quiet_voice.to_vec(),
             image: dump,
@@ -251,12 +251,12 @@ fn families() -> Vec<Family> {
             // carrying k in its byte e.
             let packed = |patch: &synth106::Patch| {
                 let mut bytes = [0; synth106::interface::MOST_PATCH_BYTES];
-                let length = synth106::interface::pack_patch(synth106::Model::Synth106, patch, 0, 0, &mut bytes);
+                let length = synth106::interface::pack_patch(synth106::Model::synth106, patch, 0, 0, &mut bytes);
                 bytes[..length].to_vec()
             };
             let plain = packed(&synth106::Patch::DEFAULT);
             Family {
-                codec: Codec::Synth106,
+                codec: Codec::synth106,
                 faulty: faulty(&plain),
                 dull: packed(&synth106::Patch::DEFAULT.with(synth106::Slider::VcfFrequency, 30)),
                 plain,
@@ -269,17 +269,17 @@ fn families() -> Vec<Family> {
                 },
             }
         },
-        analogue(Codec::SynthD, synthd::Patch::DEFAULT.to_bytes().to_vec(), synthd_patch.to_bytes().to_vec()),
+        analogue(Codec::synthd, synthd::Patch::DEFAULT.to_bytes().to_vec(), synthd_patch.to_bytes().to_vec()),
         analogue(
-            Codec::Synth8,
+            Codec::synth8,
             synth8::Patch::DEFAULT.to_bytes().to_vec(),
             synth8::Patch::DEFAULT.with(synth8::Param::VcfCutoff, 40).to_bytes().to_vec(),
         ),
-        analogue(Codec::Synth80, synth80::Patch::DEFAULT.to_bytes().to_vec(), synth80_patch.to_bytes().to_vec()),
+        analogue(Codec::synth80, synth80::Patch::DEFAULT.to_bytes().to_vec(), synth80_patch.to_bytes().to_vec()),
         // S303-19 and S303-21: patches of 8 bytes back to back; the dull
         // one with the filter nearly shut.
         analogue(
-            Codec::Synth303,
+            Codec::synth303,
             synth303::Patch::DEFAULT.to_bytes().to_vec(),
             synth303::Patch { cutoff: 5, ..synth303::Patch::DEFAULT }.to_bytes().to_vec(),
         ),
@@ -287,12 +287,12 @@ fn families() -> Vec<Family> {
         // `note_block` strikes the cymbal (DEC-7774 item 6), so the dull
         // patch turns CY LEVEL nearly down.
         analogue(
-            Codec::Synth808,
+            Codec::synth808,
             synth808::Patch::DEFAULT.to_bytes().to_vec(),
             synth808::Patch::DEFAULT.with(synth808::patch::byte::CY_LEVEL, 10).to_bytes().to_vec(),
         ),
         Family {
-            codec: Codec::Synth53,
+            codec: Codec::synth53,
             plain: synth53_plain.bytes().to_vec(),
             dull: synth53_dull.bytes().to_vec(),
             image: synth53_bank,
@@ -484,7 +484,7 @@ fn a_program_change_chooses_a_patch_and_a_faulty_one_is_the_default() {
         assert_ne!(plain, dull_alone, "{:?}: the two patches sound unlike", family.codec);
         assert_eq!(first, plain, "{:?}: no program change plays program 0", family.codec);
         assert_eq!(second, dull_alone, "{:?}: program 1 plays patch 1", family.codec);
-        if family.codec == Codec::Synth7 {
+        if family.codec == Codec::synth7 {
             // A dump whose checksum is wrong is refused whole at the start.
             let (refused, counted) = rendered(&bank(BANK, family.codec, &family.faulty), &notes(&[]));
             assert_eq!((refused, counted.refused), (plain, 1));
@@ -562,7 +562,7 @@ fn a_live_sound_of_each_family_plays_and_a_lost_block_releases_its_notes() {
         assert_eq!(whole.streams[0].pcm.len(), BLOCK * (usize::from(LAST) + 1), "{:?}", family.codec);
         let tail = BLOCK * (usize::from(LAST) - 10);
         assert!(loud(&whole.streams[0].pcm[..BLOCK * 10]), "{:?}: the note sounds", family.codec);
-        if family.codec == Codec::Synth808 {
+        if family.codec == Codec::synth808 {
             // synth808's drums are struck and die away by themselves, and
             // a lost block leaves them ringing (TODO-7785): the sound with
             // the gap is the sound without it.
@@ -571,7 +571,7 @@ fn a_live_sound_of_each_family_plays_and_a_lost_block_releases_its_notes() {
             assert_eq!(gapped.streams[0].pcm, whole.streams[0].pcm, "a lost block changes no struck drum");
             continue;
         }
-        if family.codec == Codec::Synth303 {
+        if family.codec == Codec::synth303 {
             // synth303's amplifier falls for as long as the key is held
             // (module `synth303`, "Amplifier"): three seconds on, the held
             // note is quiet, but it still sounds.
@@ -595,24 +595,24 @@ fn a_live_sound_of_each_family_plays_and_a_lost_block_releases_its_notes() {
 // receiver stores them as they were.
 #[test]
 fn records_hold_as_many_whole_blocks_as_fit() {
-    let empty = Sound::events(SOUND, 1, Codec::Synth7, &vec![Vec::<u8>::new(); 503]).unwrap();
+    let empty = Sound::events(SOUND, 1, Codec::synth7, &vec![Vec::<u8>::new(); 503]).unwrap();
     assert_eq!(empty.data_records().len(), 1);
-    let more = Sound::events(SOUND, 1, Codec::Synth7, &vec![Vec::<u8>::new(); 504]).unwrap();
+    let more = Sound::events(SOUND, 1, Codec::synth7, &vec![Vec::<u8>::new(); 504]).unwrap();
     assert_eq!(more.data_records().len(), 2);
     // 335 program changes of three bytes: 1,005 bytes, one record each.
     let full: Vec<u8> = (0..335).flat_map(|_| [0, 0xD0, 1]).collect();
     assert_eq!(full.len(), MOST_EVENT_BLOCK_BYTES);
-    let big = Sound::events(SOUND, 1, Codec::Synth7, &[full.clone(), full.clone()]).unwrap_err();
+    let big = Sound::events(SOUND, 1, Codec::synth7, &[full.clone(), full.clone()]).unwrap_err();
     // 335 events are more than a block may hold.
     assert_eq!(big, EncodeError::Block { index: 0, fault: BlockFault::PassedOver(256) });
     let long: Vec<u8> = [vec![0, 0xF0, 0x82, 0x00], vec![0; 255], vec![0xF7]].concat();
     let three = [long.clone(), long.clone(), long.clone(), long];
-    let sound = Sound::events(SOUND, 1, Codec::Synth7, &[three.concat()[..1_000].to_vec()]);
+    let sound = Sound::events(SOUND, 1, Codec::synth7, &[three.concat()[..1_000].to_vec()]);
     assert!(sound.is_err(), "a block that cuts a message is refused");
     // Two blocks of 780 bytes do not share a record; the empty and the
     // short block after the second do.
     let blocks = vec![three[..3].concat(), three[..3].concat(), Vec::new(), vec![0, 0xD0, 1]];
-    let mut sound = Sound::events(SOUND, 1, Codec::Synth7, &blocks).unwrap();
+    let mut sound = Sound::events(SOUND, 1, Codec::synth7, &blocks).unwrap();
     sound.banks = vec![BANK];
     assert_eq!(sound.data_records().len(), 2);
     let object_record = sound.object_record().unwrap();
@@ -683,7 +683,7 @@ fn synth6581_block() -> Vec<u8> {
 /// the chip and clock byte `chip` (tag 3, S6581-39), giving the samples
 /// and the receiver's count of events passed over.
 fn play_synth6581(blocks: &[Vec<u8>], chip: u8) -> (Vec<i16>, u32) {
-    let mut sound = Sound::events(SOUND, 1, Codec::Synth6581, blocks).unwrap();
+    let mut sound = Sound::events(SOUND, 1, Codec::synth6581, blocks).unwrap();
     sound.chip = Some(chip);
     let mut arena = vec![0_u8; 64 * 1024];
     let mut receiver: Receiver<'_, 8, 2> = Receiver::new(&mut arena);
@@ -706,8 +706,8 @@ fn a_synth6581_sound_is_stored_and_played() {
     assert_eq!(pal.len(), 3 * BLOCK);
     assert_eq!(passed_over, 0);
     assert!(pal.iter().any(|&sample| sample != pal[0]));
-    let (synth8580, _) = play_synth6581(&blocks, neoteletext_audio::record::SYNTH6581_CHIP_8580);
-    let (ntsc, _) = play_synth6581(&blocks, neoteletext_audio::record::SYNTH6581_CLOCK_NTSC);
+    let (synth8580, _) = play_synth6581(&blocks, neoteletext_audio::record::synth6581_CHIP_8580);
+    let (ntsc, _) = play_synth6581(&blocks, neoteletext_audio::record::synth6581_CLOCK_NTSC);
     assert_ne!(synth8580, pal);
     assert_ne!(ntsc, pal);
     // A channel message is passed over and counted (S6581-26).
@@ -786,14 +786,14 @@ fn synth7_tune(blocks: usize) -> Sound {
     let tune: Vec<Vec<u8>> = (0..blocks)
         .map(|index| if index % 8 == 0 { vec![0, 0x90, 57 + (index / 8 % 12) as u8, 100] } else { Vec::new() })
         .collect();
-    let mut sound = Sound::events(SOUND, 1, Codec::Synth7, &tune).unwrap();
+    let mut sound = Sound::events(SOUND, 1, Codec::synth7, &tune).unwrap();
     sound.banks = vec![BANK];
     sound
 }
 
 /// The bank the tune plays: 32 plain voices.
 fn synth7_bank() -> Sound {
-    bank(BANK, Codec::Synth7, &dump(&[]))
+    bank(BANK, Codec::synth7, &dump(&[]))
 }
 
 /// What `sound`'s blocks render to played in order into a new synth7
@@ -983,7 +983,7 @@ fn a_local_sounds_object_is_this_wire_vector() {
     // RULE-61: {"kind":"synth106_local","handle":1,"generation":1,"banks":[2],
     // "setup":[{"event":"program_change","channel":1,"program":0,"time_us":0}]}.
     let setup = [0x00, 0xC0, 0x00];
-    let mut sound = Sound::local(1, 1, Codec::Synth106, &setup).unwrap();
+    let mut sound = Sound::local(1, 1, Codec::synth106, &setup).unwrap();
     sound.banks = vec![2];
     let object = sound.object_record().unwrap();
     let expected = [
@@ -1014,7 +1014,7 @@ fn a_local_sounds_object_is_this_wire_vector() {
     let Record::Object(read) = parse(&object).unwrap() else { panic!("an OBJECT") };
     assert!(read.local);
     assert_eq!((read.blocks, read.samples, read.block_bytes, read.total), (1, 960, 3, Some(3)));
-    assert_eq!((read.codec, read.banks()), (Some(Codec::Synth106), &[2][..]));
+    assert_eq!((read.codec, read.banks()), (Some(Codec::synth106), &[2][..]));
     // Its one DATA record carries the setup: offset 0, one block of 3 bytes.
     let data = sound.data_records();
     assert_eq!(data.len(), 1);
@@ -1044,11 +1044,11 @@ fn synth303s_wire_vectors_are_codec_20_and_its_bank() {
         let Ok(Record::Object(object)) = parse(&bytes) else { panic!("{name} is an OBJECT") };
         (object.handle, object.codec, object.family, object.banks().to_vec(), object.blocks, object.local)
     };
-    assert_eq!(Codec::Synth303.code(), 20);
+    assert_eq!(Codec::synth303.code(), 20);
     assert_eq!(read("synth303_bank"), (2, Some(Codec::Bank), Some(20), vec![], 1, false));
-    assert_eq!(read("synth303_stored"), (3, Some(Codec::Synth303), None, vec![2], 1, false));
-    assert_eq!(read("synth303_live"), (4, Some(Codec::Synth303), None, vec![2], 0, false));
-    assert_eq!(read("synth303_local"), (5, Some(Codec::Synth303), None, vec![2], 1, true));
+    assert_eq!(read("synth303_stored"), (3, Some(Codec::synth303), None, vec![2], 1, false));
+    assert_eq!(read("synth303_live"), (4, Some(Codec::synth303), None, vec![2], 0, false));
+    assert_eq!(read("synth303_local"), (5, Some(Codec::synth303), None, vec![2], 1, true));
     let bytes = object_row("synth303_bank");
     let Ok(Record::Object(bank)) = parse(&bytes) else { panic!("an OBJECT") };
     assert_eq!(bank.samples, 8, "one patch of 8 bytes");
@@ -1056,7 +1056,7 @@ fn synth303s_wire_vectors_are_codec_20_and_its_bank() {
     // The rows are what the encoder writes for these sounds: the bank of
     // the default panel, and the stored sound's block.
     let image = synth303::Patch::DEFAULT.to_bytes();
-    let bank_sound = Sound::bank(2, 1, Codec::Synth303, &image).unwrap();
+    let bank_sound = Sound::bank(2, 1, Codec::synth303, &image).unwrap();
     assert_eq!(bank_sound.object_record().unwrap(), object_row("synth303_bank"));
     let note = |kind, key, velocity| Message::Channel(ChannelMessage::new(kind, 0, key, velocity));
     let events = [
@@ -1066,7 +1066,7 @@ fn synth303s_wire_vectors_are_codec_20_and_its_bank() {
         TimedEvent { tick: 190, message: note(status::NOTE_OFF, 48, 0) },
     ];
     let blocks = event_blocks(&events, 1).unwrap();
-    let mut stored = Sound::events(3, 1, Codec::Synth303, &blocks).unwrap();
+    let mut stored = Sound::events(3, 1, Codec::synth303, &blocks).unwrap();
     stored.banks = vec![2];
     assert_eq!(stored.object_record().unwrap(), object_row("synth303_stored"));
 
@@ -1099,11 +1099,11 @@ fn synth808s_wire_vectors_are_codec_21_and_its_bank() {
         let Ok(Record::Object(object)) = parse(&bytes) else { panic!("{name} is an OBJECT") };
         (object.handle, object.codec, object.family, object.banks().to_vec(), object.blocks, object.local)
     };
-    assert_eq!(Codec::Synth808.code(), 21);
+    assert_eq!(Codec::synth808.code(), 21);
     assert_eq!(read("synth808_bank"), (2, Some(Codec::Bank), Some(21), vec![], 1, false));
-    assert_eq!(read("synth808_stored"), (3, Some(Codec::Synth808), None, vec![2], 1, false));
-    assert_eq!(read("synth808_live"), (4, Some(Codec::Synth808), None, vec![2], 0, false));
-    assert_eq!(read("synth808_local"), (5, Some(Codec::Synth808), None, vec![2], 1, true));
+    assert_eq!(read("synth808_stored"), (3, Some(Codec::synth808), None, vec![2], 1, false));
+    assert_eq!(read("synth808_live"), (4, Some(Codec::synth808), None, vec![2], 0, false));
+    assert_eq!(read("synth808_local"), (5, Some(Codec::synth808), None, vec![2], 1, true));
     let bytes = object_row("synth808_bank");
     let Ok(Record::Object(bank)) = parse(&bytes) else { panic!("an OBJECT") };
     assert_eq!(bank.samples, 22, "one patch of 22 bytes");
@@ -1112,12 +1112,12 @@ fn synth808s_wire_vectors_are_codec_21_and_its_bank() {
     // the default panel, and the stored sound's block: the bass drum
     // accented, then the closed hi-hat plain.
     let image = synth808::Patch::DEFAULT.to_bytes();
-    let bank_sound = Sound::bank(2, 1, Codec::Synth808, &image).unwrap();
+    let bank_sound = Sound::bank(2, 1, Codec::synth808, &image).unwrap();
     assert_eq!(bank_sound.object_record().unwrap(), object_row("synth808_bank"));
     let note = |key, velocity| Message::Channel(ChannelMessage::new(status::NOTE_ON, 0, key, velocity));
     let events = [TimedEvent { tick: 0, message: note(36, 100) }, TimedEvent { tick: 100, message: note(42, 64) }];
     let blocks = event_blocks(&events, 1).unwrap();
-    let mut stored = Sound::events(3, 1, Codec::Synth808, &blocks).unwrap();
+    let mut stored = Sound::events(3, 1, Codec::synth808, &blocks).unwrap();
     stored.banks = vec![2];
     assert_eq!(stored.object_record().unwrap(), object_row("synth808_stored"));
 
@@ -1160,14 +1160,14 @@ fn the_local_tag_is_one_byte_of_one_on_a_stored_sound_of_one_block() {
     };
     let bad = Err(RecordError::BadValue("local"));
     for codec in [
-        Codec::Synth7,
-        Codec::Synth106,
-        Codec::SynthD,
-        Codec::Synth53,
-        Codec::Synth8,
-        Codec::Synth80,
-        Codec::Synth303,
-        Codec::Synth808,
+        Codec::synth7,
+        Codec::synth106,
+        Codec::synthd,
+        Codec::synth53,
+        Codec::synth8,
+        Codec::synth80,
+        Codec::synth303,
+        Codec::synth808,
     ] {
         assert_eq!(object(codec, &[4, 1, 9, TAG_LOCAL, 1, 1], 1), Ok(true), "{codec:?}");
         assert_eq!(object(codec, &[4, 1, 9], 1), Ok(false));
@@ -1180,19 +1180,19 @@ fn the_local_tag_is_one_byte_of_one_on_a_stored_sound_of_one_block() {
     }
     // The synth6581 family has a local sound too, played by ASID register
     // writes (DEC-7830 gap N1): the tag is read there, with no bank.
-    assert_eq!(object(Codec::Synth6581, &[TAG_LOCAL, 1, 1], 1), Ok(true));
-    assert_eq!(object(Codec::Synth6581, &[TAG_LOCAL, 1, 7], 1), bad);
-    assert_eq!(object(Codec::Synth6581, &[TAG_LOCAL, 1, 1], 0), bad, "a live sound");
-    assert_eq!(Sound::local(1, 1, Codec::Synth6581, &[]).map(|sound| sound.local), Ok(true));
+    assert_eq!(object(Codec::synth6581, &[TAG_LOCAL, 1, 1], 1), Ok(true));
+    assert_eq!(object(Codec::synth6581, &[TAG_LOCAL, 1, 7], 1), bad);
+    assert_eq!(object(Codec::synth6581, &[TAG_LOCAL, 1, 1], 0), bad, "a live sound");
+    assert_eq!(Sound::local(1, 1, Codec::synth6581, &[]).map(|sound| sound.local), Ok(true));
     // The encoder writes none for a codec that is no synthesizer's, nor a
     // setup with an event after tick 0.
     assert_eq!(Sound::local(1, 1, Codec::Opus, &[]).unwrap_err(), EncodeError::Encoder);
-    assert_eq!(Sound::local(1, 1, Codec::Synth7, &[0x01, 0x90, 60, 100]).unwrap_err(), EncodeError::Setup);
+    assert_eq!(Sound::local(1, 1, Codec::synth7, &[0x01, 0x90, 60, 100]).unwrap_err(), EncodeError::Setup);
     assert_eq!(
-        Sound::local(1, 1, Codec::Synth7, &[0x00, 0x90, 60, 100, 0x00, 0x80, 60, 0]).map(|sound| sound.local),
+        Sound::local(1, 1, Codec::synth7, &[0x00, 0x90, 60, 100, 0x00, 0x80, 60, 0]).map(|sound| sound.local),
         Ok(true)
     );
-    assert!(matches!(Sound::local(1, 1, Codec::Synth7, &[0x00, 0x90, 60]), Err(EncodeError::Block { index: 0, .. })));
+    assert!(matches!(Sound::local(1, 1, Codec::synth7, &[0x00, 0x90, 60]), Err(EncodeError::Block { index: 0, .. })));
 }
 
 // Verifies RULE-60 (REQ-6527): a play of a local sound of each family gives
@@ -1209,15 +1209,15 @@ fn a_local_sound_of_each_family_is_handed_to_the_sink_and_never_streamed() {
         let mut sound = local(SOUND, family.codec);
         sound.banks = vec![BANK, BANK + 1];
         let (variant, option, split) = match family.codec {
-            Codec::Synth106 => (1, 0, 0),
-            Codec::Synth53 => (2, 0, 0),
-            Codec::Synth8 => (0, SYNTH8_KEYS_SPLIT, 60),
+            Codec::synth106 => (1, 0, 0),
+            Codec::synth53 => (2, 0, 0),
+            Codec::synth8 => (0, synth8_KEYS_SPLIT, 60),
             _ => (0, 0, 0),
         };
         if variant != 0 {
             sound.variant = Some(variant);
         }
-        if family.codec == Codec::Synth8 {
+        if family.codec == Codec::synth8 {
             sound.keys = Some([option, split]);
         }
         receiver.open_page(Some(PAGE), &mut sink);
@@ -1297,14 +1297,14 @@ fn a_local_synth6581_is_handed_to_the_sink_with_its_chip_and_clock() {
     use neoteletext_audio_instruments::midi::{Banks, Instrument};
     for (chip, variant, option) in [
         (None, 0, 0),
-        (Some(neoteletext_audio::record::SYNTH6581_CHIP_8580), 1, 0),
-        (Some(neoteletext_audio::record::SYNTH6581_CLOCK_NTSC), 0, 1),
-        (Some(neoteletext_audio::record::SYNTH6581_CHIP_8580 | neoteletext_audio::record::SYNTH6581_CLOCK_NTSC), 1, 1),
+        (Some(neoteletext_audio::record::synth6581_CHIP_8580), 1, 0),
+        (Some(neoteletext_audio::record::synth6581_CLOCK_NTSC), 0, 1),
+        (Some(neoteletext_audio::record::synth6581_CHIP_8580 | neoteletext_audio::record::synth6581_CLOCK_NTSC), 1, 1),
     ] {
         let mut arena = vec![0_u8; 128 * 1024];
         let mut receiver: Receiver<'_, 8, 2> = Receiver::new(&mut arena);
         let mut sink = Recorder { local: true, ..Recorder::default() };
-        let mut sound = Sound::local(SOUND, 1, Codec::Synth6581, &[]).unwrap();
+        let mut sound = Sound::local(SOUND, 1, Codec::synth6581, &[]).unwrap();
         sound.chip = chip;
         receiver.open_page(Some(PAGE), &mut sink);
         push(&mut receiver, &sound, &mut sink);
@@ -1312,7 +1312,7 @@ fn a_local_synth6581_is_handed_to_the_sink_with_its_chip_and_clock() {
         let id = SoundId { handle: SOUND, generation: 1 };
         let start = LocalStart {
             sound: id,
-            family: Codec::Synth6581.code(),
+            family: Codec::synth6581.code(),
             variant,
             option,
             split: 0,
@@ -1655,7 +1655,7 @@ fn cued_tune(blocks: u16, cues: &[(u64, u8)]) -> Sound {
     let note = TimedEvent { tick: 0, message: Message::Channel(ChannelMessage::new(status::NOTE_ON, 0, 57, 100)) };
     let cues: Vec<TimedCue> = cues.iter().map(|&(tick, number)| TimedCue { tick, number }).collect();
     let tune = event_blocks_with_cues(&[note], &cues, blocks).unwrap();
-    let mut sound = Sound::events(SOUND, 1, Codec::Synth7, &tune).unwrap();
+    let mut sound = Sound::events(SOUND, 1, Codec::synth7, &tune).unwrap();
     sound.banks = vec![BANK];
     sound
 }
@@ -1808,8 +1808,8 @@ fn a_live_sounds_cues_are_marked_and_a_lost_blocks_are_not() {
 #[test]
 fn a_local_sounds_setup_holds_no_cue() {
     let setup = [&SETUP[..], &[0, 0xFF, 0x07, 0x01, 1]].concat();
-    assert!(matches!(Sound::local(SOUND, 1, Codec::Synth7, &setup), Err(EncodeError::Setup)));
-    assert!(Sound::local(SOUND, 1, Codec::Synth7, &SETUP).is_ok());
+    assert!(matches!(Sound::local(SOUND, 1, Codec::synth7, &setup), Err(EncodeError::Setup)));
+    assert!(Sound::local(SOUND, 1, Codec::synth7, &SETUP).is_ok());
 }
 
 // Verifies RULE-112 (DEC-6599): a local sound belongs to the page, number
@@ -1823,7 +1823,7 @@ fn a_local_sound_ends_when_the_ports_sub_code_changes() {
     let mut receiver: Receiver<'_, 8, 2> = Receiver::new(&mut arena);
     let mut sink = Recorder { local: true, ..Recorder::default() };
     receiver.open_page(Some(PAGE), &mut sink);
-    let sound = local(SOUND, Codec::Synth7);
+    let sound = local(SOUND, Codec::synth7);
     let id = SoundId { handle: SOUND, generation: 1 };
     push(&mut receiver, &synth7_bank(), &mut sink);
     push(&mut receiver, &sound, &mut sink);
@@ -1843,7 +1843,7 @@ fn a_local_sound_ends_when_the_ports_sub_code_changes() {
     assert_eq!((receiver.local_sound(2), sink.locals.len()), (None, 1));
     // A play of a local sound still waiting for its sound is given up too.
     let late = {
-        let mut late = local(SOUND + 2, Codec::Synth7);
+        let mut late = local(SOUND + 2, Codec::synth7);
         late.banks = vec![BANK];
         late
     };

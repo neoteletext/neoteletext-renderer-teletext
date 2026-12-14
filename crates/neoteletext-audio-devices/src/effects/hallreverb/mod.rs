@@ -791,13 +791,14 @@ fn read(ring: &[i32], head: usize, delay: i32) -> i32 {
 /// of 16 bits for the pre-delay line and words of 32 bits for the lines,
 /// their all-passes and the diffusers.
 #[derive(Clone, Debug)]
-pub struct HallReverb<C, W> {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct hallreverb<C, W> {
     cells: C,
     words: W,
     tank: Tank,
 }
 
-impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for HallReverb<C, W> {
+impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for hallreverb<C, W> {
     type Cells = C;
     type Words = W;
     type Setup = Setup;
@@ -875,7 +876,7 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> Kernel for HallReverb<C, W> {
     }
 }
 
-impl<C, W> HallReverb<C, W> {
+impl<C, W> hallreverb<C, W> {
     /// The value controller `controller` (102 to 110) was last set to; 0
     /// for any other.
     #[must_use]
@@ -891,7 +892,7 @@ impl<C, W> HallReverb<C, W> {
     }
 
     /// The early reflections' times after the input, in samples, at the
-    /// pre-delay [`HallReverb::pre_delay`]: each at least
+    /// pre-delay [`hallreverb::pre_delay`]: each at least
     /// [`design::EARLIEST_TAP`].
     #[must_use]
     pub fn early_times(&self) -> [u32; design::TAPS] {

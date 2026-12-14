@@ -22,7 +22,7 @@ use std::time::Instant;
 
 use analog::Random;
 use neoteletext_audio_devices::synth106::patch::PATCH_BYTES;
-use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PwmSource, Slider, Synth106, VOICES};
+use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PwmSource, Slider, VOICES, synth106};
 use neoteletext_audio_devices::{BLOCK_SAMPLES, SAMPLE_RATE};
 use support::{CONTROL, MODELS, NOTE_OFF, NOTE_ON, PITCH_BEND, flat, instrument, render, rms, square, whistle};
 
@@ -74,7 +74,7 @@ fn random_event(random: &mut Random) -> (u8, u8, u8) {
 /// calls to render cut at `cut` samples, and gives every sample.
 fn random_run(model: Model, seed: u64, blocks: usize, cut: usize) -> Vec<i16> {
     let mut random = Random(seed);
-    let mut synth106 = Synth106::new(model);
+    let mut synth106 = synth106::new(model);
     let mut out = vec![0i16; blocks * BLOCK_SAMPLES];
     for block in out.chunks_mut(BLOCK_SAMPLES) {
         if random.word().is_multiple_of(8) {
@@ -117,7 +117,7 @@ fn the_same_input_gives_the_same_samples_however_the_calls_are_cut() {
         assert_eq!(whole, random_run(model, 42, 150, 7), "{model:?}: calls of 7 samples differ");
         assert_ne!(whole, random_run(model, 43, 150, BLOCK_SAMPLES));
     }
-    assert_ne!(random_run(Model::Synth106, 42, 150, BLOCK_SAMPLES), random_run(Model::Synth60, 42, 150, BLOCK_SAMPLES));
+    assert_ne!(random_run(Model::synth106, 42, 150, BLOCK_SAMPLES), random_run(Model::synth60, 42, 150, BLOCK_SAMPLES));
 }
 
 // Verifies S106-34: six voices, one a key round the six; a seventh key
@@ -160,7 +160,7 @@ fn s106_34_six_voices_and_a_seventh_key_held_does_not_sound() {
 fn the_pedal_holds_and_the_controllers_do_what_midi_says() {
     for model in MODELS {
         let mut synth106 = instrument(model, &flat(model, square()));
-        let level = |synth106: &mut Synth106| rms(&render(synth106, 0.1));
+        let level = |synth106: &mut synth106| rms(&render(synth106, 0.1));
         synth106.event(CONTROL, 64, 127);
         synth106.event(NOTE_ON, 60, 100);
         let held = level(&mut synth106);
@@ -199,7 +199,7 @@ fn the_pedal_holds_and_the_controllers_do_what_midi_says() {
 }
 
 // Verifies S106-9 and MIDI-87: hold is off at 0 to 63 and on at 64 to 127
-// on both models; the Juno-106's on at 1 to 127 is a departure (section
+// on both models, a departure from the instrument synth106 models, which is on at 1 to 127 (section
 // 15.4).
 #[test]
 fn s106_9_hold_is_down_from_64_on_both_models() {
@@ -232,8 +232,8 @@ fn a_volume_message_between_two_renders_does_not_step_the_signal() {
         // step of 0.137 of full scale where the sine's own are 0.008
         // (TODO-6438).
         let cutoff = match model {
-            Model::Synth106 => 62,
-            Model::Synth60 => 44,
+            Model::synth106 => 62,
+            Model::synth60 => 44,
         };
         let sine = flat(model, whistle(cutoff));
         // Half a second for the oscillation to grow; then twenty changes
@@ -303,8 +303,8 @@ fn the_mode_messages_are_all_notes_off_as_the_owners_manual_says() {
 
 #[test]
 fn what_is_no_message_of_the_instrument_is_counted_and_changes_nothing() {
-    let mut synth106 = Synth106::new(Model::Synth106);
-    let mut same = Synth106::new(Model::Synth106);
+    let mut synth106 = synth106::new(Model::synth106);
+    let mut same = synth106::new(Model::synth106);
     for (status, first, second) in
         [(0xc0, 5, 0), (0xa0, 60, 9), (0xd0, 3, 0), (0xf8, 0, 0), (0x40, 1, 1), (CONTROL, 10, 5)]
     {
@@ -397,7 +397,7 @@ fn the_cost_of_voices_that_linger_unheard() {
         let mut patch = flat(model, Patch::DEFAULT).with(Slider::Release, 127);
         patch.vca_gate = true;
         let seconds = 20;
-        let speed = |synth106: &mut Synth106| {
+        let speed = |synth106: &mut synth106| {
             let mut out = vec![0i16; BLOCK_SAMPLES];
             let start = Instant::now();
             for _ in 0..seconds * SAMPLE_RATE as usize / BLOCK_SAMPLES {

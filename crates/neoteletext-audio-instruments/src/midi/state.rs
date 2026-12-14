@@ -17,34 +17,35 @@ use crate::midi::common::EXPRESSION_FULL;
 /// The families, each by the code of its codec in the audio profile
 /// (MIDI-107), which a rule names a family by (RULE-28: "its high byte the
 /// family's codec code"). The audio crate asserts they are its codes.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
 pub mod family {
     /// The synth6581 family: synth6581 and synth8580.
-    pub const SYNTH6581: u8 = 12;
+    pub const synth6581: u8 = 12;
     /// synth7.
-    pub const SYNTH7: u8 = 13;
+    pub const synth7: u8 = 13;
     /// The synth106 family: synth106 and synth60.
-    pub const SYNTH106: u8 = 14;
-    /// synthD.
-    pub const SYNTHD: u8 = 15;
+    pub const synth106: u8 = 14;
+    /// synthd.
+    pub const synthd: u8 = 15;
     /// The synth53 family: synth53, synth52 and synth51.
-    pub const SYNTH53: u8 = 16;
+    pub const synth53: u8 = 16;
     /// synth8.
-    pub const SYNTH8: u8 = 17;
+    pub const synth8: u8 = 17;
     /// synth80.
-    pub const SYNTH80: u8 = 18;
+    pub const synth80: u8 = 18;
     /// synth303: the next code free after the bank codec's 19.
-    pub const SYNTH303: u8 = 20;
+    pub const synth303: u8 = 20;
     /// synth808: the next code free after synth303's.
-    pub const SYNTH808: u8 = 21;
+    pub const synth808: u8 = 21;
     /// The tape echo, `tapeecho` (DEC-7770): an effect, a local sound only
     /// (`neoteletext-common/docs/audio/effects.md` section 4). The effects
     /// take the three codes after synth808's 21, in this order (DEC-7769
     /// item 4).
-    pub const TAPEECHO: u8 = 22;
+    pub const tapeecho: u8 = 22;
     /// The hall reverb, `hallreverb` (DEC-7771): an effect.
-    pub const HALLREVERB: u8 = 23;
+    pub const hallreverb: u8 = 23;
     /// The channel vocoder, `bandvocoder` (DEC-7772): an effect.
-    pub const BANDVOCODER: u8 = 24;
+    pub const bandvocoder: u8 = 24;
 }
 
 /// The classes of value a rule reads of a synthesizer's state, the low byte

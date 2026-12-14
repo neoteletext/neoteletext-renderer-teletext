@@ -17,7 +17,7 @@
 mod support;
 
 use neoteletext_audio_devices::synth8::{AssignMode, LfoWave, VcoModulator};
-use neoteletext_audio_devices::synth8::{Param, Patch, Performance, Portamento, Synth8};
+use neoteletext_audio_devices::synth8::{Param, Patch, Performance, Portamento, synth8};
 use support::{
     A2, C0, C5, CONTROL, NOTE_ON, ON, PITCH_BEND, cents, instrument, pitch, play, render, samples, second, square,
     vco1_range, vco2_range,
@@ -156,7 +156,7 @@ fn the_low_range_leaves_the_keyboard() {
 
 #[test]
 fn the_portamento_glides_as_a_capacitor_charges() {
-    let mut synth8 = Synth8::new();
+    let mut synth8 = synth8::new();
     // One voice, so that the glide starts from the key before.
     synth8.set_patch(&square().with(Param::AssignMode, AssignMode::Solo.value()));
     synth8.set_performance(&Performance { portamento: Portamento::On, portamento_time: 64, ..Performance::DEFAULT });

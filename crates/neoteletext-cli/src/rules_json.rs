@@ -60,27 +60,28 @@ const GAIN: u8 = 3;
 const FIRST_PART: i64 = 1;
 const LAST_PART: i64 = 16;
 /// The voices a synth6581 part names, 1 to 3 (RULE-28).
-const LAST_SID_VOICE: i64 = 3;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const synth6581_LAST_VOICE: i64 = 3;
 
 /// The family names of the `synth` value (RULE-28): each family's codec
 /// code and variant, as the OBJECT record's variant tags choose them.
 const FAMILIES: [(&str, u8, u8); 16] = [
-    ("synth6581", family::SYNTH6581, 0),
-    ("synth8580", family::SYNTH6581, 1),
-    ("synth7", family::SYNTH7, 0),
-    ("synth106", family::SYNTH106, 0),
-    ("synth60", family::SYNTH106, 1),
-    ("synthd", family::SYNTHD, 0),
-    ("synth53", family::SYNTH53, 0),
-    ("synth52", family::SYNTH53, 1),
-    ("synth51", family::SYNTH53, 2),
-    ("synth8", family::SYNTH8, 0),
-    ("synth80", family::SYNTH80, 0),
-    ("synth303", family::SYNTH303, 0),
-    ("synth808", family::SYNTH808, 0),
-    ("tapeecho", family::TAPEECHO, 0),
-    ("hallreverb", family::HALLREVERB, 0),
-    ("bandvocoder", family::BANDVOCODER, 0),
+    ("synth6581", family::synth6581, 0),
+    ("synth8580", family::synth6581, 1),
+    ("synth7", family::synth7, 0),
+    ("synth106", family::synth106, 0),
+    ("synth60", family::synth106, 1),
+    ("synthd", family::synthd, 0),
+    ("synth53", family::synth53, 0),
+    ("synth52", family::synth53, 1),
+    ("synth51", family::synth53, 2),
+    ("synth8", family::synth8, 0),
+    ("synth80", family::synth80, 0),
+    ("synth303", family::synth303, 0),
+    ("synth808", family::synth808, 0),
+    ("tapeecho", family::tapeecho, 0),
+    ("hallreverb", family::hallreverb, 0),
+    ("bandvocoder", family::bandvocoder, 0),
 ];
 
 /// One command of a group: its record type, its body and its bindings.
@@ -422,7 +423,7 @@ impl Names<'_> {
             .find(|(name, ..)| *name == named)
             .copied()
             .ok_or_else(|| format!("{path}.family: no family is `{named}`"))?;
-        let last = if code == family::SYNTH6581 { LAST_SID_VOICE } else { LAST_PART };
+        let last = if code == family::synth6581 { synth6581_LAST_VOICE } else { LAST_PART };
         let part: u8 = bounded(fields.get("part"), FIRST_PART, last, &format!("{path}.part"))?;
         let class = word(&names::SYNTH_PROPERTIES, fields.get("property"), &format!("{path}.property"))?;
         let index = match class {

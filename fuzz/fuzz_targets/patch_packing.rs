@@ -16,16 +16,16 @@ use neoteletext_audio_instruments::packing::{MOST_PATCH_FORM_BYTES, pack, patch_
 /// The codes tried: every synthesizer family's, an effect's, which has no
 /// patch, and one that is no codec's.
 const CODES: [u8; 11] = [
-    family::SYNTH6581,
-    family::SYNTH7,
-    family::SYNTH106,
-    family::SYNTHD,
-    family::SYNTH53,
-    family::SYNTH8,
-    family::SYNTH80,
-    family::SYNTH303,
-    family::SYNTH808,
-    family::TAPEECHO,
+    family::synth6581,
+    family::synth7,
+    family::synth106,
+    family::synthd,
+    family::synth53,
+    family::synth8,
+    family::synth80,
+    family::synth303,
+    family::synth808,
+    family::tapeecho,
     0xFF,
 ];
 /// The variants tried: one more than any family has.

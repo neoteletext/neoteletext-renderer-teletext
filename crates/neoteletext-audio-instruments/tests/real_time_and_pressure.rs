@@ -107,7 +107,7 @@ fn midi_23_real_time_events_reach_the_arpeggiators_alone() {
     // (controller 106 at the top of its band).
     let synth60_on = [control(synth106::arpeggio::ON, ON), control(synth106::arpeggio::CLOCK, ON)];
     for (name, code, variant, on) in
-        [("synth8", family::SYNTH8, 0, &synth8_on[..]), ("synth60", family::SYNTH106, 1, &synth60_on[..])]
+        [("synth8", family::synth8, 0, &synth8_on[..]), ("synth60", family::synth106, 1, &synth60_on[..])]
     {
         let (clocked, counts) = played(code, variant, &arpeggio_blocks(on, true));
         let (still, _) = played(code, variant, &arpeggio_blocks(on, false));
@@ -116,7 +116,7 @@ fn midi_23_real_time_events_reach_the_arpeggiators_alone() {
     }
     // synth303 and synth106 take none of the four: each is counted as
     // passed over, and the samples are those of the blocks without them.
-    for (name, code, variant) in [("synth303", family::SYNTH303, 0), ("synth106", family::SYNTH106, 0)] {
+    for (name, code, variant) in [("synth303", family::synth303, 0), ("synth106", family::synth106, 0)] {
         let (clocked, counts) = played(code, variant, &arpeggio_blocks(&[], true));
         let (still, _) = played(code, variant, &arpeggio_blocks(&[], false));
         assert_eq!(counts[1], (41, 41), "{name}");
@@ -131,22 +131,22 @@ fn midi_23_real_time_events_reach_the_arpeggiators_alone() {
 #[test]
 fn midi_8_only_synth8_and_synth60_take_the_clock() {
     let kinds = [
-        (family::SYNTH6581, 0),
-        (family::SYNTH7, 0),
-        (family::SYNTH106, 0),
-        (family::SYNTH106, 1),
-        (family::SYNTHD, 0),
-        (family::SYNTH53, 0),
-        (family::SYNTH8, 0),
-        (family::SYNTH80, 0),
-        (family::SYNTH303, 0),
-        (family::SYNTH808, 0),
-        (family::TAPEECHO, 0),
-        (family::HALLREVERB, 0),
-        (family::BANDVOCODER, 0),
+        (family::synth6581, 0),
+        (family::synth7, 0),
+        (family::synth106, 0),
+        (family::synth106, 1),
+        (family::synthd, 0),
+        (family::synth53, 0),
+        (family::synth8, 0),
+        (family::synth80, 0),
+        (family::synth303, 0),
+        (family::synth808, 0),
+        (family::tapeecho, 0),
+        (family::hallreverb, 0),
+        (family::bandvocoder, 0),
     ];
     for (code, variant) in kinds {
-        let arpeggiator = code == family::SYNTH8 || (code == family::SYNTH106 && variant == 1);
+        let arpeggiator = code == family::synth8 || (code == family::synth106 && variant == 1);
         for byte in CARRIED {
             assert_eq!(accepts(code, variant, &Message::RealTime(byte)), arpeggiator, "{code} {variant} {byte:#04x}");
         }
@@ -160,8 +160,8 @@ fn midi_8_only_synth8_and_synth60_take_the_clock() {
 #[test]
 fn a_local_sound_takes_the_four_real_time_messages() {
     let banks = Banks::none();
-    let mut synth8 = Local::new(family::SYNTH8, 0, 0, 60).unwrap();
-    let mut synth303 = Local::new(family::SYNTH303, 0, 0, 60).unwrap();
+    let mut synth8 = Local::new(family::synth8, 0, 0, 60).unwrap();
+    let mut synth303 = Local::new(family::synth303, 0, 0, 60).unwrap();
     for byte in CARRIED {
         assert_eq!(synth8.real_time(byte, &banks), Outcome::Applied, "{byte:#04x}");
         assert_eq!(synth303.real_time(byte, &banks), Outcome::PassedOver, "{byte:#04x}");
@@ -255,17 +255,17 @@ fn synth106_restatement(tracker: &synth106::Tracker) -> Vec<Message<'static>> {
 #[test]
 fn s106_40_the_restatement_carries_the_live_settings_and_a_stop() {
     let banks = Banks::none();
-    let mut juno106 = synth106::Tracker::new(synth106::Model::Synth106);
-    assert_eq!(juno106.start(&banks), Outcome::Applied);
+    let mut synth106 = synth106::Tracker::new(synth106::Model::synth106);
+    assert_eq!(synth106.start(&banks), Outcome::Applied);
     for message in [control(65, ON), control(5, 90)] {
-        juno106.take(&message, &banks);
+        synth106.take(&message, &banks);
     }
-    let restated = synth106_restatement(&juno106);
+    let restated = synth106_restatement(&synth106);
     assert_eq!(&restated[restated.len() - 2..], [control(5, 90), control(65, 64)]);
 
-    let mut juno60 = synth106::Tracker::new(synth106::Model::Synth60);
-    assert_eq!(juno60.start(&banks), Outcome::Applied);
-    let untouched = synth106_restatement(&juno60);
+    let mut synth60 = synth106::Tracker::new(synth106::Model::synth60);
+    assert_eq!(synth60.start(&banks), Outcome::Applied);
+    let untouched = synth106_restatement(&synth60);
     for message in [
         control(synth106::arpeggio::RATE, 20),
         control(synth106::arpeggio::ON, ON),
@@ -273,16 +273,16 @@ fn s106_40_the_restatement_carries_the_live_settings_and_a_stop() {
         Message::RealTime(status::TIMING_CLOCK),
         Message::RealTime(status::STOP),
     ] {
-        juno60.take(&message, &banks);
+        synth60.take(&message, &banks);
     }
-    let restated = synth106_restatement(&juno60);
+    let restated = synth106_restatement(&synth60);
     assert_eq!(restated[..untouched.len()], untouched[..]);
     assert_eq!(
         restated[untouched.len()..],
         [control(synth106::arpeggio::ON, 64), control(synth106::arpeggio::RATE, 20), Message::RealTime(status::STOP)]
     );
-    juno60.take(&Message::RealTime(status::START), &banks);
-    assert!(!synth106_restatement(&juno60).iter().any(|message| matches!(message, Message::RealTime(_))));
+    synth60.take(&Message::RealTime(status::START), &banks);
+    assert!(!synth106_restatement(&synth60).iter().any(|message| matches!(message, Message::RealTime(_))));
 }
 
 // Verifies RULE-21 as amended by DEC-7904 item 8 (gap M1): a rule's key
@@ -308,21 +308,21 @@ fn rule_21_the_pressures_reach_a_local_sound() {
     };
     let pressures = [(status::KEY_PRESSURE, 60, 127), (status::CHANNEL_PRESSURE, 127, 0)];
     for (kind, data1, data2) in pressures {
-        let (pressed, outcomes) = render(family::SYNTH80, &[(kind, data1, data2)]);
+        let (pressed, outcomes) = render(family::synth80, &[(kind, data1, data2)]);
         assert_eq!(outcomes, [Outcome::Applied], "{kind:#04x}");
         assert_eq!(pressed.len(), 21 * BLOCK);
     }
-    let (pressed, outcomes) = render(family::SYNTH303, &pressures);
+    let (pressed, outcomes) = render(family::synth303, &pressures);
     assert_eq!(outcomes, [Outcome::PassedOver; 2]);
-    assert_eq!(pressed, render(family::SYNTH303, &[]).0);
+    assert_eq!(pressed, render(family::synth303, &[]).0);
 }
 
 // Verifies DEC-7888 (gap M6): a local sound gives its family's voices and
 // takes the host's limit on them.
 #[test]
 fn dec_7888_a_local_sound_gives_its_voices() {
-    let synth106 = Local::new(family::SYNTH106, 0, 0, 60).unwrap();
-    let synth8 = Local::new(family::SYNTH8, 0, 0, 60).unwrap();
+    let synth106 = Local::new(family::synth106, 0, 0, 60).unwrap();
+    let synth8 = Local::new(family::synth8, 0, 0, 60).unwrap();
     assert_eq!(synth106.polyphony(), 6);
     assert_eq!(synth8.polyphony(), 8);
 }
@@ -335,17 +335,17 @@ fn dec_7888_a_local_sound_gives_its_voices() {
 fn m7_synth7_takes_its_32_voice_dump_as_a_bank() {
     use neoteletext_audio_instruments::synth7::interface::{Patch, build_bank};
     use neoteletext_audio_instruments::watch::{bank_message, most_message_bytes};
-    assert_eq!(most_message_bytes(family::SYNTH7), 4_104);
-    for code in [family::SYNTH6581, family::SYNTH106, family::SYNTHD, family::SYNTH53, family::SYNTH8, family::SYNTH80]
+    assert_eq!(most_message_bytes(family::synth7), 4_104);
+    for code in [family::synth6581, family::synth106, family::synthd, family::synth53, family::synth8, family::synth80]
     {
         assert_eq!(most_message_bytes(code), 256, "{code}");
     }
     let dump = build_bank(&[Patch::default(); 32]).unwrap();
     assert_eq!(dump.len(), 4_104);
-    assert!(bank_message(family::SYNTH7, &dump));
-    assert!(!bank_message(family::SYNTH80, &dump));
+    assert!(bank_message(family::synth7, &dump));
+    assert!(!bank_message(family::synth80, &dump));
     let mut broken = dump;
     broken[4_102] ^= 0x01;
-    assert!(!bank_message(family::SYNTH7, &broken), "a checksum that does not match");
-    assert!(!bank_message(family::SYNTH7, &dump[..4_103]));
+    assert!(!bank_message(family::synth7, &broken), "a checksum that does not match");
+    assert!(!bank_message(family::synth7, &dump[..4_103]));
 }

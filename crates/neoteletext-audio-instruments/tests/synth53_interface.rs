@@ -1,5 +1,5 @@
 //! synth53, synth52 and synth51 played as the receiver plays them, through
-//! the Prophet-5's MIDI interface
+//! their MIDI interface
 //! (`neoteletext-common/docs/audio/synth53-synth52-synth51.md`, cited as
 //! "S53-n").
 
@@ -23,12 +23,12 @@ use neoteletext_audio_instruments::synth53::interface::{
 
 use neoteletext_audio_instruments::synth53::midi::Midi;
 
-use neoteletext_audio_instruments::synth53::{Model, Synth53};
+use neoteletext_audio_instruments::synth53::{Model, synth53};
 
 /// An instrument of `model` started on `program` as its bank's program 0.
 fn started(model: Model, program: &Program) -> Midi {
     let image = program_dump(0, 0, program).unwrap();
-    let mut midi = Midi::new(Synth53::new(model));
+    let mut midi = Midi::new(synth53::new(model));
     assert_eq!(midi.start(&Banks::new(&[&image])), Outcome::Applied);
     midi
 }
@@ -48,8 +48,8 @@ fn take(midi: &mut Midi, message: &Message<'_>) -> Outcome {
 /// The default program with both frequency knobs two octaves up, where
 /// key 69 is 440 Hz on synth53 (S53-6).
 fn plain() -> Program {
-    let mut program = Program::default_for(Variant::Synth53);
-    let knob = Model::Synth53.frequency_knob(24);
+    let mut program = Program::default_for(Variant::synth53);
+    let knob = Model::synth53.frequency_knob(24);
     program.set(parameter::OSC_A_FREQUENCY, knob);
     program.set(parameter::OSC_B_FREQUENCY, knob);
     program
@@ -64,7 +64,7 @@ fn with(mut program: Program, number: u8, value: u8) -> Program {
 /// Plays `events` (a sample and a message each) for `length` samples,
 /// rendered in calls of at most `chunk` samples.
 fn played(events: &[(usize, Message<'_>)], length: usize, chunk: usize) -> Vec<i16> {
-    let mut midi = started(Model::Synth53, &plain());
+    let mut midi = started(Model::synth53, &plain());
     let mut out = vec![0i16; length];
     let mut done = 0;
     for (at, message) in events.iter().map(|(at, message)| (*at, Some(message))).chain([(length, None)]) {
@@ -112,7 +112,7 @@ fn s53_46_a_restatement_is_inaudible() {
     for at in [1_000, 4_500, 6_000, 8_000, 10_000, 13_000] {
         // The part as the server keeps it at `at`, from the events before.
         let image = program_dump(0, 0, &plain()).unwrap();
-        let mut tracker = Tracker::new(Variant::Synth53);
+        let mut tracker = Tracker::new(Variant::synth53);
         assert_eq!(tracker.start(&Banks::new(&[&image])), Outcome::Applied);
         for (_, message) in events.iter().filter(|(time, _)| *time < at) {
             tracker.take(message, &Banks::none());

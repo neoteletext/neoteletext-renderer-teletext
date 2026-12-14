@@ -1,4 +1,4 @@
-//! Renders a short piece on synthD to a WAV file, for listening:
+//! Renders a short piece on synthd to a WAV file, for listening:
 //!
 //! `cargo run --release -p neoteletext-audio-devices --features synthd --example synthd_demo -- out.wav`
 //!
@@ -25,7 +25,7 @@
 mod charts;
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::synthd::{ContourPatch, OscillatorPatch, Patch, Range, SynthD, Waveform};
+use neoteletext_audio_devices::synthd::{ContourPatch, OscillatorPatch, Patch, Range, Waveform, synthd};
 
 /// Seconds in a beat: 120 beats a minute.
 const BEAT: f64 = 0.5;
@@ -157,7 +157,7 @@ fn ending() -> [(Patch, Vec<Timed>); 2] {
 /// One take: a patch and its score, rendered alone.
 fn take(patch: &Patch, mut score: Vec<Timed>, length: usize) -> Vec<i16> {
     score.sort_by(|first, second| first.0.total_cmp(&second.0));
-    let mut synthd = SynthD::new();
+    let mut synthd = synthd::new();
     synthd.set_patch(patch);
     let mut samples = vec![0i16; length];
     let mut done = 0;

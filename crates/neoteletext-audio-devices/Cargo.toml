@@ -23,7 +23,7 @@ synth6581 = []
 # Every family's interface alone: which messages it takes, its patch's
 # packer and check, its bank image's builder and reader, and its table of
 # settings. No synthesis code, no allocation, no floating point. Every
-# family's module builds under it; synth106, synthD and synth8, whose
+# family's module builds under it; synth106, synthd and synth8, whose
 # synthesis is built on their interface modules, turn it on.
 interface = []
 # synth7 and its banks (MIDI-107; REQ-6412 items 5 and 6).
@@ -35,7 +35,7 @@ analog = []
 # synth106 and synth60, made from the analogue building blocks
 # (TODO-6431). Not on by default.
 synth106 = ["analog", "interface"]
-# synthD, made from the analogue building blocks (TODO-6432). Not on by
+# synthd, made from the analogue building blocks (TODO-6432). Not on by
 # default.
 synthd = ["analog", "interface"]
 # synth53, synth52 and synth51, made from the analogue building blocks

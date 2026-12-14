@@ -23,8 +23,8 @@ use neoteletext_audio_devices::synth8::patch::{
     canonical, fine_tune_signed, position, slider_byte, vca_lfo_mod_value, vco2_range_value,
 };
 use neoteletext_audio_devices::synth8::{
-    AssignMode, Kind, LfoWave, PATCH_BYTES, Param, Patch, PatchError, PwmSource, Synth8, Vco1Range, Vco1Wave, Vco2Wave,
-    VcoModulator,
+    AssignMode, Kind, LfoWave, PATCH_BYTES, Param, Patch, PatchError, PwmSource, Vco1Range, Vco1Wave, Vco2Wave,
+    VcoModulator, synth8,
 };
 
 /// S8-16's table: each byte's controller, in byte order.
@@ -243,7 +243,7 @@ fn s8_22_the_default_patch_is_the_table_s_last_column() {
     assert!(patch.on(Param::Vco1Bend) && patch.on(Param::Vco2Bend));
     assert_eq!(slider_byte(patch.get(Param::VcaLevel)), 193);
     // A new instrument's two halves stand at it.
-    let synth8 = Synth8::new();
+    let synth8 = synth8::new();
     assert_eq!((*synth8.patch(), *synth8.lower_patch()), (Patch::DEFAULT, Patch::DEFAULT));
     assert_eq!(Patch::default(), Patch::DEFAULT);
 }
@@ -251,7 +251,7 @@ fn s8_22_the_default_patch_is_the_table_s_last_column() {
 #[test]
 fn s8_23_every_value_0_to_127_is_a_patch_and_nothing_else_is() {
     let base = Patch::DEFAULT.to_bytes();
-    let mut synth8 = Synth8::new();
+    let mut synth8 = synth8::new();
     let mut out = [0i16; 64];
     for place in 0..PATCH_BYTES {
         for value in 0..=255u8 {
@@ -341,7 +341,7 @@ fn the_source_mixer_is_one_knob() {
 fn the_factory_patches_are_patches_and_sound() {
     for (number, name, patch) in factory::all() {
         assert_eq!(Patch::from_bytes(&patch.to_bytes()), Ok(patch), "{number} {name}");
-        let mut synth8 = Synth8::new();
+        let mut synth8 = synth8::new();
         synth8.set_patch(&patch);
         for key in [48, 55, 64] {
             let _ = synth8.event(0x90, key, 100);

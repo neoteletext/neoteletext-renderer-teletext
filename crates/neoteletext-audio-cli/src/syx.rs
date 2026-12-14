@@ -11,7 +11,7 @@ use core::fmt;
 /// The most bytes of a `.syx` file this reader takes.
 ///
 /// Source: own choice, a bound on memory. The largest dumps of the devices
-/// here are kilobytes (the DX7's 32-voice bank is 4,104 bytes, a Prophet-5
+/// here are kilobytes (synth7's 32-voice bank is 4,104 bytes, a synth53
 /// group of 40 programs 6,480); sixteen mebibytes is thousands of banks,
 /// more than any librarian's file of them.
 pub const MOST_FILE_BYTES: usize = 16 * 1024 * 1024;

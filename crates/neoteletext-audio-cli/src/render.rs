@@ -250,9 +250,9 @@ pub fn render_effect(
 /// The effect family of `kind`.
 const fn family_of(kind: Kind) -> Family {
     match kind {
-        Kind::TapeEcho => Family::TapeEcho,
-        Kind::HallReverb => Family::HallReverb,
-        Kind::BandVocoder => Family::BandVocoder,
+        Kind::tapeecho => Family::tapeecho,
+        Kind::hallreverb => Family::hallreverb,
+        Kind::bandvocoder => Family::bandvocoder,
     }
 }
 

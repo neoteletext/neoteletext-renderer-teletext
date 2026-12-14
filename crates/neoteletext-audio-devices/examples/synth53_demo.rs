@@ -1,6 +1,7 @@
 //! Plays about sixteen seconds on synth53 and writes them as a WAV
-//! file: five of Sequential's original factory programs, entered from
-//! the patch sheets, each with a phrase written for it.
+//! file: five of the original factory programs of the instrument synth53
+//! models, entered from its factory patch sheets, each with a phrase
+//! written for it.
 //!
 //! `cargo run --release -p neoteletext-audio-devices --features synth53 --example synth53_demo -- out.wav [2]`
 //!
@@ -21,7 +22,7 @@
 mod programs;
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::synth53::{Model, Synth53};
+use neoteletext_audio_devices::synth53::{Model, synth53};
 use programs::{BELLS, BRASS, LOW_STRINGS, SYNC, Sheet, UNISON_GLIDE};
 
 /// What happens at a time: a program, a key down or up, or the
@@ -82,8 +83,8 @@ fn score() -> Vec<(f64, What)> {
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let output = arguments.first().expect("usage: synth53_demo OUT.wav [2]");
-    let model = if arguments.get(1).is_some_and(|model| model == "2") { Model::Synth52 } else { Model::Synth53 };
-    let mut synth53 = Synth53::new(model);
+    let model = if arguments.get(1).is_some_and(|model| model == "2") { Model::synth52 } else { Model::synth53 };
+    let mut synth53 = synth53::new(model);
     let mut samples = vec![0i16; (16.5 * f64::from(SAMPLE_RATE)) as usize];
     let mut done = 0;
     for (time, what) in score() {

@@ -8,26 +8,26 @@
 
 use crate::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, controller, status};
 
-use super::Synth53;
 use super::interface::{Change, Part};
+use super::synth53;
 
 /// The instrument as a player plays it.
 #[derive(Clone, Debug)]
 pub struct Midi {
     part: Part,
-    synth: Synth53,
+    synth: synth53,
 }
 
 impl Midi {
     /// `synth` behind the interface, whose kind is its model's (S53-1).
     #[must_use]
-    pub fn new(synth: Synth53) -> Self {
+    pub fn new(synth: synth53) -> Self {
         Self { part: Part::new(synth.model().variant()), synth }
     }
 
     /// The instrument.
     #[must_use]
-    pub const fn family(&self) -> &Synth53 {
+    pub const fn family(&self) -> &synth53 {
         &self.synth
     }
 

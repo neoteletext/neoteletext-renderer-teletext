@@ -24,7 +24,7 @@ use neoteletext_audio_instruments::synth8::interface::{Tracker, build_bank};
 
 use neoteletext_audio_instruments::synth8::midi::Midi;
 
-use neoteletext_audio_instruments::synth8::{KeyMode, PATCH_BYTES, Param, Patch, Synth8};
+use neoteletext_audio_instruments::synth8::{KeyMode, PATCH_BYTES, Param, Patch, synth8};
 
 use support::{CONTROL, PITCH_BEND, samples, square};
 
@@ -47,7 +47,7 @@ fn bank(count: usize) -> Vec<u8> {
 
 /// synth8 in a key mode, started from `image` as bank index 0.
 fn started(key_mode: KeyMode, image: &[u8]) -> Midi {
-    let mut synth = Synth8::new();
+    let mut synth = synth8::new();
     synth.set_key_mode(key_mode);
     let mut midi = Midi::new(synth);
     let _ = midi.start(&Banks::new(&[image]));

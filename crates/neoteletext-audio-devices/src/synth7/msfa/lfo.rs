@@ -34,7 +34,7 @@
 // from the addition's overflow, which is what the original's comparison
 // with `delayinc_` finds.
 
-//! Low frequency oscillator, compatible with DX7.
+//! Low frequency oscillator, compatible with the instrument synth7 models.
 
 use super::{N, Q24_ONE, SAMPLE_RATE, share_u32};
 use crate::synth7::kernel;
@@ -101,7 +101,7 @@ const PARAMETER_MAX: u8 = 99;
 /// Half a turn of phase, and half the range of the delay's state.
 const HALF: u32 = 1 << 31;
 
-/// Low frequency oscillator, compatible with DX7.
+/// Low frequency oscillator, compatible with the instrument synth7 models.
 #[derive(Clone, Copy, Debug)]
 pub struct Lfo {
     /// Q32.

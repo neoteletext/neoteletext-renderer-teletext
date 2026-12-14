@@ -17,18 +17,21 @@ const HEADING: &str = "## Appendix A. The readable patch fields of each family";
 const DOCUMENT: &str = "docs/page-rules.md";
 /// synth7's operators and the fields of each (appendix A.2: "the six
 /// operators' fields, 21 each").
-const SYNTH7_OPERATORS: usize = 6;
-const SYNTH7_OPERATOR_FIELDS: usize = 21;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const synth7_OPERATORS: usize = 6;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const synth7_OPERATOR_FIELDS: usize = 21;
 
 /// How a section's table is laid out.
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 enum Layout {
     /// A number and a name: every value is a register's byte.
     Names,
     /// A number, a name and a range.
     Ranges,
     /// synth7's: one operator's fields, then the voice's own.
-    Synth7,
+    synth7,
 }
 
 /// One section of the appendix: its heading, the family and variant whose
@@ -45,7 +48,7 @@ struct Section {
 const SECTIONS: [Section; 13] = [
     Section {
         heading: "A.1 The synth6581 family (synth6581, synth8580): family code 12",
-        code: family::SYNTH6581,
+        code: family::synth6581,
         variant: 0,
         note: Some(
             "The index is the ASID register identifier (synth6581-synth8580.md S6581-11); every value is the register's last written byte, 0 to 255.",
@@ -54,86 +57,86 @@ const SECTIONS: [Section; 13] = [
     },
     Section {
         heading: "A.2 synth7: family code 13",
-        code: family::SYNTH7,
+        code: family::synth7,
         variant: 0,
         note: Some(
             "Numbers 0 to 125 are the six operators' fields, 21 each: operator `k` (1 to 6) has its field `j` of the table below at number `(k − 1) × 21 + j`, named `op<k>_` and the name.",
         ),
-        layout: Layout::Synth7,
+        layout: Layout::synth7,
     },
     Section {
         heading: "A.3 synth106: family code 14, variant 0",
-        code: family::SYNTH106,
+        code: family::synth106,
         variant: 0,
         note: None,
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.4 synth60: family code 14, variant 1",
-        code: family::SYNTH106,
+        code: family::synth106,
         variant: 1,
         note: None,
         layout: Layout::Ranges,
     },
     Section {
-        heading: "A.5 synthD: family code 15",
-        code: family::SYNTHD,
+        heading: "A.5 synthd: family code 15",
+        code: family::synthd,
         variant: 0,
         note: None,
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.6 The synth53 family (synth53, synth52, synth51): family code 16, variants 0, 1 and 2",
-        code: family::SYNTH53,
+        code: family::synth53,
         variant: 0,
         note: None,
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.7 synth8: family code 17",
-        code: family::SYNTH8,
+        code: family::synth8,
         variant: 0,
         note: Some("On synth8 part 1 is the upper patch and part 2 the lower (synth8.md S8-18)."),
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.8 synth80: family code 18",
-        code: family::SYNTH80,
+        code: family::synth80,
         variant: 0,
         note: None,
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.9 synth303: family code 20",
-        code: family::SYNTH303,
+        code: family::synth303,
         variant: 0,
         note: None,
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.10 synth808: family code 21",
-        code: family::SYNTH808,
+        code: family::synth808,
         variant: 0,
         note: None,
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.11 tapeecho, an effect: family code 22",
-        code: family::TAPEECHO,
+        code: family::tapeecho,
         variant: 0,
         note: Some(EFFECT_NOTE),
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.12 hallreverb, an effect: family code 23",
-        code: family::HALLREVERB,
+        code: family::hallreverb,
         variant: 0,
         note: Some(EFFECT_NOTE),
         layout: Layout::Ranges,
     },
     Section {
         heading: "A.13 bandvocoder, an effect: family code 24",
-        code: family::BANDVOCODER,
+        code: family::bandvocoder,
         variant: 0,
         note: Some(EFFECT_NOTE),
         layout: Layout::Ranges,
@@ -164,11 +167,11 @@ fn rows(out: &mut String, first: usize, fields: &[PatchField], name: impl Fn(&Pa
 /// synth7's section: operator 1's fields without their prefix, once the
 /// other five are seen to be the same fields, then the voice's own.
 fn synth7(out: &mut String, fields: &[PatchField]) -> Result<(), String> {
-    let operators = SYNTH7_OPERATORS.saturating_mul(SYNTH7_OPERATOR_FIELDS);
+    let operators = synth7_OPERATORS.saturating_mul(synth7_OPERATOR_FIELDS);
     let (operator_fields, voice) =
         fields.split_at_checked(operators).ok_or("synth7's table is shorter than its operators' fields")?;
-    let (first, _) = operator_fields.split_at(SYNTH7_OPERATOR_FIELDS);
-    for (index, operator) in operator_fields.chunks(SYNTH7_OPERATOR_FIELDS).enumerate() {
+    let (first, _) = operator_fields.split_at(synth7_OPERATOR_FIELDS);
+    for (index, operator) in operator_fields.chunks(synth7_OPERATOR_FIELDS).enumerate() {
         let prefix = format!("op{}_", index.saturating_add(1));
         for (field, pattern) in operator.iter().zip(first) {
             let same = field.name.strip_prefix(&prefix) == pattern.name.strip_prefix("op1_")
@@ -212,7 +215,7 @@ fn text() -> Result<String, String> {
                 out.push_str("| Number | Field | Range |\n|---|---|---|\n");
                 rows(&mut out, 0, fields, |field| field.name);
             }
-            Layout::Synth7 => synth7(&mut out, fields)?,
+            Layout::synth7 => synth7(&mut out, fields)?,
         }
     }
     Ok(out)

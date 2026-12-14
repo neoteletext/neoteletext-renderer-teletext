@@ -25,18 +25,18 @@ use neoteletext_audio_instruments::watch::{Watched, accepts};
 /// The synthesizer families, each of which has a local sound (RULE-60 as
 /// DEC-7830 gap N1 revises it).
 const FAMILIES: [u8; 9] = [
-    family::SYNTH6581,
-    family::SYNTH7,
-    family::SYNTH106,
-    family::SYNTHD,
-    family::SYNTH53,
-    family::SYNTH8,
-    family::SYNTH80,
-    family::SYNTH303,
-    family::SYNTH808,
+    family::synth6581,
+    family::synth7,
+    family::synth106,
+    family::synthd,
+    family::synth53,
+    family::synth8,
+    family::synth80,
+    family::synth303,
+    family::synth808,
 ];
 /// The effects, whose fields a step may set.
-const EFFECTS: [u8; 3] = [family::TAPEECHO, family::HALLREVERB, family::BANDVOCODER];
+const EFFECTS: [u8; 3] = [family::tapeecho, family::hallreverb, family::bandvocoder];
 /// The variants and options tried: one more than any family has.
 const CHOICES: u8 = 4;
 /// The length byte of a step that sets an effect's field.

@@ -7,11 +7,10 @@
 //! table of powers of two with a shift turns the sum back into a sample. An
 //! operator therefore costs two table lookups and no multiplication.
 //!
-//! Source: Ken Shirriff's articles on the YM21280 operator chip
-//! (righto.com, November 2021 to February 2022): "Reverse-engineering the
-//! Yamaha DX7 synthesizer's sound chip", "part II: the exponential ROM",
-//! "part III: Inside the log-sine ROM", "part IV: how algorithms are
-//! implemented" and "part V: the output circuitry".
+//! Source: Ken Shirriff, "Reverse-engineering the Yamaha DX7 synthesizer's sound chip" and its sequels on
+//! the YM21280 operator chip (righto.com, November 2021 to February 2022): "part II: the exponential ROM",
+//! "part III: Inside the log-sine ROM", "part IV: how algorithms are implemented" and "part V: the output
+//! circuitry".
 //!
 //! # Units
 //!

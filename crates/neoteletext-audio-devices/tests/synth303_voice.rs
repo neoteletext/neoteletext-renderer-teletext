@@ -25,7 +25,7 @@ mod support;
 use std::fmt::Write as _;
 
 use neoteletext_audio_devices::synth303::law::{self, TRAVEL};
-use neoteletext_audio_devices::synth303::{Patch, Probe, Synth303};
+use neoteletext_audio_devices::synth303::{Patch, Probe, synth303};
 use support::{
     ACCENTED, NOTE_OFF, NOTE_ON, PLAIN, RATE, falls_to, frequency, instrument, octaves, peak, probed, probes, q28, q30,
     render, rms, samples,
@@ -536,7 +536,7 @@ fn an_accented_note_sounds_on_after_its_key_with_the_main_envelope() {
 
 #[test]
 fn the_probe_reads_the_voices_control_circuits() {
-    let mut synth303 = Synth303::new();
+    let mut synth303 = synth303::new();
     let rest = probes(&mut synth303, 0.001)[0];
     assert_eq!((rest.envelope, rest.sweep, rest.gain), (0, 0, 0));
     synth303.event(NOTE_ON, 57, PLAIN);

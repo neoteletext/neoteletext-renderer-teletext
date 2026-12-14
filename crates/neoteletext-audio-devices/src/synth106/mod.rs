@@ -35,10 +35,8 @@
 //!
 //! # Whose work this is
 //!
-//! It is written under the clean-room procedure of DEC-6428, from
-//! Roland's service notes and owner's manuals of the Juno-106, Juno-60
-//! and Juno-6, Roland's specification pages, the chorus block's figures
-//! of the MN3009 and
+//! It is written under the clean-room procedure of DEC-6428, from the Juno-106, Juno-60 and Juno-6 service notes
+//! and owner's manuals, the maker's specification pages, the chorus block's figures of the MN3009 and
 //! the published write-ups named where each figure is used, with no code
 //! and no table from any emulator or plugin. Two reference programs were
 //! run as sealed programs and their output measured; where a figure here
@@ -59,7 +57,7 @@
 //!   the specification and that point, and a law hung from the point
 //!   with its top at 50 kHz was tried and is no synth106: flat over the
 //!   slider's lowest third and 41 Hz at its middle. What was read and
-//!   what would settle it are at [`law::SYNTH106`]; the test of the
+//!   what would settle it are at [`law::synth106`]; the test of the
 //!   calibration is in `tests/synth106_filter.rs`, ignored until it is
 //!   settled.
 //! - **The chorus's delay and sweep** are in no document read; the
@@ -83,11 +81,11 @@
 //!   other parts were not read.
 //! - **synth60's arpeggio** ([`crate::arpeggio`]) is set by controllers
 //!   102 to 106 and follows its own rate or MIDI's timing clock; no patch
-//!   holds it, and the Juno-60's quirk of DOWN after another mode (its
-//!   manual's footnote, printed page 19) is not reproduced (DEC-7904 item
-//!   11).
+//!   holds it, and the old instrument's quirk of DOWN after another mode
+//!   (Juno-60 manual, the footnote on printed page 19) is not reproduced
+//!   (DEC-7904 item 11).
 //! - **synth106's portamento** is set by controllers 5 and 65, the
-//!   JU-06A's, and glides each voice from its last key at a steady rate
+//!   panel's (S106-25), and glides each voice from its last key at a steady rate
 //!   by a law of this project's own ([`law::portamento_step`]): no time
 //!   is published. The filter's key follow does not glide.
 //! - **No unison or Poly 2**, no key
@@ -100,8 +98,8 @@
 //! # How it is played and programmed
 //!
 //! As `neoteletext-common/docs/audio/synth106-synth60.md` says (cited as
-//! "S106-n"): the Juno-106's three system exclusive messages and its
-//! channel messages, the JU-06A's controllers in its sound-module mode,
+//! "S106-n"): synth106's three system exclusive messages and its
+//! channel messages, the panel's controllers (S106-25),
 //! and the behaviours common to every synthesizer
 //! (`neoteletext-common/docs/audio/midi-architecture.md`, MIDI-84 to MIDI-92).
 //! The messages' bytes, the patch's forms, the banks and the settings are
@@ -120,5 +118,5 @@ pub mod patch;
 mod voice;
 
 #[cfg(feature = "synth106")]
-pub use engine::{PITCH_BEND_SEMITONES, Synth106, VOICES, WHEEL_CENTS};
+pub use engine::{PITCH_BEND_SEMITONES, VOICES, WHEEL_CENTS, synth106};
 pub use patch::{ChorusMode, Model, Patch, PatchError, PwmSource, Range, Slider};

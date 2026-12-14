@@ -76,13 +76,13 @@ fuzz_target!(|data: &[u8]| {
     let images = [image, image];
     let banks = Banks::new(&images);
     let mut instrument: Box<dyn Instrument> = match family % 7 {
-        0 => Box::new(synth6581::midi::Midi::new(synth6581::Variant::Synth8580, synth6581::ChipClock::Ntsc)),
+        0 => Box::new(synth6581::midi::Midi::new(synth6581::Variant::synth8580, synth6581::ChipClock::Ntsc)),
         1 => Box::new(synth7::midi::Midi::new()),
-        2 => Box::new(synth106::midi::Midi::new(synth106::Synth106::new(synth106::Model::Synth60))),
-        3 => Box::new(synthd::midi::Midi::new(synthd::SynthD::new())),
-        4 => Box::new(synth53::midi::Midi::new(synth53::Synth53::new(synth53::Model::Synth53))),
-        5 => Box::new(synth8::midi::Midi::new(synth8::Synth8::new())),
-        _ => Box::new(synth80::midi::Midi::new(synth80::Synth80::new())),
+        2 => Box::new(synth106::midi::Midi::new(synth106::synth106::new(synth106::Model::synth60))),
+        3 => Box::new(synthd::midi::Midi::new(synthd::synthd::new())),
+        4 => Box::new(synth53::midi::Midi::new(synth53::synth53::new(synth53::Model::synth53))),
+        5 => Box::new(synth8::midi::Midi::new(synth8::synth8::new())),
+        _ => Box::new(synth80::midi::Midi::new(synth80::synth80::new())),
     };
     play(instrument.as_mut(), &banks, blocks);
     round_trip(blocks);

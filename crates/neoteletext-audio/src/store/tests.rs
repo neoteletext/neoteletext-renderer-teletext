@@ -287,7 +287,7 @@ fn a_live_index_wraps_from_the_largest_to_zero() {
 /// at most `longest` bytes, `total` in all.
 fn events(handle: u8, longest: u16, blocks: u16, total: u32) -> Object<'static> {
     Object {
-        codec: Some(Codec::Synth7),
+        codec: Some(Codec::synth7),
         rate_hz: 48_000,
         block_bytes: longest,
         samples: u32::from(blocks) * crate::INSTRUMENT_BLOCK_SAMPLES,
@@ -422,7 +422,7 @@ fn a_bank_is_one_image_once_whole() {
         block_bytes: 1_011,
         samples: 1_500,
         blocks: 2,
-        family: Some(Codec::Synth7.code()),
+        family: Some(Codec::synth7.code()),
         ..object(2, 1, 1)
     };
     assert!(matches!(store.define(&bank, IDLE), Defined::New { .. }));
@@ -433,7 +433,7 @@ fn a_bank_is_one_image_once_whole() {
     assert_eq!(store.image(2), None);
     assert_eq!(store.put(&piece(0, &image[..1_011])), Stored::Blocks { first: 0, count: 1 });
     assert_eq!(store.image(2), Some(image));
-    assert_eq!(store.entry(2).unwrap().setting, Codec::Synth7.code());
+    assert_eq!(store.entry(2).unwrap().setting, Codec::synth7.code());
 }
 
 // S8-18: a synth8 sound announced without tag 7 has the whole keyboard and
@@ -444,10 +444,10 @@ fn a_synth8_sound_without_its_keyboard_tag_splits_at_key_60() {
     let mut arena = [0_u8; 1000];
     let mut store = Store::<4>::new(&mut arena);
     let mut synth8 = object(1, 1, 120);
-    synth8.codec = Some(Codec::Synth8);
+    synth8.codec = Some(Codec::synth8);
     assert!(matches!(store.define(&synth8, IDLE), Defined::New { .. }));
-    assert_eq!(store.entry(1).unwrap().keys, [crate::record::SYNTH8_KEYS_WHOLE, crate::record::SYNTH8_SPLIT_DEFAULT]);
-    assert_eq!(crate::record::SYNTH8_SPLIT_DEFAULT, 60);
-    synth8.keys = Some([crate::record::SYNTH8_KEYS_WHOLE, 60]);
+    assert_eq!(store.entry(1).unwrap().keys, [crate::record::synth8_KEYS_WHOLE, crate::record::synth8_SPLIT_DEFAULT]);
+    assert_eq!(crate::record::synth8_SPLIT_DEFAULT, 60);
+    synth8.keys = Some([crate::record::synth8_KEYS_WHOLE, 60]);
     assert!(matches!(store.define(&synth8, IDLE), Defined::Repeat));
 }

@@ -16,7 +16,7 @@
 )]
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::synth80::{Control, Global, Patch, Synth80, Tone};
+use neoteletext_audio_devices::synth80::{Control, Global, Patch, Tone, synth80};
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;
@@ -40,10 +40,10 @@ pub fn samples(seconds: f64) -> usize {
 }
 
 /// Renders so many seconds in the instrument's own scale, in which the
-/// levels Yamaha gives are stated: the whole of the mixed output as full
+/// levels the documents give are stated: the whole of the mixed output as full
 /// scale 1, with the output's gain, which sets the level the crate's
 /// instruments share, taken out again.
-pub fn render(synth80: &mut Synth80, seconds: f64) -> Vec<f64> {
+pub fn render(synth80: &mut synth80, seconds: f64) -> Vec<f64> {
     /// One in Q28.
     const ONE_Q28: f64 = 268_435_456.0;
     let gain = f64::from(neoteletext_audio_devices::synth80::OUTPUT_GAIN) / ONE_Q28;
@@ -54,8 +54,8 @@ pub fn render(synth80: &mut Synth80, seconds: f64) -> Vec<f64> {
 
 /// An instrument playing a patch.
 #[must_use]
-pub fn instrument(patch: &Patch) -> Synth80 {
-    let mut synth80 = Synth80::new();
+pub fn instrument(patch: &Patch) -> synth80 {
+    let mut synth80 = synth80::new();
     synth80.set_patch(patch);
     synth80
 }

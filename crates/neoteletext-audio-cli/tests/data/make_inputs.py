@@ -141,7 +141,7 @@ DRUMS = smf(
 # off. IDs: 0 and 1 voice 1's frequency, 4 its attack and decay, 5 its
 # sustain and release, 18 and 19 the cutoff, 20 resonance and routing, 21
 # mode and volume, 22 voice 1's control register.
-SID = smf(
+synth6581 = smf(
     [
         (0, sysex(asid({0: 0x67, 1: 0x11, 4: 0x09, 5: 0xA8, 18: 0x00, 19: 0x40, 20: 0xF1, 21: 0x1F, 22: 0x21}))),
         (48, sysex(asid({19: 0x60}))),
@@ -151,6 +151,6 @@ SID = smf(
     192,
 )
 
-for name, data in [("mono.mid", MONO), ("poly.mid", POLY), ("drums.mid", DRUMS), ("sid.mid", SID)]:
+for name, data in [("mono.mid", MONO), ("poly.mid", POLY), ("drums.mid", DRUMS), ("synth6581.mid", synth6581)]:
     with open(name, "wb") as file:
         file.write(data)

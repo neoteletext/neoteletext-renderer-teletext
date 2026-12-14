@@ -20,5 +20,5 @@ fuzz_target!(|bytes: &[u8]| {
     for (index, block) in blocks.iter().enumerate() {
         assert!(check(block).is_ok(), "block {index}: {:?}", check(block));
     }
-    assert!(Sound::events(1, 1, Codec::Synth7, &blocks).is_ok(), "the encoder refused the blocks");
+    assert!(Sound::events(1, 1, Codec::synth7, &blocks).is_ok(), "the encoder refused the blocks");
 });

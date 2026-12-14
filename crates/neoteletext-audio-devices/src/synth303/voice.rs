@@ -19,7 +19,7 @@ use super::patch::{self, PATCH_BYTES, Patch, Waveform};
 /// when it has gone: more than come in the 5.3 ms that lasts but from a
 /// stream that means to flood, whose next message ends the wait.
 ///
-/// Source: own choice, as synthD's.
+/// Source: own choice, as synthd's.
 const DEFERRED: usize = 16;
 
 /// The step of [`law::PITCH`] at the voice's rate: what the oscillator's
@@ -45,7 +45,7 @@ pub const OUTPUT_GAIN: i32 = (ONE_Q28 as i64 * 2835 / 10000) as i32;
 /// The right shift from a control's whole range to the most of it that a
 /// sample of output moves it: the whole in 1,024 samples, 21 ms.
 ///
-/// Source: own choice, as synthD's filter knobs: a knob is under a hand,
+/// Source: own choice, as synthd's filter knobs: a knob is under a hand,
 /// which passes every place between two, and a control change that set it
 /// in no time would step a sounding note.
 const POT_SLEW_SHIFT: u32 = 10;
@@ -382,7 +382,7 @@ impl Sweep {
 }
 
 /// Where the voice's control circuits stand, for whoever measures the
-/// instrument against its circuit: what [`Synth303::probe`] gives.
+/// instrument against its circuit: what [`synth303::probe`] gives.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Probe {
     /// The main envelope, in Q30 of its peak.
@@ -430,7 +430,8 @@ struct Control {
     reason = "each is one thing that is on or off: the gate, the accent, the slide, its switch and the pedal"
 )]
 #[derive(Clone, Debug)]
-pub struct Synth303 {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct synth303 {
     patch: Patch,
     settings: Settings,
     /// The knobs as they stand, on their way to where the patch has them.
@@ -488,13 +489,13 @@ pub struct Synth303 {
     ignored: u64,
 }
 
-impl Default for Synth303 {
+impl Default for synth303 {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Synth303 {
+impl synth303 {
     /// An instrument at rest playing [`Patch::DEFAULT`].
     #[must_use]
     pub fn new() -> Self {
@@ -563,7 +564,7 @@ impl Synth303 {
         synth
     }
 
-    /// Puts the instrument back as [`Synth303::new`] made it, but for the
+    /// Puts the instrument back as [`synth303::new`] made it, but for the
     /// patch, which it keeps.
     pub fn reset(&mut self) {
         let patch = self.patch;
@@ -658,7 +659,7 @@ impl Synth303 {
         self.bend = i32::try_from(bend).unwrap_or(0);
     }
 
-    /// How many messages [`Synth303::event`] has ignored since the
+    /// How many messages [`synth303::event`] has ignored since the
     /// instrument was made or reset.
     #[must_use]
     pub const fn ignored_events(&self) -> u64 {
@@ -702,10 +703,10 @@ impl Synth303 {
     ///   pedal and turns the slide switch off; all notes off and the mode
     ///   messages, 123 to 127.
     /// - Pitch bend (0xEn), 14 bits, `data1` the low seven, at the range
-    ///   of [`Synth303::set_bend_range_cents`].
+    ///   of [`synth303::set_bend_range_cents`].
     ///
     /// Anything else is ignored and counted
-    /// ([`Synth303::ignored_events`]). Nothing is an error. Registered
+    /// ([`synth303::ignored_events`]). Nothing is an error. Registered
     /// parameter numbers and program changes are the player's front
     /// end's ([`super::midi::Midi`]).
     pub fn event(&mut self, status: u8, data1: u8, data2: u8) {

@@ -1,4 +1,4 @@
-//! synth106's chorus: its sweep's rates against the Juno-60's schematic
+//! synth106's chorus: its sweep's rates against the Juno-60 chorus schematic
 //! and Anwander's figures, its delays, and how the mono output mixes the
 //! two lines with the dry signal (TODO-6431).
 
@@ -202,7 +202,7 @@ fn each_line_is_47_parts_to_the_dry_signals_78_in_the_mono_output() {
     // lies below the lines' filters, and that is unlike itself a
     // millisecond later, comes out with the three's powers added:
     // 1 + 2 g² is 2.38 dB.
-    for (model, cutoff) in [(Model::Synth106, 84), (Model::Synth60, 62)] {
+    for (model, cutoff) in [(Model::synth106, 84), (Model::synth60, 62)] {
         let wet = noise(model, ChorusMode::One, cutoff, 8.5);
         let dry = noise(model, ChorusMode::Off, cutoff, 8.5);
         let louder = 20.0 * (rms(&wet) / rms(&dry)).log10();
@@ -216,11 +216,11 @@ fn both_buttons_of_the_synth60_sweep_both_lines_alike_a_little_and_fast() {
     // Anwander's schematic of synth60's chorus oscillator: 1.6 V
     // against 20 V, 8% of the sweep; its rate, simulated from the schematic, 9.64 Hz; and
     // "the second BBD is controlled in a non inverted way".
-    let wet = clicks(Model::Synth60, ChorusMode::Both, 3.5);
+    let wet = clicks(Model::synth60, ChorusMode::Both, 3.5);
     let both = delays(&wet, 2.0 * SHORTEST, LONGEST);
     let (low, high) = both.iter().fold((f64::INFINITY, 0.0f64), |(low, high), &d| (low.min(d), high.max(d)));
     let found = rate(&both);
-    println!("Synth60 Both: one delay from {low:.2} ms to {high:.2} ms, swept at {found:.2} Hz");
+    println!("synth60 Both: one delay from {low:.2} ms to {high:.2} ms, swept at {found:.2} Hz");
     // One echo, of both lines together: 3.34 ms, 0.152 ms either way.
     assert!(
         (low - (MIDDLE - 0.08 * SWEEP)).abs() < 0.04 && (high - (MIDDLE + 0.08 * SWEEP)).abs() < 0.04,
@@ -228,7 +228,7 @@ fn both_buttons_of_the_synth60_sweep_both_lines_alike_a_little_and_fast() {
     );
     assert!((found / 9.64 - 1.0).abs() < 0.05, "{found} Hz");
     // synth106 has no such setting, and takes it as II: two echoes.
-    let wet = clicks(Model::Synth106, ChorusMode::Both, 2.0);
+    let wet = clicks(Model::synth106, ChorusMode::Both, 2.0);
     let longest = delays(&wet, (2.0 * SWEEP + 0.1) / 1000.0, LONGEST).iter().fold(0.0f64, |a, &delay| a.max(delay));
     assert!(longest > 5.0, "{longest}");
 }

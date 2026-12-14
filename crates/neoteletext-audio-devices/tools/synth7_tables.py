@@ -15,7 +15,7 @@ Run it from the repository's root, once for each file:
 from the published description of the instrument's sound chip. `msfa`
 writes the two tables that Google's music-synthesizer-for-android builds
 with floating point when it starts (freqlut.cc) or computes with floating
-point for each note (dx7note.cc); that file stays under Apache-2.0.
+point for each note (dx7note.cc of music-synthesizer-for-android); that file stays under Apache-2.0.
 """
 import math
 import sys
@@ -39,11 +39,11 @@ SAMPLE_RATE = 48000
 # freqlut.cc: LG_N_SAMPLES, N_SAMPLES and MAX_LOGFREQ_INT.
 FREQUENCY_ENTRIES = 1024
 FREQUENCY_MAX_INTEGER = 20
-# dx7note.cc osc_freq: (1 << 24) / log(2).
+# music-synthesizer-for-android's dx7note.cc osc_freq: (1 << 24) / log(2).
 FINE_SCALE = 24204406.323123
 
-# The notice of freqlut.cc and dx7note.cc, less the spaces that end three
-# of its lines, which the formatter removes.
+# The notice of music-synthesizer-for-android's freqlut.cc and dx7note.cc, less
+# the spaces that end three of its lines, which the formatter removes.
 APACHE_HEADER = """/*
  * Copyright 2012 Google Inc.
  *

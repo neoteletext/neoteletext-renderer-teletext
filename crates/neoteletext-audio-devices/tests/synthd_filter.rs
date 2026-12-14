@@ -1,4 +1,4 @@
-//! synthD's filter against the service manual's adjustments: where
+//! synthd's filter against the service manual's adjustments: where
 //! it oscillates, how the dial, the keyboard and the contour move it, its
 //! slope, and what the EMPHASIS does to what passes (TODO-6432).
 

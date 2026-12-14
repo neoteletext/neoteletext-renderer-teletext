@@ -1,5 +1,5 @@
 //! synth8 as a player plays it ([`crate::midi::Instrument`]): every
-//! channel message to [`Synth8::event`], and program changes on channels 1
+//! channel message to [`synth8::event`], and program changes on channels 1
 //! and 2 read from bank index 0, whose image is 1 to 64 patches of 42
 //! bytes (`neoteletext-common/docs/audio/synth8.md`, S8-12, S8-29 (a); MIDI-56
 //! form 2).
@@ -7,12 +7,12 @@
 use crate::midi::{Banks, Instrument, Message, Outcome, status};
 
 use super::interface::{BANK_INDEX, HALF_CHANNELS, MOST_PATCHES};
-use super::{PATCH_BYTES, Patch, Synth8};
+use super::{PATCH_BYTES, Patch, synth8};
 
 /// synth8 behind its front end to a player.
 #[derive(Clone, Debug)]
 pub struct Midi {
-    synth: Synth8,
+    synth: synth8,
 }
 
 impl Midi {
@@ -20,13 +20,13 @@ impl Midi {
     /// (S8-18), to be played; controllers 111 and 112 change them while it
     /// plays, and 113 to 117 and the timing clock drive its arpeggio.
     #[must_use]
-    pub const fn new(synth: Synth8) -> Self {
+    pub const fn new(synth: synth8) -> Self {
         Self { synth }
     }
 
     /// The instrument.
     #[must_use]
-    pub const fn synth(&self) -> &Synth8 {
+    pub const fn synth(&self) -> &synth8 {
         &self.synth
     }
 

@@ -18,7 +18,7 @@ use neoteletext_audio_instruments::midi::common::{ChannelState, Selected};
 
 use neoteletext_audio_instruments::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
 
-use neoteletext_audio_instruments::synth303::Synth303;
+use neoteletext_audio_instruments::synth303::synth303;
 
 use neoteletext_audio_instruments::synth303::interface::{
     Base, CONTROLLERS, MOST_BANK_IMAGE_BYTES, PATCH_BYTES, Patch, Tracker, Waveform, accepts, build_bank,
@@ -90,7 +90,7 @@ fn image(patches: &[Patch]) -> Vec<u8> {
 
 /// The receiver's instrument, started with `banks`.
 fn started(banks: &Banks<'_>) -> Midi {
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     assert_eq!(midi.start(banks), Outcome::Applied);
     midi
 }

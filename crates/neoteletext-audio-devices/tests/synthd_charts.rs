@@ -1,5 +1,5 @@
-//! A handful of patches from Moog's 1974 sound charts ("Sound Charts
-//! Minimoog", Tom Rhea, Moog Music Inc.), as fixtures for the tests and
+//! A handful of patches from the 1974 sound charts
+//! ("Sound Charts Minimoog", Tom Rhea), as fixtures for the tests and
 //! the demonstration. Each test file and example that uses them includes
 //! this as a module; by itself it tests nothing.
 //!

@@ -15,7 +15,7 @@
 mod synth53_support;
 
 use neoteletext_audio_devices::synth53::interface::Program;
-use neoteletext_audio_devices::synth53::{Knob, Model, Patch, Switch, Synth53};
+use neoteletext_audio_devices::synth53::{Knob, Model, Patch, Switch, synth53};
 use synth53_support::{CONTROL, MODELS, NOTE_ON, PITCH_BEND, cents, instrument, pitch, plain, render};
 
 /// The frequency of a MIDI key in equal temperament from an A of 440 Hz.
@@ -24,7 +24,7 @@ fn equal(key: f64) -> f64 {
 }
 
 /// The pitch of a key of a patch, after the note has settled.
-fn sounded(synth53: &mut Synth53, key: u8) -> f64 {
+fn sounded(synth53: &mut synth53, key: u8) -> f64 {
     synth53.event(NOTE_ON, key, 100);
     render(synth53, 0.2);
     pitch(&render(synth53, 1.0))
@@ -34,8 +34,8 @@ fn sounded(synth53: &mut Synth53, key: u8) -> f64 {
 /// tolerance, and the cent asked of the pitch itself.
 fn allowed(model: Model) -> f64 {
     1.0 + match model {
-        Model::Synth53 => 1.5,
-        Model::Synth52 | Model::Synth51 => 3.0,
+        Model::synth53 => 1.5,
+        Model::synth52 | Model::synth51 => 3.0,
     }
 }
 
@@ -50,9 +50,9 @@ const TUNED_HERTZ: f64 = 440.0;
 // eight and ten semitones sharp on synth52 and synth51 (TODO-8183).
 #[test]
 fn s53_30_the_default_program_sounds_the_a_above_middle_c_at_440_hertz_on_every_model() {
-    for model in [Model::Synth53, Model::Synth52, Model::Synth51] {
+    for model in [Model::synth53, Model::synth52, Model::synth51] {
         let program = Patch::of_program(&Program::default_for(model.variant()), model);
-        for (how, mut synth53) in [("at rest", Synth53::new(model)), ("as a program", instrument(model, &program))] {
+        for (how, mut synth53) in [("at rest", synth53::new(model)), ("as a program", instrument(model, &program))] {
             let found = sounded(&mut synth53, TUNED_KEY);
             let error = cents(TUNED_HERTZ, found);
             println!("{model:?}, the default program {how}: {found:.3} Hz, {error:+.2} cents");
@@ -94,7 +94,7 @@ fn the_lowest_key_with_the_knob_at_zero_is_c0_and_the_knob_counts_semitones() {
     // TM3 section 2-4: nine octaves from 0-5 V of keys and 0-4 V of knob;
     // TM2 adjustment 4-18: 39 semitones up, the lowest key is 155.5 Hz.
     for model in MODELS {
-        let top: u8 = if model == Model::Synth53 { 48 } else { 60 };
+        let top: u8 = if model == Model::synth53 { 48 } else { 60 };
         for semitones in [0u8, 12, 39, top] {
             let patch = Patch::DEFAULT.with(Knob::OscAFrequency, model.frequency_knob(semitones));
             let mut synth53 = instrument(model, &patch);
@@ -111,8 +111,8 @@ fn the_lowest_key_with_the_knob_at_zero_is_c0_and_the_knob_counts_semitones() {
         assert!(cents(equal(f64::from(60 - 24 + top)), found).abs() < allowed(model));
     }
     // Revision 2's own figure: 39 semitones up, the lowest key.
-    let patch = Patch::DEFAULT.with(Knob::OscAFrequency, Model::Synth52.frequency_knob(39));
-    let found = sounded(&mut instrument(Model::Synth52, &patch), 36);
+    let patch = Patch::DEFAULT.with(Knob::OscAFrequency, Model::synth52.frequency_knob(39));
+    let found = sounded(&mut instrument(Model::synth52, &patch), 36);
     println!("revision 2, 39 semitones up, lowest key: {found:.2} Hz (the manual: about 155.5)");
     assert!((found - 155.5).abs() < 0.5, "{found}");
 }
@@ -128,7 +128,7 @@ fn second(model: Model) -> Patch {
 
 #[test]
 fn the_fine_tuning_raises_oscillator_b_by_a_semitone_at_most() {
-    for (model, top) in [(Model::Synth53, 100.0), (Model::Synth52, 127.0)] {
+    for (model, top) in [(Model::synth53, 100.0), (Model::synth52, 127.0)] {
         let base = sounded(&mut instrument(model, &second(model)), 69);
         let raised = sounded(&mut instrument(model, &second(model).with(Knob::OscBFine, 127)), 69);
         let found = cents(base, raised);
@@ -151,8 +151,8 @@ fn oscillator_b_off_the_keyboard_keeps_its_pitch_and_low_is_low() {
     // TM3 test table: low frequency, off the keyboard, the knob from 0 to
     // 10: ".1-40 HZ".
     let slow =
-        second(Model::Synth53).with_switch(Switch::OscBKeyboard, false).with_switch(Switch::OscBLowFrequency, true);
-    let mut synth53 = instrument(Model::Synth53, &slow.with(Knob::OscBFrequency, 120));
+        second(Model::synth53).with_switch(Switch::OscBKeyboard, false).with_switch(Switch::OscBLowFrequency, true);
+    let mut synth53 = instrument(Model::synth53, &slow.with(Knob::OscBFrequency, 120));
     synth53.event(NOTE_ON, 60, 100);
     let top = pitch(&render(&mut synth53, 2.0));
     println!("revision 3, low frequency, knob at 10: {top:.2} Hz (the manual: 40; C0 less 7.5 octaves plus 9: 46.2)");

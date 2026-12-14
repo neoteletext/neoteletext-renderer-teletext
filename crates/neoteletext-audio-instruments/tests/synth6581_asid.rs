@@ -97,7 +97,7 @@ fn play(model: Variant, clock: ChipClock, blocks: &[Vec<u8>]) -> (Vec<i16>, Vec<
 
 /// [`play`] on synth6581 and the PAL clock.
 fn play_pal(blocks: &[Vec<u8>]) -> (Vec<i16>, Vec<Played>) {
-    play(Variant::Synth6581, ChipClock::Pal, blocks)
+    play(Variant::synth6581, ChipClock::Pal, blocks)
 }
 
 /// Whether `samples` are not one constant level: the chip is sounding.
@@ -212,7 +212,7 @@ fn s6581_47_a_restatement_is_inaudible() {
         plain.push(messages(&updates));
         restated.push(messages(&with));
     }
-    for model in [Variant::Synth6581, Variant::Synth8580] {
+    for model in [Variant::synth6581, Variant::synth8580] {
         let heard = play(model, ChipClock::Pal, &plain).0;
         assert!(sounding(&heard));
         assert_eq!(heard, play(model, ChipClock::Pal, &restated).0);

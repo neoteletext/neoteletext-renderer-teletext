@@ -1,7 +1,7 @@
 //! The programming interface of synth106 and synth60, without the sound
 //! (`neoteletext-common/docs/audio/synth106-synth60.md`, "S106-n"): the
 //! three system exclusive messages with the Juno-106 manual's own examples
-//! as vectors, the JU-06A's controllers and bands, the bend range, the
+//! as vectors, the panel's controllers and bands, the bend range, the
 //! patch's forms and the banks.
 
 // Without the feature there is nothing here to test.
@@ -15,11 +15,11 @@
 
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Message, Outcome, status};
 use neoteletext_audio_devices::synth106::interface::{
-    self, Exclusive, MOST_PATCH_BYTES, PATCH_MESSAGE_BYTES, Refusal, Rule, SYNTH60_PATCH_BYTES, Switch, Tracker, ju06a,
+    self, Exclusive, MOST_PATCH_BYTES, PATCH_MESSAGE_BYTES, Refusal, Rule, Switch, Tracker, panel, synth60_PATCH_BYTES,
 };
 use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PatchError, PwmSource, Range, Slider};
 
-const MODELS: [Model; 2] = [Model::Synth106, Model::Synth60];
+const MODELS: [Model; 2] = [Model::synth106, Model::synth60];
 
 /// The sixteen sliders, in parameter-number order.
 const SLIDERS: [Slider; 16] = [
@@ -41,7 +41,7 @@ const SLIDERS: [Slider; 16] = [
     Slider::Sub,
 ];
 
-/// The JU-06A controller of each slider, in parameter-number order
+/// The panel's controller of each slider, in parameter-number order
 /// (S106-22).
 const SLIDER_CONTROLLERS: [u8; 16] = [3, 9, 13, 14, 19, 74, 71, 22, 23, 24, 26, 73, 75, 27, 72, 18];
 
@@ -144,7 +144,7 @@ fn s106_15_the_manuals_parameter_example_sets_dco_pwm_alone() {
 fn s106_17_each_parameter_sets_exactly_its_slider() {
     for (number, slider) in (0u8..).zip(SLIDERS) {
         for value in [0, 64, 127] {
-            let mut tracker = tracker(Model::Synth106);
+            let mut tracker = tracker(Model::synth106);
             let before = *tracker.panel();
             let message = interface::parameter_message(0, number, value);
             assert_eq!(exclusive(&mut tracker, &message), Outcome::Applied);
@@ -256,8 +256,8 @@ fn s106_2_every_channel_is_the_one_instrument() {
     fifteen[3] = 0x0F;
     assert_eq!(read_patch(&fifteen), read_patch(&PATCH_EXAMPLE));
     for channel in 0..16 {
-        let mut tracker = tracker(Model::Synth60);
-        take(&mut tracker, &on(channel, status::CONTROL_CHANGE, ju06a::VCF_FREQUENCY, 9));
+        let mut tracker = tracker(Model::synth60);
+        take(&mut tracker, &on(channel, status::CONTROL_CHANGE, panel::VCF_FREQUENCY, 9));
         take(&mut tracker, &on(15 - channel, status::CONTROL_CHANGE, controller_rpn::COARSE, 0));
         take(&mut tracker, &on(channel, status::CONTROL_CHANGE, controller_rpn::FINE, 0));
         take(&mut tracker, &on(15 - channel, status::CONTROL_CHANGE, controller_rpn::ENTRY, 5));
@@ -276,10 +276,10 @@ mod controller_rpn {
     pub const DECREMENT: u8 = 97;
 }
 
-// Verifies S106-11: program numbers name the Juno-106's patches, checked
+// Verifies S106-11: program numbers name synth106's patches, checked
 // against all 128 cells of the tables of page 27.
 #[test]
-fn s106_11_program_numbers_as_the_juno_106_names_them() {
+fn s106_11_program_numbers_as_synth106_names_them() {
     let mut program = 0u8;
     for group in ['A', 'B'] {
         for bank in 1..=8 {
@@ -301,7 +301,7 @@ fn s106_11_program_numbers_as_the_juno_106_names_them() {
 #[test]
 fn s106_21_the_default_patch() {
     let values = |last| [0, 0, 0, 0, 0, 0x7F, 0, 0, 0, 0, 0x40, 0, 0, 0x7F, 0, 0, 0x32, last];
-    for (model, last, hpf) in [(Model::Synth106, 0x11, 1), (Model::Synth60, 0x19, 0)] {
+    for (model, last, hpf) in [(Model::synth106, 0x11, 1), (Model::synth60, 0x19, 0)] {
         let default = interface::default_patch(model);
         assert_eq!(Patch::from_bytes(&values(last)), Ok(default), "{model:?}");
         assert_eq!(default.to_bytes(), values(last));
@@ -311,7 +311,7 @@ fn s106_21_the_default_patch() {
         );
         assert_eq!(*Tracker::new(model).panel(), default);
         // The three synth60 settings at controller values 43, 64 and 0.
-        let settings = interface::SYNTH60_SETTINGS.map(|switch| interface::switch_value(&default, switch));
+        let settings = interface::synth60_SETTINGS.map(|switch| interface::switch_value(&default, switch));
         assert_eq!(settings, [43, 64, 0]);
     }
 }
@@ -382,7 +382,7 @@ fn s106_25_the_controllers_move_exactly_their_fields() {
     ];
     for switch in switches {
         for position in 0..switch.positions() {
-            let mut tracker = tracker(Model::Synth60);
+            let mut tracker = tracker(Model::synth60);
             let before = *tracker.panel();
             let value = interface::canonical(position, switch.positions());
             assert_eq!(take(&mut tracker, &cc(switch.controller(), value)), Outcome::Applied);
@@ -409,8 +409,8 @@ fn s106_25_the_controllers_move_exactly_their_fields() {
         // and 65 (DEC-7904 item 11), and move no field of the panel; the
         // other model counts them.
         let live = |model| {
-            (model == Model::Synth60 && (interface::arpeggio::ON..=interface::arpeggio::CLOCK).contains(&number))
-                || (model == Model::Synth106 && [ju06a::PORTAMENTO_TIME, ju06a::PORTAMENTO_SWITCH].contains(&number))
+            (model == Model::synth60 && (interface::arpeggio::ON..=interface::arpeggio::CLOCK).contains(&number))
+                || (model == Model::synth106 && [panel::PORTAMENTO_TIME, panel::PORTAMENTO_SWITCH].contains(&number))
         };
         for model in MODELS.into_iter().filter(|&model| !live(model)) {
             let mut tracker = tracker(model);
@@ -431,18 +431,18 @@ fn s106_25_the_controllers_move_exactly_their_fields() {
 // it has, and controller 28 is ignored there.
 #[test]
 fn s106_27_synth60_settings_sent_to_synth106() {
-    let mut tracker = tracker(Model::Synth106);
-    take(&mut tracker, &cc(ju06a::DCO_PWM_SOURCE, 0));
-    assert_eq!(take(&mut tracker, &cc(ju06a::DCO_PWM_SOURCE, 86)), Outcome::Applied);
+    let mut tracker = tracker(Model::synth106);
+    take(&mut tracker, &cc(panel::DCO_PWM_SOURCE, 0));
+    assert_eq!(take(&mut tracker, &cc(panel::DCO_PWM_SOURCE, 86)), Outcome::Applied);
     assert_eq!(tracker.panel().pwm, PwmSource::Manual);
-    assert_eq!(take(&mut tracker, &cc(ju06a::CHORUS, 96)), Outcome::Applied);
+    assert_eq!(take(&mut tracker, &cc(panel::CHORUS, 96)), Outcome::Applied);
     assert_eq!(tracker.panel().chorus, ChorusMode::Two);
-    assert_eq!(take(&mut tracker, &cc(ju06a::DCO_SUB_SWITCH, 0)), Outcome::PassedOver);
+    assert_eq!(take(&mut tracker, &cc(panel::DCO_SUB_SWITCH, 0)), Outcome::PassedOver);
     assert!(tracker.panel().sub);
-    let mut sixty = self::tracker(Model::Synth60);
-    take(&mut sixty, &cc(ju06a::DCO_PWM_SOURCE, 86));
-    take(&mut sixty, &cc(ju06a::CHORUS, 96));
-    take(&mut sixty, &cc(ju06a::DCO_SUB_SWITCH, 0));
+    let mut sixty = self::tracker(Model::synth60);
+    take(&mut sixty, &cc(panel::DCO_PWM_SOURCE, 86));
+    take(&mut sixty, &cc(panel::CHORUS, 96));
+    take(&mut sixty, &cc(panel::DCO_SUB_SWITCH, 0));
     assert_eq!(
         (sixty.panel().pwm, sixty.panel().chorus, sixty.panel().sub),
         (PwmSource::Envelope, ChorusMode::Both, false)
@@ -455,13 +455,13 @@ fn s106_27_synth60_settings_sent_to_synth106() {
 #[test]
 fn s106_26_the_bend_range() {
     let range = |tracker: &Tracker| tracker.common().channel(0).bend_range_cents;
-    let mut tracker = tracker(Model::Synth106);
+    let mut tracker = tracker(Model::synth106);
     assert_eq!(range(&tracker), 200);
     for semitones in 0..=12u8 {
         let low = interface::bend_range_value(semitones);
         let high = if semitones == 12 { 127 } else { interface::bend_range_value(semitones + 1) - 1 };
         for value in [low, high] {
-            take(&mut tracker, &cc(ju06a::BEND_RANGE, value));
+            take(&mut tracker, &cc(panel::BEND_RANGE, value));
             assert_eq!(range(&tracker), u16::from(semitones) * 100, "controller 87 at {value}");
         }
     }
@@ -479,7 +479,7 @@ fn s106_26_the_bend_range() {
         assert_eq!(range(&tracker), cents);
     }
     rpn(&mut tracker, 7);
-    take(&mut tracker, &cc(ju06a::BEND_RANGE, interface::bend_range_value(3)));
+    take(&mut tracker, &cc(panel::BEND_RANGE, interface::bend_range_value(3)));
     assert_eq!(range(&tracker), 300);
     take(&mut tracker, &cc(controller_rpn::ENTRY_FINE, 120));
     assert_eq!(range(&tracker), 399, "cents of 100 to 127 are taken as 99");
@@ -510,13 +510,13 @@ fn s106_26_the_bend_range() {
 #[test]
 fn s106_29_reset_all_controllers_as_rp_015_says() {
     for (channel, value) in [(0, 0), (9, 127)] {
-        let mut tracker = tracker(Model::Synth60);
+        let mut tracker = tracker(Model::synth60);
         take(&mut tracker, &cc(1, 100));
         take(&mut tracker, &on(0, status::PITCH_BEND, 0, 100));
         take(&mut tracker, &cc(64, 127));
         take(&mut tracker, &cc(7, 50));
-        take(&mut tracker, &cc(ju06a::VCF_FREQUENCY, 10));
-        take(&mut tracker, &cc(ju06a::BEND_RANGE, 127));
+        take(&mut tracker, &cc(panel::VCF_FREQUENCY, 10));
+        take(&mut tracker, &cc(panel::BEND_RANGE, 127));
         take(&mut tracker, &cc(controller_rpn::COARSE, 0));
         take(&mut tracker, &cc(controller_rpn::FINE, 0));
         let panel = *tracker.panel();
@@ -551,7 +551,7 @@ fn s106_31_the_synth60_patch_is_the_18_values_and_three_controllers() {
                 let mut patch = Patch::DEFAULT.with(Slider::Sub, 77);
                 (patch.pwm, patch.sub, patch.chorus) = (pwm, sub, chorus);
                 let mut bytes = [0; MOST_PATCH_BYTES];
-                assert_eq!(interface::pack_patch(Model::Synth60, &patch, 3, 2, &mut bytes), SYNTH60_PATCH_BYTES);
+                assert_eq!(interface::pack_patch(Model::synth60, &patch, 3, 2, &mut bytes), synth60_PATCH_BYTES);
                 let controls = &bytes[PATCH_MESSAGE_BYTES..];
                 let pwm_value = [0, 43, 86][pwm as usize];
                 let chorus_value = [0, 32, 64, 96][chorus as usize];
@@ -564,10 +564,10 @@ fn s106_31_the_synth60_patch_is_the_18_values_and_three_controllers() {
                 assert_eq!(bytes[5 + 17] & 1, u8::from(pwm != PwmSource::Lfo));
                 let chorus_bits = (bytes[5 + 16] >> 5) & 3;
                 assert_eq!(chorus_bits, [0b01, 0b10, 0b00, 0b00][chorus as usize]);
-                assert_eq!(interface::check_patch(Model::Synth60, &bytes), Ok(patch));
+                assert_eq!(interface::check_patch(Model::synth60, &bytes), Ok(patch));
                 // The instrument reaches the same panel from the four
                 // messages played one after another.
-                let mut tracker = tracker(Model::Synth60);
+                let mut tracker = tracker(Model::synth60);
                 exclusive(&mut tracker, &bytes[..PATCH_MESSAGE_BYTES]);
                 for control in bytes[PATCH_MESSAGE_BYTES..].chunks(3) {
                     take(&mut tracker, &on(2, status::CONTROL_CHANGE, control[1], control[2]));
@@ -587,39 +587,39 @@ fn s106_37_a_synth60_patch_that_is_not_canonical_or_disagrees_is_refused() {
     patch.pwm = PwmSource::Envelope;
     patch.chorus = ChorusMode::Both;
     let mut bytes = [0; MOST_PATCH_BYTES];
-    interface::pack_patch(Model::Synth60, &patch, 0, 0, &mut bytes);
+    interface::pack_patch(Model::synth60, &patch, 0, 0, &mut bytes);
     let refused = |change: &dyn Fn(&mut [u8; MOST_PATCH_BYTES])| {
         let mut changed = bytes;
         change(&mut changed);
-        interface::check_patch(Model::Synth60, &changed)
+        interface::check_patch(Model::synth60, &changed)
     };
     assert_eq!(refused(&|b| b[26] = 87), Err(Refusal { byte: 26, rule: Rule::NotCanonical }));
     assert_eq!(refused(&|b| b[25] = 0x1C), Err(Refusal { byte: 24, rule: Rule::Controls }));
     assert_eq!(refused(&|b| b[24] = 0xB1), Err(Refusal { byte: 24, rule: Rule::Controls }));
     assert_eq!(refused(&|b| b[22] &= !1), Err(Refusal { byte: 22, rule: Rule::Disagrees }));
     assert_eq!(refused(&|b| b[21] = 0x5A), Err(Refusal { byte: 21, rule: Rule::Disagrees }));
-    assert_eq!(interface::check_patch(Model::Synth60, &bytes[..24]).map_err(|r| r.rule), Err(Rule::Length));
+    assert_eq!(interface::check_patch(Model::synth60, &bytes[..24]).map_err(|r| r.rule), Err(Rule::Length));
     // A synth106 patch is the 24 bytes of a function type 30 or 31
     // message, and the manual's own example is one.
-    assert_eq!(interface::check_patch(Model::Synth106, &MANUAL_EXAMPLE), Ok(read_patch(&MANUAL_EXAMPLE)));
-    assert_eq!(interface::check_fields(Model::Synth106, &patch), Err(interface::FieldError::Pwm));
-    assert_eq!(interface::check_fields(Model::Synth60, &patch), Ok(()));
+    assert_eq!(interface::check_patch(Model::synth106, &MANUAL_EXAMPLE), Ok(read_patch(&MANUAL_EXAMPLE)));
+    assert_eq!(interface::check_fields(Model::synth106, &patch), Err(interface::FieldError::Pwm));
+    assert_eq!(interface::check_fields(Model::synth60, &patch), Ok(()));
 }
 
 // Verifies S106-32: an 18-value message alone on synth60 sets the three
 // settings it implies; a parameter 17 message leaves the sub switch.
 #[test]
 fn s106_32_an_18_value_message_alone_on_synth60() {
-    let mut tracker = tracker(Model::Synth60);
-    take(&mut tracker, &cc(ju06a::DCO_PWM_SOURCE, 86));
-    take(&mut tracker, &cc(ju06a::DCO_SUB_SWITCH, 0));
-    take(&mut tracker, &cc(ju06a::CHORUS, 96));
+    let mut tracker = tracker(Model::synth60);
+    take(&mut tracker, &cc(panel::DCO_PWM_SOURCE, 86));
+    take(&mut tracker, &cc(panel::DCO_SUB_SWITCH, 0));
+    take(&mut tracker, &cc(panel::CHORUS, 96));
     let mut message = MANUAL_EXAMPLE;
     message[22] &= !1;
     exclusive(&mut tracker, &message);
     let panel = tracker.panel();
     assert_eq!((panel.pwm, panel.sub, panel.chorus), (PwmSource::Lfo, true, ChorusMode::Off));
-    take(&mut tracker, &cc(ju06a::DCO_SUB_SWITCH, 0));
+    take(&mut tracker, &cc(panel::DCO_SUB_SWITCH, 0));
     exclusive(&mut tracker, &interface::parameter_message(0, 17, 1));
     assert_eq!((tracker.panel().pwm, tracker.panel().sub), (PwmSource::Manual, false));
 }
@@ -628,12 +628,12 @@ fn s106_32_an_18_value_message_alone_on_synth60() {
 // exclusive message for the same field sets it.
 #[test]
 fn s106_33_the_later_message_sets_the_field() {
-    let mut tracker = tracker(Model::Synth106);
-    take(&mut tracker, &cc(ju06a::VCF_FREQUENCY, 10));
+    let mut tracker = tracker(Model::synth106);
+    take(&mut tracker, &cc(panel::VCF_FREQUENCY, 10));
     exclusive(&mut tracker, &interface::parameter_message(0, 5, 100));
     assert_eq!(tracker.panel().get(Slider::VcfFrequency), 100);
     exclusive(&mut tracker, &interface::parameter_message(0, 5, 100));
-    take(&mut tracker, &cc(ju06a::VCF_FREQUENCY, 10));
+    take(&mut tracker, &cc(panel::VCF_FREQUENCY, 10));
     assert_eq!(tracker.panel().get(Slider::VcfFrequency), 10);
 }
 
@@ -704,9 +704,9 @@ fn s106_38_banks_of_up_to_128_patches_and_program_changes() {
 fn s106_10_a_program_change_leaves_the_performance_controls() {
     let patches = many(2);
     let mut image = vec![0; 2 * PATCH_MESSAGE_BYTES];
-    interface::build_bank(Model::Synth106, &patches, 0, &mut image).unwrap();
+    interface::build_bank(Model::synth106, &patches, 0, &mut image).unwrap();
     let banks = Banks::new(&[&image]);
-    let mut tracker = Tracker::new(Model::Synth106);
+    let mut tracker = Tracker::new(Model::synth106);
     tracker.start(&banks);
     for message in [cc(1, 9), cc(64, 127), cc(7, 33), cc(87, 50), on(0, status::PITCH_BEND, 1, 2)] {
         tracker.take(&message, &banks);

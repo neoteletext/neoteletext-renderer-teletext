@@ -16,7 +16,7 @@
 )]
 
 use neoteletext_audio_instruments::SAMPLE_RATE;
-use neoteletext_audio_instruments::synth53::{Knob, Model, Patch, Switch, Synth53};
+use neoteletext_audio_instruments::synth53::{Knob, Model, Patch, Switch, synth53};
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;
@@ -29,7 +29,7 @@ pub const CONTROL: u8 = 0xb0;
 /// Pitch bend.
 pub const PITCH_BEND: u8 = 0xe0;
 /// Both models.
-pub const MODELS: [Model; 2] = [Model::Synth53, Model::Synth52];
+pub const MODELS: [Model; 2] = [Model::synth53, Model::synth52];
 
 /// Samples in so many seconds.
 #[must_use]
@@ -38,7 +38,7 @@ pub fn samples(seconds: f64) -> usize {
 }
 
 /// Renders so many seconds, as full scale 1.
-pub fn render(synth53: &mut Synth53, seconds: f64) -> Vec<f64> {
+pub fn render(synth53: &mut synth53, seconds: f64) -> Vec<f64> {
     let mut out = vec![0i16; samples(seconds)];
     synth53.render(&mut out);
     out.iter().map(|&sample| f64::from(sample) / 32_768.0).collect()
@@ -46,8 +46,8 @@ pub fn render(synth53: &mut Synth53, seconds: f64) -> Vec<f64> {
 
 /// An instrument playing a patch.
 #[must_use]
-pub fn instrument(model: Model, patch: &Patch) -> Synth53 {
-    let mut synth53 = Synth53::new(model);
+pub fn instrument(model: Model, patch: &Patch) -> synth53 {
+    let mut synth53 = synth53::new(model);
     synth53.set_patch(patch);
     synth53
 }
@@ -173,8 +173,8 @@ pub fn pure(model: Model) -> Patch {
     plain(model).with(
         Knob::Cutoff,
         match model {
-            Model::Synth53 => 36,
-            Model::Synth52 | Model::Synth51 => 40,
+            Model::synth53 => 36,
+            Model::synth52 | Model::synth51 => 40,
         },
     )
 }

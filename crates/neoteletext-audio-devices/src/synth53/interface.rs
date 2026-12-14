@@ -1,7 +1,7 @@
 //! synth53, synth52 and synth51's programming interface, without their
 //! synthesis: the interface of the family document
 //! (`neoteletext-common/docs/audio/synth53-synth52-synth51.md`, cited as
-//! "S53-n"; the MIDI architecture as "MIDI-n"), which is Sequential's
+//! "S53-n"; the MIDI architecture as "MIDI-n"), which is the
 //! "Prophet-5 MIDI Implementation" 1.4 (cited as "MI, page n").
 //!
 //! What is here is what the instrument and a program that writes its
@@ -62,10 +62,10 @@ const _: () = assert!(PACKETS * PACKET_BYTES == PACKED_BYTES);
 const _: () = assert!(UNPACKED_BYTES >= PROGRAM_BYTES && UNPACKED_BYTES - PROGRAM_BYTES < PACKET_DATA);
 
 /// The maker's identifier of every message here, "DSI ID" (MI, page 12).
-pub const SEQUENTIAL_ID: u8 = 0x01;
+pub const MANUFACTURER_ID: u8 = 0x01;
 /// The instrument's identifier, "Prophet-5 ID" (MI, page 12; contradiction
 /// C5 of the family document for why it is 0x31).
-pub const PROPHET_5_ID: u8 = 0x31;
+pub const MODEL_ID: u8 = 0x31;
 /// The command byte of a program dump, "Program Data" (MI, page 12).
 pub const PROGRAM_DATA: u8 = 0x02;
 /// The command byte of an edit buffer dump, "Edit Buffer Data" (MI, page
@@ -481,13 +481,14 @@ pub fn parameter_of_controller(number: u8) -> Option<u8> {
 /// Which synthesizer of the family: the kind, which alone chooses the
 /// model (S53-1), named by a number (MIDI-48).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Variant {
     /// synth53: revision 3.
-    Synth53,
+    synth53,
     /// synth52: revisions 1 and 2.
-    Synth52,
+    synth52,
     /// synth51: one model with synth52 today (DEC-6461 item 6).
-    Synth51,
+    synth51,
 }
 
 impl Variant {
@@ -495,16 +496,16 @@ impl Variant {
     /// oscillator in the operation manual's normal range, 24 semitones
     /// above its lowest, where key 69 sounds 440 Hz (S53-6): the default
     /// program's (S53-30). On synth53 the knob's 60, at two semitones for
-    /// every five steps (`law.rs`, `SYNTH53.frequency`); on synth52 and
+    /// every five steps (`law.rs`, `synth53.frequency`); on synth52 and
     /// synth51 45, which S53-36 scales to the knob's 48, at a semitone
-    /// for every two steps (`SYNTH52.frequency`). The interface alone has
+    /// for every two steps (`synth52.frequency`). The interface alone has
     /// neither law, so the values are written here, and
     /// `tests/synth53_patch.rs` holds them to the laws.
     #[must_use]
     pub const fn normal_range(self) -> u8 {
         match self {
-            Self::Synth53 => 60,
-            Self::Synth52 | Self::Synth51 => 45,
+            Self::synth53 => 60,
+            Self::synth52 | Self::synth51 => 45,
         }
     }
 
@@ -512,9 +513,9 @@ impl Variant {
     #[must_use]
     pub const fn tag(self) -> u8 {
         match self {
-            Self::Synth53 => 0,
-            Self::Synth52 => 1,
-            Self::Synth51 => 2,
+            Self::synth53 => 0,
+            Self::synth52 => 1,
+            Self::synth51 => 2,
         }
     }
 
@@ -522,9 +523,9 @@ impl Variant {
     #[must_use]
     pub const fn from_tag(tag: u8) -> Option<Self> {
         match tag {
-            0 => Some(Self::Synth53),
-            1 => Some(Self::Synth52),
-            2 => Some(Self::Synth51),
+            0 => Some(Self::synth53),
+            1 => Some(Self::synth52),
+            2 => Some(Self::synth51),
             _ => None,
         }
     }
@@ -534,8 +535,8 @@ impl Variant {
     #[must_use]
     pub const fn filter_revision(self) -> u8 {
         match self {
-            Self::Synth53 => 1,
-            Self::Synth52 | Self::Synth51 => 0,
+            Self::synth53 => 1,
+            Self::synth52 | Self::synth51 => 0,
         }
     }
 }
@@ -709,7 +710,7 @@ fn unpack_program(packed: &[u8; PACKED_BYTES]) -> Program {
 #[must_use]
 pub fn edit_buffer_dump(program: &Program) -> [u8; EDIT_BUFFER_DUMP_BYTES] {
     let mut dump = [0; EDIT_BUFFER_DUMP_BYTES];
-    let head = [START, SEQUENTIAL_ID, PROPHET_5_ID, EDIT_BUFFER_DATA];
+    let head = [START, MANUFACTURER_ID, MODEL_ID, EDIT_BUFFER_DATA];
     let packed = pack(&program.bytes);
     for (to, from) in dump.iter_mut().zip(head.iter().chain(&packed).chain(&[END])) {
         *to = *from;
@@ -726,7 +727,7 @@ pub fn program_dump(group: u8, number: u8, program: &Program) -> Option<[u8; PRO
         return None;
     }
     let mut dump = [0; PROGRAM_DUMP_BYTES];
-    let head = [START, SEQUENTIAL_ID, PROPHET_5_ID, PROGRAM_DATA, group, number];
+    let head = [START, MANUFACTURER_ID, MODEL_ID, PROGRAM_DATA, group, number];
     let packed = pack(&program.bytes);
     for (to, from) in dump.iter_mut().zip(head.iter().chain(&packed).chain(&[END])) {
         *to = *from;
@@ -770,7 +771,7 @@ pub enum Sysex {
 /// the last `F7` (the form of [`Message::SystemExclusive`]).
 #[must_use]
 pub fn read_sysex(after_start: &[u8]) -> Sysex {
-    let [SEQUENTIAL_ID, PROPHET_5_ID, command, rest @ ..] = after_start else { return Sysex::Other };
+    let [MANUFACTURER_ID, MODEL_ID, command, rest @ ..] = after_start else { return Sysex::Other };
     let ended = after_start.last() == Some(&END);
     match *command {
         EDIT_BUFFER_DATA => match <&[u8; PACKED_BYTES]>::try_from(rest.get(..PACKED_BYTES).unwrap_or(&[])) {
@@ -914,7 +915,7 @@ pub enum DumpError {
 /// Checks the framing every dump shares: `F0`, data bytes, `F7`, and the
 /// length and command byte.
 fn check_frame(bytes: &[u8], command: u8, length: usize) -> Result<(), DumpError> {
-    if !matches!(bytes, [START, SEQUENTIAL_ID, PROPHET_5_ID, found, ..] if *found == command) {
+    if !matches!(bytes, [START, MANUFACTURER_ID, MODEL_ID, found, ..] if *found == command) {
         return Err(DumpError::Header);
     }
     if bytes.len() != length {
@@ -1297,7 +1298,7 @@ pub fn accepts(message: &Message<'_>) -> bool {
             _ => false,
         },
         Message::SystemExclusive(bytes) => matches!(read_sysex(bytes), Sysex::EditBuffer(_)),
-        // The Prophet-5 takes no system real-time message (MIDI-8).
+        // synth53 takes no system real-time message (MIDI-8).
         Message::RealTime(_) => false,
     }
 }

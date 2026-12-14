@@ -33,25 +33,26 @@ use neoteletext_audio_devices::{synth7, synth8, synth53, synth80, synth106, synt
 
 /// A synthesizer family.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Family {
     /// synth6581 and synth8580.
-    Synth6581,
+    synth6581,
     /// synth7.
-    Synth7,
+    synth7,
     /// synth106 and synth60.
-    Synth106,
-    /// synthD.
-    SynthD,
+    synth106,
+    /// synthd.
+    synthd,
     /// synth53, synth52 and synth51.
-    Synth53,
+    synth53,
     /// synth8.
-    Synth8,
+    synth8,
     /// synth80.
-    Synth80,
+    synth80,
     /// synth303.
-    Synth303,
+    synth303,
     /// synth808.
-    Synth808,
+    synth808,
 }
 
 /// A family and variant, with its name.
@@ -68,19 +69,19 @@ pub struct Kind {
 
 /// Every family and variant.
 pub const KINDS: [Kind; 13] = [
-    Kind { name: "synth6581", family: Family::Synth6581, variant: 0 },
-    Kind { name: "synth8580", family: Family::Synth6581, variant: 1 },
-    Kind { name: "synth7", family: Family::Synth7, variant: 0 },
-    Kind { name: "synth106", family: Family::Synth106, variant: 0 },
-    Kind { name: "synth60", family: Family::Synth106, variant: 1 },
-    Kind { name: "synthd", family: Family::SynthD, variant: 0 },
-    Kind { name: "synth53", family: Family::Synth53, variant: 0 },
-    Kind { name: "synth52", family: Family::Synth53, variant: 1 },
-    Kind { name: "synth51", family: Family::Synth53, variant: 2 },
-    Kind { name: "synth8", family: Family::Synth8, variant: 0 },
-    Kind { name: "synth80", family: Family::Synth80, variant: 0 },
-    Kind { name: "synth303", family: Family::Synth303, variant: 0 },
-    Kind { name: "synth808", family: Family::Synth808, variant: 0 },
+    Kind { name: "synth6581", family: Family::synth6581, variant: 0 },
+    Kind { name: "synth8580", family: Family::synth6581, variant: 1 },
+    Kind { name: "synth7", family: Family::synth7, variant: 0 },
+    Kind { name: "synth106", family: Family::synth106, variant: 0 },
+    Kind { name: "synth60", family: Family::synth106, variant: 1 },
+    Kind { name: "synthd", family: Family::synthd, variant: 0 },
+    Kind { name: "synth53", family: Family::synth53, variant: 0 },
+    Kind { name: "synth52", family: Family::synth53, variant: 1 },
+    Kind { name: "synth51", family: Family::synth53, variant: 2 },
+    Kind { name: "synth8", family: Family::synth8, variant: 0 },
+    Kind { name: "synth80", family: Family::synth80, variant: 0 },
+    Kind { name: "synth303", family: Family::synth303, variant: 0 },
+    Kind { name: "synth808", family: Family::synth808, variant: 0 },
 ];
 
 /// The families that play notes on a keyboard and hold them, but synth808:
@@ -89,34 +90,34 @@ pub const KINDS: [Kind; 13] = [
 /// (DEC-7774 item 6), so the tests that hold chords of keys 48 to 76 cannot
 /// play it.
 pub fn note_kinds() -> impl Iterator<Item = Kind> {
-    KINDS.into_iter().filter(|kind| kind.family != Family::Synth6581 && kind.family != Family::Synth808)
+    KINDS.into_iter().filter(|kind| kind.family != Family::synth6581 && kind.family != Family::synth808)
 }
 
 /// The synth106 family's model of `kind`.
 #[must_use]
 pub fn synth106_model(kind: Kind) -> synth106::Model {
-    if kind.variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 }
+    if kind.variant == 0 { synth106::Model::synth106 } else { synth106::Model::synth60 }
 }
 
 /// A new instrument of `kind`, the synth6581 family on the PAL clock.
 #[must_use]
 pub fn instrument(kind: Kind) -> Box<dyn Instrument> {
     match kind.family {
-        Family::Synth6581 => Box::new(synth6581::midi::Midi::new(
+        Family::synth6581 => Box::new(synth6581::midi::Midi::new(
             synth6581::Variant::from_code(kind.variant).unwrap(),
             synth6581::ChipClock::Pal,
         )),
-        Family::Synth7 => Box::new(synth7::midi::Midi::new()),
-        Family::Synth106 => Box::new(synth106::midi::Midi::new(synth106::Synth106::new(synth106_model(kind)))),
-        Family::SynthD => Box::new(synthd::midi::Midi::new(synthd::SynthD::new())),
-        Family::Synth53 => {
+        Family::synth7 => Box::new(synth7::midi::Midi::new()),
+        Family::synth106 => Box::new(synth106::midi::Midi::new(synth106::synth106::new(synth106_model(kind)))),
+        Family::synthd => Box::new(synthd::midi::Midi::new(synthd::synthd::new())),
+        Family::synth53 => {
             let model = synth53::Model::of(synth53::interface::Variant::from_tag(kind.variant).unwrap());
-            Box::new(synth53::midi::Midi::new(synth53::Synth53::new(model)))
+            Box::new(synth53::midi::Midi::new(synth53::synth53::new(model)))
         }
-        Family::Synth8 => Box::new(synth8::midi::Midi::new(synth8::Synth8::new())),
-        Family::Synth80 => Box::new(synth80::midi::Midi::new(synth80::Synth80::new())),
-        Family::Synth303 => Box::new(synth303::midi::Midi::new(synth303::Synth303::new())),
-        Family::Synth808 => Box::new(synth808::midi::Midi::new(synth808::Synth808::new())),
+        Family::synth8 => Box::new(synth8::midi::Midi::new(synth8::synth8::new())),
+        Family::synth80 => Box::new(synth80::midi::Midi::new(synth80::synth80::new())),
+        Family::synth303 => Box::new(synth303::midi::Midi::new(synth303::synth303::new())),
+        Family::synth808 => Box::new(synth808::midi::Midi::new(synth808::synth808::new())),
     }
 }
 
@@ -124,15 +125,15 @@ pub fn instrument(kind: Kind) -> Box<dyn Instrument> {
 #[must_use]
 pub fn fields(kind: Kind) -> &'static [PatchField] {
     match kind.family {
-        Family::Synth6581 => &synth6581::interface::PARAMETERS,
-        Family::Synth7 => &synth7::interface::PARAMETERS,
-        Family::Synth106 => synth106::interface::parameters(synth106_model(kind)),
-        Family::SynthD => &synthd::interface::PARAMETERS,
-        Family::Synth53 => &synth53::interface::PARAMETERS,
-        Family::Synth8 => &synth8::interface::PARAMETERS,
-        Family::Synth80 => &synth80::interface::PARAMETERS,
-        Family::Synth303 => &synth303::interface::PARAMETERS,
-        Family::Synth808 => &synth808::interface::PARAMETERS,
+        Family::synth6581 => &synth6581::interface::PARAMETERS,
+        Family::synth7 => &synth7::interface::PARAMETERS,
+        Family::synth106 => synth106::interface::parameters(synth106_model(kind)),
+        Family::synthd => &synthd::interface::PARAMETERS,
+        Family::synth53 => &synth53::interface::PARAMETERS,
+        Family::synth8 => &synth8::interface::PARAMETERS,
+        Family::synth80 => &synth80::interface::PARAMETERS,
+        Family::synth303 => &synth303::interface::PARAMETERS,
+        Family::synth808 => &synth808::interface::PARAMETERS,
     }
 }
 
@@ -188,15 +189,15 @@ pub fn note_off(channel: u8, key: u8) -> Sent {
 /// The family's refusal.
 pub fn setting_messages(kind: Kind, part: u8, number: u16, value: i32) -> Result<SettingMessages, SettingError> {
     match kind.family {
-        Family::Synth6581 => synth6581::interface::setting_messages(number, value),
-        Family::Synth7 => synth7::interface::setting_messages(part, number, value),
-        Family::Synth106 => synth106::interface::setting_messages(synth106_model(kind), part, number, value),
-        Family::SynthD => synthd::interface::setting_messages(part, number, value),
-        Family::Synth53 => synth53::interface::setting_messages(part, number, value),
-        Family::Synth8 => synth8::interface::setting_messages(part, number, value),
-        Family::Synth80 => synth80::interface::setting_messages(part, number, value),
-        Family::Synth303 => synth303::interface::setting_messages(part, number, value),
-        Family::Synth808 => synth808::interface::setting_messages(part, number, value),
+        Family::synth6581 => synth6581::interface::setting_messages(number, value),
+        Family::synth7 => synth7::interface::setting_messages(part, number, value),
+        Family::synth106 => synth106::interface::setting_messages(synth106_model(kind), part, number, value),
+        Family::synthd => synthd::interface::setting_messages(part, number, value),
+        Family::synth53 => synth53::interface::setting_messages(part, number, value),
+        Family::synth8 => synth8::interface::setting_messages(part, number, value),
+        Family::synth80 => synth80::interface::setting_messages(part, number, value),
+        Family::synth303 => synth303::interface::setting_messages(part, number, value),
+        Family::synth808 => synth808::interface::setting_messages(part, number, value),
     }
 }
 

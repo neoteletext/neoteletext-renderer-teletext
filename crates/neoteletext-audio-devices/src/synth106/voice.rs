@@ -136,9 +136,8 @@ const RESONANCE_TOP: i32 = (ONE_Q28 as i64 * 435 / 100) as i32;
 /// Half: the share of the resonance that is added to the filter's input
 /// gain, so that the passband falls less as the resonance rises.
 ///
-/// Source: Electric Druid, "Roland filter designs with the IR3109 or
-/// AS3109", on the Juno-6: the input is also fed to the resonance
-/// amplifier's other input, so "as you increase the amount of resonance,
+/// Source: Electric Druid, "Roland filter designs with the IR3109 or AS3109", the section on the Juno-6: the
+/// input is also fed to the resonance amplifier's other input, so "as you increase the amount of resonance,
 /// you also add more input signal"; the write-up of the chip by
 /// `AMSynths` ("All about the IR3109 chip"): synth106's module is the same circuit "with Q compensation".
 /// Own choice of the amount: the resistors that set it were not read.
@@ -148,9 +147,8 @@ const COMPENSATION_SHIFT: u32 = 1;
 /// the onset, so that the oscillation is in tune where the factory trims
 /// it.
 ///
-/// Source: measured on this filter (`tests/synth106_filter.rs`). JUNO-106
-/// service notes, adjustment 7, and JUNO-60 service notes, adjustment
-/// 8-2: the cutoff's trimmer is set with the resonance at 10, by the
+/// Source: measured on this filter (`tests/synth106_filter.rs`). JUNO-106 service notes, adjustment 7, and
+/// JUNO-60 service notes, adjustment 8-2: the cutoff's trimmer is set with the resonance at 10, by the
 /// pitch of the oscillation.
 const OSCILLATION_FLAT: i32 = law::cents(31);
 /// The feedback at which the loop begins to oscillate, in Q28.
@@ -264,7 +262,7 @@ impl Settings {
             cutoff_lfo: law::share(law.cutoff_lfo, patch.get(Slider::VcfLfo)),
             pitch_lfo: law::share(law.pitch_lfo, patch.get(Slider::DcoLfo)),
             pwm: match (patch.pwm, model) {
-                (PwmSource::Envelope, Model::Synth106) => PwmSource::Manual,
+                (PwmSource::Envelope, Model::synth106) => PwmSource::Manual,
                 (source, _) => source,
             },
             pulse_width: law::level(patch.get(Slider::DcoPwm)),
@@ -408,7 +406,7 @@ impl Voice {
         }
         let fall = |time: u32| fall_time_constant(time);
         match self.model {
-            Model::Synth106 => {
+            Model::synth106 => {
                 // The attack is a straight line to the peak, the decay
                 // and the release exponentials (owner's manual, printed
                 // pages 20 and 21, the figures of the envelope), in the
@@ -420,7 +418,7 @@ impl Voice {
                 self.stepped.set_release(Fall::Proportional(time_constant(fall(settings.release), frames)));
                 self.stepped.set_sustain(settings.sustain);
             }
-            Model::Synth60 => {
+            Model::synth60 => {
                 // The chip charges towards a level above its peak
                 // (JUNO-60 service notes, adjustment 10, figure 38: the
                 // attack is a curve that is still rising at its end).
@@ -456,7 +454,7 @@ impl Voice {
         self.gate = true;
         self.stepped.retrigger();
         self.analogue.retrigger();
-        if self.model == Model::Synth60 {
+        if self.model == Model::synth60 {
             self.divisor = divisor_60(key, settings.range);
         }
     }
@@ -497,8 +495,8 @@ impl Voice {
     /// analogue one, wherever the VCA switch stands.
     pub fn meter(&self) -> (crate::midi::MeterStage, u8) {
         match self.model {
-            Model::Synth106 => self.stepped.meter(),
-            Model::Synth60 => self.analogue.meter(),
+            Model::synth106 => self.stepped.meter(),
+            Model::synth60 => self.analogue.meter(),
         }
     }
 
@@ -511,8 +509,8 @@ impl Voice {
     /// cutoff and the pulse's width of the next note.
     pub fn silent(&self) -> bool {
         let at_rest = match self.model {
-            Model::Synth106 => self.stepped.stage() == Stage::Rest,
-            Model::Synth60 => self.analogue.stage() == Stage::Rest,
+            Model::synth106 => self.stepped.stage() == Stage::Rest,
+            Model::synth60 => self.analogue.stage() == Stage::Rest,
         };
         !self.gate && self.level.value < REST_LEVEL && self.gain < REST_LEVEL && (at_rest || self.cutting())
     }
@@ -521,11 +519,11 @@ impl Voice {
     /// and the targets of the cutoff and of the amplifier are set.
     pub fn frame(&mut self, settings: &Settings, controls: Controls) {
         let envelope = match self.model {
-            Model::Synth106 => {
+            Model::synth106 => {
                 self.stepped.gate(self.gate);
                 self.stepped.tick()
             }
-            Model::Synth60 => {
+            Model::synth60 => {
                 self.analogue.gate(self.gate);
                 self.analogue.tick()
             }
@@ -541,8 +539,8 @@ impl Voice {
         };
         let pitch = controls.pitch.saturating_add(mul_high(settings.pitch_lfo, lfo) << 2).saturating_add(self.glide);
         match self.model {
-            Model::Synth106 => self.divide_106(pitch, settings.range),
-            Model::Synth60 => self.divide_60(pitch),
+            Model::synth106 => self.divide_106(pitch, settings.range),
+            Model::synth60 => self.divide_60(pitch),
         }
 
         let position = match settings.pwm {
@@ -621,14 +619,14 @@ impl Voice {
     /// A tick: the cutoff and the amplifier follow their targets.
     pub fn tick(&mut self, settings: &Settings, law: &Law, smoothing: i32) {
         let (cutoff_smoothing, level_smoothing) = match self.model {
-            Model::Synth106 => (smoothing, smoothing),
+            Model::synth106 => (smoothing, smoothing),
             // synth60's cutoff is not smoothed, and the instrument's
             // is not either: each voice's cutoff voltage is held on C14,
             // 4,700 pF, straight from the switch IC47, with no resistor
             // before it as synth106 has (JUNO-60 service notes, page
             // 15, "VCF Control Voltages", and CPU board schematic,
             // printed page 9), so it steps at once when it is refreshed.
-            // Only the gate's edge is rounded, by as much as the
+            // Only the gate's edge is rounded, by as much as
             // synth106's (own choice: a bare edge on the amplifier is a
             // click the instrument does not make).
             //
@@ -636,13 +634,13 @@ impl Voice {
             // the gate's level to the envelope's, which may be far from
             // it: in one tick that is a step of the whole note. It goes
             // there as the gate's edge does, and follows the envelope at
-            // once again when it has arrived. Source: JUNO-60 service
-            // notes, CPU board schematic (printed page 9), as far as it
+            // once again when it has arrived.
+            // Source: JUNO-60 service notes, CPU board schematic (printed page 9), as far as it
             // was read: whatever the switch chooses reaches the
             // amplifier's control by way of R47, 5.6 kΩ, onto C9, 0.22
             // µF, 1.2 ms, so the instrument's amplifier cannot step
             // either.
-            Model::Synth60 => {
+            Model::synth60 => {
                 let rounded = settings.vca_gate || self.amplifier != Amplifier::Following;
                 (IMMEDIATE, if rounded { smoothing } else { IMMEDIATE })
             }

@@ -14,8 +14,8 @@
 //! that, then up by `inc * ((17 << 24) - level >> 24)`. The original
 //! applies 64 samples' worth at a time (`<< LG_N`), once a block.
 //!
-//! The instrument's sample is 1/49,096 of a second (the original's wiki,
-//! `Dx7Hardware.wiki`). So the time of a stage is the number of the
+//! The instrument's sample is 1/49,096 of a second
+//! (music-synthesizer-for-android's wiki, `Dx7Hardware.wiki`). So the time of a stage is the number of the
 //! original's blocks it takes, times 64, over 49,096; and this crate's is
 //! its number of blocks, times 32, over 48,000.
 //!
@@ -213,7 +213,7 @@ fn stage_times_are_the_originals() {
     let mut cases = 0;
     for rate in rates {
         for levels in shapes {
-            // Output levels of 99 and 60 as `scaleoutlevel` and `Dx7Note::init`
+            // Output levels of 99 and 60 as music-synthesizer-for-android's `scaleoutlevel` and `Dx7Note::init`
             // make them (127 and 88, times 32), and the most velocity adds.
             for (outlevel, rate_scaling) in [(127 * 32, 0), (127 * 32, 20), (88 * 32, 0), (127 * 32 + 224, 7)] {
                 worst = worst.max(compare([rate; 4], levels, outlevel, rate_scaling));

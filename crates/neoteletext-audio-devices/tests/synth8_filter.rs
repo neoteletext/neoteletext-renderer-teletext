@@ -250,7 +250,7 @@ fn the_high_pass_filter_is_off_at_its_foot_and_one_pole_above() {
 #[cfg(feature = "synth106")]
 #[test]
 fn the_low_pass_filter_is_the_synth106s() {
-    use neoteletext_audio_devices::synth106::{Model, Patch as Synth106Patch, Slider, Synth106};
+    use neoteletext_audio_devices::synth106::{Model, Slider, synth106};
 
     // Each cent the cutoffs are apart moves the harmonics above them by
     // the four-pole slope's 24 dB an octave, and each voice's trim moves
@@ -270,9 +270,10 @@ fn the_low_pass_filter_is_the_synth106s() {
     let synth8_cutoff = law(synth8_slider, A2, 0.0);
     println!("cutoffs: synth60 {synth106_cutoff:.0} Hz, synth8 {synth8_cutoff:.0} Hz");
 
-    let mut synth106_patch = Synth106Patch::DEFAULT.with(Slider::VcfFrequency, synth106_slider);
+    let mut synth106_patch =
+        neoteletext_audio_devices::synth106::Patch::DEFAULT.with(Slider::VcfFrequency, synth106_slider);
     synth106_patch.hpf = 0;
-    let mut synth106 = Synth106::new(Model::Synth60);
+    let mut synth106 = synth106::new(Model::synth60);
     synth106.set_patch(&synth106_patch);
     synth106.event(support::NOTE_ON, A2 - 24, 100);
     let mut out = vec![0i16; samples(1.5)];

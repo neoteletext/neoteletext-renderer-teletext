@@ -15,19 +15,19 @@ use neoteletext_audio_instruments::packing::{MOST_PATCH_FORM_BYTES, Refused, pac
 
 /// Every kind with a patch: its name, codec code and variant.
 const KINDS: [(&str, u8, u8); 13] = [
-    ("synth6581", family::SYNTH6581, 0),
-    ("synth8580", family::SYNTH6581, 1),
-    ("synth7", family::SYNTH7, 0),
-    ("synth106", family::SYNTH106, 0),
-    ("synth60", family::SYNTH106, 1),
-    ("synthd", family::SYNTHD, 0),
-    ("synth53", family::SYNTH53, 0),
-    ("synth52", family::SYNTH53, 1),
-    ("synth51", family::SYNTH53, 2),
-    ("synth8", family::SYNTH8, 0),
-    ("synth80", family::SYNTH80, 0),
-    ("synth303", family::SYNTH303, 0),
-    ("synth808", family::SYNTH808, 0),
+    ("synth6581", family::synth6581, 0),
+    ("synth8580", family::synth6581, 1),
+    ("synth7", family::synth7, 0),
+    ("synth106", family::synth106, 0),
+    ("synth60", family::synth106, 1),
+    ("synthd", family::synthd, 0),
+    ("synth53", family::synth53, 0),
+    ("synth52", family::synth53, 1),
+    ("synth51", family::synth53, 2),
+    ("synth8", family::synth8, 0),
+    ("synth80", family::synth80, 0),
+    ("synth303", family::synth303, 0),
+    ("synth808", family::synth808, 0),
 ];
 
 /// Packs `pairs` for a kind, giving the bytes.
@@ -86,9 +86,9 @@ fn script_api_3_5_4_pack_and_unpack_refuse_what_is_no_patch() {
         assert_eq!(packed(code, variant, &[(0, greatest + 1)]), Err(Refused::Field(0)), "{name}");
         assert_eq!(unpacked(code, variant, &[0xF0, 0x7D, 0xF7]), Err(Refused::Patch), "{name}");
     }
-    let operator_switch = u16::try_from(patch_fields(family::SYNTH7, 0).unwrap().len()).unwrap();
-    assert_eq!(packed(family::SYNTH7, 0, &[(operator_switch, 0)]), Err(Refused::Field(0)));
-    for (code, variant) in [(family::SYNTH106, 2), (family::SYNTH303, 1), (22, 0), (11, 0)] {
+    let operator_switch = u16::try_from(patch_fields(family::synth7, 0).unwrap().len()).unwrap();
+    assert_eq!(packed(family::synth7, 0, &[(operator_switch, 0)]), Err(Refused::Field(0)));
+    for (code, variant) in [(family::synth106, 2), (family::synth303, 1), (22, 0), (11, 0)] {
         assert_eq!(packed(code, variant, &[]), Err(Refused::NoPatch));
         assert_eq!(unpacked(code, variant, &[]), Err(Refused::NoPatch));
     }

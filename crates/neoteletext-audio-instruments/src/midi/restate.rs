@@ -20,15 +20,15 @@ use super::{
 };
 
 /// The registered and non-registered parameter values a part keeps: more
-/// than any family document's parameter table has (the Prophet-5's NRPN 0
+/// than any family document's parameter table has (synth53's NRPN 0
 /// to 94, `synth53-synth52-synth51.md`).
 pub const MOST_PARAMETERS: usize = 128;
 /// The system exclusive parameter changes a part keeps, one a parameter:
-/// the DX7's voice parameters 0 to 155 and function parameters 64 to 77
+/// synth7's voice parameters 0 to 155 and function parameters 64 to 77
 /// (DX7 manual, page 31).
 pub const MOST_SYSEX_PARAMETERS: usize = 192;
 /// The longest system exclusive parameter change kept, after its `0xF0`:
-/// the DX7's and the Juno-106's are 6 (7 bytes in all, DX7 manual page 30;
+/// synth7's and synth106's are 6 (7 bytes in all, DX7 manual page 30;
 /// Juno-106 manual, PDF 35).
 pub const MOST_SYSEX_PARAMETER_BYTES: usize = 16;
 /// Controllers 0 to 127.

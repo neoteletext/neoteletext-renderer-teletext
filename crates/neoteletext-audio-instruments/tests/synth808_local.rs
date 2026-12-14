@@ -53,7 +53,7 @@ const RATE: u64 = 48_000;
 const MEASURED: usize = 200;
 
 fn local() -> Local {
-    let mut local = Local::new(family::SYNTH808, 0, 0, 0).unwrap();
+    let mut local = Local::new(family::synth808, 0, 0, 0).unwrap();
     local.start_with(&Banks::none(), &[]);
     local
 }
@@ -62,8 +62,8 @@ fn local() -> Local {
 // synth808.md S808-23.
 #[test]
 fn a_local_sound_of_family_code_21_is_synth808() {
-    assert!(Local::new(family::SYNTH808, 0, 0, 0).is_some());
-    assert!(Local::new(family::SYNTH808, 1, 0, 0).is_none());
+    assert!(Local::new(family::synth808, 0, 0, 0).is_some());
+    assert!(Local::new(family::synth808, 1, 0, 0).is_none());
     let mut local = local();
     let mut rest = vec![0_i16; 4_800];
     local.render(&mut rest);
@@ -187,7 +187,7 @@ fn give(watched: &mut Watched, banks: &Banks<'_>, message: ChannelMessage) {
 // synth808.md S808-21.
 #[test]
 fn synth808s_fields_read_the_patch_as_it_stands() {
-    let table = fields(family::SYNTH808, 0).unwrap();
+    let table = fields(family::synth808, 0).unwrap();
     let names: Vec<&str> = table.iter().map(|field| field.name).collect();
     assert_eq!(
         names,
@@ -225,7 +225,7 @@ fn synth808s_fields_read_the_patch_as_it_stands() {
     let length = build_bank(&[first, second], &mut image).unwrap();
     let images = [&image[..length]];
     let banks = Banks::new(&images);
-    let mut watched = Watched::new(family::SYNTH808, 0, &banks).unwrap();
+    let mut watched = Watched::new(family::synth808, 0, &banks).unwrap();
     assert_eq!(reads(&watched, &banks, 0), bytes(&first), "program 0 at the start");
     give(&mut watched, &banks, ChannelMessage::new(status::PROGRAM_CHANGE, 4, 1, 0));
     for part in [0, 4, 15] {

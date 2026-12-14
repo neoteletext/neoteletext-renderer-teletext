@@ -1,4 +1,4 @@
-//! synth80's two filters: their cutoffs against Yamaha's one stated
+//! synth80's two filters: their cutoffs against the documents' one stated
 //! point and the alignment procedure's, an octave to the volt, the keys,
 //! the resonance from a Q of 0.5 to 5 and Haible's bound of 12.5, at
 //! which the filters do not oscillate (TODO-6434).

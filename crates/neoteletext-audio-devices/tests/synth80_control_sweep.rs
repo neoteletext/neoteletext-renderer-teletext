@@ -26,9 +26,9 @@ use control_sweep_support::{
 use neoteletext_audio_devices::synth80::patch::{
     CONTROLLERS, Control, GLIDE_BANDS, Global, KINDS, Kind, ON, SELECTOR_BANDS, TONE_BYTES,
 };
-use neoteletext_audio_devices::synth80::{Patch, Synth80};
+use neoteletext_audio_devices::synth80::{Patch, synth80};
 
-impl Instrument for Synth80 {
+impl Instrument for synth80 {
     fn play(&mut self, out: &mut [i16]) {
         self.render(out);
     }
@@ -99,8 +99,8 @@ const GLOBALS: [Global; 33] = [
 ];
 
 /// An instrument playing a patch, its modulation wheel at `wheel`.
-fn instrument(patch: &Patch, wheel: u8) -> Synth80 {
-    let mut synth80 = Synth80::new();
+fn instrument(patch: &Patch, wheel: u8) -> synth80 {
+    let mut synth80 = synth80::new();
     synth80.set_patch(patch);
     synth80.event(CONTROL, 1, wheel);
     synth80
@@ -197,11 +197,11 @@ const WHEEL: u8 = 40;
 /// The keys of the chord: no two share a harmonic below the fifth.
 const CHORD: [u8; 5] = [45, 52, 59, 66, 73];
 
-fn sounds() -> Vec<Sound<Synth80>> {
+fn sounds() -> Vec<Sound<synth80>> {
     let held = |name, patch: fn() -> Patch, keys: &'static [u8], wheel: u8| Sound {
         name,
         make: Box::new(move || instrument(&patch(), wheel)),
-        play: Box::new(move |synth80: &mut Synth80, clock: &mut Clock| {
+        play: Box::new(move |synth80: &mut synth80, clock: &mut Clock| {
             for &key in keys {
                 synth80.event(NOTE_ON, key, 100);
             }
@@ -217,7 +217,7 @@ fn sounds() -> Vec<Sound<Synth80>> {
         Sound {
             name: "release",
             make: Box::new(|| instrument(&everything(), WHEEL)),
-            play: Box::new(|synth80: &mut Synth80, clock: &mut Clock| {
+            play: Box::new(|synth80: &mut synth80, clock: &mut Clock| {
                 synth80.event(NOTE_ON, 60, 100);
                 to_crest(synth80, 4 * AFTER, clock);
                 synth80.event(NOTE_OFF, 60, 0);
@@ -227,7 +227,7 @@ fn sounds() -> Vec<Sound<Synth80>> {
         Sound {
             name: "silence",
             make: Box::new(|| instrument(&bright(), 0)),
-            play: Box::new(|synth80: &mut Synth80, _clock: &mut Clock| {
+            play: Box::new(|synth80: &mut synth80, _clock: &mut Clock| {
                 synth80.event(NOTE_ON, 60, 100);
                 run(synth80, 2 * AFTER);
                 synth80.event(NOTE_OFF, 60, 0);
@@ -238,7 +238,7 @@ fn sounds() -> Vec<Sound<Synth80>> {
 }
 
 /// Every change there is, from where `synth80` has its controls.
-fn changes(synth80: &Synth80) -> Vec<Change<Synth80>> {
+fn changes(synth80: &synth80) -> Vec<Change<synth80>> {
     let patch = *synth80.patch();
     let wheel = if patch == everything() { i32::from(WHEEL) } else { 0 };
     let mut all = Vec::new();
@@ -258,7 +258,7 @@ fn changes(synth80: &Synth80) -> Vec<Change<Synth80>> {
         let at = bytes[place];
         let canonical: &'static [u8] = match KINDS[place] {
             Kind::Lever => {
-                let set = move |synth80: &mut Synth80, value: i32| synth80.event(CONTROL, number, value as u8);
+                let set = move |synth80: &mut synth80, value: i32| synth80.event(CONTROL, number, value as u8);
                 all.extend(continuous(&name, (0, 127), i32::from(at), set));
                 continue;
             }
@@ -266,7 +266,7 @@ fn changes(synth80: &Synth80) -> Vec<Change<Synth80>> {
             Kind::Selector => &SELECTOR_BANDS,
             Kind::Glide => &GLIDE_BANDS,
         };
-        let set = move |synth80: &mut Synth80, value: i32| {
+        let set = move |synth80: &mut synth80, value: i32| {
             synth80.event(CONTROL, number, canonical[value as usize]);
         };
         let now = canonical.iter().rposition(|&lowest| at >= lowest).unwrap_or(0) as i32;
@@ -276,17 +276,17 @@ fn changes(synth80: &Synth80) -> Vec<Change<Synth80>> {
 
     // The messages. A controller's place before the change is given by
     // a message before the keys, as a lever's is by the patch.
-    let controller = |number: u8| move |synth80: &mut Synth80, value: i32| synth80.event(CONTROL, number, value as u8);
+    let controller = |number: u8| move |synth80: &mut synth80, value: i32| synth80.event(CONTROL, number, value as u8);
     all.extend(continuous("modulation wheel (1)", (0, 127), wheel, controller(1)));
     all.extend(continuous("volume (7)", (0, 127), 127, controller(7)));
-    all.extend(switch("pedal (64)", 2, 0, on_off, |synth80: &mut Synth80, value| {
+    all.extend(switch("pedal (64)", 2, 0, on_off, |synth80: &mut synth80, value| {
         synth80.event(CONTROL, 64, if value == 0 { 0 } else { 127 });
     }));
-    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth80: &mut Synth80, value: i32| {
+    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth80: &mut synth80, value: i32| {
         synth80.event(PITCH_BEND, (value & 0x7f) as u8, (value >> 7) as u8);
     }));
     // S80-48: the ribbon, its coarse then its fine controller.
-    all.extend(continuous("ribbon (14 and 15)", (0, 0x3fff), 0x2000, |synth80: &mut Synth80, value: i32| {
+    all.extend(continuous("ribbon (14 and 15)", (0, 0x3fff), 0x2000, |synth80: &mut synth80, value: i32| {
         synth80.event(CONTROL, 14, (value >> 7) as u8);
         synth80.event(CONTROL, 15, (value & 0x7f) as u8);
     }));
@@ -295,17 +295,17 @@ fn changes(synth80: &Synth80) -> Vec<Change<Synth80>> {
     all.extend(continuous("fine pitch (94)", (0, 127), 64, controller(94)));
     // The pressure of a key that is down: none before the change, since
     // a key newly down is not yet pressed.
-    all.extend(continuous("key pressure", (0, 127), 0, |synth80: &mut Synth80, value: i32| {
+    all.extend(continuous("key pressure", (0, 127), 0, |synth80: &mut synth80, value: i32| {
         synth80.event(KEY_PRESSURE, 60, value as u8);
     }));
-    all.extend(continuous("channel pressure", (0, 127), 0, |synth80: &mut Synth80, value: i32| {
+    all.extend(continuous("channel pressure", (0, 127), 0, |synth80: &mut synth80, value: i32| {
         synth80.event(CHANNEL_PRESSURE, value as u8, 0);
     }));
     let message = |name: &str, status: u8, data1: u8, data2: u8| {
-        Change::new(name, "sent", move |synth80: &mut Synth80| synth80.event(status, data1, data2))
+        Change::new(name, "sent", move |synth80: &mut synth80| synth80.event(status, data1, data2))
     };
     all.push(message("all sound off (120)", CONTROL, 120, 0));
-    all.push(Change::starting("all sound off (120), then a key", "sent", |synth80: &mut Synth80| {
+    all.push(Change::starting("all sound off (120), then a key", "sent", |synth80: &mut synth80| {
         synth80.event(CONTROL, 120, 0);
         synth80.event(NOTE_ON, 64, 100);
     }));
@@ -313,12 +313,12 @@ fn changes(synth80: &Synth80) -> Vec<Change<Synth80>> {
     all.push(message("all notes off (123)", CONTROL, 123, 0));
     all.push(message("note off", NOTE_OFF, 60, 0));
     let strike = |name: &str, key: u8| {
-        Change::starting(name, "sent", move |synth80: &mut Synth80| synth80.event(NOTE_ON, key, 100))
+        Change::starting(name, "sent", move |synth80: &mut synth80| synth80.event(NOTE_ON, key, 100))
     };
     all.push(strike("note on, the key again", 60));
     all.push(strike("note on, a key below", 31));
     all.push(strike("note on, a key above", 100));
-    all.push(Change::starting("note on, nine more keys", "sent", |synth80: &mut Synth80| {
+    all.push(Change::starting("note on, nine more keys", "sent", |synth80: &mut synth80| {
         for key in [40, 47, 54, 61, 68, 75, 82, 89, 94] {
             synth80.event(NOTE_ON, key, 100);
         }
@@ -327,8 +327,8 @@ fn changes(synth80: &Synth80) -> Vec<Change<Synth80>> {
     all.push(message("controller 74 (ignored)", CONTROL, 74, 127));
     all.push(message("controller 32 (ignored)", CONTROL, 32, 1));
     all.push(message("controller 15 (ignored)", CONTROL, 15, 127));
-    all.push(Change::new("release_all", "called", Synth80::release_all));
-    all.push(Change::new("reset", "called", Synth80::reset));
+    all.push(Change::new("release_all", "called", synth80::release_all));
+    all.push(Change::new("reset", "called", synth80::reset));
     all
 }
 
@@ -348,10 +348,10 @@ fn no_control_steps_the_signal_but_the_switches_that_do() {
 #[test]
 fn all_sound_off_takes_the_sound_out_and_leaves_silence() {
     // The effect's lines hold 30 ms of the sound and let it out after.
-    all_sound_off_silences(&sounds(), &|synth80: &mut Synth80| synth80.event(CONTROL, 120, 0), 4_800);
+    all_sound_off_silences(&sounds(), &|synth80: &mut synth80| synth80.event(CONTROL, 120, 0), 4_800);
 }
 
 #[test]
 fn messages_that_come_during_all_sound_off_are_taken_after_it() {
-    messages_after_all_sound_off_are_taken(&|| instrument(&bright(), 0), &Synth80::event);
+    messages_after_all_sound_off_are_taken(&|| instrument(&bright(), 0), &synth80::event);
 }

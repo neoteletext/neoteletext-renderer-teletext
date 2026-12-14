@@ -179,9 +179,9 @@ fn a_local_sound_plays_the_variant_it_is_named_for() {
     let expected = [
         ("strings", Codec::Bank, 0),
         ("brass", Codec::Bank, 0),
-        ("pad", Codec::Synth106, neoteletext_audio::record::VARIANT_SYNTH60),
-        ("horn", Codec::Synth53, neoteletext_audio::record::VARIANT_SYNTH52),
-        ("lead", Codec::Synth53, 0),
+        ("pad", Codec::synth106, neoteletext_audio::record::VARIANT_synth60),
+        ("horn", Codec::synth53, neoteletext_audio::record::VARIANT_synth52),
+        ("lead", Codec::synth53, 0),
     ];
     let expected: Vec<(String, Codec, u8)> =
         expected.iter().map(|&(label, codec, variant)| (label.to_owned(), codec, variant)).collect();
@@ -222,7 +222,7 @@ fn a_synth303_bank_and_local_sound_pack_and_read_back() {
         .entries()
         .map(|entry| (entry.sound.handle, entry.codec, entry.local, entry.banks().to_vec()))
         .collect();
-    assert_eq!(codecs, [(1, Codec::Bank, false, vec![]), (2, Codec::Synth303, true, vec![1])]);
+    assert_eq!(codecs, [(1, Codec::Bank, false, vec![]), (2, Codec::synth303, true, vec![1])]);
 
     let checked = run(&["sound", "check", text(&output)]);
     assert!(checked.status.success(), "{}", stderr(&checked));
@@ -261,7 +261,7 @@ fn a_synth808_bank_and_local_sound_pack_and_read_back() {
         .entries()
         .map(|entry| (entry.sound.handle, entry.codec, entry.local, entry.banks().to_vec()))
         .collect();
-    assert_eq!(codecs, [(1, Codec::Bank, false, vec![]), (2, Codec::Synth808, true, vec![1])]);
+    assert_eq!(codecs, [(1, Codec::Bank, false, vec![]), (2, Codec::synth808, true, vec![1])]);
 
     let checked = run(&["sound", "check", text(&output)]);
     assert!(checked.status.success(), "{}", stderr(&checked));
@@ -303,7 +303,7 @@ fn an_event_list_is_packed_as_a_stored_event_sound() {
     let pieces = u16::try_from(BANK_IMAGE_BYTES.div_ceil(neoteletext_audio::BANK_PIECE_BYTES)).unwrap();
     assert_eq!(
         found,
-        [("piano".to_owned(), Codec::Bank, pieces, false), ("tune".to_owned(), Codec::Synth7, 30, false)]
+        [("piano".to_owned(), Codec::Bank, pieces, false), ("tune".to_owned(), Codec::synth7, 30, false)]
     );
     let checked = run(&["sound", "check", text(&output)]);
     assert!(checked.status.success(), "{}", stderr(&checked));
@@ -448,9 +448,9 @@ fn an_effect_of_each_family_packs_as_a_local_sound_with_no_bank() {
     assert_eq!(
         codecs,
         [
-            (1, Codec::TapeEcho, true, vec![]),
-            (2, Codec::HallReverb, true, vec![]),
-            (3, Codec::BandVocoder, true, vec![])
+            (1, Codec::tapeecho, true, vec![]),
+            (2, Codec::hallreverb, true, vec![]),
+            (3, Codec::bandvocoder, true, vec![])
         ]
     );
 

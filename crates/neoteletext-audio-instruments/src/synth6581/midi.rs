@@ -11,7 +11,7 @@ use crate::BLOCK_SAMPLES;
 use crate::midi::{Banks, Instrument, Message, Meter, Outcome};
 
 use super::interface::{self, BlockBudget};
-use super::{ChipClock, Synth6581, Variant};
+use super::{ChipClock, Variant, synth6581};
 
 /// synth6581 or synth8580 as the receiver plays it.
 #[derive(Clone, Debug)]
@@ -40,7 +40,7 @@ impl Midi {
 
     /// The chip.
     #[must_use]
-    pub const fn chip(&self) -> &Synth6581 {
+    pub const fn chip(&self) -> &synth6581 {
         self.core.chip()
     }
 }

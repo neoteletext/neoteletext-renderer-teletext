@@ -22,7 +22,7 @@ use std::time::Instant;
 use analog::Random;
 use neoteletext_audio_devices::synth80::patch::ON;
 use neoteletext_audio_devices::synth80::presets::PRESETS;
-use neoteletext_audio_devices::synth80::{Control, Global, PATCH_BYTES, Patch, Synth80, VOICES};
+use neoteletext_audio_devices::synth80::{Control, Global, PATCH_BYTES, Patch, VOICES, synth80};
 use neoteletext_audio_devices::{BLOCK_SAMPLES, SAMPLE_RATE};
 use synth80_support::{
     CHANNEL_PRESSURE, CONTROL, KEY_PRESSURE, NOTE_OFF, NOTE_ON, PITCH_BEND, SINE, instrument, panel, render, rms,
@@ -73,7 +73,7 @@ fn random_event(random: &mut Random) -> (u8, u8, u8) {
 /// calls to render cut at `cut` samples, and gives every sample.
 fn random_run(seed: u64, blocks: usize, cut: usize) -> Vec<i16> {
     let mut random = Random(seed);
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     let mut out = vec![0i16; blocks * BLOCK_SAMPLES];
     for block in out.chunks_mut(BLOCK_SAMPLES) {
         if random.word().is_multiple_of(8) {
@@ -197,7 +197,7 @@ fn eight_keys_sound_and_the_ninth_takes_the_oldest_voice() {
 
 #[test]
 fn the_controllers_do_what_the_instrument_says_of_them() {
-    let level = |synth80: &mut Synth80| rms(&render(synth80, 0.1));
+    let level = |synth80: &mut synth80| rms(&render(synth80, 0.1));
     let mut synth80 = instrument(&panel(&SINE));
     synth80.event(NOTE_ON, 60, 100);
     render(&mut synth80, 0.1);
@@ -245,8 +245,8 @@ fn the_controllers_do_what_the_instrument_says_of_them() {
 
 #[test]
 fn what_is_no_message_of_the_instrument_is_counted_and_changes_nothing() {
-    let mut synth80 = Synth80::new();
-    let mut same = Synth80::new();
+    let mut synth80 = synth80::new();
+    let mut same = synth80::new();
     for (status, first, second) in [(0xc0, 5, 0), (0xf8, 0, 0), (0x40, 1, 1), (CONTROL, 10, 5)] {
         synth80.event(status, first, second);
     }

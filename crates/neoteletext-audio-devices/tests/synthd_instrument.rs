@@ -1,4 +1,4 @@
-//! synthD as an instrument: its keyboard's priority and single
+//! synthd as an instrument: its keyboard's priority and single
 //! trigger, glide, modulation, waveforms, noise, the output returned to
 //! the external input, its MIDI messages, any patch and any messages
 //! without a panic, the same samples from the same input, and what it
@@ -26,7 +26,7 @@ use std::time::Instant;
 
 use analog::{Random, amplitude, decibels};
 use neoteletext_audio_devices::synthd::interface::byte;
-use neoteletext_audio_devices::synthd::{ContourPatch, OscillatorPatch, PATCH_BYTES, Patch, Range, SynthD, Waveform};
+use neoteletext_audio_devices::synthd::{ContourPatch, OscillatorPatch, PATCH_BYTES, Patch, Range, Waveform, synthd};
 use neoteletext_audio_devices::{BLOCK_SAMPLES, SAMPLE_RATE};
 use support::{
     CONTROL, NOTE_OFF, NOTE_ON, PITCH_BEND, RATE, cents, instrument, peaks, pitch, play, render, rms, samples, triangle,
@@ -38,7 +38,7 @@ fn tuned(key: u8) -> f64 {
 }
 
 /// The pitch of the next `seconds`, after a tenth of a second to settle.
-fn heard(synthd: &mut SynthD, seconds: f64) -> f64 {
+fn heard(synthd: &mut synthd, seconds: f64) -> f64 {
     let signal = render(synthd, seconds);
     pitch(&signal[samples(0.1)..])
 }
@@ -72,7 +72,7 @@ fn the_contours_start_only_when_a_key_goes_down_with_none_held() {
     patch.oscillators[0].range = Range::Two;
     patch.loudness_contour = ContourPatch { attack: 0, decay: 100, sustain: 20 };
     let mut synthd = instrument(&patch);
-    let level = |synthd: &mut SynthD| peaks(&render(synthd, 0.02), 0.02)[0];
+    let level = |synthd: &mut synthd| peaks(&render(synthd, 0.02), 0.02)[0];
     synthd.event(NOTE_ON, 60, 100);
     let struck = level(&mut synthd);
     let _ = render(&mut synthd, 1.0);
@@ -328,7 +328,7 @@ fn the_drift_is_seeded_bounded_and_nothing_when_off() {
     let mut patch = triangle();
     patch.oscillators[0].range = Range::Two;
     let wander = |cents_of_drift: u8| {
-        let mut synthd = SynthD::new();
+        let mut synthd = synthd::new();
         synthd.set_drift(cents_of_drift);
         synthd.set_patch(&patch);
         synthd.event(NOTE_ON, 81, 100);
@@ -347,7 +347,7 @@ fn the_drift_is_seeded_bounded_and_nothing_when_off() {
     assert!(low >= -10.1 && high <= 10.1 && high - low > 2.0);
     // The same instrument every time.
     let take = || {
-        let mut synthd = SynthD::new();
+        let mut synthd = synthd::new();
         synthd.event(NOTE_ON, 60, 100);
         let mut out = vec![0i16; 48_000];
         synthd.render(&mut out);
@@ -359,7 +359,7 @@ fn the_drift_is_seeded_bounded_and_nothing_when_off() {
 #[test]
 fn the_messages_it_takes_and_those_it_counts() {
     let mut synthd = instrument(&triangle());
-    // Aftertouch, program change, a controller it has not (the Voyager's
+    // Aftertouch, program change, a controller it has not (the adopted map's
     // MOD 1, SD-17 table F), a data byte that is none.
     for (status, first, second) in
         [(0xa0, 60, 5), (0xc0, 1, 0), (0xd0, 9, 0), (CONTROL, 2, 9), (NOTE_ON, 200, 1), (0xf8, 0, 0)]
@@ -431,7 +431,7 @@ fn random_patch(random: &mut Random) -> Patch {
 /// `piece` samples; gives every sample.
 fn storm(seed: u64, blocks: usize, piece: usize) -> Vec<i16> {
     let mut random = Random(seed);
-    let mut synthd = SynthD::new();
+    let mut synthd = synthd::new();
     let mut out = vec![0i16; blocks * BLOCK_SAMPLES];
     let mut done = 0;
     for block in out.chunks_mut(BLOCK_SAMPLES) {
@@ -573,7 +573,7 @@ fn rendering_speed() {
     patch.external_on = true;
     patch.external_volume = 40;
     patch.emphasis = 100;
-    let mut synthd = SynthD::new();
+    let mut synthd = synthd::new();
     synthd.set_patch(&patch);
     synthd.event(CONTROL, 1, 100);
     synthd.event(NOTE_ON, 48, 100);

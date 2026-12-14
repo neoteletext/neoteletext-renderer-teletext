@@ -102,7 +102,7 @@ const RELEASES: [u8; 6] = [0, 14, 36, 70, 100, 126];
 
 /// The ratio of the release to the attack the follower's calibration is
 /// looked up by: each less the second stage's time constant, a third of
-/// the shorter of the two (`BandVocoder::set_followers`). The calibration
+/// the shorter of the two (`bandvocoder::set_followers`). The calibration
 /// covers a quarter and up, and below a quarter takes the quarter's
 /// (`tables::FOLLOWER`).
 fn ratio_asked(count: usize, band: usize, attack: u8, release: u8) -> f64 {
@@ -118,7 +118,7 @@ fn ratio_asked(count: usize, band: usize, attack: u8, release: u8) -> f64 {
 const BANDS_TRIED: [usize; 5] = [0, 5, 10, 15, 18];
 
 // Verifies DEC-7772, design section 11 items 3 and 4 and section 5, through
-// the follower alone (`BandVocoder::follower_sample`, the band's own
+// the follower alone (`bandvocoder::follower_sample`, the band's own
 // rectifier and two stages): for every pair of attack and release tried,
 // on bands from the lowest to the one below the top of 20, a full-scale
 // sine at the band's centre settles at a level of one (±0.5 dB) and the

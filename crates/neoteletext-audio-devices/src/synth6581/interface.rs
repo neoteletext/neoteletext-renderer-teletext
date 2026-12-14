@@ -28,7 +28,7 @@ pub mod command {
     pub const START: u8 = 0x4C;
     /// Stop playback: accepted, no effect (S6581-18).
     pub const STOP: u8 = 0x4D;
-    /// SID register data: taken (S6581-10 to S6581-17).
+    /// Register data: taken (S6581-10 to S6581-17).
     pub const REGISTER_DATA: u8 = 0x4E;
     /// Display characters: not taken (S6581-19).
     pub const DISPLAY: u8 = 0x4F;
@@ -39,20 +39,22 @@ pub mod command {
     pub const LAST_FURTHER_CHIP: u8 = 0x5F;
     /// OPL-FM register data: not taken (S6581-21).
     pub const OPL_FM: u8 = 0x60;
-    /// SID write order and timing: not taken (S6581-22).
+    /// The chip's write order and timing: not taken (S6581-22).
     pub const WRITE_ORDER: u8 = 0x30;
     /// Speed settings: not taken (S6581-23).
     pub const SPEED: u8 = 0x31;
-    /// SID type information: not taken (S6581-24).
+    /// The chip's type: not taken (S6581-24).
     pub const CHIP_TYPE: u8 = 0x32;
 }
 
 /// A sound's variant, the number that names the chip (S6581-1):
 /// synth6581.
-pub const VARIANT_SYNTH6581: u8 = 0;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const VARIANT_synth6581: u8 = 0;
 /// A sound's variant: synth8580, the chip bit (S6581-39) read as a
 /// number.
-pub const VARIANT_SYNTH8580: u8 = 1;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const VARIANT_synth8580: u8 = 1;
 /// The number that names the clock (S6581-39): the PAL clock, 985,248 Hz,
 /// which a sound plays on unless told otherwise.
 pub const CLOCK_PAL: u8 = 0;

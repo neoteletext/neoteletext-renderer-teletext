@@ -56,34 +56,35 @@ pub type NoWords = [i32; 0];
     clippy::large_enum_variant,
     reason = "a local sound's instrument is held in place: the crate has no allocator to box it with, and the holder needs room for the largest"
 )]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Local<C = NoCells, W = NoWords> {
     /// synth6581 or synth8580, played by ASID register writes.
     #[cfg(feature = "synth6581")]
-    Synth6581(synth6581::midi::Midi),
+    synth6581(synth6581::midi::Midi),
     /// synth7.
     #[cfg(feature = "synth7")]
-    Synth7(synth7::midi::Midi),
+    synth7(synth7::midi::Midi),
     /// synth106 or synth60.
     #[cfg(feature = "synth106")]
-    Synth106(synth106::midi::Midi),
-    /// synthD.
+    synth106(synth106::midi::Midi),
+    /// synthd.
     #[cfg(feature = "synthd")]
-    SynthD(synthd::midi::Midi),
+    synthd(synthd::midi::Midi),
     /// synth53, synth52 or synth51.
     #[cfg(feature = "synth53")]
-    Synth53(synth53::midi::Midi),
+    synth53(synth53::midi::Midi),
     /// synth8.
     #[cfg(feature = "synth8")]
-    Synth8(synth8::midi::Midi),
+    synth8(synth8::midi::Midi),
     /// synth80.
     #[cfg(feature = "synth80")]
-    Synth80(synth80::midi::Midi),
+    synth80(synth80::midi::Midi),
     /// synth303.
     #[cfg(feature = "synth303")]
-    Synth303(synth303::midi::Midi),
+    synth303(synth303::midi::Midi),
     /// synth808.
     #[cfg(feature = "synth808")]
-    Synth808(synth808::midi::Midi),
+    synth808(synth808::midi::Midi),
     /// An effect (effects.md).
     #[cfg(feature = "effects")]
     Effect(effects::AnyEffect<C, W>),
@@ -100,23 +101,23 @@ macro_rules! with_instrument {
     ($value:expr, $instrument:ident => $then:expr, $effect:ident => $otherwise:expr) => {
         match $value {
             #[cfg(feature = "synth6581")]
-            Local::Synth6581($instrument) => $then,
+            Local::synth6581($instrument) => $then,
             #[cfg(feature = "synth7")]
-            Local::Synth7($instrument) => $then,
+            Local::synth7($instrument) => $then,
             #[cfg(feature = "synth106")]
-            Local::Synth106($instrument) => $then,
+            Local::synth106($instrument) => $then,
             #[cfg(feature = "synthd")]
-            Local::SynthD($instrument) => $then,
+            Local::synthd($instrument) => $then,
             #[cfg(feature = "synth53")]
-            Local::Synth53($instrument) => $then,
+            Local::synth53($instrument) => $then,
             #[cfg(feature = "synth8")]
-            Local::Synth8($instrument) => $then,
+            Local::synth8($instrument) => $then,
             #[cfg(feature = "synth80")]
-            Local::Synth80($instrument) => $then,
+            Local::synth80($instrument) => $then,
             #[cfg(feature = "synth303")]
-            Local::Synth303($instrument) => $then,
+            Local::synth303($instrument) => $then,
             #[cfg(feature = "synth808")]
-            Local::Synth808($instrument) => $then,
+            Local::synth808($instrument) => $then,
             #[cfg(feature = "effects")]
             Local::Effect($effect) => $otherwise,
             #[cfg(not(feature = "effects"))]
@@ -152,40 +153,40 @@ impl<C, W> Local<C, W> {
         let _ = (option, split);
         match (code, variant) {
             #[cfg(feature = "synth6581")]
-            (crate::midi::family::SYNTH6581, variant) => {
+            (crate::midi::family::synth6581, variant) => {
                 let model = synth6581::Variant::from_code(variant)?;
-                Some(Self::Synth6581(synth6581::midi::Midi::new(model, synth6581::ChipClock::from_code(option)?)))
+                Some(Self::synth6581(synth6581::midi::Midi::new(model, synth6581::ChipClock::from_code(option)?)))
             }
             #[cfg(feature = "synth7")]
-            (crate::midi::family::SYNTH7, 0) => Some(Self::Synth7(synth7::midi::Midi::new())),
+            (crate::midi::family::synth7, 0) => Some(Self::synth7(synth7::midi::Midi::new())),
             #[cfg(feature = "synth106")]
-            (crate::midi::family::SYNTH106, 0 | 1) => {
-                let model = if variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
-                Some(Self::Synth106(synth106::midi::Midi::new(synth106::Synth106::new(model))))
+            (crate::midi::family::synth106, 0 | 1) => {
+                let model = if variant == 0 { synth106::Model::synth106 } else { synth106::Model::synth60 };
+                Some(Self::synth106(synth106::midi::Midi::new(synth106::synth106::new(model))))
             }
             #[cfg(feature = "synthd")]
-            (crate::midi::family::SYNTHD, 0) => Some(Self::SynthD(synthd::midi::Midi::new(synthd::SynthD::new()))),
+            (crate::midi::family::synthd, 0) => Some(Self::synthd(synthd::midi::Midi::new(synthd::synthd::new()))),
             #[cfg(feature = "synth53")]
-            (crate::midi::family::SYNTH53, variant) => {
+            (crate::midi::family::synth53, variant) => {
                 let model = synth53::Model::of(synth53::interface::Variant::from_tag(variant)?);
-                Some(Self::Synth53(synth53::midi::Midi::new(synth53::Synth53::new(model))))
+                Some(Self::synth53(synth53::midi::Midi::new(synth53::synth53::new(model))))
             }
             #[cfg(feature = "synth8")]
-            (crate::midi::family::SYNTH8, 0) => {
-                let mut synth = synth8::Synth8::new();
+            (crate::midi::family::synth8, 0) => {
+                let mut synth = synth8::synth8::new();
                 synth.set_key_mode(synth8::KeyMode::from_code(option)?);
                 synth.set_split(split.min(crate::midi::DATA_MAX));
-                Some(Self::Synth8(synth8::midi::Midi::new(synth)))
+                Some(Self::synth8(synth8::midi::Midi::new(synth)))
             }
             #[cfg(feature = "synth80")]
-            (crate::midi::family::SYNTH80, 0) => Some(Self::Synth80(synth80::midi::Midi::new(synth80::Synth80::new()))),
+            (crate::midi::family::synth80, 0) => Some(Self::synth80(synth80::midi::Midi::new(synth80::synth80::new()))),
             #[cfg(feature = "synth303")]
-            (crate::midi::family::SYNTH303, 0) => {
-                Some(Self::Synth303(synth303::midi::Midi::new(synth303::Synth303::new())))
+            (crate::midi::family::synth303, 0) => {
+                Some(Self::synth303(synth303::midi::Midi::new(synth303::synth303::new())))
             }
             #[cfg(feature = "synth808")]
-            (crate::midi::family::SYNTH808, 0) => {
-                Some(Self::Synth808(synth808::midi::Midi::new(synth808::Synth808::new())))
+            (crate::midi::family::synth808, 0) => {
+                Some(Self::synth808(synth808::midi::Midi::new(synth808::synth808::new())))
             }
             _ => None,
         }

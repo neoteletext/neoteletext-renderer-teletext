@@ -5,7 +5,7 @@
 //! A synthesis band's gain is read from the kernel's output: with the levels
 //! frozen, an impulse on the carrier comes out as the sum of the synthesis
 //! bands' impulse responses, each at its band's gain and sign (stage 10);
-//! those responses are the kernel's own bands' (`BandVocoder::band_sample`),
+//! those responses are the kernel's own bands' (`bandvocoder::band_sample`),
 //! so the gains are found by least squares.
 //!
 //! Every test here verifies REQ-7815, the effects, as well as the record

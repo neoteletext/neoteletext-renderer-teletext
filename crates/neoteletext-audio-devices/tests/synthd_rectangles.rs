@@ -1,4 +1,4 @@
-//! synthD's rectangular waves on every key of a five-octave keyboard,
+//! synthd's rectangular waves on every key of a five-octave keyboard,
 //! through a filter that follows the keys: each key sounds its pitch, at
 //! the level of its neighbours, with no offset but the wave's own.
 //!
@@ -22,7 +22,7 @@
 #[path = "synthd_support.rs"]
 mod support;
 
-use neoteletext_audio_devices::synthd::{Patch, SynthD, Waveform, law};
+use neoteletext_audio_devices::synthd::{Patch, Waveform, law, synthd};
 use support::{NOTE_OFF, NOTE_ON, RATE, cents, instrument, render, rms, samples};
 
 /// The keys played: C2 to C7, the five octaves the family document's
@@ -102,7 +102,7 @@ fn rectangle_pitch(signal: &[f64]) -> f64 {
 /// What one key sounds, after the key below it: its pitch in hertz, its
 /// level without its offset, and its offset.
 fn sounded(patch: &Patch, key: u8) -> (f64, f64, f64) {
-    let mut synthd: SynthD = instrument(patch);
+    let mut synthd: synthd = instrument(patch);
     let below = key - 1;
     synthd.event(NOTE_ON, below, 100);
     let _ = render(&mut synthd, BEFORE);

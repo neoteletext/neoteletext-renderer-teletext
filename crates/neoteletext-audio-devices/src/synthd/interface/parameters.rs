@@ -1,4 +1,4 @@
-//! synthD's settings. Each is one control of the panel: a pair of
+//! synthd's settings. Each is one control of the panel: a pair of
 //! controllers, its 14-bit number, coarse x 128 + fine (SD-18), or a single
 //! controller's value. A number is never reused or reordered, and new
 //! settings are added at the end.
@@ -10,8 +10,7 @@ use crate::midi::{
 };
 
 // The panel sections are those printed on the front panel and headed in
-// the owner's manual ("A guide to the operation of the Mini Moog Model
-// D"), cited by printed page.
+// the owner's manual ("A guide to the operation of the Mini Moog Model D"), cited by printed page.
 
 /// CONTROLLERS: TUNE, GLIDE, MODULATION MIX and the OSCILLATOR MODULATION
 /// switch, and with them the GLIDE and DECAY switches of the panel left of
@@ -96,7 +95,7 @@ const _: () =
 /// 2′ (owner's manual, page 4; SD-17 table C); LO is the LO/HI switch's.
 const FOOTAGES: [&str; 5] = ["feet_32", "feet_16", "feet_8", "feet_4", "feet_2"];
 /// The canonical value of each footage, the lowest of its band: 0 to 15
-/// 32′, 16 to 31 16′, 32 to 47 8′, 48 to 63 4′, 64 to 127 2′, the Voyager's
+/// 32′, 16 to 31 16′, 32 to 47 8′, 48 to 63 4′, 64 to 127 2′, the adopted map's
 /// 1′ band from 80 folded to 2′ (SD-20 item 1).
 pub const OCTAVE_VALUES: [u8; 5] = [0, 16, 32, 48, 64];
 /// The octave controllers' bands, each footage sent as the lowest value of
@@ -135,7 +134,7 @@ fn single_byte(place: usize, value: u16) -> Result<u8, SettingError> {
     }
 }
 
-/// How many settings synthD has.
+/// How many settings synthd has.
 pub const PARAMETER_COUNT: usize = 42;
 
 /// The settings.

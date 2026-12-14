@@ -20,7 +20,7 @@ use neoteletext_audio_devices::SAMPLE_RATE;
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Instrument, Message, MeterStage, Outcome, status};
 use neoteletext_audio_devices::synth808::interface::{PARAMETERS, parameter};
 use neoteletext_audio_devices::synth808::patch::byte;
-use neoteletext_audio_devices::synth808::{PATCH_BYTES, Patch, Synth808, midi::Midi};
+use neoteletext_audio_devices::synth808::{PATCH_BYTES, Patch, midi::Midi, synth808};
 
 /// The samples of one block rendered at a time.
 const BLOCK: usize = 128;
@@ -45,7 +45,7 @@ const MEASURED: usize = 200;
 
 /// A new synth808, started with no banks.
 fn drums() -> Midi {
-    let mut drums = Midi::new(Synth808::new());
+    let mut drums = Midi::new(synth808::new());
     drums.start(&Banks::none());
     drums
 }

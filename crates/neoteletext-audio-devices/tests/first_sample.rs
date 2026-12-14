@@ -44,8 +44,9 @@ const FIRST_SAMPLE_BOUND: usize = 40;
 /// starts, measured, and 13 with that voltage set at once (TODO-6577).
 /// It is the patch's own opening, not a wait: the voice runs from the
 /// tick after the key.
-const SYNTH106_FIRST_SAMPLE_BOUND: usize = 48 + 8;
-const _: () = assert!(SYNTH106_FIRST_SAMPLE_BOUND < BLOCK && FIRST_SAMPLE_BOUND < SYNTH106_FIRST_SAMPLE_BOUND);
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const synth106_FIRST_SAMPLE_BOUND: usize = 48 + 8;
+const _: () = assert!(synth106_FIRST_SAMPLE_BOUND < BLOCK && FIRST_SAMPLE_BOUND < synth106_FIRST_SAMPLE_BOUND);
 /// The silences rendered before the note, in samples: none, whole device
 /// buffers of 480, and lengths that are no multiple of any family's
 /// control period, so that the note falls at many places in it.
@@ -76,8 +77,8 @@ fn first_sample(kind: Kind, silence: usize) -> Option<usize> {
 #[test]
 fn a_note_sounds_within_the_first_samples_of_its_block() {
     for kind in note_kinds() {
-        let bound = if (kind.family, kind.variant) == (Family::Synth106, 0) {
-            SYNTH106_FIRST_SAMPLE_BOUND
+        let bound = if (kind.family, kind.variant) == (Family::synth106, 0) {
+            synth106_FIRST_SAMPLE_BOUND
         } else {
             FIRST_SAMPLE_BOUND
         };

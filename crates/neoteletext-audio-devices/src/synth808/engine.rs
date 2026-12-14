@@ -23,7 +23,7 @@ use super::tom::{self, Tom};
 /// Messages kept while all sound off takes the sound out, to be taken
 /// when it has gone.
 ///
-/// Source: own choice, as synth303's and synthD's.
+/// Source: own choice, as synth303's and synthd's.
 const DEFERRED: usize = 16;
 
 /// The gain from the mix, in volts, to a sample, in Q28: a sample's
@@ -49,7 +49,7 @@ pub const OUTPUT_GAIN: i32 = (ONE_Q28 as i64 * 682 / 10_000) as i32;
 const NOISE_SEED: u32 = 0x0808_1980;
 
 /// Where each circuit's output stands, for whoever measures the instrument
-/// against its circuit: what [`Synth808::probe`] gives.
+/// against its circuit: what [`synth808::probe`] gives.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Probe {
     /// Each circuit's output at the last sample of the voices' rate, in
@@ -97,7 +97,8 @@ impl Settings {
 /// same patch and messages and rendered in calls of any lengths give the
 /// same samples.
 #[derive(Clone, Debug)]
-pub struct Synth808 {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct synth808 {
     patch: Patch,
     settings: Settings,
     bass: BassDrum,
@@ -132,7 +133,7 @@ pub struct Synth808 {
     newest: Option<Circuit>,
 }
 
-impl Default for Synth808 {
+impl Default for synth808 {
     fn default() -> Self {
         Self::new()
     }
@@ -147,7 +148,7 @@ const METER_FULL_HEIGHT: i32 = law::RAIL;
 /// decays.
 const HEIGHT_FALL_SHIFT: u32 = 12;
 
-impl Synth808 {
+impl synth808 {
     /// An instrument at rest with the default patch.
     #[must_use]
     pub fn new() -> Self {
@@ -217,7 +218,7 @@ impl Synth808 {
         self.probe
     }
 
-    /// How many messages [`Synth808::event`] has ignored since the
+    /// How many messages [`synth808::event`] has ignored since the
     /// instrument was made or reset.
     #[must_use]
     pub const fn ignored_events(&self) -> u64 {
@@ -262,7 +263,7 @@ impl Synth808 {
     ///   127, change nothing a voice has.
     /// - Pitch bend (0xEn) changes nothing: no voice has a pitch it moves.
     ///
-    /// Anything else is ignored and counted ([`Synth808::ignored_events`]).
+    /// Anything else is ignored and counted ([`synth808::ignored_events`]).
     /// Nothing is an error.
     pub fn event(&mut self, status_byte: u8, data1: u8, data2: u8) {
         if self.cut.is_some() {

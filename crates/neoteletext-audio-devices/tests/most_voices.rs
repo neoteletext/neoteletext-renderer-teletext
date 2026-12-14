@@ -46,11 +46,11 @@ const VELOCITY: u8 = 100;
 /// that play one note at a time or whose voices are fixed.
 fn polyphony(kind: Kind) -> u8 {
     match kind.family {
-        Family::Synth7 => 16,
-        Family::Synth8 | Family::Synth80 => 8,
-        Family::Synth106 => 6,
-        Family::Synth53 => 5,
-        Family::SynthD | Family::Synth303 | Family::Synth808 | Family::Synth6581 => 1,
+        Family::synth7 => 16,
+        Family::synth8 | Family::synth80 => 8,
+        Family::synth106 => 6,
+        Family::synth53 => 5,
+        Family::synthd | Family::synth303 | Family::synth808 | Family::synth6581 => 1,
     }
 }
 

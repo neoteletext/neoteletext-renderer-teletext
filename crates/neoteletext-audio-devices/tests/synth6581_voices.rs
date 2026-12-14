@@ -18,7 +18,7 @@
 mod support;
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::synth6581::{ChipClock, ENVELOPE_3, OSCILLATOR_3, Synth6581, Variant};
+use neoteletext_audio_devices::synth6581::{ChipClock, ENVELOPE_3, OSCILLATOR_3, Variant, synth6581};
 use support::{
     CLOCKS, MODELS, amplitude, decibels, frequency_register, pitch, render, set_frequency, start, zero_crossing_pitch,
 };
@@ -33,15 +33,15 @@ const FULL_VOLUME: u8 = 0x0F;
 const VOLUME_REGISTER: u8 = 24;
 
 /// A chip with the volume up and voice 1 started.
-fn playing(model: Variant, clock: ChipClock, hz: f64, control: u8) -> Synth6581 {
-    let mut synth6581 = Synth6581::new(model, clock);
+fn playing(model: Variant, clock: ChipClock, hz: f64, control: u8) -> synth6581 {
+    let mut synth6581 = synth6581::new(model, clock);
     synth6581.write(VOLUME_REGISTER, FULL_VOLUME);
     start(&mut synth6581, 0, frequency_register(hz, clock), control);
     synth6581
 }
 
 /// A second of the chip's output after it has settled.
-fn settled(synth6581: &mut Synth6581) -> Vec<i16> {
+fn settled(synth6581: &mut synth6581) -> Vec<i16> {
     let _ = render(synth6581, 0.5);
     render(synth6581, 1.0)
 }
@@ -100,7 +100,7 @@ fn the_triangle_has_odd_harmonics_at_one_over_their_square() {
 #[test]
 fn the_pulse_has_the_harmonics_of_its_width() {
     for (width, duty) in [(0x800u16, 0.5f64), (0x400, 0.25), (0x200, 0.125)] {
-        let mut synth6581 = playing(Variant::Synth8580, ChipClock::Pal, 220.0, PULSE);
+        let mut synth6581 = playing(Variant::synth8580, ChipClock::Pal, 220.0, PULSE);
         synth6581.write(2, width as u8);
         synth6581.write(3, (width >> 8) as u8);
         let found = harmonics(&settled(&mut synth6581), 220.0, 8);
@@ -115,7 +115,7 @@ fn the_pulse_has_the_harmonics_of_its_width() {
 
 #[test]
 fn a_pulse_width_of_zero_is_silent() {
-    let mut synth6581 = playing(Variant::Synth8580, ChipClock::Pal, 220.0, PULSE);
+    let mut synth6581 = playing(Variant::synth8580, ChipClock::Pal, 220.0, PULSE);
     let samples = settled(&mut synth6581);
     assert!(samples.iter().all(|&sample| sample.abs() <= 1), "{:?}", &samples[..8]);
 }
@@ -124,9 +124,9 @@ fn a_pulse_width_of_zero_is_silent() {
 fn sync_gives_voice_1_the_period_of_voice_3() {
     let clock = ChipClock::Pal;
     let (slave, master) = (700.0, 300.0);
-    let mut free = playing(Variant::Synth8580, clock, slave, SAWTOOTH);
+    let mut free = playing(Variant::synth8580, clock, slave, SAWTOOTH);
     set_frequency(&mut free, 2, frequency_register(master, clock));
-    let mut synced = playing(Variant::Synth8580, clock, slave, SAWTOOTH | SYNC);
+    let mut synced = playing(Variant::synth8580, clock, slave, SAWTOOTH | SYNC);
     set_frequency(&mut synced, 2, frequency_register(master, clock));
     let (free, synced) = (settled(&mut free), settled(&mut synced));
     // Free, the voice sounds at its own pitch; synchronised, its spectrum
@@ -142,9 +142,9 @@ fn sync_gives_voice_1_the_period_of_voice_3() {
 fn ring_modulation_moves_the_triangle_to_the_sum_and_difference() {
     let clock = ChipClock::Pal;
     let (carrier, modulator) = (440.0, 1000.0);
-    let mut plain = playing(Variant::Synth8580, clock, carrier, TRIANGLE);
+    let mut plain = playing(Variant::synth8580, clock, carrier, TRIANGLE);
     set_frequency(&mut plain, 2, frequency_register(modulator, clock));
-    let mut ring = playing(Variant::Synth8580, clock, carrier, TRIANGLE | RING);
+    let mut ring = playing(Variant::synth8580, clock, carrier, TRIANGLE | RING);
     set_frequency(&mut ring, 2, frequency_register(modulator, clock));
     let (plain, ring) = (settled(&mut plain), settled(&mut ring));
     let own = amplitude(&plain, carrier);
@@ -160,7 +160,7 @@ fn ring_modulation_moves_the_triangle_to_the_sum_and_difference() {
 }
 
 /// Samples until register `ENVELOPE_3` first reads `level`.
-fn samples_until(synth6581: &mut Synth6581, level: u8, limit: usize) -> usize {
+fn samples_until(synth6581: &mut synth6581, level: u8, limit: usize) -> usize {
     let mut sample = [0i16; 1];
     for count in 0..limit {
         if synth6581.read(ENVELOPE_3) == level {
@@ -174,7 +174,7 @@ fn samples_until(synth6581: &mut Synth6581, level: u8, limit: usize) -> usize {
 /// Samples until register `ENVELOPE_3` first reads above zero. The
 /// fastest attack takes more than one step in a sample, so no one level
 /// can be waited for.
-fn samples_until_sounding(synth6581: &mut Synth6581, limit: usize) -> usize {
+fn samples_until_sounding(synth6581: &mut synth6581, limit: usize) -> usize {
     let mut sample = [0i16; 1];
     for count in 0..limit {
         if synth6581.read(ENVELOPE_3) != 0 {
@@ -194,7 +194,7 @@ fn the_envelope_keeps_the_data_sheets_times() {
     for clock in CLOCKS {
         let scale = 1_000_000.0 / f64::from(clock.hz()) * f64::from(SAMPLE_RATE) / 1000.0;
         for &(rate, attack, fall) in &table {
-            let mut synth6581 = Synth6581::new(Variant::Synth6581, clock);
+            let mut synth6581 = synth6581::new(Variant::synth6581, clock);
             let third = support::voice(2);
             synth6581.write(third + 5, (rate << 4) | rate);
             synth6581.write(third + 6, rate);
@@ -213,7 +213,7 @@ fn the_envelope_keeps_the_data_sheets_times() {
             }
 
             // The release from the peak takes the decay's time.
-            let mut synth6581 = Synth6581::new(Variant::Synth6581, clock);
+            let mut synth6581 = synth6581::new(Variant::synth6581, clock);
             synth6581.write(third + 6, 0xF0 | rate);
             synth6581.write(third + 4, 0x01);
             samples_until(&mut synth6581, 255, 1_000);
@@ -227,7 +227,7 @@ fn the_envelope_keeps_the_data_sheets_times() {
 #[test]
 fn the_envelope_holds_each_sustain_level() {
     for nibble in 0u8..16 {
-        let mut synth6581 = Synth6581::new(Variant::Synth8580, ChipClock::Pal);
+        let mut synth6581 = synth6581::new(Variant::synth8580, ChipClock::Pal);
         let third = support::voice(2);
         synth6581.write(third + 6, nibble << 4);
         synth6581.write(third + 4, 0x01);
@@ -252,7 +252,7 @@ fn a_faster_rate_written_late_waits_for_the_divider_to_come_round() {
     let third = support::voice(2);
     // Gate at the slowest attack, and let the rate divider run 49 samples,
     // about a thousand cycles, towards its 31,251.
-    let mut synth6581 = Synth6581::new(Variant::Synth6581, ChipClock::Pal);
+    let mut synth6581 = synth6581::new(Variant::synth6581, ChipClock::Pal);
     synth6581.write(third + 5, 0xF0);
     synth6581.write(third + 6, 0xF0);
     synth6581.write(third + 4, 0x01);
@@ -272,7 +272,7 @@ fn a_faster_rate_written_late_waits_for_the_divider_to_come_round() {
     assert!((rise - 254.0 * 9.0 * 48_000.0 / 985_248.0).abs() <= 2.0, "{rise}");
 
     // Written before the gate, the same attack starts within a sample.
-    let mut synth6581 = Synth6581::new(Variant::Synth6581, ChipClock::Pal);
+    let mut synth6581 = synth6581::new(Variant::synth6581, ChipClock::Pal);
     synth6581.write(third + 6, 0xF0);
     synth6581.write(third + 4, 0x01);
     assert!(samples_until_sounding(&mut synth6581, 10) <= 1);
@@ -281,7 +281,7 @@ fn a_faster_rate_written_late_waits_for_the_divider_to_come_round() {
 #[test]
 fn noise_changes_at_the_oscillators_rate() {
     for clock in CLOCKS {
-        let mut synth6581 = Synth6581::new(Variant::Synth6581, clock);
+        let mut synth6581 = synth6581::new(Variant::synth6581, clock);
         let third = support::voice(2);
         // Frequency $0400: bit 19 of the accumulator rises every 1,024
         // cycles, some 50 samples.
@@ -305,7 +305,7 @@ fn noise_changes_at_the_oscillators_rate() {
 
 #[test]
 fn noise_is_broadband_and_unpitched() {
-    let mut synth6581 = playing(Variant::Synth8580, ChipClock::Pal, 3000.0, NOISE);
+    let mut synth6581 = playing(Variant::synth8580, ChipClock::Pal, 3000.0, NOISE);
     let samples = settled(&mut synth6581);
     let overall = support::rms(&samples);
     assert!(overall > 500.0, "rms {overall}");
@@ -331,7 +331,7 @@ fn pulse_combined_with_another_waveform_keeps_its_level() {
     const WIDTH: u16 = 0x200;
     const LEAST_DB: f64 = -3.0;
     let level = |control: u8| {
-        let mut synth6581 = Synth6581::new(Variant::Synth8580, ChipClock::Pal);
+        let mut synth6581 = synth6581::new(Variant::synth8580, ChipClock::Pal);
         synth6581.write(VOLUME_REGISTER, FULL_VOLUME);
         synth6581.write(2, (WIDTH & 0xFF) as u8);
         synth6581.write(3, (WIDTH >> 8) as u8);
@@ -350,7 +350,7 @@ fn pulse_combined_with_another_waveform_keeps_its_level() {
 /// in decibels, at a pulse width.
 fn level_against_the_triangle(model: Variant, control: u8, width: u16) -> f64 {
     let level = |control: u8| {
-        let mut synth6581 = Synth6581::new(model, ChipClock::Pal);
+        let mut synth6581 = synth6581::new(model, ChipClock::Pal);
         synth6581.write(VOLUME_REGISTER, FULL_VOLUME);
         synth6581.write(2, (width & 0xFF) as u8);
         synth6581.write(3, (width >> 8) as u8);
@@ -374,7 +374,7 @@ fn level_against_the_triangle(model: Variant, control: u8, width: u16) -> f64 {
 fn benchmark_level(model: Variant, control: u8, width_high: u8) -> f64 {
     const STEP_SECONDS: f64 = 0.0086;
     const HIGH_PASS_HZ: f64 = 15.0;
-    let mut synth6581 = Synth6581::new(model, ChipClock::Pal);
+    let mut synth6581 = synth6581::new(model, ChipClock::Pal);
     synth6581.write(VOLUME_REGISTER, FULL_VOLUME);
     synth6581.write(3, width_high);
     synth6581.write(5, 0x08);
@@ -412,14 +412,14 @@ fn benchmark_level(model: Variant, control: u8, width_high: u8) -> f64 {
 #[test]
 fn the_6581s_combined_waveforms_are_as_quiet_as_two_real_chips() {
     const MARGIN_DB: f64 = 2.0;
-    let triangle = benchmark_level(Variant::Synth6581, TRIANGLE, 0x08);
+    let triangle = benchmark_level(Variant::synth6581, TRIANGLE, 0x08);
     for (control, width_high, quietest, loudest) in [
         (SAWTOOTH | TRIANGLE, 0x08, -31.3, -27.9),
         (PULSE | TRIANGLE, 0x00, -4.1, -3.2),
         (PULSE | SAWTOOTH, 0x00, -17.0, -9.9),
         (PULSE | SAWTOOTH | TRIANGLE, 0x00, -35.8, -33.5),
     ] {
-        let found = decibels(benchmark_level(Variant::Synth6581, control, width_high) / triangle);
+        let found = decibels(benchmark_level(Variant::synth6581, control, width_high) / triangle);
         assert!(
             (quietest - MARGIN_DB..=loudest + MARGIN_DB).contains(&found),
             "{control:#04x}: {found:.1} dB for {quietest} to {loudest}"
@@ -427,18 +427,18 @@ fn the_6581s_combined_waveforms_are_as_quiet_as_two_real_chips() {
     }
     // At a width of 0 the pulse masks nothing, and the real chips play it
     // with a triangle: the other share of the period would be silence.
-    assert!(decibels(benchmark_level(Variant::Synth6581, PULSE | TRIANGLE, 0x00) / triangle) > -6.0);
+    assert!(decibels(benchmark_level(Variant::synth6581, PULSE | TRIANGLE, 0x00) / triangle) > -6.0);
     // No real chip was measured at other widths. Two emulators run as
     // separate programs (sidplayfp 2.16.0, both engines) give pulse with
     // triangle against a steady triangle -3.3 and -5.7 dB at width $800,
     // -0.7 and -2.9 at $200, -20.0 and -21.4 at $C00: here within 3 dB of
     // that range.
     for (width, quietest, loudest) in [(0x800, -5.7, -3.3), (0x200, -2.9, -0.7), (0xC00, -21.4, -20.0)] {
-        let found = level_against_the_triangle(Variant::Synth6581, PULSE | TRIANGLE, width);
+        let found = level_against_the_triangle(Variant::synth6581, PULSE | TRIANGLE, width);
         assert!((quietest - 3.0..=loudest + 3.0).contains(&found), "pulse and triangle at {width:#05x}: {found:.1} dB");
     }
     // synth8580's stay the AND: sawtooth with triangle at -2.1 and -2.5 dB
     // in the two emulators.
-    let found = level_against_the_triangle(Variant::Synth8580, SAWTOOTH | TRIANGLE, 0x800);
+    let found = level_against_the_triangle(Variant::synth8580, SAWTOOTH | TRIANGLE, 0x800);
     assert!((found + 2.5).abs() < 1.0, "8580: {found:.1} dB");
 }

@@ -2,8 +2,8 @@
 //! octaves and seconds, and the arithmetic that turns an interval in
 //! octaves into a frequency.
 //!
-//! Roland's documents give the ends of most ranges and, in the service
-//! notes' adjustments, a number of calibration points; how a slider
+//! The service notes and manuals give the ends of most ranges and, in the
+//! service notes' adjustments, a number of calibration points; how a slider
 //! travels between them they do not say. Each figure below names its
 //! document, and each law between documented points says that it is an
 //! own choice and why.
@@ -403,9 +403,9 @@ pub const KEY_FOLLOW_ONE: u32 = 1 << 12;
 /// KEY FOLLOW on, for each key from MIDI key 0, in Q12; a key above the
 /// table has [`KEY_FOLLOW_ONE`], the slider's own time.
 ///
-/// Source: service notes, the module controller's schematic (ENV KF OSC
-/// and ENV KF SW) and the module board's (KF CONT, ENV), read with
-/// `AMSynths`, "Roland IR3R01 Design & Replica":
+/// Source: `AMSynths`, "Roland IR3R01 Design & Replica", read with the
+/// service notes, the module controller's schematic (ENV KF OSC and ENV KF
+/// SW) and the module board's (KF CONT, ENV):
 ///
 /// - A 555 (IC50) resets a capacitor, C70 3,300 pF, that charges through
 ///   R199, 8.2 kΩ, from the emitter of TR32, whose base stands between

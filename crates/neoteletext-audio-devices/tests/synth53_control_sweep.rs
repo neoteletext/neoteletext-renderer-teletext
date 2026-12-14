@@ -20,9 +20,9 @@ use control_sweep_support::{
     messages_after_all_sound_off_are_taken, on_off, run, sweep, switch, to_crest,
 };
 use neoteletext_audio_devices::synth53::patch::{Knob, Switch};
-use neoteletext_audio_devices::synth53::{Model, Patch, Synth53};
+use neoteletext_audio_devices::synth53::{Model, Patch, synth53};
 
-impl Instrument for Synth53 {
+impl Instrument for synth53 {
     fn play(&mut self, out: &mut [i16]) {
         self.render(out);
     }
@@ -80,8 +80,8 @@ const SWITCHES: [Switch; 22] = [
 ];
 
 /// An instrument playing a patch, its modulation wheel at `wheel`.
-fn instrument(model: Model, patch: &Patch, wheel: u8) -> Synth53 {
-    let mut synth53 = Synth53::new(model);
+fn instrument(model: Model, patch: &Patch, wheel: u8) -> synth53 {
+    let mut synth53 = synth53::new(model);
     synth53.set_patch(patch);
     synth53.event(CONTROL, 1, wheel);
     synth53
@@ -168,11 +168,11 @@ const WHEEL: u8 = 40;
 /// The keys of the chord: no two share a harmonic below the fifth.
 const CHORD: [u8; 5] = [45, 52, 59, 66, 73];
 
-fn sounds(model: Model) -> Vec<Sound<Synth53>> {
+fn sounds(model: Model) -> Vec<Sound<synth53>> {
     let held = |name, patch: fn(Model) -> Patch, keys: &'static [u8], wheel: u8| Sound {
         name,
         make: Box::new(move || instrument(model, &patch(model), wheel)),
-        play: Box::new(move |synth53: &mut Synth53, clock: &mut Clock| {
+        play: Box::new(move |synth53: &mut synth53, clock: &mut Clock| {
             for &key in keys {
                 synth53.event(NOTE_ON, key, 100);
             }
@@ -188,7 +188,7 @@ fn sounds(model: Model) -> Vec<Sound<Synth53>> {
         Sound {
             name: "release",
             make: Box::new(move || instrument(model, &everything(model), WHEEL)),
-            play: Box::new(|synth53: &mut Synth53, clock: &mut Clock| {
+            play: Box::new(|synth53: &mut synth53, clock: &mut Clock| {
                 synth53.event(NOTE_ON, 60, 100);
                 to_crest(synth53, 4 * AFTER, clock);
                 synth53.event(NOTE_OFF, 60, 0);
@@ -198,7 +198,7 @@ fn sounds(model: Model) -> Vec<Sound<Synth53>> {
         Sound {
             name: "silence",
             make: Box::new(move || instrument(model, &bright(model), 0)),
-            play: Box::new(|synth53: &mut Synth53, _clock: &mut Clock| {
+            play: Box::new(|synth53: &mut synth53, _clock: &mut Clock| {
                 synth53.event(NOTE_ON, 60, 100);
                 run(synth53, 2 * AFTER);
                 synth53.event(NOTE_OFF, 60, 0);
@@ -209,7 +209,7 @@ fn sounds(model: Model) -> Vec<Sound<Synth53>> {
 }
 
 /// Every change there is, from where `synth53` has its controls.
-fn changes(synth53: &Synth53) -> Vec<Change<Synth53>> {
+fn changes(synth53: &synth53) -> Vec<Change<synth53>> {
     let patch = *synth53.patch();
     let wheel = if patch == everything(synth53.model()) { i32::from(WHEEL) } else { 0 };
     let mut all = Vec::new();
@@ -218,7 +218,7 @@ fn changes(synth53: &Synth53) -> Vec<Change<Synth53>> {
             &format!("{knob:?}"),
             (0, 127),
             patch.get(knob).into(),
-            move |synth53: &mut Synth53, value: i32| {
+            move |synth53: &mut synth53, value: i32| {
                 let patch = synth53.patch().with(knob, value as u8);
                 synth53.set_patch(&patch);
             },
@@ -230,32 +230,32 @@ fn changes(synth53: &Synth53) -> Vec<Change<Synth53>> {
             2,
             patch.on(toggle).into(),
             on_off,
-            move |synth53: &mut Synth53, value: i32| {
+            move |synth53: &mut synth53, value: i32| {
                 let patch = synth53.patch().with_switch(toggle, value != 0);
                 synth53.set_patch(&patch);
             },
         ));
     }
-    all.extend(continuous("master tune", (-100, 100), 0, |synth53: &mut Synth53, value: i32| {
+    all.extend(continuous("master tune", (-100, 100), 0, |synth53: &mut synth53, value: i32| {
         synth53.set_master_tune(value);
     }));
 
     // The messages. A controller's place before the change is given by
     // a message before the keys, as a knob's is by the patch.
-    let controller = |number: u8| move |synth53: &mut Synth53, value: i32| synth53.event(CONTROL, number, value as u8);
+    let controller = |number: u8| move |synth53: &mut synth53, value: i32| synth53.event(CONTROL, number, value as u8);
     all.extend(continuous("modulation wheel (1)", (0, 127), wheel, controller(1)));
     all.extend(continuous("volume (7)", (0, 127), 127, controller(7)));
-    all.extend(switch("pedal (64)", 2, 0, on_off, |synth53: &mut Synth53, value| {
+    all.extend(switch("pedal (64)", 2, 0, on_off, |synth53: &mut synth53, value| {
         synth53.event(CONTROL, 64, if value == 0 { 0 } else { 127 });
     }));
-    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth53: &mut Synth53, value: i32| {
+    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth53: &mut synth53, value: i32| {
         synth53.event(PITCH_BEND, (value & 0x7f) as u8, (value >> 7) as u8);
     }));
     let message = |name: &str, status: u8, data1: u8, data2: u8| {
-        Change::new(name, "sent", move |synth53: &mut Synth53| synth53.event(status, data1, data2))
+        Change::new(name, "sent", move |synth53: &mut synth53| synth53.event(status, data1, data2))
     };
     all.push(message("all sound off (120)", CONTROL, 120, 0));
-    all.push(Change::starting("all sound off (120), then a key", "sent", |synth53: &mut Synth53| {
+    all.push(Change::starting("all sound off (120), then a key", "sent", |synth53: &mut synth53| {
         synth53.event(CONTROL, 120, 0);
         synth53.event(NOTE_ON, 64, 100);
     }));
@@ -263,12 +263,12 @@ fn changes(synth53: &Synth53) -> Vec<Change<Synth53>> {
     all.push(message("all notes off (123)", CONTROL, 123, 0));
     all.push(message("note off", NOTE_OFF, 60, 0));
     let strike = |name: &str, key: u8| {
-        Change::starting(name, "sent", move |synth53: &mut Synth53| synth53.event(NOTE_ON, key, 100))
+        Change::starting(name, "sent", move |synth53: &mut synth53| synth53.event(NOTE_ON, key, 100))
     };
     all.push(strike("note on, the key again", 60));
     all.push(strike("note on, a key below", 31));
     all.push(strike("note on, a key above", 100));
-    all.push(Change::starting("note on, six more keys", "sent", |synth53: &mut Synth53| {
+    all.push(Change::starting("note on, six more keys", "sent", |synth53: &mut synth53| {
         for key in [40, 47, 54, 61, 68, 75] {
             synth53.event(NOTE_ON, key, 100);
         }
@@ -278,8 +278,8 @@ fn changes(synth53: &Synth53) -> Vec<Change<Synth53>> {
     all.push(message("channel pressure (ignored)", CHANNEL_PRESSURE, 127, 0));
     all.push(message("program change (ignored)", PROGRAM, 5, 0));
     all.push(message("controller 74 (ignored)", CONTROL, 74, 127));
-    all.push(Change::new("release_all", "called", Synth53::release_all));
-    all.push(Change::new("reset", "called", Synth53::reset));
+    all.push(Change::new("release_all", "called", synth53::release_all));
+    all.push(Change::new("reset", "called", synth53::reset));
     all
 }
 
@@ -309,7 +309,7 @@ const RESET: &str = "no control: the caller's own cut, which puts the instrument
 #[test]
 fn no_control_of_revision_3_steps_the_signal_but_the_switches_that_do() {
     swept(
-        Model::Synth53,
+        Model::synth53,
         &[
             Allowed { controls: &["FilterKeyboard switch", "OscBTriangle switch"], why: SWITCH },
             Allowed { controls: &["Resonance"], why: STAIR },
@@ -322,7 +322,7 @@ fn no_control_of_revision_3_steps_the_signal_but_the_switches_that_do() {
 #[test]
 fn no_control_of_revision_2_steps_the_signal_but_the_switches_that_do() {
     swept(
-        Model::Synth52,
+        Model::synth52,
         &[
             Allowed { controls: &["FilterKeyboard switch", "OscBTriangle switch"], why: SWITCH },
             Allowed { controls: &["Resonance"], why: STAIR },
@@ -334,21 +334,21 @@ fn no_control_of_revision_2_steps_the_signal_but_the_switches_that_do() {
 
 #[test]
 fn all_sound_off_takes_the_sound_out_and_leaves_silence() {
-    for model in [Model::Synth53, Model::Synth52] {
-        all_sound_off_silences(&sounds(model), &|synth53: &mut Synth53| synth53.event(CONTROL, 120, 0), 256 + 64);
+    for model in [Model::synth53, Model::synth52] {
+        all_sound_off_silences(&sounds(model), &|synth53: &mut synth53| synth53.event(CONTROL, 120, 0), 256 + 64);
     }
 }
 
 #[test]
 fn all_sound_off_leaves_the_pedal_where_it_is() {
-    for model in [Model::Synth53, Model::Synth52] {
-        all_sound_off_leaves_the_pedal(&|| instrument(model, &bright(model), 0), &Synth53::event);
+    for model in [Model::synth53, Model::synth52] {
+        all_sound_off_leaves_the_pedal(&|| instrument(model, &bright(model), 0), &synth53::event);
     }
 }
 
 #[test]
 fn messages_that_come_during_all_sound_off_are_taken_after_it() {
-    for model in [Model::Synth53, Model::Synth52] {
-        messages_after_all_sound_off_are_taken(&|| instrument(model, &bright(model), 0), &Synth53::event);
+    for model in [Model::synth53, Model::synth52] {
+        messages_after_all_sound_off_are_taken(&|| instrument(model, &bright(model), 0), &synth53::event);
     }
 }

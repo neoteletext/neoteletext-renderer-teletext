@@ -22,7 +22,7 @@
 
 use neoteletext_audio_devices::SAMPLE_RATE;
 use neoteletext_audio_devices::synth303::patch::CONTROLLERS;
-use neoteletext_audio_devices::synth303::{Patch, Synth303, Waveform};
+use neoteletext_audio_devices::synth303::{Patch, Waveform, synth303};
 
 /// Beats a minute, and the seconds of a sixteenth.
 const TEMPO: f64 = 126.0;
@@ -101,7 +101,7 @@ fn levels(samples: &[i16]) -> (f64, f64) {
 /// the sawtooth with the filter open, no resonance and no envelope, over
 /// its first second.
 fn reference() -> (f64, f64) {
-    let mut synth303 = Synth303::new();
+    let mut synth303 = synth303::new();
     synth303.set_patch(&Patch { cutoff: 127, resonance: 0, env_mod: 0, ..Patch::DEFAULT });
     synth303.event(0x90, REFERENCE_KEY, PLAIN);
     let mut samples = vec![0i16; SAMPLE_RATE as usize];
@@ -130,7 +130,7 @@ fn main() {
     score.push(Timed(6.0 * bar, [0xb0, waveform, 127]));
     score.sort_by(|first, second| first.0.total_cmp(&second.0));
 
-    let mut synth303 = Synth303::new();
+    let mut synth303 = synth303::new();
     synth303.set_patch(&Patch {
         cutoff: 30,
         resonance: 60,

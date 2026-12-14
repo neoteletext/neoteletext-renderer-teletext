@@ -22,7 +22,7 @@ fn program_change(number: u8) -> Message<'static> {
 }
 
 fn distinct(seed: u16) -> Program {
-    let mut program = Program::default_for(Variant::Synth53);
+    let mut program = Program::default_for(Variant::synth53);
     let top = u16::from(KNOB_TOP) + 1;
     program.set(parameter::CUTOFF, (seed % top) as u8);
     program.set(parameter::OSC_A_FREQUENCY, (seed / top) as u8);
@@ -42,7 +42,7 @@ fn ten_banks() -> Vec<Vec<u8>> {
 
 /// into one that has been elsewhere, and checks the three agree.
 fn restated(messages: &[Message<'_>], banks: &Banks<'_>) {
-    let mut part = Tracker::new(Variant::Synth53);
+    let mut part = Tracker::new(Variant::synth53);
     part.start(banks);
     for message in messages {
         part.take(message, banks);
@@ -57,13 +57,13 @@ fn restated(messages: &[Message<'_>], banks: &Banks<'_>) {
     assert!(total <= 200, "{total} bytes");
     // A part that went elsewhere in what a restatement carries, then lost
     // its input.
-    let mut stray = Tracker::new(Variant::Synth53);
+    let mut stray = Tracker::new(Variant::synth53);
     stray.start(banks);
     for message in [cc(32, 9), program_change(5), cc(73, 9), cc(64, 127)] {
         stray.take(&message, banks);
     }
     stray.lost();
-    let mut fresh = Tracker::new(Variant::Synth53);
+    let mut fresh = Tracker::new(Variant::synth53);
     fresh.start(banks);
     for mut fresh in [fresh, stray] {
         for (bytes, channel) in &writes {

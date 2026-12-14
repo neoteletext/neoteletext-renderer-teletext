@@ -391,16 +391,16 @@ pub(super) enum Heard {
 /// The variant, option and split point of a local start
 /// ([`LocalStart`]) for the sound `entry` holds, as its OBJECT chose them:
 /// its variant ([`Entry::variant`]); the synth6581 family's clock as its
-/// option, the bit [`crate::record::SYNTH6581_CLOCK_NTSC`] of
-/// [`crate::record::TAG_SYNTH6581_CHIP`] read as 0 or 1 (S6581-39); and
-/// synth8's key mode and split point ([`crate::record::TAG_SYNTH8_KEYS`]).
+/// option, the bit [`crate::record::synth6581_CLOCK_NTSC`] of
+/// [`crate::record::TAG_synth6581_CHIP`] read as 0 or 1 (S6581-39); and
+/// synth8's key mode and split point ([`crate::record::TAG_synth8_KEYS`]).
 /// Every other option and split point is 0.
 fn local_choices(entry: &Entry) -> (u8, u8, u8) {
     match entry.codec {
-        crate::Codec::Synth6581 => {
-            (entry.variant(), u8::from(entry.setting & crate::record::SYNTH6581_CLOCK_NTSC != 0), 0)
+        crate::Codec::synth6581 => {
+            (entry.variant(), u8::from(entry.setting & crate::record::synth6581_CLOCK_NTSC != 0), 0)
         }
-        crate::Codec::Synth8 => {
+        crate::Codec::synth8 => {
             let [option, split] = entry.keys;
             (entry.variant(), option, split)
         }

@@ -60,8 +60,8 @@ fn the_synth60s_envelope_at_its_peak_holds_the_pulse_at_the_sliders_width() {
     // as far as the slider says: at the slider's top, to 95%.
     let mut patch = square().with(Slider::DcoPwm, 127).with(Slider::Sustain, 127);
     patch.pwm = PwmSource::Envelope;
-    let found = pulse_duty(Model::Synth60, &patch, 1.0);
-    println!("Synth60: the pulse's duty under the envelope at its peak: {found:.4}");
+    let found = pulse_duty(Model::synth60, &patch, 1.0);
+    println!("synth60: the pulse's duty under the envelope at its peak: {found:.4}");
     assert!((found - 0.95).abs() < 0.004, "{found}");
 }
 

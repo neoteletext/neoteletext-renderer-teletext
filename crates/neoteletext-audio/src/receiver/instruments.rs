@@ -77,36 +77,37 @@ pub(super) const RENDER_BUDGET_BLOCKS: u16 = 50;
     clippy::large_enum_variant,
     reason = "a lane holds its synthesizer in place: there is no allocator to box it with, and every lane must have room for the largest"
 )]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 enum Synthesizer {
     /// None yet, or the sound's family is not built in.
     None,
     /// The synth6581 family.
     #[cfg(feature = "synth6581")]
-    Synth6581(synth6581::midi::Midi),
+    synth6581(synth6581::midi::Midi),
     /// synth7.
     #[cfg(feature = "synth7")]
-    Synth7(synth7::midi::Midi),
+    synth7(synth7::midi::Midi),
     /// The synth106 family.
     #[cfg(feature = "synth106")]
-    Synth106(synth106::midi::Midi),
-    /// synthD.
+    synth106(synth106::midi::Midi),
+    /// synthd.
     #[cfg(feature = "synthd")]
-    SynthD(synthd::midi::Midi),
+    synthd(synthd::midi::Midi),
     /// The synth53 family.
     #[cfg(feature = "synth53")]
-    Synth53(synth53::midi::Midi),
+    synth53(synth53::midi::Midi),
     /// synth8.
     #[cfg(feature = "synth8")]
-    Synth8(synth8::midi::Midi),
+    synth8(synth8::midi::Midi),
     /// synth80.
     #[cfg(feature = "synth80")]
-    Synth80(synth80::midi::Midi),
+    synth80(synth80::midi::Midi),
     /// synth303.
     #[cfg(feature = "synth303")]
-    Synth303(synth303::midi::Midi),
+    synth303(synth303::midi::Midi),
     /// synth808.
     #[cfg(feature = "synth808")]
-    Synth808(synth808::midi::Midi),
+    synth808(synth808::midi::Midi),
 }
 
 /// Does `$then` with the [`Instrument`] `$value` holds, whichever it is,
@@ -115,23 +116,23 @@ macro_rules! with_instrument {
     ($value:expr, $instrument:ident => $then:expr, $otherwise:expr) => {
         match $value {
             #[cfg(feature = "synth6581")]
-            Synthesizer::Synth6581($instrument) => $then,
+            Synthesizer::synth6581($instrument) => $then,
             #[cfg(feature = "synth7")]
-            Synthesizer::Synth7($instrument) => $then,
+            Synthesizer::synth7($instrument) => $then,
             #[cfg(feature = "synth106")]
-            Synthesizer::Synth106($instrument) => $then,
+            Synthesizer::synth106($instrument) => $then,
             #[cfg(feature = "synthd")]
-            Synthesizer::SynthD($instrument) => $then,
+            Synthesizer::synthd($instrument) => $then,
             #[cfg(feature = "synth53")]
-            Synthesizer::Synth53($instrument) => $then,
+            Synthesizer::synth53($instrument) => $then,
             #[cfg(feature = "synth8")]
-            Synthesizer::Synth8($instrument) => $then,
+            Synthesizer::synth8($instrument) => $then,
             #[cfg(feature = "synth80")]
-            Synthesizer::Synth80($instrument) => $then,
+            Synthesizer::synth80($instrument) => $then,
             #[cfg(feature = "synth303")]
-            Synthesizer::Synth303($instrument) => $then,
+            Synthesizer::synth303($instrument) => $then,
             #[cfg(feature = "synth808")]
-            Synthesizer::Synth808($instrument) => $then,
+            Synthesizer::synth808($instrument) => $then,
             Synthesizer::None => $otherwise,
         }
     };
@@ -142,8 +143,8 @@ macro_rules! with_instrument {
 // `local_choices`), which the instruments' own codes are.
 #[cfg(feature = "synth6581")]
 const _: () = assert!(
-    synth6581::interface::VARIANT_SYNTH6581 == 0
-        && synth6581::interface::VARIANT_SYNTH8580 == 1
+    synth6581::interface::VARIANT_synth6581 == 0
+        && synth6581::interface::VARIANT_synth8580 == 1
         && synth6581::interface::CLOCK_PAL == 0
         && synth6581::interface::CLOCK_NTSC == 1
 );
@@ -154,61 +155,61 @@ impl Synthesizer {
     fn of(entry: &Entry) -> Self {
         match entry.codec {
             #[cfg(feature = "synth6581")]
-            Codec::Synth6581 => {
-                let model = if entry.setting & crate::record::SYNTH6581_CHIP_8580 == 0 {
-                    synth6581::Variant::Synth6581
+            Codec::synth6581 => {
+                let model = if entry.setting & crate::record::synth6581_CHIP_8580 == 0 {
+                    synth6581::Variant::synth6581
                 } else {
-                    synth6581::Variant::Synth8580
+                    synth6581::Variant::synth8580
                 };
-                let clock = if entry.setting & crate::record::SYNTH6581_CLOCK_NTSC == 0 {
+                let clock = if entry.setting & crate::record::synth6581_CLOCK_NTSC == 0 {
                     synth6581::ChipClock::Pal
                 } else {
                     synth6581::ChipClock::Ntsc
                 };
-                Self::Synth6581(synth6581::midi::Midi::new(model, clock))
+                Self::synth6581(synth6581::midi::Midi::new(model, clock))
             }
             #[cfg(feature = "synth7")]
-            Codec::Synth7 => Self::Synth7(synth7::midi::Midi::new()),
+            Codec::synth7 => Self::synth7(synth7::midi::Midi::new()),
             #[cfg(feature = "synth106")]
-            Codec::Synth106 => {
+            Codec::synth106 => {
                 // `record::TAG_VARIANT`: 0 synth106, 1 synth60.
-                let model = if entry.setting == crate::record::VARIANT_SYNTH60 {
-                    synth106::Model::Synth60
+                let model = if entry.setting == crate::record::VARIANT_synth60 {
+                    synth106::Model::synth60
                 } else {
-                    synth106::Model::Synth106
+                    synth106::Model::synth106
                 };
-                Self::Synth106(synth106::midi::Midi::new(synth106::Synth106::new(model)))
+                Self::synth106(synth106::midi::Midi::new(synth106::synth106::new(model)))
             }
             #[cfg(feature = "synthd")]
-            Codec::SynthD => Self::SynthD(synthd::midi::Midi::new(synthd::SynthD::new())),
+            Codec::synthd => Self::synthd(synthd::midi::Midi::new(synthd::synthd::new())),
             #[cfg(feature = "synth53")]
-            Codec::Synth53 => {
+            Codec::synth53 => {
                 // `record::TAG_VARIANT`: 0 synth53, 1 synth52, 2 synth51; the
                 // kind alone chooses the model (S53-1), checked when it was
                 // read.
                 let variant = synth53::interface::Variant::from_tag(entry.setting)
-                    .unwrap_or(synth53::interface::Variant::Synth53);
-                Self::Synth53(synth53::midi::Midi::new(synth53::Synth53::new(synth53::Model::of(variant))))
+                    .unwrap_or(synth53::interface::Variant::synth53);
+                Self::synth53(synth53::midi::Midi::new(synth53::synth53::new(synth53::Model::of(variant))))
             }
             #[cfg(feature = "synth8")]
-            Codec::Synth8 => {
-                let mut synth = synth8::Synth8::new();
-                // `record::TAG_SYNTH8_KEYS`, checked when it was read.
+            Codec::synth8 => {
+                let mut synth = synth8::synth8::new();
+                // `record::TAG_synth8_KEYS`, checked when it was read.
                 let [mode, split] = entry.keys;
                 synth.set_key_mode(match mode {
-                    crate::record::SYNTH8_KEYS_DUAL => synth8::KeyMode::Dual,
-                    crate::record::SYNTH8_KEYS_SPLIT => synth8::KeyMode::Split,
+                    crate::record::synth8_KEYS_DUAL => synth8::KeyMode::Dual,
+                    crate::record::synth8_KEYS_SPLIT => synth8::KeyMode::Split,
                     _ => synth8::KeyMode::Whole,
                 });
                 synth.set_split(split);
-                Self::Synth8(synth8::midi::Midi::new(synth))
+                Self::synth8(synth8::midi::Midi::new(synth))
             }
             #[cfg(feature = "synth80")]
-            Codec::Synth80 => Self::Synth80(synth80::midi::Midi::new(synth80::Synth80::new())),
+            Codec::synth80 => Self::synth80(synth80::midi::Midi::new(synth80::synth80::new())),
             #[cfg(feature = "synth303")]
-            Codec::Synth303 => Self::Synth303(synth303::midi::Midi::new(synth303::Synth303::new())),
+            Codec::synth303 => Self::synth303(synth303::midi::Midi::new(synth303::synth303::new())),
             #[cfg(feature = "synth808")]
-            Codec::Synth808 => Self::Synth808(synth808::midi::Midi::new(synth808::Synth808::new())),
+            Codec::synth808 => Self::synth808(synth808::midi::Midi::new(synth808::synth808::new())),
             // No other codec has a synthesizer, and none of a family left
             // out of the build is stored (`Codec::from_code`).
             _ => Self::None,
@@ -305,7 +306,7 @@ struct Lane {
 fn watched_of<const OBJECTS: usize>(store: &Store<'_, OBJECTS>, entry: &Entry) -> Option<Watched> {
     let variant = match entry.codec {
         // The chip is the variant (RULE-28): 0 synth6581, 1 synth8580.
-        Codec::Synth6581 => u8::from(entry.setting & crate::record::SYNTH6581_CHIP_8580 != 0),
+        Codec::synth6581 => u8::from(entry.setting & crate::record::synth6581_CHIP_8580 != 0),
         // `record::TAG_VARIANT` is the setting of the families with one.
         codec if codec.variants() > 1 => entry.setting,
         _ => 0,

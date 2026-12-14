@@ -1,5 +1,5 @@
 //! The building blocks of the analogue synthesizers (DEC-6429): what the
-//! emulations of synth60 and synth106, synthD, synth53,
+//! emulations of synth60 and synth106, synthd, synth53,
 //! synth80 and synth8 are made from. They make no instrument by
 //! themselves: `tests/analog_voice.rs` puts them together as an
 //! instrument would.
@@ -70,13 +70,12 @@
 //!   prewarping, zero-delay feedback (chapter 3); the state-variable
 //!   filter (chapter 4); the ladder filter (chapter 5); saturators
 //!   (chapter 6). The method of [`filter`].
-//! - Tim Stilson and Julius Smith, "Analyzing the Moog VCF with
-//!   considerations for digital implementation" (ICMC 1996): the
-//!   ladder's transfer function and its oscillation at a feedback of
-//!   four.
-//! - Timothy Stinchcombe, "Analysis of the Moog transistor ladder and
-//!   derivative filters", section 2.1.1: the hyperbolic tangent
-//!   of a differential pair, which is each ladder stage's distortion.
+//! - Tim Stilson and Julius Smith,
+//!   "Analyzing the Moog VCF with considerations for digital implementation" (ICMC 1996):
+//!   the ladder's transfer function and its oscillation at a feedback of four.
+//! - Timothy Stinchcombe, "Analysis of the Moog transistor ladder and derivative filters",
+//!   section 2.1.1: the hyperbolic tangent of a differential pair, which is each ladder
+//!   stage's distortion.
 //! - Electric Druid, "Roland filter designs with the IR3109 or AS3109":
 //!   the amplifier cascade's four stages, its feedback through a
 //!   soft-clipping amplifier, and synth8's two outputs.

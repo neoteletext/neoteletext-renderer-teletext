@@ -8,9 +8,9 @@
 //! read: each knob the number the instrument's converter makes of it, 0 to
 //! 127, and each switch on or off. It is kept, as the instrument kept
 //! its own programs, as 24 bytes, each a knob in its low seven bits and a
-//! switch in its top bit (Sequential Circuits, "Prophet-5 Synthesizer
-//! Operation Manual", CM1000D, February 1982, section 6-7, "Status 3: Save
-//! to tape", pages 42 and 43 of the scan: "40 24-byte programs"; "The
+//! switch in its top bit
+//! (Sequential Circuits, "Prophet-5 Synthesizer Operation Manual", CM1000D, February 1982, section 6-7,
+//! "Status 3: Save to tape", pages 42 and 43 of the scan: "40 24-byte programs"; "The
 //! least-significant seven bits of each byte represent a programmable
 //! potentiometer setting of 0-127 steps, while the MSB represents a switch
 //! setting (1=on, 0=off)"), which [`Knob`] and [`Switch`] follow. That
@@ -175,8 +175,8 @@ pub struct Patch {
 
 impl Patch {
     /// The panel of synth53's default program (S53-30):
-    /// [`Patch::default_for`] on [`super::Model::Synth53`].
-    pub const DEFAULT: Self = Self::default_for(super::Model::Synth53);
+    /// [`Patch::default_for`] on [`super::Model::synth53`].
+    pub const DEFAULT: Self = Self::default_for(super::Model::synth53);
 
     /// A plain starting sound, the panel of a model's default program
     /// (S53-30): oscillator A's sawtooth, both frequency knobs at the
@@ -406,7 +406,7 @@ impl Patch {
     /// (S53-33).
     #[must_use]
     pub fn of_program(program: &super::interface::Program, model: super::Model) -> Self {
-        let scaled = !matches!(model, super::Model::Synth53);
+        let scaled = !matches!(model, super::Model::synth53);
         let mut patch = Self { bytes: [0; PATCH_BYTES] };
         for (knob, parameter) in KNOB_PARAMETERS {
             let maximum = super::interface::maximum(u16::from(parameter)).unwrap_or(KNOB_MAX);

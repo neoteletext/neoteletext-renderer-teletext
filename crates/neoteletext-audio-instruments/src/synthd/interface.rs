@@ -1,6 +1,6 @@
-//! What the server needs of synthD, with no synthesis: the devices' core's
+//! What the server needs of synthd, with no synthesis: the devices' core's
 //! interface (`neoteletext_audio_devices::synthd::interface`: the controller map,
-//! the 60-byte patch, the bank image, which messages synthD takes, its
+//! the 60-byte patch, the bank image, which messages synthd takes, its
 //! settings), and beside it the tracker that writes its restatement
 //! (SD-28; `server.md`, SRV-68, SRV-69) and the reader of its fields for a
 //! page's rules (RULE-29).
@@ -26,7 +26,7 @@ fn control_bytes(at: usize) -> (usize, usize) {
 /// All 60 bytes moved.
 const ALL_MOVED: u64 = (1 << PATCH_BYTES) - 1;
 
-/// The sender's copy of a synthD sound's state, kept from every message
+/// The sender's copy of a synthd sound's state, kept from every message
 /// the server writes (SRV-68, MIDI-94), and the restatement SD-28 states
 /// (SRV-69). It is bounded: one panel, one common layer of 16 channels.
 #[derive(Clone, Debug)]
@@ -100,14 +100,14 @@ impl Tracker {
         }
     }
 
-    /// Gives synthD's restatement, in SD-28's order, on channel 0: (1) the
+    /// Gives synthd's restatement, in SD-28's order, on channel 0: (1) the
     /// program change of the patch last chosen, unless every panel control
     /// was moved since, when the 60 control changes stand for it; (2) every
     /// panel controller moved by a control change since, in ascending order
     /// of number, both of a pair; (3) a bend range not the default, by
     /// registered parameter 0, then the null parameter number; (4) pitch
     /// bend, controller 7, the modulation wheel as 1 then 33, and the
-    /// pedal, each only where it is not as a fresh synthD holds it.
+    /// pedal, each only where it is not as a fresh synthd holds it.
     pub fn restate(&self, out: &mut dyn FnMut(Message<'_>)) {
         let mut send =
             |kind: u8, data1: u8, data2: u8| out(Message::Channel(ChannelMessage::new(kind, 0, data1, data2)));

@@ -20,7 +20,7 @@ use neoteletext_audio_devices::synth303::midi::Midi;
 use neoteletext_audio_devices::synth303::patch::{
     CONTROLLERS, DEFAULT_BYTES, MOST_PATCHES, SLIDE_CONTROLLER, bank_patch, byte, controlled, place,
 };
-use neoteletext_audio_devices::synth303::{PATCH_BYTES, Patch, PatchFault, Synth303, Waveform};
+use neoteletext_audio_devices::synth303::{PATCH_BYTES, Patch, PatchFault, Waveform, synth303};
 use support::{CONTROL, NOTE_ON, PLAIN};
 
 /// The bytes of the knobs, in the patch's order: every byte but the
@@ -147,7 +147,7 @@ fn a_patch_made_with_knobs_above_127_writes_them_as_127() {
     };
     assert_eq!(patch.to_bytes(), [127, 127, 127, 127, 127, 127, 1, 127]);
     // The instrument plays it as those bytes read.
-    let mut synth303 = Synth303::new();
+    let mut synth303 = synth303::new();
     synth303.set_patch(&patch);
     assert_eq!(synth303.patch().to_bytes(), [127, 127, 127, 127, 127, 127, 1, 127]);
 }
@@ -157,7 +157,7 @@ fn each_panel_controller_moves_its_own_byte_and_no_other() {
     assert_eq!(CONTROLLERS, [18, 74, 71, 16, 75, 17, 19, 80]);
     for (place, &number) in CONTROLLERS.iter().enumerate() {
         assert_eq!(place_of(number), Some(place));
-        let mut synth303 = Synth303::new();
+        let mut synth303 = synth303::new();
         synth303.set_patch(&distinct());
         let value = if place == byte::WAVEFORM { 0 } else { 77 };
         synth303.event(CONTROL, number, value);
@@ -179,7 +179,7 @@ fn the_waveform_controller_is_a_switch_on_from_64() {
     for (value, waveform) in
         [(0, Waveform::Sawtooth), (63, Waveform::Sawtooth), (64, Waveform::Square), (127, Waveform::Square)]
     {
-        let mut synth303 = Synth303::new();
+        let mut synth303 = synth303::new();
         synth303.event(CONTROL, number, value);
         assert_eq!(synth303.patch().waveform, waveform, "value {value}");
     }
@@ -196,7 +196,7 @@ fn controllers_that_move_no_control_are_counted_as_ignored() {
         if [7, 64, SLIDE_CONTROLLER].contains(&number) {
             continue;
         }
-        let mut synth303 = Synth303::new();
+        let mut synth303 = synth303::new();
         synth303.event(CONTROL, number, 100);
         assert_eq!(synth303.ignored_events(), 1, "controller {number}");
         assert_eq!(*synth303.patch(), Patch::DEFAULT, "controller {number}");
@@ -239,7 +239,7 @@ fn a_program_change_sets_the_panel_from_the_bank_and_a_faulty_patch_gives_the_de
     image.extend(broken);
     let images = [image.as_slice()];
     let banks = Banks::new(&images);
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     // The instrument starts at program 0.
     assert_eq!(midi.start(&banks), Outcome::Applied);
     assert_eq!(*midi.synth303().patch(), distinct());
@@ -261,18 +261,18 @@ fn starting_with_a_faulty_program_0_gives_the_default_and_says_so() {
     let mut broken = DEFAULT_BYTES;
     broken[byte::CUTOFF] = 255;
     let images = [broken.as_slice()];
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     assert_eq!(midi.start(&Banks::new(&images)), Outcome::PatchRefused);
     assert_eq!(*midi.synth303().patch(), Patch::DEFAULT);
     // No bank at all is no fault.
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     assert_eq!(midi.start(&Banks::none()), Outcome::Applied);
 }
 
 #[test]
 fn the_instruments_controllers_move_the_panel_and_system_exclusive_is_passed_over() {
     let banks = Banks::none();
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     for (place, &number) in CONTROLLERS.iter().enumerate() {
         let value = if place == byte::WAVEFORM { 127 } else { 5 + place as u8 };
         assert_eq!(midi.midi(&message(status::CONTROL_CHANGE, number, value), &banks), Outcome::Applied);
@@ -286,7 +286,7 @@ fn the_instruments_controllers_move_the_panel_and_system_exclusive_is_passed_ove
 #[test]
 fn the_meter_follows_the_one_voice() {
     let banks = Banks::none();
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     assert_eq!(midi.meter(0).stage, MeterStage::Idle);
     assert_eq!(midi.meter(0).voices, 0);
     midi.midi(&message(NOTE_ON, 45, PLAIN), &banks);

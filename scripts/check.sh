@@ -190,9 +190,30 @@ check_language_design_deleted() {
     echo "ok: nothing names the deleted language and character-set documents"
 }
 
+# DEC-8236 (TODO-8237): every audio device is named by its own name, in
+# lower case, and no file names a maker or a product outside DEC-8236 item
+# 4's places: a citation line, the licence and credit files, and the lines
+# below, which carry a citation without a word the check knows. Each is a
+# notice of the files translated from music-synthesizer-for-android, which
+# names the original's files and class, kept as the Apache-2.0 notice is.
+# The check is neoteletext-common's gates/device-names.
+readonly DEVICE_NAMES=(
+    --file LICENSING.md
+    --file CREDITS.md
+    --line 'crates/neoteletext-audio-devices/src/synth7/msfa/note.rs:// This file was translated to Rust from dx7note.cc and dx7note.h of'
+    --line 'crates/neoteletext-audio-devices/src/synth7/msfa/note.rs:// `Dx7Note` class is not here, since the note that holds the operators is'
+    --line "crates/neoteletext-audio-devices/src/synth7/msfa/note.rs:// built on this crate's own sound kernel; what \`Dx7Note::init\` and"
+    --line 'crates/neoteletext-audio-devices/src/synth7/msfa/note.rs:// `Dx7Note::compute` work out for a note is here as functions'
+    --line 'crates/neoteletext-audio-devices/src/synth7/msfa/tables.rs:// This file was translated to Rust from freqlut.cc and dx7note.cc of'
+    --line 'crates/neoteletext-audio-devices/tools/synth7_tables.py:print("// This file was translated to Rust from freqlut.cc and dx7note.cc of")'
+)
+
 commit_steps() {
     step "nothing names the deleted language and character-set documents (DEC-602)"
     check_language_design_deleted
+
+    step "every device is named in lower case, and no maker or product outside DEC-8236 item 4's places (TODO-8237)"
+    "$common/gates/device-names" "${DEVICE_NAMES[@]}"
 
     step "the wire vectors are neoteletext-common's table (DEC-1759 lesson 3)"
     cmp "$common/wire-vectors.tsv" crates/neoteletext-web/src/wire_vectors.tsv

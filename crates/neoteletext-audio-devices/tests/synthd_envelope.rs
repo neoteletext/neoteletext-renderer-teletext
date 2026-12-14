@@ -1,4 +1,4 @@
-//! synthD's contours against the owner's manual and the service
+//! synthd's contours against the owner's manual and the service
 //! manual's parts: the attack's and the decay's time constants, the
 //! sustain level, and what the DECAY switch does to a released note
 //! (TODO-6432).

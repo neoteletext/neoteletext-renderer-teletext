@@ -1,4 +1,4 @@
-//! synthD's control sweep: every knob and switch of the panel and
+//! synthd's control sweep: every knob and switch of the panel and
 //! every message the instrument takes, changed under a sounding note,
 //! and the step each makes in the signal (`control_sweep_support.rs`
 //! says how it is measured).
@@ -20,9 +20,9 @@ use control_sweep_support::{
     PROGRAM, Sound, all_sound_off_leaves_the_pedal, all_sound_off_silences, check, continuous,
     messages_after_all_sound_off_are_taken, on_off, run, sweep, switch, to_crest,
 };
-use neoteletext_audio_devices::synthd::{ContourPatch, OscillatorPatch, Patch, Range, SynthD, Waveform};
+use neoteletext_audio_devices::synthd::{ContourPatch, OscillatorPatch, Patch, Range, Waveform, synthd};
 
-impl Instrument for SynthD {
+impl Instrument for synthd {
     fn play(&mut self, out: &mut [i16]) {
         self.render(out);
     }
@@ -36,8 +36,8 @@ const WAVEFORMS: [Waveform; 6] =
 /// Something that sets one field of the patch of an instrument.
 fn patched(
     set: impl Fn(&mut Patch, i32) + Send + Sync + Clone + 'static,
-) -> impl Fn(&mut SynthD, i32) + Send + Sync + Clone {
-    move |synthd: &mut SynthD, value: i32| {
+) -> impl Fn(&mut synthd, i32) + Send + Sync + Clone {
+    move |synthd: &mut synthd, value: i32| {
         let mut patch = *synthd.patch();
         set(&mut patch, value);
         synthd.set_patch(&patch);
@@ -46,8 +46,8 @@ fn patched(
 
 /// An instrument playing a patch, its oscillators not drifting, its
 /// modulation wheel at `wheel`.
-fn instrument(patch: &Patch, wheel: u8) -> SynthD {
-    let mut synthd = SynthD::new();
+fn instrument(patch: &Patch, wheel: u8) -> synthd {
+    let mut synthd = synthd::new();
     synthd.set_drift(0);
     synthd.set_patch(patch);
     synthd.event(CONTROL, 1, wheel);
@@ -110,11 +110,11 @@ fn everything() -> Patch {
 /// The modulation wheel of the sound with everything at work.
 const WHEEL: u8 = 40;
 
-fn sounds() -> Vec<Sound<SynthD>> {
+fn sounds() -> Vec<Sound<synthd>> {
     let held = |name, patch: fn() -> Patch, key: u8, wheel: u8| Sound {
         name,
         make: Box::new(move || instrument(&patch(), wheel)),
-        play: Box::new(move |synthd: &mut SynthD, clock: &mut Clock| {
+        play: Box::new(move |synthd: &mut synthd, clock: &mut Clock| {
             synthd.event(NOTE_ON, key, 100);
             to_crest(synthd, 4 * AFTER, clock)
         }),
@@ -127,7 +127,7 @@ fn sounds() -> Vec<Sound<SynthD>> {
         Sound {
             name: "release",
             make: Box::new(|| instrument(&everything(), WHEEL)),
-            play: Box::new(|synthd: &mut SynthD, clock: &mut Clock| {
+            play: Box::new(|synthd: &mut synthd, clock: &mut Clock| {
                 synthd.event(NOTE_ON, 60, 100);
                 to_crest(synthd, 4 * AFTER, clock);
                 synthd.event(NOTE_OFF, 60, 0);
@@ -137,7 +137,7 @@ fn sounds() -> Vec<Sound<SynthD>> {
         Sound {
             name: "silence",
             make: Box::new(|| instrument(&bright(), 0)),
-            play: Box::new(|synthd: &mut SynthD, _clock: &mut Clock| {
+            play: Box::new(|synthd: &mut synthd, _clock: &mut Clock| {
                 synthd.event(NOTE_ON, 60, 100);
                 run(synthd, 2 * AFTER);
                 synthd.event(NOTE_OFF, 60, 0);
@@ -148,7 +148,7 @@ fn sounds() -> Vec<Sound<SynthD>> {
 }
 
 /// Every change there is, from where `synthd` has its controls.
-fn changes(synthd: &SynthD) -> Vec<Change<SynthD>> {
+fn changes(synthd: &synthd) -> Vec<Change<synthd>> {
     let patch = *synthd.patch();
     // The sound with every part at work is the one with the wheel up.
     let wheel = if patch == everything() { i32::from(WHEEL) } else { 0 };
@@ -242,20 +242,20 @@ fn changes(synthd: &SynthD) -> Vec<Change<SynthD>> {
 
     // The messages. A controller's place before the change is given by
     // a message before the keys, as a knob's is by the patch.
-    let controller = |number: u8| move |synthd: &mut SynthD, value: i32| synthd.event(CONTROL, number, value as u8);
+    let controller = |number: u8| move |synthd: &mut synthd, value: i32| synthd.event(CONTROL, number, value as u8);
     all.extend(continuous("modulation wheel (1)", (0, 127), wheel, controller(1)));
     all.extend(continuous("volume (7)", (0, 127), 127, controller(7)));
-    all.extend(switch("pedal (64)", 2, 0, on_off, |synthd: &mut SynthD, value| {
+    all.extend(switch("pedal (64)", 2, 0, on_off, |synthd: &mut synthd, value| {
         synthd.event(CONTROL, 64, if value == 0 { 0 } else { 127 });
     }));
-    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synthd: &mut SynthD, value: i32| {
+    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synthd: &mut synthd, value: i32| {
         synthd.event(PITCH_BEND, (value & 0x7f) as u8, (value >> 7) as u8);
     }));
     let message = |name: &str, status: u8, data1: u8, data2: u8| {
-        Change::new(name, "sent", move |synthd: &mut SynthD| synthd.event(status, data1, data2))
+        Change::new(name, "sent", move |synthd: &mut synthd| synthd.event(status, data1, data2))
     };
     all.push(message("all sound off (120)", CONTROL, 120, 0));
-    all.push(Change::starting("all sound off (120), then a key", "sent", |synthd: &mut SynthD| {
+    all.push(Change::starting("all sound off (120), then a key", "sent", |synthd: &mut synthd| {
         synthd.event(CONTROL, 120, 0);
         synthd.event(NOTE_ON, 64, 100);
     }));
@@ -263,7 +263,7 @@ fn changes(synthd: &SynthD) -> Vec<Change<SynthD>> {
     all.push(message("all notes off (123)", CONTROL, 123, 0));
     all.push(message("note off", NOTE_OFF, 60, 0));
     let strike = |name: &str, key: u8| {
-        Change::starting(name, "sent", move |synthd: &mut SynthD| synthd.event(NOTE_ON, key, 100))
+        Change::starting(name, "sent", move |synthd: &mut synthd| synthd.event(NOTE_ON, key, 100))
     };
     all.push(strike("note on, the key again", 60));
     all.push(strike("note on, a key below", 31));
@@ -273,9 +273,9 @@ fn changes(synthd: &SynthD) -> Vec<Change<SynthD>> {
     all.push(message("channel pressure (ignored)", CHANNEL_PRESSURE, 127, 0));
     all.push(message("program change (ignored)", PROGRAM, 5, 0));
     all.push(message("controller 74 (ignored)", CONTROL, 74, 127));
-    all.push(Change::new("release_all", "called", SynthD::release_all));
-    all.push(Change::new("reset", "called", SynthD::reset));
-    all.extend(continuous("drift", (0, 50), 0, |synthd: &mut SynthD, value: i32| synthd.set_drift(value as u8)));
+    all.push(Change::new("release_all", "called", synthd::release_all));
+    all.push(Change::new("reset", "called", synthd::reset));
+    all.extend(continuous("drift", (0, 50), 0, |synthd: &mut synthd, value: i32| synthd.set_drift(value as u8)));
     all
 }
 
@@ -288,7 +288,7 @@ const SWITCHES: &str = "a switch of the panel, which opens or closes its path in
 fn no_control_steps_the_signal_but_the_switches_that_do() {
     let rows = sweep(&sounds(), &changes);
     check(
-        "synthD",
+        "synthd",
         &rows,
         &[
             // Service manual, figure 9-2: each oscillator's wave goes
@@ -312,15 +312,15 @@ fn no_control_steps_the_signal_but_the_switches_that_do() {
 #[test]
 fn all_sound_off_takes_the_sound_out_and_leaves_silence() {
     // The 256 samples the sound takes to go, and the decimators' tail.
-    all_sound_off_silences(&sounds(), &|synthd: &mut SynthD| synthd.event(CONTROL, 120, 0), 256 + 64);
+    all_sound_off_silences(&sounds(), &|synthd: &mut synthd| synthd.event(CONTROL, 120, 0), 256 + 64);
 }
 
 #[test]
 fn all_sound_off_leaves_the_pedal_where_it_is() {
-    all_sound_off_leaves_the_pedal(&|| instrument(&bright(), 0), &SynthD::event);
+    all_sound_off_leaves_the_pedal(&|| instrument(&bright(), 0), &synthd::event);
 }
 
 #[test]
 fn messages_that_come_during_all_sound_off_are_taken_after_it() {
-    messages_after_all_sound_off_are_taken(&|| instrument(&bright(), 0), &SynthD::event);
+    messages_after_all_sound_off_are_taken(&|| instrument(&bright(), 0), &synthd::event);
 }

@@ -1,19 +1,19 @@
 //! synth106 and synth60 as a player plays them ([`crate::midi::Instrument`]):
 //! every message read by the family's [`Tracker`], as
 //! `neoteletext-common/docs/audio/synth106-synth60.md` says, and what it
-//! does to the sound given to the engine ([`Synth106`]). synth60's keys,
+//! does to the sound given to the engine ([`synth106`]). synth60's keys,
 //! pedal and clock pass through its arpeggio ([`Arpeggiator`]), which
 //! while it is off gives every key to the engine as it came.
 
 use super::interface::{Effect, Live, Tracker};
-use super::{Patch, Synth106, law};
+use super::{Patch, law, synth106};
 use crate::arpeggio::{Arpeggiator, KEYS, Order, Step};
 use crate::midi::{Banks, Instrument, Message, Meter, Outcome, status};
 
 /// synth106 or synth60 as a player plays it.
 #[derive(Clone, Debug)]
 pub struct Midi {
-    engine: Synth106,
+    engine: synth106,
     tracker: Tracker,
     /// Whether the panel has moved since the engine was last given it.
     /// The engine is given the panel only before a key or before samples,
@@ -29,7 +29,7 @@ pub struct Midi {
 impl Midi {
     /// `engine`, behind a fresh tracker of its model.
     #[must_use]
-    pub fn new(engine: Synth106) -> Self {
+    pub fn new(engine: synth106) -> Self {
         let tracker = Tracker::new(engine.model());
         let arpeggiator = Arpeggiator::new(Order::Pitch, KEYS, arpeggio(*tracker.live()));
         Self { engine, tracker, panel_moved: true, arpeggiator }
@@ -75,8 +75,8 @@ impl Midi {
         }
     }
 
-    /// A system real-time message the arpeggio follows. The JU-06A takes
-    /// continue as start (its chart, page 1, note 1), and so does synth60.
+    /// A system real-time message the arpeggio follows. synth60 takes
+    /// continue as start, as the JU-06A chart has it (page 1, note 1).
     fn real_time(&mut self, byte: u8) {
         let step = match byte {
             status::TIMING_CLOCK => self.arpeggiator.clock(),
@@ -89,7 +89,7 @@ impl Midi {
 
     /// The engine.
     #[must_use]
-    pub const fn engine(&self) -> &Synth106 {
+    pub const fn engine(&self) -> &synth106 {
         &self.engine
     }
 
@@ -146,9 +146,9 @@ impl Instrument for Midi {
                 }
             }
             // While the arpeggio plays, the pedal holds its keys and not
-            // the voices: the Juno-60's HOLD keeps an arpeggio playing
-            // after the keys are released (owner's manual, printed page
-            // 20).
+            // the voices: synth60's HOLD keeps an arpeggio playing
+            // after the keys are released (Juno-60 owner's manual, printed
+            // page 20).
             Effect::Sustain(down) => {
                 let step = self.arpeggiator.hold(down);
                 if self.arpeggiator.on() {

@@ -33,7 +33,7 @@ struct Placed {
 }
 
 fn drum_machine() -> Local {
-    let mut local = Local::new(family::SYNTH808, 0, 0, 0).unwrap();
+    let mut local = Local::new(family::synth808, 0, 0, 0).unwrap();
     local.start_with(&Banks::none(), &[]);
     local
 }

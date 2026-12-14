@@ -1,6 +1,6 @@
 //! The sound engine of synth106 and synth60: the voices, the switch
 //! filters, the amplifier and the chorus, and the keys and performance
-//! controls that play them ([`Synth106`]). What the messages of the
+//! controls that play them ([`synth106`]). What the messages of the
 //! adopted interfaces mean is the family's interface
 //! ([`super::interface`]); a player plays the engine through
 //! [`super::midi::Midi`].
@@ -25,8 +25,8 @@ use super::voice::{self, CUTOFF_TOLERANCE, Controls, FRAME_TICKS, Settings, TICK
 
 /// Voices of the instrument.
 ///
-/// Source: JUNO-106 service notes, page 1: "6 Voice"; JUNO-60 service
-/// notes, page 14, "Key assignment": "Six channels".
+/// Source: JUNO-106 service notes, page 1: "6 Voice";
+/// JUNO-60 service notes, page 14, "Key assignment": "Six channels".
 pub const VOICES: usize = 6;
 
 /// [`VOICES`] as a host counts them ([`crate::midi::Instrument::polyphony`]).
@@ -95,7 +95,7 @@ const SEED: u32 = 0x4a75_6e6f;
 /// The chorus's sweep rates in thousandths of a hertz: I, II, and both
 /// buttons of synth60.
 ///
-/// Source: Roland's Juno-60 chorus LFO schematic (as scanned by Florian
+/// Source: the Juno-60 chorus LFO schematic (as scanned by Florian
 /// Anwander), simulated in ngspice on 18 November 2026: a Schmitt trigger
 /// (R7 33k, R12 47k, R14 3.3k, R102 270k) around an integrator (R8 100k,
 /// C3 0.1 uF) fed through R11 270k and a 4066 shunt of R9 3.9k (I) or
@@ -107,7 +107,7 @@ const CHORUS_RATES: [u32; 3] = [506, 854, 9_640];
 /// The chorus's middle delay and its sweep either way with one button
 /// down, in millionths of a second.
 ///
-/// Source: Roland's Juno-60 chorus board schematic (as scanned by
+/// Source: the Juno-60 chorus board schematic (as scanned by
 /// Florian Anwander), simulated in ngspice on 18 November 2026. The
 /// MN3009's clock comes from a transistor oscillator (TR1 to TR5, C3
 /// 150 pF, R5 6.8k, R7 8.2k, R11 1.8k, R12 10k) driving the MN3101's
@@ -152,8 +152,8 @@ const CHORUS_LINE_GAIN: i32 = ((47i64 << 31) / 78) as i32;
 /// Source: own choice of the time and of the straight line; 20 ms, as the
 /// synth106's all sound off fades, because at 10 ms a switch from I+II to I
 /// under a held pulse stepped 1.5 times the instrument's own largest step
-/// once the sweep took the rates derived from the schematic. JUNO-60
-/// service notes, chorus board schematic (page 11), "MUTE": each line
+/// once the sweep took the rates derived from the schematic.
+/// JUNO-60 service notes, chorus board schematic (page 11), "MUTE": each line
 /// reaches its output amplifier through a FET (TR8, TR16) whose gate the
 /// CHORUS OFF line moves through resistors and a capacitor, so the
 /// instrument's chorus comes and goes softly too; that circuit's time
@@ -187,8 +187,8 @@ const QUIET_LEVEL: i32 = LEVEL >> 16;
 ///
 /// Source: JUNO-106 service notes, jack board schematic (page 15): the
 /// voices' sum enters the board through C14, 10 µF, across R39, 33 kΩ,
-/// before the high-pass switch IC3: 1 / (2 π R C) is 0.48 Hz. JUNO-60
-/// service notes, chorus board schematic (page 11): the same parts
+/// before the high-pass switch IC3: 1 / (2 π R C) is 0.48 Hz.
+/// JUNO-60 service notes, chorus board schematic (page 11): the same parts
 /// before its high-pass switch IC5, C47, 10 µF, across R70, 33 kΩ.
 const COUPLING_CORNER: u32 = 482;
 
@@ -228,7 +228,7 @@ const HIGH_PASS_TOP: u32 = {
     const fn larger(one: u32, other: u32) -> u32 {
         if one > other { one } else { other }
     }
-    let ([a, b, c, d], [e, f, g, h]) = (law::SYNTH106.hpf, law::SYNTH60.hpf);
+    let ([a, b, c, d], [e, f, g, h]) = (law::synth106.hpf, law::synth60.hpf);
     larger(larger(larger(a, b), larger(c, d)), larger(larger(e, f), larger(g, h)))
 };
 /// The most the high-pass filter's corner moves in a sample, as a
@@ -294,7 +294,8 @@ const MICROSECONDS: u64 = 1_000_000;
 /// model given the same patch and messages and rendered in calls of any
 /// lengths give the same samples.
 #[derive(Clone, Debug)]
-pub struct Synth106 {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct synth106 {
     model: Model,
     law: &'static Law,
     patch: Patch,
@@ -363,14 +364,14 @@ pub struct Synth106 {
     portamento_time: u8,
 }
 
-impl Synth106 {
+impl synth106 {
     /// An instrument at rest playing its model's plain patch
     /// ([`Patch::default_for`]).
     #[must_use]
     pub fn new(model: Model) -> Self {
         let law = match model {
-            Model::Synth106 => &law::SYNTH106,
-            Model::Synth60 => &law::SYNTH60,
+            Model::synth106 => &law::synth106,
+            Model::synth60 => &law::synth60,
         };
         let mut voice = 0u32;
         let voices = core::array::from_fn(|_| {
@@ -385,9 +386,9 @@ impl Synth106 {
             patch,
             settings: Settings::new(&patch, model, law),
             // Each key takes the next voice round the six (S106-34):
-            // JUNO-60 service notes, page 14, "Key assignment"; JUNO-106
-            // service notes, page 18, the test mode's "ROTARY". A seventh
-            // key held does not sound ([`Synth106::key_down`]); a key when
+            // JUNO-60 service notes, page 14, "Key assignment";
+            // JUNO-106 service notes, page 18, the test mode's "ROTARY". A seventh
+            // key held does not sound ([`synth106::key_down`]); a key when
             // fewer are held takes the voice released longest ago.
             allocator: Allocator::new(Mode::Poly(Assign::Cyclic)),
             voices,
@@ -443,7 +444,7 @@ impl Synth106 {
         self.model
     }
 
-    /// Puts the instrument back as [`Synth106::new`] made it, but for the
+    /// Puts the instrument back as [`synth106::new`] made it, but for the
     /// patch and the portamento, which it keeps: silent, its controllers at rest, the count
     /// of ignored messages at zero.
     pub fn reset(&mut self) {
@@ -611,7 +612,7 @@ impl Synth106 {
     /// The patch's chorus setting as the model has it.
     const fn chorus_mode(&self) -> ChorusMode {
         match (self.patch.chorus, self.model) {
-            (ChorusMode::Both, Model::Synth106) => ChorusMode::Two,
+            (ChorusMode::Both, Model::synth106) => ChorusMode::Two,
             (mode, _) => mode,
         }
     }
@@ -672,7 +673,7 @@ impl Synth106 {
         (self.wet < CHORUS_FADE_SAMPLES).then(|| self.wet.cast_signed().saturating_mul(CHORUS_FADE_UNIT))
     }
 
-    /// How many messages [`Synth106::event`] has ignored since the
+    /// How many messages [`synth106::event`] has ignored since the
     /// instrument was made or reset.
     #[must_use]
     pub const fn ignored_events(&self) -> u64 {
@@ -682,7 +683,7 @@ impl Synth106 {
     /// Limits the voices sounding at once to `most`, 1 to [`VOICES`], for
     /// a host that must lighten its load (DEC-7888 step (a)): while so
     /// many keys are held a new one does not sound, as the instrument's
-    /// seventh does not ([`Synth106::key_down`]), and otherwise it takes
+    /// seventh does not ([`synth106::key_down`]), and otherwise it takes
     /// the voice released longest ago; lowering it releases the keys held
     /// longest past it ([`Allocator::set_most`]). [`VOICES`] is the instrument itself.
     pub fn set_most_voices(&mut self, most: usize) {
@@ -723,7 +724,7 @@ impl Synth106 {
     ///   (124 to 127), which are an all notes off and nothing more.
     /// - Pitch bend (0xEn), 14 bits, `data1` the low seven (S106-7).
     ///
-    /// Anything else is ignored and counted ([`Synth106::ignored_events`]):
+    /// Anything else is ignored and counted ([`synth106::ignored_events`]):
     /// any other status or controller, a data byte above 127. Nothing is
     /// an error.
     pub fn event(&mut self, status: u8, data1: u8, data2: u8) {
@@ -762,7 +763,7 @@ impl Synth106 {
     /// six keys are held, a seventh does not sound: "If 6 keys are
     /// simultaneously pressed, no more key will sound" (Juno-106 manual,
     /// page 22; DEC-6465 answer 22), and so of the most voices a host
-    /// leaves it ([`Synth106::set_most_voices`]). A key already sounding
+    /// leaves it ([`synth106::set_most_voices`]). A key already sounding
     /// takes its own voice again.
     pub fn key_down(&mut self, key: u8) {
         let voices = self.allocator.voices();
@@ -912,8 +913,8 @@ impl Synth106 {
         }
         if self.frame_wait == 0 {
             self.frame_wait = match self.model {
-                Model::Synth106 => FRAME_TICKS,
-                Model::Synth60 => 1,
+                Model::synth106 => FRAME_TICKS,
+                Model::synth60 => 1,
             };
             let controls = self.controls(lfo, vibrato);
             for index in 0..VOICES {

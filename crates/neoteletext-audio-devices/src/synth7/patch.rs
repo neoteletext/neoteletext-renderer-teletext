@@ -824,8 +824,8 @@ const VOICE_OWN_PARAMETERS: usize = 19;
 ///
 /// Source: DX7 manual, page 31.
 pub const OPERATOR_SWITCH_PARAMETER: u16 = 155;
-/// The highest voice parameter number a parameter change sets: 155. The
-/// TX7's 156, OPERATOR SELECT, is not taken (S7-43).
+/// The highest voice parameter number a parameter change sets: 155.
+/// Parameter 156, OPERATOR SELECT, which the TX7 manual lists, is not taken (S7-43).
 pub const LAST_VOICE_PARAMETER: u16 = OPERATOR_SWITCH_PARAMETER;
 // The operators' blocks, the voice's own parameters and the name are the
 // 155, and the packed form holds the same in 128 bytes.

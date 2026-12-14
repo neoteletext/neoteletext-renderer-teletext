@@ -251,7 +251,8 @@ pub const TAG_LANGUAGE: u8 = 2;
 /// byte, on codec 12 (MIDI-48; S6581-39): bit 0 is 0 for synth6581 and 1 for
 /// synth8580; bit 1 is 0 for the PAL clock and 1 for the NTSC clock; the
 /// rest are 0. Without it: synth6581 on the PAL clock.
-pub const TAG_SYNTH6581_CHIP: u8 = 3;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const TAG_synth6581_CHIP: u8 = 3;
 /// Extension tag of the banks a sound names, 1 to [`MOST_BANKS`] bytes, on
 /// codecs 13 to 18, 20 and 21 (MIDI-48, MIDI-57): the handles of its banks, bank index
 /// 0 first. Required on those codecs.
@@ -262,24 +263,28 @@ pub const TAG_BANKS: u8 = 4;
 /// tag: 0.
 pub const TAG_VARIANT: u8 = 5;
 /// [`TAG_VARIANT`] on codec 14: synth60.
-pub const VARIANT_SYNTH60: u8 = 1;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const VARIANT_synth60: u8 = 1;
 /// [`TAG_VARIANT`] on codec 16: synth52.
-pub const VARIANT_SYNTH52: u8 = 1;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const VARIANT_synth52: u8 = 1;
 /// [`TAG_VARIANT`] on codec 16: synth51.
-pub const VARIANT_SYNTH51: u8 = 2;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const VARIANT_synth51: u8 = 2;
 /// Extension tag of the family a bank is for, one byte, on codec 19
 /// (MIDI-48): the code of that family's codec, 13 to 18, 20 or 21
 /// ([`Codec::is_family_code`]). Required on that codec.
 pub const TAG_BANK_FAMILY: u8 = 6;
 /// Extension tag of a synth8 sound's keyboard, two bytes, on codec 17: the
-/// key mode ([`SYNTH8_KEYS_WHOLE`], [`SYNTH8_KEYS_DUAL`] or
-/// [`SYNTH8_KEYS_SPLIT`]) and the split point, a MIDI key of 0 to
+/// key mode ([`synth8_KEYS_WHOLE`], [`synth8_KEYS_DUAL`] or
+/// [`synth8_KEYS_SPLIT`]) and the split point, a MIDI key of 0 to
 /// [`MIDI_DATA_MAX`], from which up a split keyboard plays the upper patch.
 /// Without the tag: the whole keyboard plays the upper patch, and the split
-/// point is [`SYNTH8_SPLIT_DEFAULT`]. The adopted interface has no message
+/// point is [`synth8_SPLIT_DEFAULT`]. The adopted interface has no message
 /// for either (`synth8.md`, S8-18), so a receiver that joins a live sound
 /// has them from the OBJECT.
-pub const TAG_SYNTH8_KEYS: u8 = 7;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const TAG_synth8_KEYS: u8 = 7;
 /// Extension tag of the total bytes of a stored sound's blocks, 4 bytes,
 /// big-endian, 0 to [`crate::MOST_EVENT_SOUND_BYTES`], on codecs 12 to 18 and 20
 /// to 24, the effects' one setup block among them (MIDI-41). Required on a stored sound of those codecs; a live sound's
@@ -311,18 +316,22 @@ pub const LOCAL_SOUND: u8 = 1;
 /// The blocks of a local sound: one, its setup, an event list with every
 /// event at tick 0, applied in order when the instrument is made (RULE-60).
 pub const LOCAL_BLOCKS: u16 = 1;
-/// [`TAG_SYNTH8_KEYS`]: eight voices of the upper patch.
-pub const SYNTH8_KEYS_WHOLE: u8 = 0;
-/// [`TAG_SYNTH8_KEYS`]: every key plays both patches, four voices each.
-pub const SYNTH8_KEYS_DUAL: u8 = 1;
-/// [`TAG_SYNTH8_KEYS`]: keys below the split point play the lower patch,
+/// [`TAG_synth8_KEYS`]: eight voices of the upper patch.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth8_KEYS_WHOLE: u8 = 0;
+/// [`TAG_synth8_KEYS`]: every key plays both patches, four voices each.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth8_KEYS_DUAL: u8 = 1;
+/// [`TAG_synth8_KEYS`]: keys below the split point play the lower patch,
 /// the others the upper, four voices each.
-pub const SYNTH8_KEYS_SPLIT: u8 = 2;
-/// A synth8 sound's split point without [`TAG_SYNTH8_KEYS`]: key 60
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth8_KEYS_SPLIT: u8 = 2;
+/// A synth8 sound's split point without [`TAG_synth8_KEYS`]: key 60
 /// (`synth8.md`, S8-18: "Without the tag the key mode is whole and the
 /// split point key 60"), the instrument's own split two octaves above its
 /// lowest C on key 36 (owner's manual, printed page 11).
-pub const SYNTH8_SPLIT_DEFAULT: u8 = 60;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth8_SPLIT_DEFAULT: u8 = 60;
 /// The largest value of a MIDI data byte (MIDI 1.0: seven bits).
 pub const MIDI_DATA_MAX: u8 = 0x7F;
 // The record module states the MIDI layer's highest data byte for builds
@@ -330,12 +339,15 @@ pub const MIDI_DATA_MAX: u8 = 0x7F;
 // the layer is built the two are one figure.
 #[cfg(feature = "midi")]
 const _: () = assert!(MIDI_DATA_MAX == crate::midi::DATA_MAX);
-/// [`TAG_SYNTH6581_CHIP`]'s bit for synth8580.
-pub const SYNTH6581_CHIP_8580: u8 = 1;
-/// [`TAG_SYNTH6581_CHIP`]'s bit for the NTSC clock.
-pub const SYNTH6581_CLOCK_NTSC: u8 = 2;
-/// The bits of [`TAG_SYNTH6581_CHIP`] that mean something.
-const SYNTH6581_CHIP_BITS: u8 = SYNTH6581_CHIP_8580 | SYNTH6581_CLOCK_NTSC;
+/// [`TAG_synth6581_CHIP`]'s bit for synth8580.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth6581_CHIP_8580: u8 = 1;
+/// [`TAG_synth6581_CHIP`]'s bit for the NTSC clock.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth6581_CLOCK_NTSC: u8 = 2;
+/// The bits of [`TAG_synth6581_CHIP`] that mean something.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const synth6581_CHIP_BITS: u8 = synth6581_CHIP_8580 | synth6581_CLOCK_NTSC;
 
 /// Command flag: start before the whole sound has arrived (REQ-AUD-013).
 pub const FLAG_PROGRESSIVE: u8 = 1;
@@ -374,7 +386,7 @@ pub struct Object<'a> {
     /// The BCP 47 language tag, as sent.
     pub language: Option<&'a [u8]>,
     /// A sound of the synth6581 family's chip and clock
-    /// ([`TAG_SYNTH6581_CHIP`]); `None` is a synth6581 on the PAL clock.
+    /// ([`TAG_synth6581_CHIP`]); `None` is a synth6581 on the PAL clock.
     pub chip: Option<u8>,
     /// The handles of the banks a sound names ([`TAG_BANKS`]), bank index 0
     /// first; [`Object::banks`] gives them as a slice.
@@ -387,7 +399,7 @@ pub struct Object<'a> {
     /// codec.
     pub family: Option<u8>,
     /// A synth8 sound's key mode and split point
-    /// ([`TAG_SYNTH8_KEYS`]); `None` is the whole keyboard.
+    /// ([`TAG_synth8_KEYS`]); `None` is the whole keyboard.
     pub keys: Option<[u8; 2]>,
     /// The total bytes of a stored event sound's blocks
     /// ([`TAG_TOTAL_BYTES`]).
@@ -660,6 +672,7 @@ fn object<'a>(fields: &mut Fields<'a>) -> Result<Object<'a>, RecordError> {
 
 /// Reads one of an OBJECT's extensions, its tag and value, into `object`.
 /// Unknown tags are skipped.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
 fn extension<'a>(object: &mut Object<'a>, tag: u8, value: &'a [u8]) -> Result<(), RecordError> {
     let codec = object.codec;
     let samples = object.samples;
@@ -670,8 +683,8 @@ fn extension<'a>(object: &mut Object<'a>, tag: u8, value: &'a [u8]) -> Result<()
         // The synthesizers' tags mean something only on their own
         // codecs (MIDI-48); on another they are skipped, as any unknown
         // tag is.
-        TAG_SYNTH6581_CHIP if codec == Some(Codec::Synth6581) => match value {
-            [chip] if chip & !SYNTH6581_CHIP_BITS == 0 => object.chip = Some(*chip),
+        TAG_synth6581_CHIP if codec == Some(Codec::synth6581) => match value {
+            [chip] if chip & !synth6581_CHIP_BITS == 0 => object.chip = Some(*chip),
             _ => return Err(RecordError::BadValue("chip")),
         },
         TAG_BANKS if codec.is_some_and(Codec::has_banks) => {
@@ -691,8 +704,8 @@ fn extension<'a>(object: &mut Object<'a>, tag: u8, value: &'a [u8]) -> Result<()
             [family] if Codec::is_family_code(*family) => object.family = Some(*family),
             _ => return Err(RecordError::BadValue("family")),
         },
-        TAG_SYNTH8_KEYS if codec == Some(Codec::Synth8) => match value {
-            [mode, split] if *mode <= SYNTH8_KEYS_SPLIT && *split <= MIDI_DATA_MAX => {
+        TAG_synth8_KEYS if codec == Some(Codec::synth8) => match value {
+            [mode, split] if *mode <= synth8_KEYS_SPLIT && *split <= MIDI_DATA_MAX => {
                 object.keys = Some([*mode, *split]);
             }
             _ => return Err(RecordError::BadValue("keys")),

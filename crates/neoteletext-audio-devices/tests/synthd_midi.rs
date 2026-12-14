@@ -1,4 +1,4 @@
-//! synthD as a player plays it: the Voyager's controller map and this
+//! synthd as a player plays it: the adopted controller map (SD-22) and this
 //! project's own, the common layer and the bank
 //! (`neoteletext-common/docs/audio/synthd.md`, SD-1 to SD-28).
 
@@ -20,7 +20,7 @@ mod support;
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
 use neoteletext_audio_devices::synthd::interface::{self, DEFAULT_PATCH, LAYOUT, PATCH_BYTES, byte};
 use neoteletext_audio_devices::synthd::midi::Midi;
-use neoteletext_audio_devices::synthd::{SynthD, Waveform};
+use neoteletext_audio_devices::synthd::{Waveform, synthd};
 
 /// A control change on channel 0.
 fn cc(number: u8, value: u8) -> Message<'static> {
@@ -32,9 +32,9 @@ fn message(kind: u8, data1: u8, data2: u8) -> Message<'static> {
     Message::Channel(ChannelMessage::new(kind, 0, data1, data2))
 }
 
-/// A synthD behind its front end, its oscillators not drifting.
+/// A synthd behind its front end, its oscillators not drifting.
 fn fresh() -> Midi {
-    let mut synthd = SynthD::new();
+    let mut synthd = synthd::new();
     synthd.set_drift(0);
     Midi::new(synthd)
 }
@@ -106,7 +106,7 @@ fn sd_1_sd_17_the_controllers_synthd_takes_and_those_it_counts_as_ignored() {
         }
     }
     // Every table F controller is among those passed over.
-    for number in interface::IGNORED_VOYAGER {
+    for number in interface::IGNORED_ADOPTED {
         assert!(!taken.contains(&number));
     }
     // Pressure, system exclusive: passed over and not taken by the check.
@@ -368,7 +368,7 @@ fn sd_20_a_range_kept_under_lo_comes_back_at_hi() {
     assert_eq!(midi.synthd().patch().oscillators[0].range, neoteletext_audio_devices::synthd::Range::Four);
     send(&mut midi, cc(74, 100));
     assert_eq!(midi.synthd().patch().oscillators[0].range, neoteletext_audio_devices::synthd::Range::Two);
-    // Oscillator 3's LO is the Voyager's 3 FREQ, controller 80.
+    // Oscillator 3's LO is the adopted map's 3 FREQ, controller 80.
     send(&mut midi, cc(80, 127));
     assert_eq!(midi.synthd().patch().oscillators[2].range, neoteletext_audio_devices::synthd::Range::Eight);
 }
@@ -430,6 +430,6 @@ fn owned(message: Message<'_>) -> Message<'static> {
     match message {
         Message::Channel(message) => Message::Channel(message),
         Message::RealTime(byte) => Message::RealTime(byte),
-        Message::SystemExclusive(_) => panic!("synthD writes no system exclusive"),
+        Message::SystemExclusive(_) => panic!("synthd writes no system exclusive"),
     }
 }

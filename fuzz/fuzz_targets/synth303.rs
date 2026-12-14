@@ -24,7 +24,7 @@ use neoteletext_audio_instruments::BLOCK_SAMPLES;
 use neoteletext_audio_instruments::local::Local;
 use neoteletext_audio_instruments::midi::{Banks, DATA_MAX, Instrument, MOST_EVENTS, StageCode, family, play_block};
 use neoteletext_audio_instruments::synth303::patch::byte;
-use neoteletext_audio_instruments::synth303::{PATCH_BYTES, Patch, PatchFault, Synth303, midi::Midi};
+use neoteletext_audio_instruments::synth303::{PATCH_BYTES, Patch, PatchFault, synth303, midi::Midi};
 use neoteletext_audio_instruments::watch::Watched;
 
 /// A length's bit that marks the block lost.
@@ -93,12 +93,12 @@ fuzz_target!(|data: &[u8]| {
     let (image, mut blocks) = rest.split_at(usize::from(u16::from_be_bytes([*high, *low])).min(rest.len()));
     let images = [image];
     let banks = Banks::new(&images);
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     let _ = midi.start(&banks);
     check(&midi);
-    let mut local = Local::new(family::SYNTH303, 0, 0, 0).expect("synth303 has a local sound");
+    let mut local = Local::new(family::synth303, 0, 0, 0).expect("synth303 has a local sound");
     let _ = local.start_with(&banks, &[]);
-    let mut watched = Watched::new(family::SYNTH303, 0, &banks).expect("synth303 has fields");
+    let mut watched = Watched::new(family::synth303, 0, &banks).expect("synth303 has fields");
     read_fields(&watched, &banks);
     let (mut pcm, mut heard) = ([0_i16; BLOCK_SAMPLES], [0_i16; BLOCK_SAMPLES]);
     while let [high, low, rest @ ..] = blocks {

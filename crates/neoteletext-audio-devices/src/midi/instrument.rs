@@ -202,7 +202,7 @@ pub trait Instrument {
     /// of the part's most recently started voice that is not
     /// idle, the stage and the present value of its amplitude envelope.
     /// An instrument that is one part, whatever the channel (synth106,
-    /// synth60, synthD, the synth53 family and synth80), answers the same
+    /// synth60, synthd, the synth53 family and synth80), answers the same
     /// for every part; synth8 answers its upper patch's voices for part 0
     /// and its lower patch's for part 1; the synth6581 family takes the
     /// voice, 0 to 2, as the part. A part the instrument does not have is
@@ -217,7 +217,7 @@ pub trait Instrument {
     /// which [`Instrument::set_most_voices`] may lower: synth7 16, synth8
     /// and synth80 8, synth106 and synth60 6, the synth53 family 5. The
     /// provided answer, 1, is for a family that plays one note at a time
-    /// (synthD, synth303) or whose voices are not a host's to limit:
+    /// (synthd, synth303) or whose voices are not a host's to limit:
     /// synth6581's three are the chip's, each addressed by its registers,
     /// and synth808's are its drums' circuits, one for each sound.
     fn polyphony(&self) -> u8 {

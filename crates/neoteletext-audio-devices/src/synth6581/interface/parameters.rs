@@ -8,9 +8,9 @@ use super::{ADDRESS_OF_ID, FRAME_BYTES, MOST_MESSAGE_BYTES, Patch, REGISTER_DATA
 use crate::midi::{MOST_SETTING_EXCLUSIVE_BYTES, PatchField, SettingError, SettingMessages, Unit};
 
 // The sections are the data sheet's, as its register description heads
-// them: "VOICE 1", "VOICE 2", "VOICE 3" and "FILTER" (MOS 6581 data
-// sheet, appendix O of the Commodore 64 Programmer's Reference Guide,
-// 1982, page 462 on). Table 1, the register map (page 461), groups the
+// them: "VOICE 1", "VOICE 2", "VOICE 3" and "FILTER"
+// (MOS 6581 data sheet, appendix O of the Commodore 64 Programmer's Reference Guide, 1982, page 462 on).
+// Table 1, the register map (page 461), groups the
 // same registers under the same names; the mode and volume register,
 // $18, is the last of its filter group.
 

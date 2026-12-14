@@ -1,6 +1,6 @@
 //! The programming interface of synth106 and synth60, without the sound:
-//! the bytes of the Juno-106's three system exclusive messages, the
-//! JU-06A's controllers and their bands, the bend range, the patch's two
+//! the bytes of synth106's three system exclusive messages, the
+//! panel's controllers and their bands (S106-25), the bend range, the patch's two
 //! forms and its packer and check, the bank image, the messages the family
 //! takes, the state its messages leave and its settings
 //! (`neoteletext-common/docs/audio/synth106-synth60.md`, cited as "S106-n";
@@ -22,9 +22,9 @@ use crate::midi::{
     RPN_PITCH_BEND_SENSITIVITY, STATUS_BIT, controller, status,
 };
 
-/// Roland's manufacturer's identifier, byte b (Juno-106 manual, page 35,
-/// sections 3.1 to 3.3: "0100 0001 Roland ID #").
-pub const ROLAND: u8 = 0x41;
+/// The manufacturer's identifier, byte b: "0100 0001 Roland ID #" (Juno-106 manual, page 35,
+/// sections 3.1 to 3.3).
+pub const MANUFACTURER_ID: u8 = 0x41;
 /// Function type `30`, the patch change: sent "When Group, Bank or Patch
 /// number is changed" (S106-13; Juno-106 manual, page 35, section 3.1).
 pub const FUNCTION_PATCH: u8 = 0x30;
@@ -45,17 +45,20 @@ pub const PATCH_MESSAGE_BYTES: usize = 24;
 pub const PARAMETER_MESSAGE_BYTES: usize = 7;
 /// The three control changes that follow a synth60 patch's message, three
 /// bytes each (S106-31: "as 9 bytes").
-pub const SYNTH60_CONTROL_BYTES: usize = 9;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth60_CONTROL_BYTES: usize = 9;
 /// A synth60 patch as messages (S106-31: "The whole patch as messages is
 /// 33 bytes").
-pub const SYNTH60_PATCH_BYTES: usize = PATCH_MESSAGE_BYTES + SYNTH60_CONTROL_BYTES;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth60_PATCH_BYTES: usize = PATCH_MESSAGE_BYTES + synth60_CONTROL_BYTES;
 /// The most bytes of a patch of either model as messages.
-pub const MOST_PATCH_BYTES: usize = SYNTH60_PATCH_BYTES;
+pub const MOST_PATCH_BYTES: usize = synth60_PATCH_BYTES;
 /// The 18 values of a patch (S106-13: "(18 bytes total for values)").
 pub const VALUES: usize = PATCH_BYTES;
 /// The values of a synth60 patch: the 18 and three controller values
 /// (S106-31).
-pub const SYNTH60_VALUES: usize = VALUES + 3;
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth60_VALUES: usize = VALUES + 3;
 
 /// Where each byte stands in a message counted from its `F0`, as the
 /// manual's letters name them (S106-13, S106-17).
@@ -79,11 +82,11 @@ const CHANNEL_HIGH_BITS: u8 = !CHANNEL_MASK;
 
 // A bank of 128 patches of either model fits the bank bound (S106-39,
 // MIDI-55): 3,072 or 4,224 bytes of 16,384.
-const _: () = assert!(MOST_BANK_PATCHES * SYNTH60_PATCH_BYTES <= MOST_BANK_BYTES);
+const _: () = assert!(MOST_BANK_PATCHES * synth60_PATCH_BYTES <= MOST_BANK_BYTES);
 
 /// The default bend range, in cents: two semitones (S106-26).
 pub const DEFAULT_BEND_RANGE_CENTS: u16 = 200;
-/// The largest bend range, in cents: twelve semitones, the Juno-106's
+/// The largest bend range, in cents: twelve semitones, synth106's
 /// "±1 octave" (S106-26; Juno-106 manual, page 23).
 pub const MOST_BEND_RANGE_CENTS: u16 = 1_200;
 /// The most semitones controller 87 sets: its 13 bands give 0 to 12
@@ -106,9 +109,9 @@ pub const CONFIG: Config = Config {
     non_registered: false,
 };
 
-/// The JU-06A's controllers in its sound-module mode (JU-06A chart, page
-/// 1; S106-25), by the chart's names.
-pub mod ju06a {
+/// synth106's controllers, as the JU-06A chart numbers them in its sound-module mode (page 1;
+/// S106-25), by the chart's names.
+pub mod panel {
     /// LFO RATE.
     pub const LFO_RATE: u8 = 3;
     /// PORTAMENTO TIME: synth106's PORTAMENTO knob (Juno-106 manual,
@@ -172,7 +175,7 @@ pub mod ju06a {
     pub const CHORUS: u8 = 93;
 }
 
-/// A switch of the panel that a JU-06A controller moves, with the number
+/// A switch of the panel that a [`panel`] controller moves, with the number
 /// of its positions (S106-24, S106-25).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Switch {
@@ -220,15 +223,15 @@ impl Switch {
     #[must_use]
     pub const fn controller(self) -> u8 {
         match self {
-            Self::Range => ju06a::DCO_RANGE,
-            Self::PwmSource => ju06a::DCO_PWM_SOURCE,
-            Self::Pulse => ju06a::DCO_SQUARE,
-            Self::Sawtooth => ju06a::DCO_SAW,
-            Self::Hpf => ju06a::HPF,
-            Self::Polarity => ju06a::VCF_POLARITY,
-            Self::Vca => ju06a::VCA_MODE,
-            Self::Sub => ju06a::DCO_SUB_SWITCH,
-            Self::Chorus => ju06a::CHORUS,
+            Self::Range => panel::DCO_RANGE,
+            Self::PwmSource => panel::DCO_PWM_SOURCE,
+            Self::Pulse => panel::DCO_SQUARE,
+            Self::Sawtooth => panel::DCO_SAW,
+            Self::Hpf => panel::HPF,
+            Self::Polarity => panel::VCF_POLARITY,
+            Self::Vca => panel::VCA_MODE,
+            Self::Sub => panel::DCO_SUB_SWITCH,
+            Self::Chorus => panel::CHORUS,
         }
     }
 }
@@ -269,7 +272,7 @@ pub const fn bend_range_value(semitones: u8) -> u8 {
     canonical(semitones, MOST_BEND_SEMITONES + 1)
 }
 
-/// What a JU-06A controller moves on the panel (S106-25).
+/// What a [`panel`] controller moves (S106-25).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Control {
     /// A slider, set to the value unchanged (S106-23).
@@ -282,7 +285,7 @@ pub enum Control {
 /// field of the patch (S106-25).
 #[must_use]
 pub const fn panel_control(number: u8) -> Option<Control> {
-    use ju06a::{
+    use panel::{
         DCO_LFO, DCO_NOISE, DCO_PWM, DCO_PWM_SOURCE, DCO_RANGE, DCO_SAW, DCO_SQUARE, DCO_SUB, DCO_SUB_SWITCH,
         ENV_ATTACK, ENV_DECAY, ENV_RELEASE, ENV_SUSTAIN, HPF, LFO_DELAY, LFO_RATE, VCA_LEVEL, VCA_MODE, VCF_ENV,
         VCF_FREQUENCY, VCF_KEYBOARD, VCF_LFO, VCF_POLARITY, VCF_RESONANCE,
@@ -312,7 +315,7 @@ pub const fn panel_control(number: u8) -> Option<Control> {
         VCF_POLARITY => Control::Switch(Switch::Polarity),
         VCA_MODE => Control::Switch(Switch::Vca),
         DCO_SUB_SWITCH => Control::Switch(Switch::Sub),
-        ju06a::CHORUS => Control::Switch(Switch::Chorus),
+        panel::CHORUS => Control::Switch(Switch::Chorus),
         _ => return None,
     })
 }
@@ -341,7 +344,7 @@ pub fn set_control(patch: &mut Patch, model: Model, number: u8, value: u8) -> bo
                 Switch::PwmSource => {
                     patch.pwm = match (at, model) {
                         (0, _) => PwmSource::Lfo,
-                        (1, _) | (_, Model::Synth106) => PwmSource::Manual,
+                        (1, _) | (_, Model::synth106) => PwmSource::Manual,
                         _ => PwmSource::Envelope,
                     };
                 }
@@ -350,13 +353,13 @@ pub fn set_control(patch: &mut Patch, model: Model, number: u8, value: u8) -> bo
                 Switch::Hpf => patch.hpf = at,
                 Switch::Polarity => patch.envelope_inverted = on,
                 Switch::Vca => patch.vca_gate = on,
-                Switch::Sub if model == Model::Synth106 => return false,
+                Switch::Sub if model == Model::synth106 => return false,
                 Switch::Sub => patch.sub = on,
                 Switch::Chorus => {
                     patch.chorus = match (at, model) {
                         (0, _) => ChorusMode::Off,
                         (1, _) => ChorusMode::One,
-                        (2, _) | (_, Model::Synth106) => ChorusMode::Two,
+                        (2, _) | (_, Model::synth106) => ChorusMode::Two,
                         _ => ChorusMode::Both,
                     };
                 }
@@ -399,9 +402,10 @@ pub fn switch_value(patch: &Patch, switch: Switch) -> u8 {
 
 /// The three settings a synth60 patch carries after its 18 values, as
 /// control changes in this order (S106-31).
-pub const SYNTH60_SETTINGS: [Switch; 3] = [Switch::PwmSource, Switch::Sub, Switch::Chorus];
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth60_SETTINGS: [Switch; 3] = [Switch::PwmSource, Switch::Sub, Switch::Chorus];
 
-/// A patch's name as the Juno-106 gives it (S106-11): group `'A'` or
+/// A patch's name as synth106 gives it (S106-11): group `'A'` or
 /// `'B'`, bank 1 to 8, patch 1 to 8; program 0 is A-11 and 127 is B-88.
 #[must_use]
 pub const fn program_name(program: u8) -> (char, u8, u8) {
@@ -430,7 +434,7 @@ pub struct Refusal {
 pub enum Rule {
     /// Not a system exclusive message: no `F0`.
     NotExclusive,
-    /// Byte b is not Roland's `41`.
+    /// Byte b is not the manufacturer's identifier, `41`.
     Manufacturer,
     /// Byte c is not `30`, `31` or `32`, or (in a bank) not `30`.
     Function,
@@ -507,7 +511,7 @@ pub fn read_message(message: &[u8]) -> Result<Exclusive, Refusal> {
     if byte(0) != Some(status::SYSTEM_EXCLUSIVE) {
         return refuse(0, Rule::NotExclusive);
     }
-    if byte(AT_ID) != Some(ROLAND) {
+    if byte(AT_ID) != Some(MANUFACTURER_ID) {
         return refuse(AT_ID, Rule::Manufacturer);
     }
     let Some(function) = byte(AT_FUNCTION) else { return refuse(AT_FUNCTION, Rule::Length) };
@@ -583,7 +587,7 @@ pub fn read_exclusive(after_f0: &[u8]) -> Result<Exclusive, Refusal> {
 /// Writes a function type `30` message of `patch`'s 18 values into `out`:
 /// byte d `channel`, byte e `program` (S106-13, S106-16).
 pub fn write_patch_message(patch: &Patch, program: u8, channel: u8, out: &mut [u8; PATCH_MESSAGE_BYTES]) {
-    let head = [status::SYSTEM_EXCLUSIVE, ROLAND, FUNCTION_PATCH, channel & CHANNEL_MASK, program & DATA_MAX];
+    let head = [status::SYSTEM_EXCLUSIVE, MANUFACTURER_ID, FUNCTION_PATCH, channel & CHANNEL_MASK, program & DATA_MAX];
     let values = patch.to_bytes();
     for (to, from) in out.iter_mut().zip(head.iter().chain(&values).chain(&[status::END_OF_EXCLUSIVE])) {
         *to = *from;
@@ -596,7 +600,7 @@ pub fn write_patch_message(patch: &Patch, program: u8, channel: u8, out: &mut [u
 pub const fn parameter_message(channel: u8, number: u8, value: u8) -> [u8; PARAMETER_MESSAGE_BYTES] {
     [
         status::SYSTEM_EXCLUSIVE,
-        ROLAND,
+        MANUFACTURER_ID,
         FUNCTION_PARAMETER,
         channel & CHANNEL_MASK,
         number & DATA_MAX,
@@ -610,8 +614,8 @@ pub const fn parameter_message(channel: u8, number: u8, value: u8) -> [u8; PARAM
 #[must_use]
 pub const fn patch_bytes(model: Model) -> usize {
     match model {
-        Model::Synth106 => PATCH_MESSAGE_BYTES,
-        Model::Synth60 => SYNTH60_PATCH_BYTES,
+        Model::synth106 => PATCH_MESSAGE_BYTES,
+        Model::synth60 => synth60_PATCH_BYTES,
     }
 }
 
@@ -626,9 +630,9 @@ pub fn pack_patch(model: Model, patch: &Patch, program: u8, channel: u8, out: &m
     for (to, from) in out.iter_mut().zip(&message) {
         *to = *from;
     }
-    if model == Model::Synth60 {
+    if model == Model::synth60 {
         let status = status::CONTROL_CHANGE | (channel & CHANNEL_MASK);
-        let controls = SYNTH60_SETTINGS.map(|switch| [status, switch.controller(), switch_value(patch, switch)]);
+        let controls = synth60_SETTINGS.map(|switch| [status, switch.controller(), switch_value(patch, switch)]);
         for (to, from) in out.iter_mut().skip(PATCH_MESSAGE_BYTES).zip(controls.iter().flatten()) {
             *to = *from;
         }
@@ -655,12 +659,12 @@ pub fn check_patch(model: Model, bytes: &[u8]) -> Result<Patch, Refusal> {
     let Exclusive::Patch { channel, mut patch, .. } = read_message(message)? else {
         return refuse(AT_FUNCTION, Rule::Function);
     };
-    if model == Model::Synth106 {
+    if model == Model::synth106 {
         return Ok(patch);
     }
     let read = patch;
     let status = status::CONTROL_CHANGE | channel;
-    for (index, switch) in SYNTH60_SETTINGS.iter().enumerate() {
+    for (index, switch) in synth60_SETTINGS.iter().enumerate() {
         let at = PATCH_MESSAGE_BYTES.saturating_add(index.saturating_mul(3));
         let control = bytes.get(at..at.saturating_add(3)).unwrap_or(&[]);
         let [kind, number, value] = *control else { return refuse(at, Rule::Length) };
@@ -672,7 +676,7 @@ pub fn check_patch(model: Model, bytes: &[u8]) -> Result<Patch, Refusal> {
         }
         set_control(&mut patch, model, number, value);
     }
-    // The 18 values are the nearest Juno-106 patch to the three settings
+    // The 18 values are the nearest synth106 patch to the three settings
     // (S106-31): the PWM bit and the chorus bits.
     let pwm_agrees = (read.pwm == PwmSource::Lfo) == (patch.pwm == PwmSource::Lfo);
     let chorus_agrees = match patch.chorus {
@@ -712,7 +716,7 @@ pub fn check_fields(model: Model, patch: &Patch) -> Result<(), FieldError> {
     if patch.hpf > super::patch::HPF_MAX {
         return Err(FieldError::Hpf);
     }
-    if model == Model::Synth106 {
+    if model == Model::synth106 {
         if patch.pwm == PwmSource::Envelope {
             return Err(FieldError::Pwm);
         }
@@ -768,7 +772,7 @@ pub fn bank_patch(model: Model, image: &[u8], program: u8) -> Option<Result<Patc
     let start = usize::from(program).checked_mul(size)?;
     let bytes = image.get(start..start.checked_add(size)?)?;
     let counted = |refusal: Refusal| Refusal { byte: refusal.byte.saturating_add(start), rule: refusal.rule };
-    if bytes.get(AT_FUNCTION) != Some(&FUNCTION_PATCH) && bytes.get(AT_ID) == Some(&ROLAND) {
+    if bytes.get(AT_FUNCTION) != Some(&FUNCTION_PATCH) && bytes.get(AT_ID) == Some(&MANUFACTURER_ID) {
         return Some(Err(counted(Refusal { byte: AT_FUNCTION, rule: Rule::Function })));
     }
     Some(check_patch(model, bytes).map_err(counted).and_then(|patch| {
@@ -836,7 +840,7 @@ pub const fn takes_controller(model: Model, number: u8) -> bool {
         | controller::VOLUME
         | controller::DATA_ENTRY_FINE
         | controller::SUSTAIN
-        | ju06a::BEND_RANGE
+        | panel::BEND_RANGE
         | controller::DATA_INCREMENT
         | controller::DATA_DECREMENT
         | controller::RPN_FINE
@@ -844,16 +848,16 @@ pub const fn takes_controller(model: Model, number: u8) -> bool {
         | controller::ALL_SOUND_OFF
         | controller::RESET_ALL_CONTROLLERS
         | controller::ALL_NOTES_OFF..=controller::POLY_ON => true,
-        ju06a::DCO_SUB_SWITCH | arpeggio::ON | arpeggio::MODE | arpeggio::RANGE | arpeggio::RATE | arpeggio::CLOCK => {
-            matches!(model, Model::Synth60)
+        panel::DCO_SUB_SWITCH | arpeggio::ON | arpeggio::MODE | arpeggio::RANGE | arpeggio::RATE | arpeggio::CLOCK => {
+            matches!(model, Model::synth60)
         }
-        ju06a::PORTAMENTO_TIME | ju06a::PORTAMENTO_SWITCH => matches!(model, Model::Synth106),
+        panel::PORTAMENTO_TIME | panel::PORTAMENTO_SWITCH => matches!(model, Model::synth106),
         _ => panel_control(number).is_some(),
     }
 }
 
-/// The controllers of synth60's arpeggio (DEC-7904 item 11): the JU-06A
-/// has none (its chart, page 1), so each is a single controller that MIDI
+/// The controllers of synth60's arpeggio (DEC-7904 item 11): the adopted
+/// chart has none (JU-06A chart, page 1), so each is a single controller that MIDI
 /// 1.0 leaves undefined (MIDI 1.0 4.2, Table III, PDF 102: 85 to 90 and
 /// 102 to 119 "Undefined") and that neither the chart nor this family
 /// uses. They are the lowest run of five such numbers: of the first
@@ -875,10 +879,10 @@ pub mod arpeggio {
     pub const RATE: u8 = 105;
     /// What steps it: a switch of four, the RATE knob, or MIDI's timing
     /// clock at an eighth note, an eighth note triplet or a sixteenth note
-    /// a step. The Juno-60's ARPEGGIO CLOCK IN takes "1 note per 1 pulse"
-    /// and idles the RATE knob (printed page 21); a timing clock comes 24
+    /// a step. synth60's ARPEGGIO CLOCK IN takes "1 note per 1 pulse"
+    /// and idles the RATE knob (Juno-60 manual, printed page 21); a timing clock comes 24
     /// times a quarter note, so a step is so many of them, and the three
-    /// are the Jupiter-8's (its owner's manual, printed page 13), this
+    /// are those the Jupiter-8 owner's manual gives (printed page 13), this
     /// project's choice for synth60.
     pub const CLOCK: u8 = 106;
 }
@@ -917,8 +921,8 @@ pub struct Arpeggio {
 impl Arpeggio {
     /// Off, UP over one octave, the RATE knob at its middle, its own clock.
     ///
-    /// Source: own choice: the Juno-60 keeps none of these in memory and
-    /// says nothing of where they stand when it is switched on.
+    /// Source: own choice: the instrument synth60 models keeps none of these in memory, and its
+    /// manual says nothing of where they stand when it is switched on.
     pub const DEFAULT: Self = Self { on: false, mode: 0, octaves: 1, rate: 64, clock: 0 };
 
     /// Its controls for the arpeggiator, the internal clock's rate in
@@ -970,7 +974,7 @@ pub struct Portamento {
 impl Portamento {
     /// Off, the knob at 0.
     ///
-    /// Source: own choice: the Juno-106 keeps neither in memory.
+    /// Source: own choice: the instrument synth106 models keeps neither in memory.
     pub const DEFAULT: Self = Self { on: false, time: 0 };
 }
 
@@ -1000,7 +1004,7 @@ impl Live {
 /// as ignored (S106-30).
 #[must_use]
 pub const fn takes_real_time(model: Model, byte: u8) -> bool {
-    matches!(model, Model::Synth60)
+    matches!(model, Model::synth60)
         && matches!(byte, status::TIMING_CLOCK | status::START | status::CONTINUE | status::STOP)
 }
 
@@ -1183,7 +1187,7 @@ impl Tracker {
                 // family takes it as the portamento switch, as synth106
                 // does (S106-41); the PORTAMENTO knob, controller 5, is a
                 // setting of the panel and stays (S106-29 item 2).
-                if self.model == Model::Synth106 {
+                if self.model == Model::synth106 {
                     self.live.portamento.on = false;
                 }
                 applied(Effect::ResetControllers)
@@ -1197,22 +1201,22 @@ impl Tracker {
                 (outcome, Effect::Panel)
             }
             Action::Control { controller: controller::MODULATION, value } => applied(Effect::Wheel(value)),
-            Action::Control { controller: ju06a::BEND_RANGE, value } => {
+            Action::Control { controller: panel::BEND_RANGE, value } => {
                 let semitones = bend_semitones(value);
                 let cents = u16::from(semitones).saturating_mul(CENTS_PER_SEMITONE);
                 self.common.set_bend_range_cents(0, cents);
                 applied(Effect::BendRange(cents))
             }
             Action::Control { controller, value }
-                if self.model == Model::Synth60 && self.live.arpeggio.control(controller, value) =>
+                if self.model == Model::synth60 && self.live.arpeggio.control(controller, value) =>
             {
                 applied(Effect::Arpeggio)
             }
-            Action::Control { controller: ju06a::PORTAMENTO_TIME, value } if self.model == Model::Synth106 => {
+            Action::Control { controller: panel::PORTAMENTO_TIME, value } if self.model == Model::synth106 => {
                 self.live.portamento.time = value.min(DATA_MAX);
                 applied(Effect::Portamento)
             }
-            Action::Control { controller: ju06a::PORTAMENTO_SWITCH, value } if self.model == Model::Synth106 => {
+            Action::Control { controller: panel::PORTAMENTO_SWITCH, value } if self.model == Model::synth106 => {
                 self.live.portamento.on = position(value, TWO) != 0;
                 applied(Effect::Portamento)
             }
@@ -1242,6 +1246,6 @@ const _: () = assert!(SLIDER_MAX == DATA_MAX);
 #[path = "interface/parameters.rs"]
 mod parameters;
 pub use parameters::{
-    PARAMETERS, SYNTH60_PARAMETERS, default_value, is_live, live_parameter, parameter, parameters, set_live_parameter,
-    set_parameter, setting_messages,
+    PARAMETERS, default_value, is_live, live_parameter, parameter, parameters, set_live_parameter, set_parameter,
+    setting_messages, synth60_PARAMETERS,
 };

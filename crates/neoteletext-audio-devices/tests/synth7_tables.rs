@@ -134,8 +134,8 @@ fn frequency_table_equals_freqlut_init_at_48000() {
     }
 }
 
-/// `dx7note.cc`, `osc_freq`: `floor(24204406.323123 * log(1 + 0.01 * fine) +
-/// 0.5)`.
+/// music-synthesizer-for-android's `dx7note.cc`, `osc_freq`:
+/// `floor(24204406.323123 * log(1 + 0.01 * fine) + 0.5)`.
 #[test]
 fn fine_table_equals_osc_freq() {
     for (fine, &value) in FINE_LOGFREQ.iter().enumerate() {
@@ -145,7 +145,7 @@ fn fine_table_equals_osc_freq() {
     assert_eq!(FINE_LOGFREQ[0], 0);
 }
 
-/// `dx7note.cc`, `coarsemul`.
+/// music-synthesizer-for-android's `dx7note.cc`, `coarsemul`.
 #[test]
 fn coarsemul_is_the_originals() {
     #[rustfmt::skip]
@@ -164,7 +164,7 @@ fn coarsemul_is_the_originals() {
     }
 }
 
-/// `dx7note.cc`, `velocity_data`.
+/// music-synthesizer-for-android's `dx7note.cc`, `velocity_data`.
 #[test]
 fn velocity_data_is_the_originals() {
     #[rustfmt::skip]
@@ -178,7 +178,7 @@ fn velocity_data_is_the_originals() {
     assert_eq!(VELOCITY_DATA, expected);
 }
 
-/// `dx7note.cc`, `exp_scale_data` and `pitchmodsenstab`.
+/// music-synthesizer-for-android's `dx7note.cc`, `exp_scale_data` and `pitchmodsenstab`.
 #[test]
 fn scaling_tables_are_the_originals() {
     #[rustfmt::skip]

@@ -1,4 +1,4 @@
-//! synthD: one voice of three oscillators, noise
+//! synthd: one voice of three oscillators, noise
 //! and an external input mixed into the four-pole transistor ladder
 //! filter, two contour generators and an amplifier, rendered from MIDI
 //! messages to 16-bit mono samples at 48,000 Hz.
@@ -39,9 +39,10 @@
 //!
 //! # How it is played
 //!
-//! synthD is played and programmed as
+//! synthd is played and programmed as
 //! `neoteletext-common/docs/audio/synthd.md` says (cited as "SD-n"): the
-//! Minimoog Voyager's controller map for every control the two panels share,
+//! controller map printed in the Minimoog Voyager user's manual (version 3.4, printed pages 76 to 78)
+//! for every control the two panels share,
 //! this project's controllers 89, 90 and 102 to 113 for the rest, a patch of
 //! the 60 controllers' values, and the common layer of every synthesizer
 //! (`neoteletext-common/docs/audio/midi-architecture.md`, MIDI-84 to MIDI-92).
@@ -51,7 +52,7 @@
 //!
 //! # Whose work this is
 //!
-//! It is written under the clean-room procedure of DEC-6428, from Moog's
+//! It is written under the clean-room procedure of DEC-6428, from the
 //! service manual and its schematics, R. J. Folkman's Technical Service
 //! Manual (1973), the owner's manual, the 1974 sound charts and Timothy
 //! Stinchcombe's analysis of the ladder, with no code and no table from
@@ -122,7 +123,7 @@ pub use interface::PatchFault;
 #[cfg(feature = "synthd")]
 pub use patch::{ContourPatch, OscillatorPatch, Patch, Range, Waveform};
 #[cfg(feature = "synthd")]
-pub use voice::{OSCILLATORS, OUTPUT_GAIN, SynthD};
+pub use voice::{OSCILLATORS, OUTPUT_GAIN, synthd};
 
 /// Bytes of a patch (SD-22).
 pub const PATCH_BYTES: usize = interface::PATCH_BYTES;

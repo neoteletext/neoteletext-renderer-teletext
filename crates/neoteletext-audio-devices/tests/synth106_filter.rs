@@ -24,9 +24,8 @@ use support::{
     CONTROL, MODELS, NOTE_ON, RATE, cents, flat, instrument, pitch, play, render, rms, samples, square, whistle,
 };
 
-/// Each voice's filter may be off by so many cents (JUNO-106 service
-/// notes, adjustments 7 and 8), and the oscillation's pitch is trimmed
-/// to within a few more.
+/// Each voice's filter may be off by so many cents (JUNO-106 service notes, adjustments 7 and 8), and the
+/// oscillation's pitch is trimmed to within a few more.
 const TOLERANCE: f64 = 16.0;
 
 /// The frequency the filter oscillates at for a patch and a key, once it
@@ -42,8 +41,8 @@ fn oscillation(model: Model, patch: &Patch, key: u8) -> f64 {
 fn documented(model: Model, slider: u8) -> f64 {
     let travel = f64::from(slider) / 127.0;
     match model {
-        Model::Synth106 => 5.0 * 10_000f64.powf(travel),
-        Model::Synth60 => (248.0 * (17.2 * (travel - 0.3)).exp2()).min(40_000.0),
+        Model::synth106 => 5.0 * 10_000f64.powf(travel),
+        Model::synth60 => (248.0 * (17.2 * (travel - 0.3)).exp2()).min(40_000.0),
     }
 }
 
@@ -60,15 +59,15 @@ fn the_oscillation_is_at_the_cutoff_the_documents_give() {
         }
     }
     // synth60's calibration point itself: 3 of 10 is 248 Hz.
-    let found = oscillation(Model::Synth60, &whistle(38), 60);
+    let found = oscillation(Model::synth60, &whistle(38), 60);
     assert!(cents(248.0 * (17.2f64 * (38.0 / 127.0 - 0.3)).exp2(), found).abs() < TOLERANCE);
 }
 
 #[test]
-#[ignore = "an open conflict between two of Roland's figures: synth106's slider follows the specification's 5 Hz \
-            to 50 kHz, which puts test program 3 at 1,650 Hz where adjustment 7-1 trims it to 248 Hz; it runs when \
-            the slider's octaves are known from a real instrument's oscillation at three or more slider positions, \
-            or from a document of Roland's (synth106::law::SYNTH106)"]
+#[ignore = "an open conflict between two figures of the service notes: synth106's slider follows the \
+            specification's 5 Hz to 50 kHz, which puts test program 3 at 1,650 Hz where adjustment 7-1 trims it to \
+            248 Hz; it runs when the slider's octaves are known from a real instrument's oscillation at three or \
+            more slider positions, or from a service document or manual (synth106::law::synth106)"]
 fn the_synth106_is_calibrated_as_its_service_notes_calibrate_it() {
     // JUNO-106 service notes, test program 3 (page 18): FREQ 6.3, which
     // is step 80 of 127, RES 10, KYBD 10; adjustment 7-1 (page 19):
@@ -76,8 +75,8 @@ fn the_synth106_is_calibrated_as_its_service_notes_calibrate_it() {
     // 8-1: holding C6, to 992 Hz.
     let program = whistle(80).with(Slider::VcfKeyboard, 127);
     for (key, hertz) in [(60u8, 248.0), (84, 992.0)] {
-        let found = oscillation(Model::Synth106, &program, key);
-        println!("Synth106: test program 3, key {key}: oscillates at {found:.1} Hz; the notes say {hertz} Hz");
+        let found = oscillation(Model::synth106, &program, key);
+        println!("synth106: test program 3, key {key}: oscillates at {found:.1} Hz; the notes say {hertz} Hz");
         assert!(cents(hertz, found).abs() < TOLERANCE, "key {key}: {found} Hz");
     }
 }
@@ -103,7 +102,7 @@ fn the_cutoff_follows_the_keyboard_about_middle_c_and_the_envelope() {
         // quarter, moves the cutoff a quarter of its whole depth: 14
         // octaves on synth106, 12.08 on synth60; upside down, it
         // moves it down as far.
-        let depth = if model == Model::Synth106 { 14.0 } else { 12.08 };
+        let depth = if model == Model::synth106 { 14.0 } else { 12.08 };
         let up = whistle(slider - 16).with(Slider::VcfEnvelope, 32);
         let moved = cents(oscillation(model, &whistle(slider - 16), 60), oscillation(model, &up, 60)) / 1200.0;
         let mut down = whistle(slider + 16).with(Slider::VcfEnvelope, 32);
@@ -194,16 +193,16 @@ fn the_high_pass_switch_cuts_or_lifts_the_bass() {
     // added: 8.2 dB at 55 Hz), 1 is flat, 2 and 3 are one-pole high-pass
     // filters at 225.8 Hz and 720.5 Hz, which leave 55 Hz 12.5 dB and
     // 22.4 dB down.
-    let flat = fundamental(Model::Synth106, 1);
-    let levels = [0u8, 2, 3].map(|position| decibels(fundamental(Model::Synth106, position) / flat));
-    println!("Synth106: 55 Hz at positions 0, 2 and 3 against 1: {levels:.1?} dB");
+    let flat = fundamental(Model::synth106, 1);
+    let levels = [0u8, 2, 3].map(|position| decibels(fundamental(Model::synth106, position) / flat));
+    println!("synth106: 55 Hz at positions 0, 2 and 3 against 1: {levels:.1?} dB");
     assert!((levels[0] - 8.2).abs() < 0.5 && (levels[1] + 12.5).abs() < 0.5 && (levels[2] + 22.4).abs() < 0.5);
     // synth60: 0 is flat, and 1, 2 and 3 are one-pole high-pass filters
     // at its schematic's 234.6 Hz, 516.2 Hz and 1,098.2 Hz, which leave
     // 55 Hz 12.8 dB, 19.5 dB and 26.0 dB down.
-    let flat = fundamental(Model::Synth60, 0);
-    let levels = [1u8, 2, 3].map(|position| decibels(fundamental(Model::Synth60, position) / flat));
-    println!("Synth60: 55 Hz at positions 1, 2 and 3 against 0: {levels:.1?} dB");
+    let flat = fundamental(Model::synth60, 0);
+    let levels = [1u8, 2, 3].map(|position| decibels(fundamental(Model::synth60, position) / flat));
+    println!("synth60: 55 Hz at positions 1, 2 and 3 against 0: {levels:.1?} dB");
     assert!((levels[0] + 12.8).abs() < 0.5 && (levels[1] + 19.5).abs() < 0.5 && (levels[2] + 26.0).abs() < 0.5);
 }
 
@@ -214,7 +213,7 @@ fn the_bass_lift_switched_in_again_brings_back_nothing_of_what_it_last_held() {
     // The lift's low-pass was not run while the switch was away
     // (TODO-6438: it kept the note's last level and let it out, a thump
     // of 0.09 of full scale).
-    let model = Model::Synth106;
+    let model = Model::synth106;
     let mut lifted = square();
     lifted.hpf = 0;
     let mut synth106 = instrument(model, &lifted);
@@ -230,6 +229,6 @@ fn the_bass_lift_switched_in_again_brings_back_nothing_of_what_it_last_held() {
     assert!(peak(&render(&mut synth106, 3.0)[samples(2.5)..]) < 1.0e-4, "not silent");
     synth106.set_patch(&lifted);
     let back = peak(&render(&mut synth106, 0.1));
-    println!("Synth106: the bass lift switched in in silence gives a peak of {back:.5}");
+    println!("synth106: the bass lift switched in in silence gives a peak of {back:.5}");
     assert!(back < 1.0e-4, "{back}");
 }

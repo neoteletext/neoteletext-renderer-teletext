@@ -17,13 +17,13 @@
 mod synth808_support;
 
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
-use neoteletext_audio_devices::synth808::Synth808;
 use neoteletext_audio_devices::synth808::interface::{
     BankError, CONTROLLERS, DEFAULT_BYTES, MOST_BANK_IMAGE_BYTES, PATCH_BYTES, Patch, PatchFault, bank_patch,
     build_bank, check_bank, check_patch, moves, pack_patch, place,
 };
 use neoteletext_audio_devices::synth808::midi::Midi;
 use neoteletext_audio_devices::synth808::patch::{KNOB_CENTRE, KNOB_FULL, MOST_PATCHES, byte};
+use neoteletext_audio_devices::synth808::synth808;
 use synth808_support::{CONTROL, NOTE_ON, PLAIN, instrument, key, render};
 
 /// The controllers of the 22 knobs in the patch's order, as the brief
@@ -224,7 +224,7 @@ fn program(number: u8) -> Message<'static> {
 }
 
 fn started(banks: &Banks<'_>) -> (Midi, Outcome) {
-    let mut midi = Midi::new(Synth808::new());
+    let mut midi = Midi::new(synth808::new());
     let outcome = midi.start(banks);
     (midi, outcome)
 }

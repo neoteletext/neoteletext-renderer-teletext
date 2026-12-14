@@ -1,5 +1,5 @@
 //! A handful of synth8's factory patches, set by hand from
-//! Roland's patch sheets, for the tests and the demonstration. Each
+//! the factory patch sheets, for the tests and the demonstration. Each
 //! test file and example that wants them includes this as a module.
 //!
 //! Source: "Roland Jupiter-8 factory patch sheets" (65 scanned pages):

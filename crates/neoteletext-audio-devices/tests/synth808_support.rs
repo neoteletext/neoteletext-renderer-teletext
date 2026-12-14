@@ -1,6 +1,6 @@
 //! What the tests of synth808 share: an instrument with a patch, striking
 //! a drum, reading each circuit's output from the probe, and the measures
-//! the circuit reference uses (`tr-808/validation/models/wavetools.py`):
+//! the circuit reference uses (`synthesizer-reference/tr-808/validation/models/wavetools.py`):
 //! peak to peak, decay to a tenth over 5 ms windows, and frequency, in
 //! f64. Each test file includes it as a module; by itself it tests
 //! nothing.
@@ -21,7 +21,7 @@
 
 use neoteletext_audio_devices::SAMPLE_RATE;
 use neoteletext_audio_devices::synth808::law::VOLT;
-use neoteletext_audio_devices::synth808::{Circuit, Patch, Probe, Synth808};
+use neoteletext_audio_devices::synth808::{Circuit, Patch, Probe, synth808};
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;
@@ -92,14 +92,14 @@ pub fn samples(seconds: f64) -> usize {
 
 /// An instrument at rest with `patch`.
 #[must_use]
-pub fn instrument(patch: &Patch) -> Synth808 {
-    let mut synth808 = Synth808::new();
+pub fn instrument(patch: &Patch) -> synth808 {
+    let mut synth808 = synth808::new();
     synth808.set_patch(patch);
     synth808
 }
 
 /// Renders so many seconds of the output, each sample over full scale.
-pub fn render(synth808: &mut Synth808, seconds: f64) -> Vec<f64> {
+pub fn render(synth808: &mut synth808, seconds: f64) -> Vec<f64> {
     let mut out = vec![0i16; samples(seconds)];
     synth808.render(&mut out);
     out.iter().map(|&sample| f64::from(sample) / 32_768.0).collect()
@@ -107,7 +107,7 @@ pub fn render(synth808: &mut Synth808, seconds: f64) -> Vec<f64> {
 
 /// Renders so many seconds a sample at a time, giving the probe after
 /// each sample.
-pub fn probes(synth808: &mut Synth808, seconds: f64) -> Vec<Probe> {
+pub fn probes(synth808: &mut synth808, seconds: f64) -> Vec<Probe> {
     let mut one = [0i16; 1];
     (0..samples(seconds))
         .map(|_| {

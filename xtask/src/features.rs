@@ -138,7 +138,7 @@ const BUILDS: &[Build] = &[
     Build { package: "neoteletext-audio-instruments", features: "interface" },
     // synth106 and synth60 (TODO-6431).
     Build { package: "neoteletext-audio-instruments", features: "synth106" },
-    // synthD (TODO-6432).
+    // synthd (TODO-6432).
     Build { package: "neoteletext-audio-instruments", features: "synthd" },
     // synth53 (TODO-6433).
     Build { package: "neoteletext-audio-instruments", features: "synth53" },

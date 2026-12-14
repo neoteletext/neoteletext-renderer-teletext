@@ -1,6 +1,6 @@
-//! Eight of Sequential's forty original factory programs, entered by
-//! hand from the patch sheets, for the tests and the demonstration. No
-//! program data of Sequential's is here: only what a player would set
+//! Eight of the forty original factory programs of the instrument synth53
+//! models, entered by hand from the patch sheets, for the tests and the
+//! demonstration. No program data of the maker's is here: only what a player would set
 //! on the panel from the printed sheets. Each test file and the
 //! demonstration include it as a module; by itself it tests nothing.
 //!
@@ -60,7 +60,7 @@ impl Sheet {
         let mut patch = Patch::of_program(&Program::from_bytes([0; PROGRAM_BYTES]), model);
         for &(knob, tenths) in self.knobs {
             let steps = match (knob, model) {
-                (Knob::LfoFrequency, Model::Synth53) => {
+                (Knob::LfoFrequency, Model::synth53) => {
                     let hertz = 0.011 * (f64::from(dial(tenths)) / 9.0).exp2();
                     (12.0 * (hertz / 0.04).log2() * 1.1).round().clamp(0.0, 120.0) as u8
                 }

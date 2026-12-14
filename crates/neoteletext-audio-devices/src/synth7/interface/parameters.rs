@@ -25,7 +25,7 @@ pub const PARAMETER_COUNT: usize = VOICE_PARAMETERS + 1 + FUNCTION_PARAMETERS;
 const _: () = assert!(OPERATOR_FIELDS == 126 && OPERATOR_SWITCH_PARAMETER as usize == VOICE_PARAMETERS);
 const _: () = assert!(PARAMETER_COUNT == 170);
 
-// The groups are the DX7's own, as its operating manual prints them over the
+// The groups are synth7's, as the DX7 operating manual prints them over the
 // keys of EDIT MODE (printed pages 12 to 17) and as headings of its VOICE
 // DATA LIST (printed page 28), which also groups the function parameters.
 
@@ -90,23 +90,23 @@ const CURVES: [&str; 4] = ["minus_linear", "minus_exponential", "plus_exponentia
 /// frequency" (TX7 manual, printed page 39, note *3; S7-31).
 const OSCILLATOR_MODES: [&str; 2] = ["ratio", "fixed"];
 /// LFO WAVE, 0 to 5: triangle, sawtooth down, sawtooth up, square, sine,
-/// sample and hold (TX7 manual, printed page 39, note *6; the DX7
-/// manual's page 13; S7-31).
+/// sample and hold (TX7 manual, printed page 39, note *6;
+/// the DX7 manual's page 13; S7-31).
 const LFO_WAVES: [&str; 6] = ["triangle", "sawtooth_down", "sawtooth_up", "square", "sine", "sample_and_hold"];
 /// MONO/POLY MODE CHANGE: 0 poly, 1 mono (the DX7 manual's page 6; S7-33,
 /// parameter 64).
 const MONO_POLY: [&str; 2] = ["poly", "mono"];
 /// PORTAMENTO MODE: 0 is SUS-KEY P RETAIN in poly mode and FINGERED PORTA
-/// in mono mode, 1 is SUS-KEY P FOLLOW and FULL TIME PORTA (the DX7
-/// manual's page 6, where one key makes both of each; S7-27). Each name
-/// says both, since which applies is the mode's.
+/// in mono mode, 1 is SUS-KEY P FOLLOW and FULL TIME PORTA
+/// (the DX7 manual's page 6, where one key makes both of each; S7-27).
+/// Each name says both, since which applies is the mode's.
 const PORTAMENTO_MODES: [&str; 2] = ["retain_or_fingered", "follow_or_full_time"];
 
 /// The settings. A static, not a const: with each field's inert reason a
 /// string, the table is past Clippy's size for an array copied into every
 /// use.
 pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
-    // Each operator's settings are the numbers the DX7 itself works in (S7-28),
+    // Each operator's settings are the numbers the instrument synth7 models works in (S7-28),
     // which its display shows as levels and rates 0 to 99, as detune -7 to +7,
     // as a break point A-1 to C8 and as a ratio or hertz for the frequency:
     // none is a physical amount in equal steps from zero. The curves (-LIN,
@@ -238,7 +238,7 @@ pub static PARAMETERS: [PatchField; PARAMETER_COUNT] = [
     PatchField::range("op6_frequency_coarse", 0, 31).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op6_frequency_fine", 0, 99).unit(Unit::Shown).group(OSCILLATOR),
     PatchField::range("op6_detune", 0, 14).unit(Unit::Shown).group(OSCILLATOR),
-    // The voice's own are likewise the DX7's numbers (S7-28): the algorithm
+    // The voice's own are likewise the instrument's numbers (S7-28): the algorithm
     // it shows as 1 to 32 and the transpose as C1 to C5 (S7-31). The two key
     // syncs are 0 off and 1 on. The LFO wave codes six named waves (S7-31).
     PatchField::range("pitch_eg_rate_1", 0, 99).unit(Unit::Shown).group(PITCH_EG),

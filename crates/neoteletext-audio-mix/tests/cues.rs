@@ -100,7 +100,7 @@ fn sound() -> Sound {
     let note = TimedEvent { tick: 0, message: Message::Channel(ChannelMessage::new(status::NOTE_ON, 0, 69, 127)) };
     let cues: Vec<TimedCue> = CUES.iter().map(|&(tick, number)| TimedCue { tick, number }).collect();
     let blocks = event_blocks_with_cues(&[note], &cues, BLOCKS).unwrap();
-    let mut sound = Sound::events(HANDLE, 1, Codec::Synth7, &blocks).unwrap();
+    let mut sound = Sound::events(HANDLE, 1, Codec::synth7, &blocks).unwrap();
     sound.banks = vec![BANK];
     sound
 }
@@ -109,7 +109,7 @@ fn sound() -> Sound {
 /// plays the family's default patch (MIDI-61), which is all the test needs
 /// to hear.
 fn bank() -> Sound {
-    Sound::bank(BANK, 1, Codec::Synth7, &[0]).unwrap()
+    Sound::bank(BANK, 1, Codec::synth7, &[0]).unwrap()
 }
 
 fn command(sequence: u16, operation: u8, flags: u8, fade_ms: u16) -> Vec<u8> {

@@ -37,11 +37,11 @@ fn octaves(range: Range) -> f64 {
 fn divided(model: Model, key: u8, range: Range) -> f64 {
     let equal = |shift: f64| 440.0 * ((f64::from(key) - 69.0) / 12.0 + shift).exp2();
     match model {
-        Model::Synth106 => {
+        Model::synth106 => {
             let divisor = (2.0e6 / equal(0.0)).round().clamp(1.0, 65_535.0);
             2.0e6 * octaves(range).exp2() / divisor
         }
-        Model::Synth60 => {
+        Model::synth60 => {
             let master = 4_305.0 * 440.0;
             master / (master / equal(octaves(range))).round().clamp(1.0, 65_535.0)
         }
@@ -67,7 +67,7 @@ fn every_key_is_the_clock_over_its_divisor_and_within_a_cent_of_the_scale() {
             println!("{model:?} {range:?}: {worst_divided:.3} cents from the divider, {worst_equal:.2} from the scale");
             // synth60's divisors at 4' are half those at 8': the
             // top octave is within two cents, as its divider is.
-            let bound = if (model, range) == (Model::Synth60, Range::Four) { 2.0 } else { 1.0 };
+            let bound = if (model, range) == (Model::synth60, Range::Four) { 2.0 } else { 1.0 };
             assert!(worst_equal < bound, "{model:?} {range:?}: {worst_equal} cents");
         }
     }

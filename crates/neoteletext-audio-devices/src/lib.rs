@@ -160,7 +160,7 @@ pub const SAMPLE_RATE: u32 = 48_000;
 /// none is cut flat.
 ///
 /// Source: own choice, from what the instruments measured when each
-/// still had a level of its own (dBFS RMS of that note: synthD -17.3,
+/// still had a level of its own (dBFS RMS of that note: synthd -17.3,
 /// synth6581 -21.6, synth106 and synth60 -22.9, synth53 -22.9 and synth52 -23.3,
 /// synth80 -25.2, synth8 -25.4, synth7 -27.1): the level synth106, synth60 and
 /// synth53 had, which the owner had heard and found good, with

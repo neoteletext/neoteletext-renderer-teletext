@@ -14,7 +14,7 @@
 //! voice's own figures there (DEC-7018, TODO-7019, DEC-7076, TODO-7072).
 //!
 //! The voice's own chain is private; [`Chain`] builds it again from the
-//! public block and laws, line for line as `Synth303`'s sample does, so
+//! public block and laws, line for line as `synth303`'s sample does, so
 //! that the figures of the laws are what is measured. The simulation's
 //! settled currents (TM3 117.1 kohm) are used, not the first run's: the
 //! block takes a current, so either set measures it, and the settled one
@@ -46,7 +46,7 @@ use neoteletext_audio_devices::analog::filter::{ONE_Q28, OnePole, saturate};
 use neoteletext_audio_devices::analog::fixed::scale;
 use neoteletext_audio_devices::analog::{LIMIT, frequency};
 use neoteletext_audio_devices::synth303::law::{self, RATE, TRAVEL};
-use neoteletext_audio_devices::synth303::{Patch, Synth303, Waveform};
+use neoteletext_audio_devices::synth303::{Patch, Waveform, synth303};
 
 /// The voice's rate as f64.
 const VOICE: f64 = RATE as f64;
@@ -510,7 +510,7 @@ const AC: [Curve; 25] = [
     },
 ];
 
-/// The filter as `Synth303` assembles it, for a ladder current and a
+/// The filter as `synth303` assembles it, for a ladder current and a
 /// RESONANCE rotation: the input's coupling capacitor, the ladder with
 /// its lowest capacitor and its reader, and the three coupling
 /// capacitors of the resonance path, closed within the sample.
@@ -640,7 +640,7 @@ fn core_corner(picoamperes: i64, bottom: i32) -> f64 {
 /// wc = 1 / (2^(3/4) a C) with a = 2 Vt / I; its -3 dB point in hertz.
 ///
 /// Source: specification, section 5, "Core transfer function"
-/// (Stinchcombe, "Diode ladder filters"); `tb-303/validation/run_vcf.py`,
+/// (Stinchcombe, "Diode ladder filters"); `synthesizer-reference/tb-303/validation/run_vcf.py`,
 /// `htb_minus3db`, which the simulation checked its core against.
 fn stinchcombe_corner(microamperes: f64) -> f64 {
     let thermal = f64::from(law::THERMAL_VOLTAGE as i32) * 1e-6;
@@ -1479,7 +1479,7 @@ const PROBED_NOTE: (f64, f64) = (0.15, 0.05);
 
 #[test]
 fn the_probes_resonance_is_the_loops_gain_at_the_probes_cutoff() {
-    // Through Synth303: the gain the voice closes the loop with, sample by
+    // Through synth303: the gain the voice closes the loop with, sample by
     // sample, is law::loop_gain at the cutoff it set.
     for patch in [
         Patch { cutoff: 127, resonance: 127, env_mod: 127, decay: 64, accent: 127, ..Patch::DEFAULT },
@@ -1812,7 +1812,7 @@ fn phrase(patch: Patch) -> (u64, u32) {
     let overlap = 100;
     let (mut hash, mut highest) = (BASIS, 0);
     let mut one = [0i16; 1];
-    let mut sample = |synth303: &mut Synth303, hash: &mut u64, highest: &mut u32| {
+    let mut sample = |synth303: &mut synth303, hash: &mut u64, highest: &mut u32| {
         synth303.render(&mut one);
         *highest = (*highest).max(synth303.probe().cutoff);
         for byte in one[0].to_le_bytes() {

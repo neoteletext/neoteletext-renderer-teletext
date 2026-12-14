@@ -20,7 +20,7 @@ mod support;
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
 use neoteletext_audio_devices::synth8::interface::{accepts, build_bank};
 use neoteletext_audio_devices::synth8::midi::Midi;
-use neoteletext_audio_devices::synth8::{KeyMode, PATCH_BYTES, Param, Patch, Synth8};
+use neoteletext_audio_devices::synth8::{KeyMode, PATCH_BYTES, Param, Patch, synth8};
 use support::{A2, CONTROL, NOTE_OFF, NOTE_ON, PITCH_BEND, cents, pitch, rms, samples, square};
 
 /// Program change.
@@ -42,7 +42,7 @@ fn bank(count: usize) -> Vec<u8> {
 
 /// synth8 in a key mode, started from `image` as bank index 0.
 fn started(key_mode: KeyMode, image: &[u8]) -> Midi {
-    let mut synth = Synth8::new();
+    let mut synth = synth8::new();
     synth.set_key_mode(key_mode);
     let mut midi = Midi::new(synth);
     let _ = midi.start(&Banks::new(&[image]));
@@ -235,7 +235,7 @@ fn s8_12_program_change_chooses_a_patch_of_the_bank() {
     assert_eq!(send(&mut midi, &faulty, &message(PROGRAM, 0, 1, 0)), Outcome::PatchRefused);
     assert_eq!(*midi.synth().patch(), Patch::DEFAULT);
     // No bank at all: the default patch, no fault at the start.
-    let mut midi = Midi::new(Synth8::new());
+    let mut midi = Midi::new(synth8::new());
     assert_eq!(midi.start(&Banks::none()), Outcome::Applied);
     assert_eq!(*midi.synth().patch(), Patch::DEFAULT);
 }

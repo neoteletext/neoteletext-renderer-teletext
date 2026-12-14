@@ -41,7 +41,7 @@ const FULL_SWING_MILLIVOLTS: i32 = 6_340 - 5_290;
 const WAVEFORM_ZERO_6581: i32 = (6_340 - 5_700) * WAVEFORM_MAX as i32 / FULL_SWING_MILLIVOLTS;
 const VOICE_OFFSET_6581: i32 = 260 * FULL_SWING / FULL_SWING_MILLIVOLTS;
 /// What a synth6581's mixer adds by itself, in millivolts at the output of the
-/// chip of "The C64 Digi", and in voice units: 0.08 of a voice's full
+/// chip measured in "The C64 Digi", and in voice units: 0.08 of a voice's full
 /// swing.
 ///
 /// Source: fitted so that the step heard when the volume goes from 0 to
@@ -49,7 +49,7 @@ const VOICE_OFFSET_6581: i32 = 260 * FULL_SWING / FULL_SWING_MILLIVOLTS;
 /// of the span of a triangle at full volume: the middle of four real
 /// chips, which have 0.57, 0.69, 0.98 and 1.53.
 ///
-/// - 0.69 is the chip of "The C64 Digi": 0.72 V from volume 0 to 15
+/// - 0.69 is the chip measured in "The C64 Digi": 0.72 V from volume 0 to 15
 ///   against the 1.05 V of a voice, its mixer alone 0.04 V the other way.
 /// - The others are Stone Oakvalley's 6581 R4, R2 and R3, from his
 ///   recordings of Martin Galway's "Arkanoid" (6581-8580.com), which
@@ -64,8 +64,8 @@ const VOICE_OFFSET_6581: i32 = 260 * FULL_SWING / FULL_SWING_MILLIVOLTS;
 ///   give the same within 0.05.
 ///
 /// Chips differ threefold in how loudly they play samples, and this is
-/// the middle. (TODO-6427 fault 4: the offset at first, the -0.04 V of
-/// "The C64 Digi", gave a step of 0.73; the second, fitted to one
+/// the middle. (TODO-6427 fault 4: the offset at first, the -0.04 V
+/// measured in "The C64 Digi", gave a step of 0.73; the second, fitted to one
 /// emulator, 1.57.)
 const MIXER_OFFSET_6581_MILLIVOLTS: i32 = 80;
 const MIXER_OFFSET_6581: i32 = MIXER_OFFSET_6581_MILLIVOLTS * FULL_SWING / FULL_SWING_MILLIVOLTS;
@@ -80,8 +80,8 @@ const MIXER_OFFSET_6581: i32 = MIXER_OFFSET_6581_MILLIVOLTS * FULL_SWING / FULL_
 /// opening is 27.3 dB below its music where two emulators' are 24.6 and
 /// 22.4 dB below with steps of 0.21 and 0.28; either gives the R5 0.15 to
 /// 0.16. That the offset is the voices' and not the mixer's is public:
-/// "There is no (or no significant) DC offset on the master volume D/A in
-/// the 8580" ("The C64 Digi", "The 8580"), and samples played by the
+/// "There is no (or no significant) DC offset on the master volume D/A in the 8580"
+/// ("The C64 Digi", "The 8580"), and samples played by the
 /// volume register are "very quiet" on it (retroisle.com); both
 /// emulators have each voice add 0.07, and one of them the mixer as much
 /// again. That the waveform swings about its middle is from the two
@@ -110,12 +110,12 @@ impl Levels {
     /// The levels of a chip model.
     pub(super) const fn of(model: Variant) -> Self {
         match model {
-            Variant::Synth6581 => Self {
+            Variant::synth6581 => Self {
                 waveform_zero: WAVEFORM_ZERO_6581,
                 voice_offset: VOICE_OFFSET_6581,
                 mixer_offset: MIXER_OFFSET_6581,
             },
-            Variant::Synth8580 => Self {
+            Variant::synth8580 => Self {
                 waveform_zero: WAVEFORM_ZERO_8580,
                 voice_offset: VOICE_OFFSET_8580,
                 mixer_offset: MIXER_OFFSET_8580,
@@ -160,22 +160,21 @@ const CUTOFF_BEND_BITS: u32 = 11;
 /// floor; above it the conductance, and with it the cutoff, rises in
 /// proportion; the bend between is a parabola that meets both lines with
 /// their slopes. That the 6581's curve is far from the straight line of
-/// the data sheet, and that no two chips share one, is public ("SID
-/// filter measurements", Michiel Boland: "On the old SID this did not
-/// really work"; "one probably won't find two identical 6581 chips", "The
-/// C64 Digi"; csdb.dk forum, "6581 filter curves"). The data sheet's own
-/// figures give a floor of 140 Hz (30 Hz with 2,200 pF capacitors, a
-/// cutoff inversely proportional to them, and the Commodore 64's 470 pF)
-/// and a top of 12 kHz.
+/// the data sheet, and that no two chips share one, is public
+/// ("SID filter measurements", Michiel Boland: "On the old SID this did not really work";
+/// "one probably won't find two identical 6581 chips", "The C64 Digi"; csdb.dk forum,
+/// "6581 filter curves"). The data sheet's own figures give a floor of 140 Hz (30 Hz with
+/// 2,200 pF capacitors, a cutoff inversely proportional to them, and the 470 pF on the
+/// board around the chip, Commodore 64 schematic for assembly 250469) and a top of 12 kHz.
 ///
 /// The figures are fitted to real chips, measured 17 November 2026 from
 /// what their owners published:
 ///
 /// - Stone Oakvalley's recordings of his 6581 R2 (date code 4982) and R4
-///   (3387) playing Plogue's one-page BASIC SID benchmark, which sends
+///   (3387) playing Plogue's test program, "one-page BASIC SID benchmark", which sends
 ///   noise through each filter output with no resonance while the
-///   cutoff's upper byte counts from 0 to 255 (6581-8580.com, "The SID
-///   Chips visualized & benched", 1 September 2015). Measured: the corner
+///   cutoff's upper byte counts from 0 to 255
+///   (6581-8580.com, "The SID Chips visualized & benched", 1 September 2015). Measured: the corner
 ///   of a two-pole low-pass fitted to the noise's spectrum in each 64
 ///   register steps, against the same chip's unfiltered noise.
 /// - Michiel Boland's spectrogram of four real 6581s, his b1, b2, b5 and
@@ -309,8 +308,8 @@ const DAMPING_NONE: u32 = 46_341;
 /// That the older chip has little is public: the designer could not get
 /// high resonance from the 6581 ("It would also have greatly improved the
 /// filter, particularly in achieving high resonance", Yannes interview),
-/// and the 8580 "can achieve higher resonances" (Wikipedia, "MOS
-/// Technology 6581", "Revisions"). (TODO-6427: a Q of 2.4 at every cutoff
+/// and the 8580 "can achieve higher resonances"
+/// (Wikipedia, "MOS Technology 6581", "Revisions"). (TODO-6427: a Q of 2.4 at every cutoff
 /// before, fitted to one emulator above register $400.)
 const DAMPING_HIGHEST_6581: (u32, u32) = ((5 << DAMPING_BITS) / 6, (2 << DAMPING_BITS) / 5);
 /// The cutoff registers between which synth6581's highest resonance rises,
@@ -399,8 +398,8 @@ const SATURATION_POST_SHIFT: u32 = SATURATION_WIDTH_BITS + 1 - 2 * SATURATION_PR
 /// ratio is 1.31.
 const fn output_gain(model: Variant) -> u32 {
     match model {
-        Variant::Synth6581 => 34,
-        Variant::Synth8580 => 26,
+        Variant::synth6581 => 34,
+        Variant::synth8580 => 26,
     }
 }
 
@@ -411,8 +410,8 @@ const fn output_gain(model: Variant) -> u32 {
 /// Source: Commodore 64 schematic for assembly 250469 (zimmers.net,
 /// `250469-rev.A.pdf`, sheet 2): the chip's audio output passes R9, 10 kΩ,
 /// to C74, 1 nF, at the base of the emitter follower Q3. The same parts
-/// follow a 6581 on the earlier boards; the note that R8, the 1 kΩ load,
-/// "should be removed for 8580 SID" changes the level only, which this
+/// follow a 6581 on the earlier boards; the schematic's note that R8, the 1 kΩ load,
+/// "should be removed for 8580 SID" (schematic, sheet 2) changes the level only, which this
 /// model does not carry. The test `the_output_low_pass_is_the_boards_rc`
 /// computes these again.
 const fn output_low_pass(clock: ChipClock) -> u32 {
@@ -552,8 +551,8 @@ impl Analogue {
         // resonance and 1 dB above to 2 dB below with the highest; no
         // real chip was measured with resonance, and none is given here.
         let input = match self.model {
-            Variant::Synth6581 => saturate(filtered),
-            Variant::Synth8580 => filtered,
+            Variant::synth6581 => saturate(filtered),
+            Variant::synth8580 => filtered,
         };
         let coefficient = self.coefficient;
         // The two-integrator loop (Yannes interview: "a classic multi-mode
@@ -579,8 +578,8 @@ impl Analogue {
         }
         if self.mode_volume & mode::HIGH_PASS != 0 {
             mix = mix.wrapping_sub(match self.model {
-                Variant::Synth6581 => scale(high, HIGH_PASS_GAIN_6581),
-                Variant::Synth8580 => high,
+                Variant::synth6581 => scale(high, HIGH_PASS_GAIN_6581),
+                Variant::synth8580 => high,
             });
         }
         let volume = i32::from(self.mode_volume & mode::VOLUME);
@@ -646,7 +645,7 @@ const fn saturate(value: i32) -> i32 {
 /// worked out when a register is written, not for each sample.
 const fn damping(model: Variant, resonance: u8, register: u32) -> u32 {
     match model {
-        Variant::Synth6581 => {
+        Variant::synth6581 => {
             let (foot, head) = RESONANCE_RISE_6581;
             let into = if register <= foot {
                 0
@@ -660,7 +659,7 @@ const fn damping(model: Variant, resonance: u8, register: u32) -> u32 {
             let span = DAMPING_NONE.saturating_sub(highest);
             DAMPING_NONE.saturating_sub(span.saturating_mul(resonance as u32) / RESONANCE_STEPS)
         }
-        Variant::Synth8580 => {
+        Variant::synth8580 => {
             let mut damping = DAMPING_NONE.cast_signed();
             let mut step = 0;
             while step < resonance {
@@ -676,7 +675,7 @@ const fn damping(model: Variant, resonance: u8, register: u32) -> u32 {
 pub(super) const fn cutoff_hz(model: Variant, register: u32) -> u32 {
     let register = if register > CUTOFF_MAX { CUTOFF_MAX } else { register };
     match model {
-        Variant::Synth6581 => {
+        Variant::synth6581 => {
             let rise = if register <= curve_6581::BEND.0 {
                 0
             } else if register < curve_6581::BEND.1 {
@@ -693,7 +692,7 @@ pub(super) const fn cutoff_hz(model: Variant, register: u32) -> u32 {
             let hz = curve_6581::FLOOR_HZ.saturating_add(rise >> CUTOFF_SLOPE_BITS);
             if hz > curve_6581::TOP_HZ { curve_6581::TOP_HZ } else { hz }
         }
-        Variant::Synth8580 => {
+        Variant::synth8580 => {
             CUTOFF_FLOOR_8580_HZ.saturating_add(register.saturating_mul(CUTOFF_SLOPE_8580.0) >> CUTOFF_SLOPE_8580.1)
         }
     }
@@ -769,7 +768,7 @@ mod tests {
 
     #[test]
     fn levels_are_the_measured_ones() {
-        let levels = Levels::of(Variant::Synth6581);
+        let levels = Levels::of(Variant::synth6581);
         assert_eq!(levels.waveform_zero, 2496);
         // 0.26 V and 0.08 V of the 1.05 V that 4095 * 255 units are:
         // three voices and the mixer are 0.82 of them.
@@ -777,7 +776,7 @@ mod tests {
         assert_eq!(levels.mixer_offset, 79_560);
         assert_eq!((3 * levels.voice_offset + levels.mixer_offset) * 100 / FULL_SWING, 81);
         // synth8580's: three voices of a twentieth each, 0.15.
-        let levels = Levels::of(Variant::Synth8580);
+        let levels = Levels::of(Variant::synth8580);
         assert_eq!((levels.waveform_zero, levels.voice_offset, levels.mixer_offset), (2048, 52_211, 0));
     }
 
@@ -785,7 +784,7 @@ mod tests {
     fn the_highest_resonance_is_the_one_fitted() {
         // No resonance is a Q of 1 / √2 on both chips at every cutoff, and
         // the damping falls with every step.
-        for model in [Variant::Synth6581, Variant::Synth8580] {
+        for model in [Variant::synth6581, Variant::synth8580] {
             for register in [0, 0x300, CUTOFF_MAX] {
                 assert_eq!(damping(model, 0, register), DAMPING_NONE);
                 for resonance in 1..16 {
@@ -797,7 +796,7 @@ mod tests {
         // synth6581's highest: 1 / 1.2 up to register $100, 1 / 2.5 from
         // $500, in 15 fraction bits, and never rising with the register
         // between. TODO-6427: 1 / 2.4 at every cutoff before, 13,653.
-        let highest = |register: u32| damping(Variant::Synth6581, 15, register);
+        let highest = |register: u32| damping(Variant::synth6581, 15, register);
         assert_eq!((highest(0), highest(0x100)), (27_306, 27_306));
         assert_eq!((highest(0x500), highest(CUTOFF_MAX)), (13_107, 13_107));
         assert!(highest(0x300).abs_diff(u32::midpoint(27_306, 13_107)) <= 1);
@@ -808,8 +807,8 @@ mod tests {
         // per cent for the rounding of its fifteen steps; and its middle,
         // 1 / 1.39.
         for register in [0, CUTOFF_MAX] {
-            assert!(damping(Variant::Synth8580, 15, register).abs_diff((1 << DAMPING_BITS) * 2 / 5) < 66);
-            assert!(damping(Variant::Synth8580, 8, register).abs_diff((1 << DAMPING_BITS) * 100 / 139) < 240);
+            assert!(damping(Variant::synth8580, 15, register).abs_diff((1 << DAMPING_BITS) * 2 / 5) < 66);
+            assert!(damping(Variant::synth8580, 8, register).abs_diff((1 << DAMPING_BITS) * 100 / 139) < 240);
         }
     }
 
@@ -826,7 +825,7 @@ mod tests {
 
     #[test]
     fn the_cutoff_rises_with_the_register_on_both_chips() {
-        for model in [Variant::Synth6581, Variant::Synth8580] {
+        for model in [Variant::synth6581, Variant::synth8580] {
             for register in 1..=CUTOFF_MAX {
                 assert!(cutoff_hz(model, register) >= cutoff_hz(model, register - 1), "{model:?} at {register}");
                 for clock in [ChipClock::Pal, ChipClock::Ntsc] {
@@ -840,7 +839,7 @@ mod tests {
     #[test]
     fn the_6581_curve_has_a_floor_a_bend_two_rises_and_a_top() {
         use curve_6581::{BEND, FLOOR_HZ, KNEE, SLOPE_HZ, THRESHOLD, TOP_HZ, UPPER_SLOPE_HZ};
-        let hz = |register: u32| cutoff_hz(Variant::Synth6581, register);
+        let hz = |register: u32| cutoff_hz(Variant::synth6581, register);
         assert_eq!((hz(0), hz(BEND.0)), (FLOOR_HZ, FLOOR_HZ));
         // The straight rise from where it would meet the floor, half way
         // along the bend; then the slacker rise from the knee.
@@ -889,30 +888,30 @@ mod tests {
             (0x520, 15_231),
         ];
         for (register, measured) in middle {
-            let found = cutoff_hz(Variant::Synth6581, register);
+            let found = cutoff_hz(Variant::synth6581, register);
             assert!(found.abs_diff(measured) * 10 <= measured * 3, "${register:03X}: {found} Hz for {measured}");
         }
         // And between the darkest and the brightest of the seven where
         // both could be read: Michiel Boland's b1 and b2.
         for (register, darkest, brightest) in [(0x100, 275, 1_949), (0x180, 278, 5_248), (0x200, 288, 6_918)] {
-            let found = cutoff_hz(Variant::Synth6581, register);
+            let found = cutoff_hz(Variant::synth6581, register);
             assert!(found > darkest && found < brightest, "${register:03X}: {found} Hz");
         }
     }
 
     #[test]
     fn the_8580_curve_is_a_straight_line() {
-        assert_eq!(cutoff_hz(Variant::Synth8580, 0), 30);
-        assert_eq!(cutoff_hz(Variant::Synth8580, 1024), 30 + 7_424);
-        assert_eq!(cutoff_hz(Variant::Synth8580, CUTOFF_MAX), 30 + 14_840);
+        assert_eq!(cutoff_hz(Variant::synth8580, 0), 30);
+        assert_eq!(cutoff_hz(Variant::synth8580, 1024), 30 + 7_424);
+        assert_eq!(cutoff_hz(Variant::synth8580, CUTOFF_MAX), 30 + 14_840);
         // The slope lies among four real chips', measured 17 November
         // 2026 (CUTOFF_SLOPE_8580): 6.6 to 7.3 Hz a register step on Stone
         // Oakvalley's R5, and 7.0, 7.5 and 7.8 on Michiel Boland's three.
         // In hundredths of a hertz over a thousand steps.
-        let rise = cutoff_hz(Variant::Synth8580, 1000) - cutoff_hz(Variant::Synth8580, 0);
+        let rise = cutoff_hz(Variant::synth8580, 1000) - cutoff_hz(Variant::synth8580, 0);
         assert!((7_000..=7_500).contains(&rise), "{rise}");
         for register in 1..=CUTOFF_MAX {
-            let step = cutoff_hz(Variant::Synth8580, register) - cutoff_hz(Variant::Synth8580, register - 1);
+            let step = cutoff_hz(Variant::synth8580, register) - cutoff_hz(Variant::synth8580, register - 1);
             assert!((7..=8).contains(&step), "{register}: {step}");
         }
     }
@@ -923,7 +922,7 @@ mod tests {
         // 16 fraction bits, with q rounded up to 1.4143.
         const ONE: u64 = 1 << 16;
         const DAMPING: u64 = 92_688;
-        for model in [Variant::Synth6581, Variant::Synth8580] {
+        for model in [Variant::synth6581, Variant::synth8580] {
             for clock in [ChipClock::Pal, ChipClock::Ntsc] {
                 let highest =
                     u64::from((0..=CUTOFF_MAX).map(|register| coefficient(model, clock, register)).max().unwrap());
@@ -955,7 +954,7 @@ mod tests {
     #[test]
     fn the_filter_stays_bounded_for_any_registers_and_any_input() {
         let mut random = Random(6581);
-        for model in [Variant::Synth6581, Variant::Synth8580] {
+        for model in [Variant::synth6581, Variant::synth8580] {
             for clock in [ChipClock::Pal, ChipClock::Ntsc] {
                 let mut analogue = Analogue::new(model, clock);
                 for _ in 0..2_000 {
@@ -985,7 +984,7 @@ mod tests {
 
     #[test]
     fn a_silent_filter_settles_to_silence() {
-        for model in [Variant::Synth6581, Variant::Synth8580] {
+        for model in [Variant::synth6581, Variant::synth8580] {
             let mut analogue = Analogue::new(model, ChipClock::Pal);
             analogue.write_cutoff_high(0x80);
             analogue.write_resonance_routing(0xF7);

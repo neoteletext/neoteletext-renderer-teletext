@@ -22,9 +22,9 @@ use control_sweep_support::{
     messages_after_all_sound_off_are_taken, on_off, run, sweep, switch, to_crest,
 };
 use neoteletext_audio_devices::synth303::patch::CONTROLLERS;
-use neoteletext_audio_devices::synth303::{Patch, Synth303, Waveform};
+use neoteletext_audio_devices::synth303::{Patch, Waveform, synth303};
 
-impl Instrument for Synth303 {
+impl Instrument for synth303 {
     fn play(&mut self, out: &mut [i16]) {
         self.render(out);
     }
@@ -33,8 +33,8 @@ impl Instrument for Synth303 {
 /// Something that sets one field of the patch of an instrument.
 fn patched(
     set: impl Fn(&mut Patch, i32) + Send + Sync + Clone + 'static,
-) -> impl Fn(&mut Synth303, i32) + Send + Sync + Clone {
-    move |synth303: &mut Synth303, value: i32| {
+) -> impl Fn(&mut synth303, i32) + Send + Sync + Clone {
+    move |synth303: &mut synth303, value: i32| {
         let mut patch = *synth303.patch();
         set(&mut patch, value);
         synth303.set_patch(&patch);
@@ -58,15 +58,15 @@ fn square() -> Patch {
     Patch { waveform: Waveform::Square, resonance: 110, ..working() }
 }
 
-fn sounds() -> Vec<Sound<Synth303>> {
+fn sounds() -> Vec<Sound<synth303>> {
     let held = |name, patch: fn() -> Patch, key: u8, velocity: u8| Sound {
         name,
         make: Box::new(move || {
-            let mut synth303 = Synth303::new();
+            let mut synth303 = synth303::new();
             synth303.set_patch(&patch());
             synth303
         }),
-        play: Box::new(move |synth303: &mut Synth303, clock: &mut Clock| {
+        play: Box::new(move |synth303: &mut synth303, clock: &mut Clock| {
             synth303.event(NOTE_ON, key, velocity);
             to_crest(synth303, 4 * AFTER, clock)
         }),
@@ -79,11 +79,11 @@ fn sounds() -> Vec<Sound<Synth303>> {
         Sound {
             name: "release",
             make: Box::new(|| {
-                let mut synth303 = Synth303::new();
+                let mut synth303 = synth303::new();
                 synth303.set_patch(&working());
                 synth303
             }),
-            play: Box::new(|synth303: &mut Synth303, clock: &mut Clock| {
+            play: Box::new(|synth303: &mut synth303, clock: &mut Clock| {
                 synth303.event(NOTE_ON, 45, 127);
                 to_crest(synth303, 4 * AFTER, clock);
                 synth303.event(NOTE_OFF, 45, 0);
@@ -93,11 +93,11 @@ fn sounds() -> Vec<Sound<Synth303>> {
         Sound {
             name: "silence",
             make: Box::new(|| {
-                let mut synth303 = Synth303::new();
+                let mut synth303 = synth303::new();
                 synth303.set_patch(&bright());
                 synth303
             }),
-            play: Box::new(|synth303: &mut Synth303, _clock: &mut Clock| {
+            play: Box::new(|synth303: &mut synth303, _clock: &mut Clock| {
                 synth303.event(NOTE_ON, 45, 80);
                 run(synth303, 2 * AFTER);
                 synth303.event(NOTE_OFF, 45, 0);
@@ -108,7 +108,7 @@ fn sounds() -> Vec<Sound<Synth303>> {
 }
 
 /// Every change there is, from where `synth303` has its controls.
-fn changes(synth303: &Synth303) -> Vec<Change<Synth303>> {
+fn changes(synth303: &synth303) -> Vec<Change<synth303>> {
     let patch = *synth303.patch();
     let mut all = Vec::new();
     let mut knob = |name: &str, at: u8, set: fn(&mut Patch, i32)| {
@@ -131,7 +131,7 @@ fn changes(synth303: &Synth303) -> Vec<Change<Synth303>> {
 
     // The panel's controllers, as a sequencer turns the knobs.
     let controller =
-        |number: u8| move |synth303: &mut Synth303, value: i32| synth303.event(CONTROL, number, value as u8);
+        |number: u8| move |synth303: &mut synth303, value: i32| synth303.event(CONTROL, number, value as u8);
     let bytes = patch.to_bytes();
     for (place, &number) in CONTROLLERS.iter().enumerate() {
         if place == 6 {
@@ -140,20 +140,20 @@ fn changes(synth303: &Synth303) -> Vec<Change<Synth303>> {
         all.extend(continuous(&format!("controller {number}"), (0, 127), bytes[place].into(), controller(number)));
     }
     all.extend(continuous("volume (7)", (0, 127), 127, controller(7)));
-    all.extend(switch("pedal (64)", 2, 0, on_off, |synth303: &mut Synth303, value| {
+    all.extend(switch("pedal (64)", 2, 0, on_off, |synth303: &mut synth303, value| {
         synth303.event(CONTROL, 64, if value == 0 { 0 } else { 127 });
     }));
-    all.extend(switch("slide switch (65)", 2, 0, on_off, |synth303: &mut Synth303, value| {
+    all.extend(switch("slide switch (65)", 2, 0, on_off, |synth303: &mut synth303, value| {
         synth303.event(CONTROL, 65, if value == 0 { 0 } else { 127 });
     }));
-    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth303: &mut Synth303, value: i32| {
+    all.extend(continuous("pitch bend", (0, 0x3fff), 0x2000, |synth303: &mut synth303, value: i32| {
         synth303.event(PITCH_BEND, (value & 0x7f) as u8, (value >> 7) as u8);
     }));
     let message = |name: &str, status: u8, data1: u8, data2: u8| {
-        Change::new(name, "sent", move |synth303: &mut Synth303| synth303.event(status, data1, data2))
+        Change::new(name, "sent", move |synth303: &mut synth303| synth303.event(status, data1, data2))
     };
     all.push(message("all sound off (120)", CONTROL, 120, 0));
-    all.push(Change::starting("all sound off (120), then a key", "sent", |synth303: &mut Synth303| {
+    all.push(Change::starting("all sound off (120), then a key", "sent", |synth303: &mut synth303| {
         synth303.event(CONTROL, 120, 0);
         synth303.event(NOTE_ON, 50, 80);
     }));
@@ -161,7 +161,7 @@ fn changes(synth303: &Synth303) -> Vec<Change<Synth303>> {
     all.push(message("all notes off (123)", CONTROL, 123, 0));
     all.push(message("note off", NOTE_OFF, 45, 0));
     let strike = |name: &str, key: u8, velocity: u8| {
-        Change::starting(name, "sent", move |synth303: &mut Synth303| synth303.event(NOTE_ON, key, velocity))
+        Change::starting(name, "sent", move |synth303: &mut synth303| synth303.event(NOTE_ON, key, velocity))
     };
     all.push(strike("note on, the key again", 45, 80));
     all.push(strike("note on, a key below", 33, 80));
@@ -172,8 +172,8 @@ fn changes(synth303: &Synth303) -> Vec<Change<Synth303>> {
     all.push(message("channel pressure (ignored)", CHANNEL_PRESSURE, 127, 0));
     all.push(message("program change (ignored)", PROGRAM, 5, 0));
     all.push(message("controller 1 (ignored)", CONTROL, 1, 127));
-    all.push(Change::new("release_all", "called", Synth303::release_all));
-    all.push(Change::new("reset", "called", Synth303::reset));
+    all.push(Change::new("release_all", "called", synth303::release_all));
+    all.push(Change::new("reset", "called", synth303::reset));
     all
 }
 
@@ -195,18 +195,18 @@ fn no_control_steps_the_signal() {
 
 #[test]
 fn all_sound_off_silences_within_1024_samples() {
-    all_sound_off_silences(&sounds(), &|synth303: &mut Synth303| synth303.event(CONTROL, 120, 0), 1_024);
+    all_sound_off_silences(&sounds(), &|synth303: &mut synth303| synth303.event(CONTROL, 120, 0), 1_024);
 }
 
 #[test]
 fn all_sound_off_leaves_the_pedal_where_it_is() {
     all_sound_off_leaves_the_pedal(
         &|| {
-            let mut synth303 = Synth303::new();
+            let mut synth303 = synth303::new();
             synth303.set_patch(&bright());
             synth303
         },
-        &Synth303::event,
+        &synth303::event,
     );
 }
 
@@ -214,10 +214,10 @@ fn all_sound_off_leaves_the_pedal_where_it_is() {
 fn messages_that_come_during_all_sound_off_are_taken_after_it() {
     messages_after_all_sound_off_are_taken(
         &|| {
-            let mut synth303 = Synth303::new();
+            let mut synth303 = synth303::new();
             synth303.set_patch(&bright());
             synth303
         },
-        &Synth303::event,
+        &synth303::event,
     );
 }

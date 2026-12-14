@@ -66,7 +66,7 @@ pub const KEY_MODE: u8 = 111;
 /// [`KEY_MODE`], this project's own.
 pub const SPLIT_POINT: u8 = 112;
 /// The arpeggio's ON switch, off below 64 and on from it (S8-21 item 5),
-/// DEC-7904 item 11. The Jupiter-8 has no button of that name: its
+/// DEC-7904 item 11. The instrument synth8 models has no button of that name: its
 /// arpeggio is on while any MODE button is lit (owner's manual, printed
 /// page 12), and this switch stands for that. The controllers 113 to 117
 /// are the next five after [`SPLIT_POINT`] that MIDI 1.0 leaves undefined

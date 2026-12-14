@@ -30,7 +30,7 @@ fn program_change(number: u8) -> Message<'static> {
 
 /// A program whose every parameter is distinct to `seed`.
 fn distinct(seed: u16) -> Program {
-    let mut program = Program::default_for(Variant::Synth53);
+    let mut program = Program::default_for(Variant::synth53);
     let top = u16::from(KNOB_TOP) + 1;
     program.set(parameter::CUTOFF, (seed % top) as u8);
     program.set(parameter::OSC_A_FREQUENCY, (seed / top) as u8);
@@ -82,7 +82,7 @@ fn s53_32_the_worked_examples_pack_and_unpack() {
     assert_eq!(unpack(&packed)[..PROGRAM_BYTES], program);
     // Example 2: the first packet of the default program on synth53, its
     // frequency knobs at the normal range, 60 (S53-6, S53-30).
-    let default = pack(Program::default_for(Variant::Synth53).bytes());
+    let default = pack(Program::default_for(Variant::synth53).bytes());
     assert_eq!(default[..8], [0x00, 0x3C, 0x3C, 0x00, 0x01, 0x00, 0x00, 0x00]);
     // Example 3: the last packet of any program.
     assert_eq!(default[PACKED_BYTES - 8..], [0; 8]);
@@ -112,7 +112,7 @@ fn s53_31_random_programs_pack_and_unpack_to_themselves() {
 // Verifies S53-28 and S53-29: the two dumps' bytes, and how they read.
 #[test]
 fn s53_28_s53_29_the_dumps_are_as_page_12_gives_them() {
-    let program = Program::default_for(Variant::Synth52);
+    let program = Program::default_for(Variant::synth52);
     let edit = edit_buffer_dump(&program);
     assert_eq!(edit.len(), 157);
     assert_eq!(edit[..4], [0xF0, 0x01, 0x31, 0x03]);
@@ -160,13 +160,13 @@ fn s53_33_a_player_holds_to_the_maximum_and_the_check_refuses_above_it() {
         }
     }
     // A dump with non-zero reserved bytes passes unchanged.
-    let mut bytes = *Program::default_for(Variant::Synth53).bytes();
+    let mut bytes = *Program::default_for(Variant::synth53).bytes();
     bytes[70] = 9;
     bytes[127] = 0x7F;
     let program = Program::from_bytes(bytes);
     assert_eq!(check_patch(&edit_buffer_dump(&program)).map(|found| *found.bytes()), Ok(bytes));
     // The strict check names a parameter above its maximum.
-    let mut above = *Program::default_for(Variant::Synth53).bytes();
+    let mut above = *Program::default_for(Variant::synth53).bytes();
     above[usize::from(parameter::CUTOFF)] = 121;
     assert_eq!(
         check_patch(&edit_buffer_dump(&Program::from_bytes(above))),
@@ -179,21 +179,21 @@ fn s53_33_a_player_holds_to_the_maximum_and_the_check_refuses_above_it() {
 // give back the default program; a field above its maximum is refused.
 #[test]
 fn s53_38_fields_write_the_revision_from_the_kind() {
-    for variant in [Variant::Synth53, Variant::Synth52, Variant::Synth51] {
+    for variant in [Variant::synth53, Variant::synth52, Variant::synth51] {
         let default = Program::default_for(variant);
         let fields = Fields::of(&default);
         assert_eq!(fields.program(variant), Ok(default), "{variant:?}");
-        assert_eq!(default.get(parameter::FILTER_REV_SELECT), u8::from(variant == Variant::Synth53));
+        assert_eq!(default.get(parameter::FILTER_REV_SELECT), u8::from(variant == Variant::synth53));
         assert_eq!(pack_patch(&fields, variant), Ok(edit_buffer_dump(&default)));
     }
     let fields = Fields { unison_detune: 8, ..Fields::default() };
     assert_eq!(
-        fields.program(Variant::Synth53),
+        fields.program(Variant::synth53),
         Err(ParameterError { parameter: parameter::UNISON_DETUNE, maximum: 7, value: 8 })
     );
     // A program of the 2020 instrument with the other filter plays on any
     // kind: the check does not refuse it.
-    let mut other = Program::default_for(Variant::Synth53);
+    let mut other = Program::default_for(Variant::synth53);
     other.set(parameter::FILTER_REV_SELECT, 0);
     assert_eq!(check_patch(&edit_buffer_dump(&other)), Ok(other));
 }
@@ -235,7 +235,7 @@ fn s53_13_s53_18_bank_select_and_program_change_reach_400_programs() {
     let images = ten_banks();
     let slices: Vec<&[u8]> = images.iter().map(Vec::as_slice).collect();
     let banks = Banks::new(&slices);
-    let mut part = Part::new(Variant::Synth53);
+    let mut part = Part::new(Variant::synth53);
     for value in 0..=12u8 {
         let group = if value <= 10 { value.saturating_sub(1) } else { 9 };
         let selected = part.take(&cc(32, value), &banks);
@@ -255,7 +255,7 @@ fn s53_13_s53_18_bank_select_and_program_change_reach_400_programs() {
     // 40 to 127, and a group no bank holds: the default, passed over.
     for number in [40, 127] {
         assert_eq!(part.take(&program_change(number), &banks), Change::Program { outcome: Outcome::PassedOver });
-        assert_eq!(*part.program(), Program::default_for(Variant::Synth53));
+        assert_eq!(*part.program(), Program::default_for(Variant::synth53));
     }
     let one = bank(2, 3);
     let banks = Banks::new(&[&one]);
@@ -274,22 +274,22 @@ fn s53_13_s53_18_bank_select_and_program_change_reach_400_programs() {
 #[test]
 fn s53_18_the_first_program_and_a_faulty_one() {
     let image = bank(5, 2);
-    let mut part = Part::new(Variant::Synth52);
+    let mut part = Part::new(Variant::synth52);
     assert_eq!(part.start(&Banks::new(&[&image])), Outcome::Applied);
     assert_eq!(*part.program(), distinct(200));
     assert_eq!(part.group(), 0);
     let mut faulty = bank(5, 1);
     faulty.insert(20, 1);
-    let mut part = Part::new(Variant::Synth52);
+    let mut part = Part::new(Variant::synth52);
     assert_eq!(part.start(&Banks::new(&[&faulty])), Outcome::PatchRefused);
-    assert_eq!(*part.program(), Program::default_for(Variant::Synth52));
+    assert_eq!(*part.program(), Program::default_for(Variant::synth52));
     let banks = Banks::new(&[&faulty]);
     part.take(&cc(32, 6), &banks);
     assert_eq!(part.take(&program_change(0), &banks), Change::Program { outcome: Outcome::PatchRefused });
     // A bank without program 0 starts at the default, which is no fault.
-    let mut part = Part::new(Variant::Synth53);
+    let mut part = Part::new(Variant::synth53);
     assert_eq!(part.start(&Banks::none()), Outcome::Applied);
-    assert_eq!(*part.program(), Program::default_for(Variant::Synth53));
+    assert_eq!(*part.program(), Program::default_for(Variant::synth53));
 }
 
 // Verifies S53-21: each controller of the table sets exactly its
@@ -300,7 +300,7 @@ fn s53_21_each_controller_sets_its_parameter() {
     for (number, parameter) in CONTROLLERS {
         let most = maximum(u16::from(parameter)).unwrap();
         for value in [0, 1, most, DATA_MAX] {
-            let mut part = Part::new(Variant::Synth53);
+            let mut part = Part::new(Variant::synth53);
             let before = *part.program();
             part.take(&cc(number, value), &banks);
             let after = part.program();
@@ -330,7 +330,7 @@ fn nrpn(part: &mut Part, number: u16, value: u16) -> Change {
 fn s53_22_s53_23_parameter_numbers_set_the_edit_buffer() {
     let banks = Banks::none();
     for &(number, most) in &PROGRAM_RANGES {
-        let mut part = Part::new(Variant::Synth53);
+        let mut part = Part::new(Variant::synth53);
         nrpn(&mut part, u16::from(number), u16::from(most));
         assert_eq!(part.program().get(number), most);
         // Above the maximum: the maximum.
@@ -349,7 +349,7 @@ fn s53_22_s53_23_parameter_numbers_set_the_edit_buffer() {
         part.take(&cc(96, 0), &banks);
         assert_eq!(part.program().get(number), most);
     }
-    let mut part = Part::new(Variant::Synth53);
+    let mut part = Part::new(Variant::synth53);
     // 98 alone keeps the most significant part.
     nrpn(&mut part, 17, 100);
     part.take(&cc(98, 18), &banks);
@@ -389,7 +389,7 @@ fn s53_22_s53_23_parameter_numbers_set_the_edit_buffer() {
 #[test]
 fn s53_8_the_pitch_wheel_range() {
     let banks = Banks::none();
-    let mut part = Part::new(Variant::Synth53);
+    let mut part = Part::new(Variant::synth53);
     assert_eq!(part.bend_range_cents(), 700);
     for (value, cents) in [(0, 100), (6, 700), (11, 1_200), (127, 1_200)] {
         assert_eq!(part.take(&cc(70, value), &banks), Change::BendRange);
@@ -402,7 +402,7 @@ fn s53_8_the_pitch_wheel_range() {
         assert_eq!(part.bend_range_cents(), cents);
     }
     part.take(&cc(70, 2), &banks);
-    let mut zero = Program::default_for(Variant::Synth53);
+    let mut zero = Program::default_for(Variant::synth53);
     zero.set(parameter::PITCH_WHEEL_RANGE, 0);
     let image = program_dump(0, 0, &zero).unwrap();
     let banks = Banks::new(&[&image]);
@@ -421,7 +421,7 @@ fn s53_8_the_pitch_wheel_range() {
 fn s53_16_reset_all_controllers_is_rp_015() {
     let banks = Banks::none();
     for value in [0, 127] {
-        let mut part = Part::new(Variant::Synth53);
+        let mut part = Part::new(Variant::synth53);
         for (number, set) in [(1, 90), (64, 127), (7, 40), (74, 33), (32, 4), (73, 50), (70, 3)] {
             part.take(&cc(number, set), &banks);
         }
@@ -453,7 +453,7 @@ fn s53_2_what_the_family_takes() {
         .collect();
     expected.sort_unstable();
     assert_eq!(taken, expected);
-    let program = Program::default_for(Variant::Synth53);
+    let program = Program::default_for(Variant::synth53);
     assert!(accepts(&Message::SystemExclusive(&edit_buffer_dump(&program)[1..])));
     assert!(!accepts(&Message::SystemExclusive(&program_dump(0, 0, &program).unwrap()[1..])));
 }

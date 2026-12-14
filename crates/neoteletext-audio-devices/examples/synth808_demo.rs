@@ -23,7 +23,7 @@
 
 use neoteletext_audio_devices::SAMPLE_RATE;
 use neoteletext_audio_devices::synth808::patch::{CONTROLLERS, byte};
-use neoteletext_audio_devices::synth808::{Patch, Synth808};
+use neoteletext_audio_devices::synth808::{Patch, synth808};
 
 /// Beats a minute, and the seconds of a sixteenth.
 const TEMPO: f64 = 120.0;
@@ -127,7 +127,7 @@ fn main() {
     turn(&mut score, CONTROLLERS[byte::SD_SNAPPY], 30.0, 120.0, 6.0 * length, 2.0 * length);
     score.sort_by(|first, second| first.0.total_cmp(&second.0));
 
-    let mut synth808 = Synth808::new();
+    let mut synth808 = synth808::new();
     synth808.set_patch(&Patch::DEFAULT.with(byte::BD_DECAY, 40).with(byte::SD_SNAPPY, 30).with(byte::OH_DECAY, 50));
     let mut samples = vec![0i16; ((BARS as f64 * length + TAIL) * f64::from(SAMPLE_RATE)).round() as usize];
     let mut done = 0;

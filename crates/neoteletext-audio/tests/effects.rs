@@ -29,7 +29,7 @@ use neoteletext_audio::record::{
 use neoteletext_audio::{Codec, INSTRUMENT_BLOCK_SAMPLES, INSTRUMENT_RATE, local_charge, rate_code};
 
 /// The three effects, by code and name (effects.md section 4 item 1).
-const EFFECTS: [(Codec, u8); 3] = [(Codec::TapeEcho, 22), (Codec::HallReverb, 23), (Codec::BandVocoder, 24)];
+const EFFECTS: [(Codec, u8); 3] = [(Codec::tapeecho, 22), (Codec::hallreverb, 23), (Codec::bandvocoder, 24)];
 /// An effect's setup block (MIDI-23): input level 127 from channel 0
 /// (controller 20), take mask 1 (24), at tick 0.
 const SETUP: [u8; 8] = [0x00, 0xB0, 20, 127, 0x00, 0xB0, 24, 1];
@@ -144,7 +144,7 @@ fn effect(handle: u8, codec: Codec) -> Sound {
 
 /// A synth303 local sound with handle `handle`, naming the bank [`BANK`].
 fn instrument(handle: u8) -> Sound {
-    let mut sound = Sound::local(handle, 1, Codec::Synth303, &[0x00, 0xB0, 7, 100]).unwrap();
+    let mut sound = Sound::local(handle, 1, Codec::synth303, &[0x00, 0xB0, 7, 100]).unwrap();
     sound.banks = vec![BANK];
     sound
 }
@@ -154,7 +154,7 @@ fn receiver_with_bank<'a>(arena: &'a mut [u8], sink: &mut Recorder) -> Receiver<
     let mut receiver: Receiver<'_, 8, 2> = Receiver::new(arena);
     receiver.open_page(Some(PAGE), sink);
     // synth303's patch is 8 bytes (S303-14); a bank of one.
-    push(&mut receiver, &Sound::bank(BANK, 1, Codec::Synth303, &[64, 40, 96, 72, 56, 96, 0, 127]).unwrap(), sink);
+    push(&mut receiver, &Sound::bank(BANK, 1, Codec::synth303, &[64, 40, 96, 72, 56, 96, 0, 127]).unwrap(), sink);
     receiver
 }
 
@@ -273,8 +273,8 @@ fn local_sounds_are_bounded_by_their_charges() {
     let mut sink = Recorder::default();
     let mut receiver = receiver_with_bank(&mut arena, &mut sink);
     let (first, second, third) = (instrument(1), instrument(2), instrument(3));
-    let echo = effect(4, Codec::TapeEcho);
-    let reverb = effect(5, Codec::HallReverb);
+    let echo = effect(4, Codec::tapeecho);
+    let reverb = effect(5, Codec::hallreverb);
     for sound in [&first, &second, &third, &echo, &reverb] {
         push(&mut receiver, sound, &mut sink);
     }
@@ -292,7 +292,7 @@ fn local_sounds_are_bounded_by_their_charges() {
     let mut sink = Recorder::default();
     let mut receiver = receiver_with_bank(&mut arena, &mut sink);
     let charge = |codec| local_charge(codec).unwrap();
-    receiver.set_local_capacity(Some(charge(Codec::TapeEcho) + 2 * charge(Codec::Synth303)));
+    receiver.set_local_capacity(Some(charge(Codec::tapeecho) + 2 * charge(Codec::synth303)));
     for sound in [&first, &second, &third, &echo] {
         push(&mut receiver, sound, &mut sink);
     }

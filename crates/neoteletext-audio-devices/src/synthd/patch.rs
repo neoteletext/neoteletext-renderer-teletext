@@ -2,7 +2,7 @@
 //! marked in, and its 60 bytes on the wire
 //! (`neoteletext-common/docs/audio/synthd.md`, SD-17 to SD-22).
 //!
-//! synthD has no memory and no patch format of its own: a sound is the
+//! synthd has no memory and no patch format of its own: a sound is the
 //! positions of its knobs and switches, written down on a sound chart.
 //! [`Patch`] is those positions, in the dials' units; on the wire a patch
 //! is the values of the 60 controllers that move them, in the order of
@@ -16,8 +16,8 @@
 //! to the external input feeds it, so its volume is how much of the
 //! output returns.
 //!
-//! Source: the controls and their dials are those of the owner's manual
-//! ("A guide to the operation of the Mini Moog Model D", sections E to J)
+//! Source: the controls and their dials are those of the owner's
+//! manual ("A guide to the operation of the Mini Moog Model D", sections E to J)
 //! and of the service manual's figure 7-1, the front panel control
 //! diagram; the dials' markings are those the 1974 sound charts write
 //! their settings in.

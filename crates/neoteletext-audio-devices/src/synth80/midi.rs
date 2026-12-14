@@ -1,28 +1,28 @@
 //! synth80 as a player plays it ([`crate::midi::Instrument`]): its
 //! family document's messages, control map, patches, banks and program
 //! changes (`neoteletext-common/docs/audio/synth80.md`), on the common
-//! layer of [`crate::midi::common`], which [`Synth80`] keeps.
+//! layer of [`crate::midi::common`], which [`synth80`] keeps.
 
 use crate::midi::{Banks, Instrument, Message, Outcome};
 
-use super::Synth80;
+use super::synth80;
 
 /// synth80 behind a player's one trait.
 #[derive(Clone, Debug)]
 pub struct Midi {
-    synth80: Synth80,
+    synth80: synth80,
 }
 
 impl Midi {
     /// `synth80`, as a player plays it.
     #[must_use]
-    pub const fn new(synth80: Synth80) -> Self {
+    pub const fn new(synth80: synth80) -> Self {
         Self { synth80 }
     }
 
     /// The instrument.
     #[must_use]
-    pub const fn synth80(&self) -> &Synth80 {
+    pub const fn synth80(&self) -> &synth80 {
         &self.synth80
     }
 }

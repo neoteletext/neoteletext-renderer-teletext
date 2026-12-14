@@ -127,13 +127,13 @@ fn the_patches_of_one_byte_a_setting_go_both_ways() {
 }
 
 // Verifies DEC-7904 for synth106 and synth60 (their patch dumps, S106-18
-// and S106-31), synthD (its 60 values, SD-22) and the synth53 family (its
+// and S106-31), synthd (its 60 values, SD-22) and the synth53 family (its
 // edit buffer dump, S53-47): each setting set by name survives the
 // family's patch bytes.
 #[test]
 fn the_packed_patches_go_both_ways() {
     use neoteletext_audio_devices::{synth53::interface as s53, synth106::interface as s106, synthd::interface as sd};
-    for model in [synth106::Model::Synth106, synth106::Model::Synth60] {
+    for model in [synth106::Model::synth106, synth106::Model::synth60] {
         let table = s106::parameters(model);
         for settings in named(table, |number| s106::default_value(model, number))
             .map(|settings| held(settings, table, |number| s106::is_live(model, number)))
@@ -155,7 +155,7 @@ fn the_packed_patches_go_both_ways() {
         };
         round_trip("synthd", &sd::PARAMETERS, sd::DEFAULT_PATCH, &settings, sd::set_parameter, through, sd::parameter);
     }
-    for variant in [s53::Variant::Synth53, s53::Variant::Synth52, s53::Variant::Synth51] {
+    for variant in [s53::Variant::synth53, s53::Variant::synth52, s53::Variant::synth51] {
         for settings in named(&s53::PARAMETERS, |number| s53::default_value(variant, number)) {
             let through = |program: &s53::Program| s53::check_patch(&s53::edit_buffer_dump(program)).unwrap();
             let program = s53::Program::default_for(variant);

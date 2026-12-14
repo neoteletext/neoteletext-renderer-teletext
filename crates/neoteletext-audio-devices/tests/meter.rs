@@ -42,7 +42,7 @@ fn envelope(kind: Kind) -> Vec<Sent> {
         // Operator 1's envelope generator: a first rate that rises, a
         // second and third that fall to a third level below the first, and
         // a fourth that falls to nothing.
-        Family::Synth7 => &[
+        Family::synth7 => &[
             ("op1_eg_rate_1", 60),
             ("op1_eg_rate_2", 50),
             ("op1_eg_rate_3", 50),
@@ -52,16 +52,16 @@ fn envelope(kind: Kind) -> Vec<Sent> {
             ("op1_eg_level_3", 70),
             ("op1_eg_level_4", 0),
         ],
-        Family::Synth106 => &[("attack", 40), ("decay", 40), ("sustain", 64), ("release", 40)],
-        Family::SynthD => &[
+        Family::synth106 => &[("attack", 40), ("decay", 40), ("sustain", 64), ("release", 40)],
+        Family::synthd => &[
             ("loudness_attack_time", 1_000),
             ("loudness_decay_time", 600),
             ("loudness_sustain_level", 8_000),
             ("decay_switch", 127),
         ],
-        Family::Synth53 => &[("attack_vca", 40), ("decay_vca", 40), ("sustain_vca", 60), ("release_vca", 40)],
-        Family::Synth8 => &[("env2_attack", 40), ("env2_decay", 40), ("env2_sustain", 64), ("env2_release", 40)],
-        Family::Synth80 => &[
+        Family::synth53 => &[("attack_vca", 40), ("decay_vca", 40), ("sustain_vca", 60), ("release_vca", 40)],
+        Family::synth8 => &[("env2_attack", 40), ("env2_decay", 40), ("env2_sustain", 64), ("env2_release", 40)],
+        Family::synth80 => &[
             ("channel_1_amplifier_attack", 40),
             ("channel_1_amplifier_decay", 40),
             ("channel_1_amplifier_sustain", 64),
@@ -97,7 +97,7 @@ fn stages(instrument: &mut dyn Instrument, until: impl Fn(Meter) -> bool) -> Vec
 /// no sustain level (module `synth303`, "Amplifier"; S303-24), so that its
 /// held note stays in decay.
 fn held(kind: Kind) -> MeterStage {
-    if kind.family == Family::Synth303 { MeterStage::Decay } else { MeterStage::Sustain }
+    if kind.family == Family::synth303 { MeterStage::Decay } else { MeterStage::Sustain }
 }
 
 fn kinds(met: &[Meter]) -> Vec<MeterStage> {
@@ -169,8 +169,8 @@ fn a_note_passes_attack_decay_sustain_and_release_in_every_family() {
 fn the_newest_sounding_voice_is_read_and_every_voice_counted() {
     let banks = Banks::none();
     for kind in note_kinds() {
-        // synthD and synth303 are one voice.
-        let most = if matches!(kind.family, Family::SynthD | Family::Synth303) { 1 } else { 2 };
+        // synthd and synth303 are one voice.
+        let most = if matches!(kind.family, Family::synthd | Family::synth303) { 1 } else { 2 };
         let mut played = enveloped(kind, &banks);
         played.midi(&note_on(0, 60, 100).message(), &banks);
         let held_stage = held(kind);
@@ -202,7 +202,7 @@ fn parts_are_metered_apart() {
     assert_ne!(synth7.meter(5).stage, MeterStage::Idle);
     assert_eq!((synth7.meter(4).stage, synth7.meter(4).voices), (MeterStage::Idle, 1));
     // synth8 split at key 60: a key below plays the lower patch, part 1.
-    let mut synth = synth8::Synth8::new();
+    let mut synth = synth8::synth8::new();
     synth.set_key_mode(synth8::KeyMode::Split);
     synth.set_split(60);
     let mut split = synth8::midi::Midi::new(synth);
@@ -225,7 +225,7 @@ fn parts_are_metered_apart() {
 fn the_synth6581_familys_voices_are_its_parts() {
     let banks = Banks::none();
     let kind = KINDS[0];
-    let mut chip = synth6581::midi::Midi::new(synth6581::Variant::Synth6581, synth6581::ChipClock::Pal);
+    let mut chip = synth6581::midi::Midi::new(synth6581::Variant::synth6581, synth6581::ChipClock::Pal);
     chip.start(&banks);
     assert_eq!([chip.meter(0), chip.meter(1), chip.meter(2), chip.meter(3)], [Meter::IDLE; 4]);
     let write = |chip: &mut synth6581::midi::Midi, name: &str, value: i32| {

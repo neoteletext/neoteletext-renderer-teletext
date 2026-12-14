@@ -21,7 +21,7 @@ mod support;
 
 use neoteletext_audio_devices::SAMPLE_RATE;
 use neoteletext_audio_devices::synth6581::fir_table::{FILTER, ONE_SHIFT, PHASES, TAPS};
-use neoteletext_audio_devices::synth6581::{ChipClock, Synth6581, Variant};
+use neoteletext_audio_devices::synth6581::{ChipClock, Variant, synth6581};
 use support::{CLOCKS, decibels, pitch, render, spectrum, start};
 
 const SAWTOOTH: u8 = 0x20;
@@ -151,7 +151,7 @@ fn what_folds_below_20_khz_is_75_db_under_the_tone() {
     const SAMPLES: usize = 1 << 16;
     for clock in CLOCKS {
         for (control, name) in [(SAWTOOTH, "sawtooth"), (PULSE, "pulse")] {
-            let mut synth6581 = Synth6581::new(Variant::Synth8580, clock);
+            let mut synth6581 = synth6581::new(Variant::synth8580, clock);
             synth6581.write(MODE_VOLUME, 0x0F);
             synth6581.write(3, 0x08);
             start(&mut synth6581, 0, 0x8000, control);
@@ -173,7 +173,7 @@ fn a_tone_of_no_whole_period_has_only_the_chips_own_images() {
     // the real chip's does: a sawtooth of period P cycles has them at 1 /
     // P and less of its level. The decimator must add nothing near that.
     let clock = ChipClock::Pal;
-    let mut synth6581 = Synth6581::new(Variant::Synth8580, clock);
+    let mut synth6581 = synth6581::new(Variant::synth8580, clock);
     synth6581.write(MODE_VOLUME, 0x0F);
     start(&mut synth6581, 0, 0xFFFF, SAWTOOTH);
     let _ = render(&mut synth6581, 0.5);
@@ -188,7 +188,7 @@ fn a_tone_of_no_whole_period_has_only_the_chips_own_images() {
 #[test]
 fn ten_seconds_of_samples_are_ten_seconds_of_chip_cycles() {
     for clock in CLOCKS {
-        let mut synth6581 = Synth6581::new(Variant::Synth6581, clock);
+        let mut synth6581 = synth6581::new(Variant::synth6581, clock);
         let mut block = [0i16; 960];
         let mut rendered = 0u64;
         for second in 1..=10u64 {
@@ -207,7 +207,7 @@ fn ten_seconds_of_samples_are_ten_seconds_of_chip_cycles() {
         }
         assert_eq!(rendered, 10 * u64::from(SAMPLE_RATE));
         // An odd number of samples at a time comes to the same count.
-        let mut odd = Synth6581::new(Variant::Synth6581, clock);
+        let mut odd = synth6581::new(Variant::synth6581, clock);
         let mut left = rendered as usize;
         while left > 0 {
             let count = left.min(977);

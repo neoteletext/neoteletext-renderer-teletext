@@ -1,4 +1,4 @@
-//! What the tests of synthD share: playing a patch and a few keys,
+//! What the tests of synthd share: playing a patch and a few keys,
 //! and measuring what comes out, in f64. Each test file includes it as a
 //! module; by itself it tests nothing.
 
@@ -16,7 +16,7 @@
 )]
 
 use neoteletext_audio_instruments::SAMPLE_RATE;
-use neoteletext_audio_instruments::synthd::{Patch, SynthD, Waveform};
+use neoteletext_audio_instruments::synthd::{Patch, Waveform, synthd};
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;
@@ -39,7 +39,7 @@ pub fn samples(seconds: f64) -> usize {
 /// tests' levels were taken: a quarter of the mixed output as full scale
 /// 1, with the output's gain, which sets the level the crate's
 /// instruments share, taken out again.
-pub fn render(synthd: &mut SynthD, seconds: f64) -> Vec<f64> {
+pub fn render(synthd: &mut synthd, seconds: f64) -> Vec<f64> {
     /// One in Q28, and the quarter.
     const ONE_Q28: f64 = 268_435_456.0;
     const QUARTER: f64 = 0.25;
@@ -51,8 +51,8 @@ pub fn render(synthd: &mut SynthD, seconds: f64) -> Vec<f64> {
 
 /// An instrument playing a patch, its oscillators not drifting.
 #[must_use]
-pub fn instrument(patch: &Patch) -> SynthD {
-    let mut synthd = SynthD::new();
+pub fn instrument(patch: &Patch) -> synthd {
+    let mut synthd = synthd::new();
     synthd.set_drift(0);
     synthd.set_patch(patch);
     synthd

@@ -47,8 +47,8 @@
 //!
 //! The instrument modelled has none. synth8 is played and programmed as
 //! `neoteletext-common/docs/audio/synth8.md` specifies (cited "S8-n"):
-//! Roland's chart for the JUPITER-08, read with its reference manual, with
-//! this project's additions where they are silent. [`Synth8::event`] takes
+//! the MIDI implementation chart for the JUPITER-08, read with its reference manual, with
+//! this project's additions where they are silent. [`synth8::event`] takes
 //! every channel message but program change, which needs the sound's
 //! banks and is [`midi::Midi`](super::midi::Midi)'s; the patch is 42
 //! control-change values ([`Patch`]), which the voices read through
@@ -57,9 +57,9 @@
 //! # Whose work this is
 //!
 //! It is written under the clean-room procedure of DEC-6428, from
-//! Roland's service notes (second edition), owner's manual,
+//! the service notes (second edition), owner's manual,
 //! specifications and parameter correspondence table of synth8,
-//! Roland's factory patch sheets, and the published write-ups named
+//! the factory patch sheets, and the published write-ups named
 //! where each figure is used, with no code and no table from any
 //! emulator or plugin. No reference program was run: none that may be is
 //! open. Each constant names its source where it is defined, in [`law`],
@@ -371,7 +371,8 @@ const CENTS: i32 = 1_200;
 /// the same patches, settings and messages and rendered in calls of any
 /// lengths give the same samples.
 #[derive(Clone, Debug)]
-pub struct Synth8 {
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
+pub struct synth8 {
     key_mode: KeyMode,
     split: u8,
     balance: u8,
@@ -381,7 +382,7 @@ pub struct Synth8 {
     targets: [Panel; HALVES],
     /// Each panel's sliders as they stand, on their way to where the
     /// patch has them, with the patch's switches: what the voices are
-    /// given ([`Synth8::slide`]).
+    /// given ([`synth8::slide`]).
     panels: [Panel; HALVES],
     /// The upper and the lower half's share of the output as it stands,
     /// in Q30, on its way to what the balance asks.
@@ -394,7 +395,7 @@ pub struct Synth8 {
     deferred_count: usize,
     settings: [Settings; HALVES],
     assigners: [Assigner; HALVES],
-    /// The most voices sounding at once ([`Synth8::set_most_voices`]).
+    /// The most voices sounding at once ([`synth8::set_most_voices`]).
     most_voices: usize,
     lfos: [Lfo; HALVES],
     noises: [Noise; HALVES],
@@ -430,13 +431,13 @@ pub struct Synth8 {
     arpeggiator: Arpeggiator,
 }
 
-impl Default for Synth8 {
+impl Default for synth8 {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Synth8 {
+impl synth8 {
     /// An instrument at rest: [`KeyMode::Whole`], both patches
     /// [`Patch::DEFAULT`], the bender panel [`Performance::DEFAULT`].
     #[must_use]
@@ -488,7 +489,7 @@ impl Synth8 {
         synth8
     }
 
-    /// Puts the instrument back as [`Synth8::new`] made it, but for
+    /// Puts the instrument back as [`synth8::new`] made it, but for
     /// its patches, key mode, split point, balance and bender panel,
     /// which it keeps: silent, its controllers at rest, the count of
     /// ignored messages at zero.
@@ -601,7 +602,7 @@ impl Synth8 {
     /// between whole and the other two releases every voice, and a
     /// change to split releases what the hold kept of the upper half; a
     /// pedal that is down holds what is played after, in the halves it
-    /// reaches ([`Synth8::event`]).
+    /// reaches ([`synth8::event`]).
     pub fn set_key_mode(&mut self, key_mode: KeyMode) {
         let moved = (self.key_mode == KeyMode::Whole) != (key_mode == KeyMode::Whole);
         self.key_mode = key_mode;
@@ -636,7 +637,7 @@ impl Synth8 {
 
     /// The settings no patch holds as their controllers' values, as they
     /// were sent, as a patch's are (S8-21); a key mode set otherwise than
-    /// by its controller ([`Synth8::set_key_mode`]) reads as its canonical
+    /// by its controller ([`synth8::set_key_mode`]) reads as its canonical
     /// value (S8-21 item 4), and the split point as its key.
     #[must_use]
     pub fn live(&self) -> Live {
@@ -915,7 +916,7 @@ impl Synth8 {
         }
     }
 
-    /// How many messages [`Synth8::event`] has ignored since the
+    /// How many messages [`synth8::event`] has ignored since the
     /// instrument was made or reset.
     #[must_use]
     pub const fn ignored_events(&self) -> u64 {
@@ -969,8 +970,8 @@ impl Synth8 {
     ///   of the lower (S8-2 item 4, S8-16).
     ///
     /// Anything else, a program change among them (it needs the sound's
-    /// banks: [`Synth8::program`]), is passed over and counted
-    /// ([`Synth8::ignored_events`]). While all sound off takes the sound
+    /// banks: [`synth8::program`]), is passed over and counted
+    /// ([`synth8::ignored_events`]). While all sound off takes the sound
     /// out, a message waits for it to have gone, up to 16 of them, and is
     /// answered by whether synth8 takes such a message at all
     /// ([`interface::accepts`]).
@@ -1409,7 +1410,7 @@ fn arpeggio(live: Live) -> crate::arpeggio::Settings {
 )]
 mod tests {
     extern crate std;
-    use super::{AssignMode, HALF_VOICES, HALVES, KeyMode, LOWER, Param, Patch, Synth8, UPPER, VOICES};
+    use super::{AssignMode, HALF_VOICES, HALVES, KeyMode, LOWER, Param, Patch, UPPER, VOICES, synth8};
     use core::fmt::Write;
     use std::collections::BTreeSet;
     use std::{string::String, vec, vec::Vec};
@@ -1427,7 +1428,7 @@ mod tests {
     }
 
     /// Voices a half assigns in the key mode.
-    fn voices(synth8: &Synth8, half: usize) -> usize {
+    fn voices(synth8: &synth8, half: usize) -> usize {
         match synth8.key_mode {
             KeyMode::Whole => [VOICES, 0][half],
             KeyMode::Dual | KeyMode::Split => HALF_VOICES,
@@ -1435,14 +1436,14 @@ mod tests {
     }
 
     /// The voices of a half whose gate is on, each with its key.
-    fn gated(synth8: &Synth8, half: usize) -> Vec<(usize, u8)> {
+    fn gated(synth8: &synth8, half: usize) -> Vec<(usize, u8)> {
         let slots = synth8.assigners[half].slots();
         (0..voices(synth8, half)).filter(|&place| slots[place].gate).map(|place| (place, slots[place].key)).collect()
     }
 
     /// What holds whatever was played; `down` are the keys under a
     /// finger.
-    fn check(synth8: &Synth8, down: &BTreeSet<u8>, log: &str) {
+    fn check(synth8: &synth8, down: &BTreeSet<u8>, log: &str) {
         for half in 0..HALVES {
             let gated = gated(synth8, half);
             // The hold holds the whole keyboard in every key mode (S8-11).
@@ -1481,7 +1482,7 @@ mod tests {
         let sequences: u64 = if cfg!(debug_assertions) { 100 } else { 1_500 };
         for seed in 1..=sequences {
             let mut random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-            let mut synth8 = Synth8::new();
+            let mut synth8 = synth8::new();
             let mut down: BTreeSet<u8> = BTreeSet::new();
             let mut log = String::new();
             let mut out = [0i16; 40];

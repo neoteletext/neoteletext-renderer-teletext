@@ -116,7 +116,7 @@ impl Tracker {
                 self.moved = false;
             }
             (Message::Channel(message), Effect::BendRange(_)) => {
-                self.range_by = if message.kind() == status::CONTROL_CHANGE && message.data1 == ju06a::BEND_RANGE {
+                self.range_by = if message.kind() == status::CONTROL_CHANGE && message.data1 == panel::BEND_RANGE {
                     RangeBy::Controller(bend_semitones(message.data2))
                 } else {
                     RangeBy::Registered
@@ -164,7 +164,7 @@ impl Tracker {
         let state = self.part.common().channel(0);
         if state.bend_range_cents != DEFAULT_BEND_RANGE_CENTS {
             match self.range_by {
-                RangeBy::Controller(semitones) => out(cc(ju06a::BEND_RANGE, bend_range_value(semitones))),
+                RangeBy::Controller(semitones) => out(cc(panel::BEND_RANGE, bend_range_value(semitones))),
                 RangeBy::Registered | RangeBy::Default => {
                     let range = state.bend_range_cents;
                     let byte = |value: u16| u8::try_from(value).unwrap_or(DATA_MAX).min(DATA_MAX);

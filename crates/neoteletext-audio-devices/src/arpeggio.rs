@@ -13,16 +13,16 @@
 //! What the two instruments share is here; how they differ is an
 //! [`Order`] and a most of keys, given when one is made:
 //!
-//! - **synth60**, the Juno-60 (owner's manual, printed page 19): modes UP,
+//! - **synth60** (Juno-60 owner's manual, printed page 19): modes UP,
 //!   UP/DOWN and DOWN, range 1, 2 or 3 octaves, a RATE knob, and an
 //!   ARPEGGIO CLOCK IN jack, "1 note per 1 pulse", which when used leaves
 //!   the RATE knob idle (printed page 21). Its figure of the patterns for a
 //!   chord C, E, G plays the keys from the lowest up, and in UP/DOWN turns
 //!   at the top and the bottom without playing either twice: C E G E C
 //!   E G E over one octave; so the keys are in the order of their pitch.
-//! - **synth8**, the Jupiter-8 (owner's manual, printed pages 12 and 13):
+//! - **synth8** (Jupiter-8 owner's manual, printed pages 12 and 13):
 //!   modes UP, DOWN, U&D and RANDOM, range 1 to 4 octaves, a RATE knob, an
-//!   internal or external clock. "The Jupiter-8 will sequence any notes
+//!   internal or external clock. The manual: "The Jupiter-8 will sequence any notes
 //!   played on the keyboard, in the order that they are played", "and
 //!   will reproduce any sequence up to eight notes in length before
 //!   repeating the pattern": the keys are in the order played, eight at
@@ -43,27 +43,29 @@
 //! - Range n plays the sequence at its keys, then each key an octave up,
 //!   and so on to n − 1 octaves up; a key that would pass MIDI's highest,
 //!   127, is played as many octaves lower as bring it to 127 or below, as
-//!   the Juno-60 repeats its highest octave where the range passes its
-//!   keyboard ("the highest pitch range will be repeated", printed page
-//!   19).
+//!   synth60 repeats its highest octave where the range passes its
+//!   keyboard ("the highest pitch range will be repeated",
+//!   Juno-60 owner's manual, printed page 19).
 //! - DOWN plays the same keys from the top: the sequence backwards, from
 //!   the highest octave down. Up and down turns at each end without
-//!   playing the end twice, as the Juno-60's figure shows, on both
-//!   instruments. Random draws every key of every octave alike.
+//!   playing the end twice, as the figure in the Juno-60 owner's manual
+//!   shows (printed page 19), on both instruments. Random draws every key
+//!   of every octave alike.
 //! - The hold ([`Arpeggiator::hold`]) keeps the keys after the fingers
-//!   leave them, as the Juno-60's HOLD does with its arpeggio ("it will
-//!   continue to be played even after the keys are released", printed
-//!   page 20) and the Jupiter-8's pedal on the arpeggio's keys (printed
-//!   page 13); a key pressed while it holds and no finger is down begins a
-//!   new sequence, "a new Arpeggio" (Juno-60, printed page 20).
+//!   leave them, as synth60's HOLD does with its arpeggio ("it will
+//!   continue to be played even after the keys are released",
+//!   Juno-60 owner's manual, printed page 20) and synth8's pedal on the
+//!   arpeggio's keys (Jupiter-8 owner's manual, printed page 13); a key
+//!   pressed while it holds and no finger is down begins a new sequence,
+//!   "a new Arpeggio" (Juno-60 owner's manual, printed page 20).
 //! - On the timing clock, a step is so many clocks of MIDI's 24 a quarter
 //!   note ([`Clock`]); start begins the sequence again at the next clock,
 //!   continue goes on with it, stop halts it and lets its key go (MIDI 1.0
 //!   4.2, printed page 30, PDF 62). Before any start the clock is
 //!   followed, as the instruments' trigger jacks follow every pulse. On
 //!   its own clock start, continue and stop change nothing that is heard,
-//!   as the Jupiter-8's internal clock is not its outside one (printed
-//!   page 13); the transport's state they leave takes effect when the
+//!   as synth8's internal clock is not its outside one
+//!   (Jupiter-8 owner's manual, printed page 13); the transport's state they leave takes effect when the
 //!   timing clock is chosen.
 
 /// MIDI keys: the arpeggio holds each at most once.
@@ -72,8 +74,8 @@ pub const KEYS: usize = 128;
 const HIGHEST: u8 = 127;
 /// Keys in an octave.
 const OCTAVE: u8 = 12;
-/// The most octaves of a range: the Jupiter-8's 4 (owner's manual,
-/// printed page 12, the RANGE buttons 1 to 4).
+/// The most octaves of a range: synth8's 4
+/// (Jupiter-8 owner's manual, printed page 12, the RANGE buttons 1 to 4).
 pub const MOST_OCTAVES: u8 = 4;
 /// Timing clocks in a quarter note (MIDI 1.0 4.2, printed page 30, PDF
 /// 62: "sent at a rate of 24 per quarter note").
@@ -111,9 +113,9 @@ pub enum Mode {
 /// The order the held keys stand in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Order {
-    /// Lowest first: the Juno-60's.
+    /// Lowest first: synth60's.
     Pitch,
-    /// First played first: the Jupiter-8's.
+    /// First played first: synth8's.
     Played,
 }
 
@@ -633,10 +635,10 @@ mod tests {
         played(&mut arpeggiator, steps)
     }
 
-    // Verifies the Juno-60's figure of its patterns for C, E, G (owner's
-    // manual, printed page 19), every mode and range.
+    // Verifies synth60's patterns for C, E, G, every mode and range, by the
+    // figure in the Juno-60 owner's manual (printed page 19).
     #[test]
-    fn the_juno_60s_patterns_for_a_chord() {
+    fn synth60s_patterns_for_a_chord() {
         let (c1, e1, g1, c2, e2, g2) = (C + 12, E + 12, G + 12, C + 24, E + 24, G + 24);
         let cases: [(Mode, u8, Vec<u8>); 9] = [
             (Mode::Up, 1, vec![C, E, G, C, E, G]),
@@ -650,16 +652,16 @@ mod tests {
             (Mode::Down, 3, vec![g2, e2, c2, g1, e1, c1, G, E, C, g2]),
         ];
         for (mode, octaves, wanted) in cases {
-            // Pressed in any order, the Juno-60 plays them lowest first.
+            // Pressed in any order, synth60 plays them lowest first.
             let found = chord(Order::Pitch, mode, octaves, &[G, C, E], wanted.len());
             assert_eq!(found, wanted, "{mode:?} over {octaves}");
         }
     }
 
-    // Verifies the Jupiter-8's order: the keys as played, eight at most,
+    // Verifies synth8's order: the keys as played, eight at most,
     // and a fourth octave.
     #[test]
-    fn the_jupiter_8_plays_its_keys_in_the_order_played() {
+    fn synth8_plays_its_keys_in_the_order_played() {
         let mut arpeggiator = Arpeggiator::new(Order::Played, 8, settings(Mode::Up, 1));
         for key in [G, C, E] {
             let _ = arpeggiator.key_down(key);

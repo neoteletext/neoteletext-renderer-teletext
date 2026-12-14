@@ -6,7 +6,7 @@
 //!   (S8-23), the laws of the values (S8-21, S8-30), which messages synth8
 //!   takes (S8-1, S8-2), the bank image (S8-29) and the settings. They
 //!   hold no synthesis, and a program builds them alone.
-//! - The instrument, [`Synth8`] and its front end to a player
+//! - The instrument, [`synth8`] and its front end to a player
 //!   [`midi::Midi`], is behind the feature `synth8`.
 
 pub mod interface;

@@ -69,8 +69,8 @@ pub struct PatchField {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Priority {
     /// One of the few controls that make the family's sound most, which a
-    /// small panel shows alone: the TB-303's cutoff, resonance, envelope
-    /// modulation, decay and accent; the DX7's algorithm and operator
+    /// small panel shows alone: synth303's cutoff, resonance, envelope
+    /// modulation, decay and accent; synth7's algorithm and operator
     /// levels.
     Main,
     /// Every other setting.
@@ -97,7 +97,7 @@ pub enum Law {
 /// `floor((offset + v × numerator) ÷ denominator)`, where `v` is the value
 /// held to `low` and `high`; a value below `on_from` turns the control off
 /// and has no amount. Where the document rounds, its rounding is in the
-/// offset (synthD's pairs, SD-18); otherwise the ratio is the document's
+/// offset (synthd's pairs, SD-18); otherwise the ratio is the document's
 /// exact law and the floor only what an integer can hold.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Linear {
@@ -228,7 +228,7 @@ pub enum Unit {
     Register,
     /// A set of bits, each one thing switched on.
     Bits,
-    /// Divisions of the dial printed on the panel (synthD's 0 to 10).
+    /// Divisions of the dial printed on the panel (synthd's 0 to 10).
     Divisions,
     /// Samples at the device's rate.
     Samples,

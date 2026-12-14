@@ -17,7 +17,7 @@
 
 use neoteletext_audio_instruments::SAMPLE_RATE;
 use neoteletext_audio_instruments::synth8::patch::{slider_byte, vco2_range_value};
-use neoteletext_audio_instruments::synth8::{LfoWave, Param, Patch, Synth8, Vco1Range, Vco1Wave, Vco2Wave};
+use neoteletext_audio_instruments::synth8::{LfoWave, Param, Patch, Vco1Range, Vco1Wave, Vco2Wave, synth8};
 
 /// The output rate as f64.
 pub const RATE: f64 = SAMPLE_RATE as f64;
@@ -48,7 +48,7 @@ pub fn samples(seconds: f64) -> usize {
 }
 
 /// Renders so many seconds, as full scale 1.
-pub fn render(synth8: &mut Synth8, seconds: f64) -> Vec<f64> {
+pub fn render(synth8: &mut synth8, seconds: f64) -> Vec<f64> {
     let mut out = vec![0i16; samples(seconds)];
     synth8.render(&mut out);
     out.iter().map(|&sample| f64::from(sample) / 32_768.0).collect()
@@ -56,8 +56,8 @@ pub fn render(synth8: &mut Synth8, seconds: f64) -> Vec<f64> {
 
 /// An instrument playing a patch on all eight voices.
 #[must_use]
-pub fn instrument(patch: &Patch) -> Synth8 {
-    let mut synth8 = Synth8::new();
+pub fn instrument(patch: &Patch) -> synth8 {
+    let mut synth8 = synth8::new();
     synth8.set_patch(patch);
     synth8
 }

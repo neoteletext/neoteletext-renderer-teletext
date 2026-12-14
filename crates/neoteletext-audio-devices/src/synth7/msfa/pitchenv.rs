@@ -31,7 +31,7 @@
 // `set_progress` are added, to put the envelope back where it was when
 // such a step began.
 
-//! Computation of the DX7 pitch envelope.
+//! Computation of synth7's pitch envelope.
 
 use super::env::{Progress, STAGE_FINISHED, STAGES};
 use super::{N, SAMPLE_RATE, share};
@@ -85,7 +85,7 @@ pub const PITCHTAB: [i8; 100] = [
 /// `pitchtab[l[3]] << 19`.
 const PITCH_SHIFT: u32 = 19;
 
-/// Computation of the DX7 pitch envelope.
+/// Computation of synth7's pitch envelope.
 #[derive(Clone, Copy, Debug)]
 pub struct PitchEnv {
     rates: [u8; STAGES],
@@ -121,7 +121,7 @@ impl PitchEnv {
     }
 
     /// Starts the envelope with the key down. The rates and levels arrays
-    /// are calibrated to match the Dx7 parameters (ie, value 0..99).
+    /// are calibrated to match synth7's parameters (ie, value 0..99).
     pub fn set(&mut self, rates: [u8; STAGES], levels: [u8; STAGES]) {
         self.rates = rates;
         self.levels = levels;

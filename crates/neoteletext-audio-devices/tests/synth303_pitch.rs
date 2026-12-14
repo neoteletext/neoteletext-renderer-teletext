@@ -27,7 +27,7 @@ use std::f64::consts::PI;
 use neoteletext_audio_devices::midi::{Banks, ChannelMessage, Instrument, Message, status};
 use neoteletext_audio_devices::synth303::law::{self, OCTAVE};
 use neoteletext_audio_devices::synth303::midi::Midi;
-use neoteletext_audio_devices::synth303::{Patch, Synth303, Waveform};
+use neoteletext_audio_devices::synth303::{Patch, Waveform, synth303};
 use support::{
     CONTROL, NOTE_ON, PITCH_BEND, PLAIN, RATE, cents, frequency, instrument, octaves, open, play, probes, samples,
 };
@@ -171,7 +171,7 @@ fn tuning_moves_the_pitch_700_cents_either_way_along_a_linear_track() {
 
 /// The probe's pitch in cents from key 45 with a bend of `value` sent to
 /// `synth303`.
-fn bent(synth303: &mut Synth303, value: u16) -> f64 {
+fn bent(synth303: &mut synth303, value: u16) -> f64 {
     synth303.event(PITCH_BEND, (value & 0x7f) as u8, (value >> 7) as u8);
     let probe = *probes(synth303, 0.001).last().unwrap();
     octaves(probe.pitch) * 1200.0 - simulated_error(octaves(probe.pitch))
@@ -195,7 +195,7 @@ fn the_pitch_bend_moves_two_semitones_either_way_and_reset_all_controllers_centr
 fn registered_parameter_0_sets_the_bends_range() {
     let banks = Banks::none();
     let cc = |number, value| Message::Channel(ChannelMessage::new(status::CONTROL_CHANGE, 0, number, value));
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     let mut out = vec![0i16; 48];
     midi.midi(&Message::Channel(ChannelMessage::new(status::NOTE_ON, 0, 45, PLAIN)), &banks);
     // Twelve semitones, then the bend full down.

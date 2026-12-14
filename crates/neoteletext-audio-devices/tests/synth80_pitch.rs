@@ -1,4 +1,4 @@
-//! synth80's pitch: every key against Yamaha's table of key voltage and
+//! synth80's pitch: every key against the documents' table of key voltage and
 //! frequency, the stops, the detuning, the ribbon, the glide and the
 //! vibrato, and the sine's purity (TODO-6434).
 
@@ -62,7 +62,7 @@ fn every_key_is_within_a_cent_of_the_makers_table() {
     // voltage against frequency, as printed.
     for (key, hertz) in [(48u8, 130.8), (60, 261.6), (72, 523.2), (84, 1046.0), (96, 2093.0)] {
         let found = pitch_of(&patch, key);
-        println!("key {key}: {found:.2} Hz for Yamaha's {hertz}");
+        println!("key {key}: {found:.2} Hz for the table's {hertz}");
         assert!((found / hertz - 1.0).abs() < 1.0e-3, "key {key}: {found} Hz");
     }
 }

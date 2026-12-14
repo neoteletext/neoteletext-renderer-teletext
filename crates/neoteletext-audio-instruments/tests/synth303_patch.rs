@@ -21,7 +21,7 @@ use neoteletext_audio_instruments::synth303::midi::Midi;
 
 use neoteletext_audio_instruments::synth303::patch::{CONTROLLERS, byte};
 
-use neoteletext_audio_instruments::synth303::Synth303;
+use neoteletext_audio_instruments::synth303::synth303;
 
 /// A channel message on channel 0.
 fn message(kind: u8, data1: u8, data2: u8) -> Message<'static> {
@@ -31,7 +31,7 @@ fn message(kind: u8, data1: u8, data2: u8) -> Message<'static> {
 #[test]
 fn the_receivers_controllers_move_the_panel_and_system_exclusive_is_passed_over() {
     let banks = Banks::none();
-    let mut midi = Midi::new(Synth303::new());
+    let mut midi = Midi::new(synth303::new());
     for (place, &number) in CONTROLLERS.iter().enumerate() {
         let value = if place == byte::WAVEFORM { 127 } else { 5 + place as u8 };
         assert_eq!(midi.midi(&message(status::CONTROL_CHANGE, number, value), &banks), Outcome::Applied);

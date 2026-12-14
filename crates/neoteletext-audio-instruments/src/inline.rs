@@ -12,7 +12,7 @@
 //! system exclusive message (synth6581, synth7, synth106, synth53) that one
 //! message, after its `0xF0` as a block's event holds it (MIDI-27), with
 //! synth60's three control changes after it; for a family whose patch form
-//! is a list of control values (synthD, synth8, synth80, synth303,
+//! is a list of control values (synthd, synth8, synth80, synth303,
 //! synth808) the control changes the family document says it stands for,
 //! in its order. One reading of each patch form serves every caller
 //! (DEC-6462). It holds no synthesis, so it builds under the feature
@@ -80,19 +80,19 @@ pub fn patch_messages(
         return Err(Refused::NoPatch);
     }
     match (code, variant) {
-        (family::SYNTH6581, synth6581::VARIANT_SYNTH6581 | synth6581::VARIANT_SYNTH8580) => {
+        (family::synth6581, synth6581::VARIANT_synth6581 | synth6581::VARIANT_synth8580) => {
             synth6581::check_patch(bytes).map_err(|_| Refused::Patch)?;
             out(Message::SystemExclusive(after_start(bytes)));
             Ok(1)
         }
-        (family::SYNTH7, 0) => {
+        (family::synth7, 0) => {
             let patch = synth7::check_patch(bytes).map_err(|_| Refused::Patch)?;
             let packed = synth7::pack_patch(&patch, channel);
             out(Message::SystemExclusive(after_start(&packed)));
             Ok(1)
         }
-        (family::SYNTH106, 0 | 1) => {
-            let model = if variant == 0 { synth106::Model::Synth106 } else { synth106::Model::Synth60 };
+        (family::synth106, 0 | 1) => {
+            let model = if variant == 0 { synth106::Model::synth106 } else { synth106::Model::synth60 };
             let patch = synth106::check_patch(model, bytes).map_err(|_| Refused::Patch)?;
             let message = bytes.get(..synth106::PATCH_MESSAGE_BYTES).unwrap_or(&[]);
             let Ok(synth106::Exclusive::Patch { program, .. }) = synth106::read_message(message) else {
@@ -109,32 +109,32 @@ pub fn patch_messages(
             }
             Ok(count)
         }
-        (family::SYNTH53, variant) if synth53::Variant::from_tag(variant).is_some() => {
+        (family::synth53, variant) if synth53::Variant::from_tag(variant).is_some() => {
             synth53::check_patch(bytes).map_err(|_| Refused::Patch)?;
             out(Message::SystemExclusive(after_start(bytes)));
             Ok(1)
         }
-        (family::SYNTHD, 0) => {
+        (family::synthd, 0) => {
             let values = synthd::check_values(bytes).map_err(|_| Refused::Patch)?;
             synthd::control_changes(&values, channel, out);
             Ok(synthd::PATCH_BYTES)
         }
-        (family::SYNTH8, 0) => {
+        (family::synth8, 0) => {
             let patch = synth8::check_patch(bytes).map_err(|_| Refused::Patch)?;
             for param in synth8::Param::ALL {
                 out(control(channel, param.controller(), patch.get(param)));
             }
             Ok(synth8::PATCH_BYTES)
         }
-        (family::SYNTH80, 0) => {
+        (family::synth80, 0) => {
             let patch = synth80::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(synth80::patch_messages(&patch, channel), out))
         }
-        (family::SYNTH303, 0) => {
+        (family::synth303, 0) => {
             let patch = synth303::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(synth303::patch_messages(&patch, channel), out))
         }
-        (family::SYNTH808, 0) => {
+        (family::synth808, 0) => {
             let patch = synth808::check_patch(bytes).map_err(|_| Refused::Patch)?;
             Ok(give(synth808::patch_messages(&patch, channel), out))
         }

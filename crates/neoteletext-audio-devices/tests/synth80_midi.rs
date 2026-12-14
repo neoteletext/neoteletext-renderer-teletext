@@ -26,7 +26,7 @@ use neoteletext_audio_devices::synth80::interface::{
 use neoteletext_audio_devices::synth80::midi::Midi;
 use neoteletext_audio_devices::synth80::patch::ON;
 use neoteletext_audio_devices::synth80::presets::PRESETS;
-use neoteletext_audio_devices::synth80::{Control, Global, PATCH_BYTES, Patch, PatchError, Synth80};
+use neoteletext_audio_devices::synth80::{Control, Global, PATCH_BYTES, Patch, PatchError, synth80};
 use synth80_support::{CONTROL, NOTE_OFF, NOTE_ON, PITCH_BEND, SINE, cents, panel, pitch, render, samples};
 
 /// A channel message.
@@ -40,20 +40,20 @@ const fn cc(number: u8, value: u8) -> Message<'static> {
 }
 
 /// Gives `synth80` each message with `banks`, and answers the outcomes.
-fn give(synth80: &mut Synth80, messages: &[Message<'_>], banks: &Banks<'_>) -> Vec<Outcome> {
+fn give(synth80: &mut synth80, messages: &[Message<'_>], banks: &Banks<'_>) -> Vec<Outcome> {
     messages.iter().map(|message| synth80.midi(message, banks)).collect()
 }
 
 /// `seconds` of raw samples.
-fn raw(synth80: &mut Synth80, seconds: f64) -> Vec<i16> {
+fn raw(synth80: &mut synth80, seconds: f64) -> Vec<i16> {
     let mut out = vec![0; samples(seconds)];
     synth80.render(&mut out);
     out
 }
 
 /// An instrument playing the sine of S80's tests, with a held key.
-fn sounding(key: u8) -> Synth80 {
-    let mut synth80 = Synth80::new();
+fn sounding(key: u8) -> synth80 {
+    let mut synth80 = synth80::new();
     synth80.set_patch(&panel(&SINE));
     synth80.event(NOTE_ON, key, 100);
     synth80
@@ -61,7 +61,7 @@ fn sounding(key: u8) -> Synth80 {
 
 /// The pitch of key 69 held a second, after `messages`.
 fn pitch_after(messages: &[Message<'_>]) -> f64 {
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     synth80.set_patch(&panel(&SINE));
     give(&mut synth80, messages, &Banks::none());
     synth80.event(NOTE_ON, 69, 100);
@@ -87,7 +87,7 @@ fn not_taken(number: u8) -> bool {
 
 #[test]
 fn s80_1_only_the_listed_controllers_are_taken_and_the_rest_change_nothing() {
-    let base = |synth80: &mut Synth80| raw(synth80, 0.05);
+    let base = |synth80: &mut synth80| raw(synth80, 0.05);
     let mut alone = sounding(60);
     let without = base(&mut alone);
     for number in 0..=127u8 {
@@ -122,7 +122,7 @@ fn s80_1_only_the_listed_controllers_are_taken_and_the_rest_change_nothing() {
 #[test]
 fn s80_2_and_s80_23_every_channel_is_one_keyboard_and_one_state() {
     let score = |on: &dyn Fn(usize) -> u8| {
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         let messages = [
             bend_range(12, 0)[0],
             bend_range(12, 0)[1],
@@ -184,13 +184,13 @@ fn s80_7_registered_parameter_0_sets_the_bend_range_and_nothing_else_does() {
         if expected < 50.0 {
             assert!((found - wanted).abs() < 0.1, "range {semitones}: {found}");
         }
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         give(&mut synth80, &bend_range(semitones, 0), &Banks::none());
         assert_eq!(synth80.common().channel(0).bend_range_cents, (expected * 100.0) as u16);
     }
     // A program change and reset all controllers leave the range;
     // increment and decrement step it by a cent.
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     give(&mut synth80, &bend_range(12, 0), &Banks::none());
     give(&mut synth80, &[channel(0xC0, 3, 0), cc(121, 0)], &Banks::none());
     assert_eq!(synth80.common().channel(0).bend_range_cents, 300 + 900);
@@ -198,7 +198,7 @@ fn s80_7_registered_parameter_0_sets_the_bend_range_and_nothing_else_does() {
     assert_eq!(synth80.common().channel(0).bend_range_cents, 1_201);
     // Any other registered parameter, and every non-registered one,
     // selects nothing: a data entry after it is counted.
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     let before = synth80.ignored_events();
     let outcomes =
         give(&mut synth80, &[cc(101, 0), cc(100, 2), cc(6, 40), cc(99, 1), cc(98, 2), cc(6, 9)], &Banks::none());
@@ -243,7 +243,7 @@ fn the_ribbon_is_linear_in_frequency_an_octave_up_and_far_down() {
     }
     // The centre moves nothing: the samples are those of no ribbon.
     let still = |messages: &[Message<'_>]| {
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         synth80.set_patch(&panel(&SINE));
         give(&mut synth80, messages, &Banks::none());
         synth80.event(NOTE_ON, 69, 100);
@@ -251,7 +251,7 @@ fn the_ribbon_is_linear_in_frequency_an_octave_up_and_far_down() {
     };
     assert_eq!(still(&ribbon(interface::RIBBON_CENTRE)), still(&[]));
     // Coarse alone: the fine bits go to 0.
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     give(&mut synth80, &[cc(RIBBON_FINE, 100), cc(RIBBON, 96)], &Banks::none());
     assert_eq!(synth80.ribbon(), 96 << 7);
     // The fine controller alone leaves the high bits.
@@ -259,7 +259,7 @@ fn the_ribbon_is_linear_in_frequency_an_octave_up_and_far_down() {
     assert_eq!(synth80.ribbon(), 96 * 128 + 100);
     assert_eq!((interface::RIBBON, interface::RIBBON_FINE), (RIBBON, RIBBON_FINE));
     // The foot: eight octaves down, for key 81 (880 Hz) 3.4 Hz.
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     synth80.set_patch(&panel(&SINE));
     give(&mut synth80, &ribbon(0), &Banks::none());
     synth80.event(NOTE_ON, 81, 100);
@@ -268,8 +268,8 @@ fn the_ribbon_is_linear_in_frequency_an_octave_up_and_far_down() {
     assert!((ratio_cents(found / 880.0) + 9_600.0).abs() < 1.0, "{found} Hz");
 }
 
-// Verifies S80-48's SUSTAIN behaviour, from the CS-80 owner's
-// manual, page 14, item [19]: "When the CS-80 is in SUSTAIN I mode, the
+// Verifies S80-48's SUSTAIN behaviour, from the CS-80 owner's manual, page 14, item [19]: "When the CS-80 is in
+// SUSTAIN I mode, the
 // ribbon only changes the pitch while you are holding down a key. In
 // SUSTAIN II mode, the ribbon will also change the pitch during the
 // sustain (after you let go of the keys)." A key the pedal holds is held.
@@ -282,7 +282,7 @@ fn the_ribbon_moves_a_released_note_in_sustain_ii_alone() {
         let mut patch = panel(&SINE);
         patch.set(Global::Sustain, 127);
         patch.set(Global::SustainMode, mode * ON);
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         synth80.set_patch(&patch);
         if pedal {
             synth80.event(CONTROL, 64, 127);
@@ -313,7 +313,7 @@ fn the_ribbon_moves_a_released_note_in_sustain_ii_alone() {
     // when its key went up, though the ribbon then goes back.
     let mut patch = panel(&SINE);
     patch.set(Global::Sustain, 127);
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     synth80.set_patch(&patch);
     give(&mut synth80, &ribbon(0x3000), &Banks::none());
     synth80.event(NOTE_ON, 69, 100);
@@ -329,14 +329,14 @@ fn the_ribbon_moves_a_released_note_in_sustain_ii_alone() {
 // it as it centres the bend; and after a lost block it is at rest.
 #[test]
 fn s80_48_the_ribbon_is_a_performance_control_at_rest_after_a_reset_or_a_lost_block() {
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     give(&mut synth80, &ribbon(0x0123), &Banks::none());
     assert_eq!(synth80.ribbon(), 0x0123);
     give(&mut synth80, &[channel(0xC0, 3, 0)], &Banks::none());
     assert_eq!(synth80.ribbon(), 0x0123);
     give(&mut synth80, &[cc(121, 0)], &Banks::none());
     assert_eq!(synth80.ribbon(), interface::RIBBON_CENTRE);
-    let mut midi = Midi::new(Synth80::new());
+    let mut midi = Midi::new(synth80::new());
     for message in ribbon(0x0123) {
         midi.midi(&message, &Banks::none());
     }
@@ -362,7 +362,7 @@ fn s80_48_the_ribbon_and_the_bend_multiply() {
 
 #[test]
 fn s80_22_no_controllers_pair_and_32_to_39_but_38_are_counted() {
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     give(&mut synth80, &[cc(8, 64), cc(40, 100)], &Banks::none());
     assert_eq!((synth80.patch().get(Global::Mix), synth80.patch().tones[0].get(Control::PwmSpeed)), (64, 100));
     for number in [32, 33, 34, 35, 36, 37, 39] {
@@ -377,7 +377,7 @@ fn s80_10_s80_11_s80_18_s80_20_each_controller_moves_its_one_byte() {
     for place in 0..PATCH_BYTES {
         let number = interface::controller_of(place).unwrap();
         for value in [0u8, 127] {
-            let mut synth80 = Synth80::new();
+            let mut synth80 = synth80::new();
             let mut start = Patch::DEFAULT;
             start.set_byte(place, 127 - value);
             synth80.set_patch(&start);
@@ -388,7 +388,7 @@ fn s80_10_s80_11_s80_18_s80_20_each_controller_moves_its_one_byte() {
         }
     }
     // GLIDE MODE on 3 with its three positions; 120 does not move it.
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     for value in [0u8, 43, 85] {
         synth80.midi(&cc(3, value), &Banks::none());
         assert_eq!(synth80.patch().get(Global::GlideMode), value);
@@ -401,7 +401,7 @@ fn s80_10_s80_11_s80_18_s80_20_each_controller_moves_its_one_byte() {
 #[test]
 fn s80_27_glide_mode_off_goes_to_the_new_key_at_once() {
     let second_pitch = |mode: u8| {
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         synth80.set_patch(&panel(&SINE));
         // Every voice plays a key two octaves down first, with no glide,
         // so that the next key glides from it.
@@ -471,7 +471,7 @@ fn s80_29_all_sound_off_silences_in_256_samples_and_leaves_the_controllers() {
     const DECIMATOR_DELAY: usize = 22;
     let mut patch = panel(&SINE);
     patch.tones[0].set(Control::Release, 127);
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     synth80.set_patch(&patch);
     give(&mut synth80, &[cc(64, 127), cc(93, 70), cc(1, 30)], &Banks::none());
     for key in [60, 64, 67] {
@@ -519,7 +519,7 @@ fn s80_35_and_s80_36_program_change_and_bank_select_choose_among_three_banks() {
     let second = image(&other);
     let four = image(&distinct(4));
     let banks = Banks::new(&[&full, &second, &four]);
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     assert_eq!(synth80.start(&banks), Outcome::Applied);
     assert_eq!(*synth80.patch(), distinct(1)[0]);
     for program in [0u8, 1, 64, 127] {
@@ -536,14 +536,14 @@ fn s80_35_and_s80_36_program_change_and_bank_select_choose_among_three_banks() {
     for (select, program, names) in [(2u8, 4u8, 3usize), (2, 1, 2), (3, 0, 3), (127, 0, 3)] {
         let named = [&full[..], &second[..], &four[..]];
         let banks = Banks::new(&named[..names]);
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         synth80.midi(&cc(0, select), &banks);
         let before = synth80.ignored_events();
         assert_eq!(synth80.midi(&channel(0xC0, program, 0), &banks), Outcome::PassedOver);
         assert_eq!((*synth80.patch(), synth80.ignored_events()), (Patch::DEFAULT, before + 1));
     }
     // Controller 32 is counted and selects nothing.
-    let mut synth80 = Synth80::new();
+    let mut synth80 = synth80::new();
     assert_eq!(synth80.midi(&cc(32, 1), &banks), Outcome::PassedOver);
     // A faulty patch is refused and the default set.
     let mut faulty = full.clone();
@@ -570,7 +570,7 @@ fn s80_33_and_s80_40_a_patch_is_its_85_control_changes_at_one_instant() {
     let bank = image(&[Patch::DEFAULT, target]);
     let banks = Banks::new(&[&bank]);
     let run = |by_messages: bool| {
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         synth80.start(&banks);
         synth80.event(NOTE_ON, 57, 100);
         let mut out = raw(&mut synth80, 0.1);
@@ -590,7 +590,7 @@ fn s80_33_and_s80_40_a_patch_is_its_85_control_changes_at_one_instant() {
 
 #[test]
 fn s80_39_a_lost_block_releases_every_key_lifts_the_pedal_and_leaves_the_rest() {
-    let mut midi = Midi::new(Synth80::new());
+    let mut midi = Midi::new(synth80::new());
     let none = Banks::none();
     let mut messages = bend_range(5, 0).to_vec();
     messages.extend([cc(64, 127), cc(93, 30), cc(94, 90), cc(7, 70), cc(1, 50), bend(0x2800), cc(48, 33)]);
@@ -672,7 +672,7 @@ fn midi_97_a_program_change_to_the_patch_held_changes_nothing_audible() {
     let bank = image(&distinct(4));
     let banks = Banks::new(&[&bank]);
     let run = |again: bool| {
-        let mut synth80 = Synth80::new();
+        let mut synth80 = synth80::new();
         synth80.start(&banks);
         synth80.midi(&channel(0xC0, 2, 0), &banks);
         synth80.event(NOTE_ON, 60, 100);

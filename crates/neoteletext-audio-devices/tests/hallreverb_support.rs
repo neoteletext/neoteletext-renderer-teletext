@@ -22,14 +22,14 @@
 use std::f64::consts::PI;
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::effects::hallreverb::{HallReverb, laws};
+use neoteletext_audio_devices::effects::hallreverb::{hallreverb, laws};
 use neoteletext_audio_devices::effects::{CHANNELS, FULL_SCALE, Inputs, Kernel, PULLED_BLOCK_SAMPLES};
 
 /// The output rate, as the measures count time.
 pub const RATE: f64 = SAMPLE_RATE as f64;
 
 /// The kernel over storage of its own.
-pub type Reverb = HallReverb<Vec<i16>, Vec<i32>>;
+pub type Reverb = hallreverb<Vec<i16>, Vec<i32>>;
 
 /// A reverb with `settings` (controller, value) given before its first
 /// sample, as a setup gives them.

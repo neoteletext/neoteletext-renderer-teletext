@@ -24,7 +24,7 @@
 )]
 
 use neoteletext_audio_devices::output::{LIMIT_CEILING, LIMIT_KNEE};
-use neoteletext_audio_devices::synth6581::{ChipClock, Synth6581, Variant};
+use neoteletext_audio_devices::synth6581::{ChipClock, Variant, synth6581};
 use neoteletext_audio_devices::{
     REFERENCE_LEVEL_TENTHS, SAMPLE_RATE, synth7, synth8, synth53, synth80, synth106, synthd,
 };
@@ -79,7 +79,7 @@ fn synth6581(name: &'static str, model: Variant) -> Player {
     /// The control register's sawtooth and gate.
     const SAWTOOTH_GATE: u8 = 0x21;
     let clock = ChipClock::Pal;
-    let shared = std::rc::Rc::new(std::cell::RefCell::new((Synth6581::new(model, clock), 0u8)));
+    let shared = std::rc::Rc::new(std::cell::RefCell::new((synth6581::new(model, clock), 0u8)));
     shared.borrow_mut().0.write(VOLUME, 0x0F);
     let (keys, samples) = (shared.clone(), shared);
     Player {
@@ -107,18 +107,18 @@ fn players() -> Vec<Player> {
     let synth106 = |name, model| {
         let mut patch = synth106::Patch::DEFAULT;
         // The switch's flat position: 1 on synth106, 0 on synth60.
-        patch.hpf = u8::from(model == synth106::Model::Synth106);
-        let mut instrument = synth106::Synth106::new(model);
+        patch.hpf = u8::from(model == synth106::Model::synth106);
+        let mut instrument = synth106::synth106::new(model);
         instrument.set_patch(&patch);
-        midi(name, synth106::VOICES, instrument, synth106::Synth106::event, synth106::Synth106::render)
+        midi(name, synth106::VOICES, instrument, synth106::synth106::event, synth106::synth106::render)
     };
     let synth53 = |name, model: synth53::Model| {
         let knob = model.frequency_knob(24);
         let patch =
             synth53::Patch::DEFAULT.with(synth53::Knob::OscAFrequency, knob).with(synth53::Knob::OscBFrequency, knob);
-        let mut instrument = synth53::Synth53::new(model);
+        let mut instrument = synth53::synth53::new(model);
         instrument.set_patch(&patch);
-        midi(name, synth53::VOICES, instrument, synth53::Synth53::event, synth53::Synth53::render)
+        midi(name, synth53::VOICES, instrument, synth53::synth53::event, synth53::synth53::render)
     };
     // synth7's reference note is one carrier at full output level: the
     // default voice with algorithm 16, whose one carrier is operator 1. The
@@ -130,34 +130,34 @@ fn players() -> Vec<Player> {
     sines.set(0, synth7::Patch::new(sine).unwrap());
     let mut seven = synth7::Rack::new();
     seven.set_bank(&sines);
-    let mut one_voice = synthd::SynthD::new();
+    let mut one_voice = synthd::synthd::new();
     one_voice.set_drift(0);
     one_voice.set_patch(&synthd::Patch::DEFAULT);
-    let mut eight = synth8::Synth8::new();
+    let mut eight = synth8::synth8::new();
     eight.set_patch(&synth8::Patch::DEFAULT);
-    let mut touch = synth80::Synth80::new();
+    let mut touch = synth80::synth80::new();
     touch.set_patch(&synth80::Patch::DEFAULT);
     #[allow(unused_mut, reason = "synth303 joins the list only with its feature")]
     let mut players = vec![
-        synth6581("synth6581", Variant::Synth6581),
-        synth6581("synth8580", Variant::Synth8580),
+        synth6581("synth6581", Variant::synth6581),
+        synth6581("synth8580", Variant::synth8580),
         midi("synth7", synth7::rack::NOTES, seven, synth7::Rack::event, synth7::Rack::render),
-        synth106("synth106", synth106::Model::Synth106),
-        synth106("synth60", synth106::Model::Synth60),
-        midi("synthD", 1, one_voice, synthd::SynthD::event, synthd::SynthD::render),
-        synth53("synth53", synth53::Model::Synth53),
-        synth53("synth52", synth53::Model::Synth52),
+        synth106("synth106", synth106::Model::synth106),
+        synth106("synth60", synth106::Model::synth60),
+        midi("synthd", 1, one_voice, synthd::synthd::event, synthd::synthd::render),
+        synth53("synth53", synth53::Model::synth53),
+        synth53("synth52", synth53::Model::synth52),
         midi(
             "synth8",
             synth8::VOICES,
             eight,
             // synth8's reader answers what it did, which this table does not want.
             |synth, status, data1, data2| {
-                let _ = synth8::Synth8::event(synth, status, data1, data2);
+                let _ = synth8::synth8::event(synth, status, data1, data2);
             },
-            synth8::Synth8::render,
+            synth8::synth8::render,
         ),
-        midi("synth80", synth80::VOICES, touch, synth80::Synth80::event, synth80::Synth80::render),
+        midi("synth80", synth80::VOICES, touch, synth80::synth80::event, synth80::synth80::render),
     ];
     #[cfg(feature = "synth303")]
     players.push(synth303());
@@ -169,15 +169,15 @@ fn players() -> Vec<Player> {
 /// starts at velocity 100, the velocity the others are struck with.
 #[cfg(feature = "synth303")]
 fn synth303() -> Player {
-    use neoteletext_audio_devices::synth303::{Patch, Synth303};
+    use neoteletext_audio_devices::synth303::{Patch, synth303};
     /// A velocity below synth303's accent.
     const PLAIN: u8 = 80;
-    let mut instrument = Synth303::new();
+    let mut instrument = synth303::new();
     instrument.set_patch(&Patch { cutoff: 127, resonance: 0, env_mod: 0, ..Patch::DEFAULT });
     let shared = std::rc::Rc::new(std::cell::RefCell::new(instrument));
     let (keys, samples) = (shared.clone(), shared);
     Player {
-        name: SYNTH303,
+        name: synth303_NAME,
         polyphony: 1,
         key_down: Box::new(move |key| keys.borrow_mut().event(NOTE_ON, key, PLAIN)),
         render: Box::new(move |out| samples.borrow_mut().render(out)),
@@ -187,7 +187,8 @@ fn synth303() -> Player {
 /// synth303's name here: its held note falls over seconds, as the
 /// instrument's volume envelope does (specification, section 9), so its
 /// level is taken over the note's first second.
-const SYNTH303: &str = "synth303";
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const synth303_NAME: &str = "synth303";
 
 /// What a player renders, from the keys' going down.
 fn rendered(player: &mut Player) -> Vec<i16> {
@@ -204,7 +205,7 @@ fn decibels(level: f64) -> f64 {
 /// The RMS of what was rendered after its settling, and the peak of all
 /// of it, in decibels of full scale.
 fn levels(out: &[i16], name: &str) -> (f64, f64) {
-    let settling = if name == SYNTH303 { 0.0 } else { SETTLING };
+    let settling = if name == synth303_NAME { 0.0 } else { SETTLING };
     let steady = &out[(settling * f64::from(SAMPLE_RATE)) as usize..][..(f64::from(SAMPLE_RATE)) as usize];
     let power = steady.iter().map(|&sample| f64::from(sample).powi(2)).sum::<f64>() / steady.len() as f64;
     (decibels(power.sqrt()), decibels(f64::from(peak(out))))
@@ -238,7 +239,7 @@ fn at_the_reference_level(mut player: Player) {
 #[test]
 fn every_instrument_plays_its_reference_note_at_the_reference_level() {
     // synth303 is held to it by its own test below.
-    for player in players().into_iter().filter(|player| player.name != SYNTH303) {
+    for player in players().into_iter().filter(|player| player.name != synth303_NAME) {
         at_the_reference_level(player);
     }
 }

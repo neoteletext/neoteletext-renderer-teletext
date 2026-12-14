@@ -1,4 +1,4 @@
-//! synthD's patch: its 60 values read and written by SD-18 to SD-20's
+//! synthd's patch: its 60 values read and written by SD-18 to SD-20's
 //! laws, exact both ways, and every 60 bytes of 0 to 127 a patch
 //! (`neoteletext-common/docs/audio/synthd.md`, SD-17 to SD-22).
 
@@ -18,7 +18,7 @@ mod charts;
 use neoteletext_audio_devices::synthd::interface::{
     self, BankFault, DEFAULT_PATCH, LAYOUT, PATCH_BYTES, PatchFault, Role, byte,
 };
-use neoteletext_audio_devices::synthd::{Patch, Range, SynthD, Waveform};
+use neoteletext_audio_devices::synthd::{Patch, Range, Waveform, synthd};
 
 /// The value of the pair at `at` set to `number`, in a copy of `values`.
 fn with_pair(values: &[u8; PATCH_BYTES], at: usize, number: u16) -> [u8; PATCH_BYTES] {
@@ -66,8 +66,8 @@ fn canonical(field: i32, lowest: i32, highest: i32) -> u16 {
 fn sd_21_sd_22_the_default_patch_is_the_last_column_of_the_table() {
     assert_eq!(Patch::DEFAULT.to_values(), DEFAULT_PATCH);
     assert_eq!(Patch::from_values(&DEFAULT_PATCH), Patch::DEFAULT);
-    assert_eq!(SynthD::new().values(), &DEFAULT_PATCH);
-    assert_eq!(SynthD::new().patch(), &Patch::DEFAULT);
+    assert_eq!(synthd::new().values(), &DEFAULT_PATCH);
+    assert_eq!(synthd::new().patch(), &Patch::DEFAULT);
     // The table's column, written out again from SD-22.
     let column: [u8; PATCH_BYTES] = [
         0, 0, 64, 0, 64, 0, 0, 0, 127, 127, 127, 127, 127, 127, 0, 0, 127, 127, 0, 0, 0, 0, 0, 0, 127, 127, 64, 0, 0,
@@ -262,7 +262,7 @@ fn sd_22_every_byte_value_is_a_patch_and_sets_what_its_control_change_sets() {
                 bytes[at + 1] = 0;
             }
             let patch = Patch::from_bytes(&bytes).expect("every value is a patch");
-            let mut synthd = SynthD::new();
+            let mut synthd = synthd::new();
             synthd.event(0xB0, number, value);
             assert_eq!(synthd.values(), &bytes, "controller {number} at {value}");
             assert_eq!(synthd.patch(), &patch, "controller {number} at {value}");

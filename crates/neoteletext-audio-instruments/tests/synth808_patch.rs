@@ -16,7 +16,7 @@
 
 use neoteletext_audio_instruments::midi::{Banks, ChannelMessage, Instrument, Message, Outcome, status};
 
-use neoteletext_audio_instruments::synth808::Synth808;
+use neoteletext_audio_instruments::synth808::synth808;
 
 use neoteletext_audio_instruments::synth808::interface::{MOST_BANK_IMAGE_BYTES, PATCH_BYTES, Patch, build_bank};
 
@@ -45,7 +45,7 @@ fn program(number: u8) -> Message<'static> {
 }
 
 fn started(banks: &Banks<'_>) -> (Midi, Outcome) {
-    let mut midi = Midi::new(Synth808::new());
+    let mut midi = Midi::new(synth808::new());
     let outcome = midi.start(banks);
     (midi, outcome)
 }

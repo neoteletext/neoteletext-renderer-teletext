@@ -12,24 +12,24 @@
 use crate::midi::{Banks, Instrument, Message, Outcome};
 
 use super::interface::{self, Asid};
-use super::{ChipClock, Synth6581, Variant};
+use super::{ChipClock, Variant, synth6581};
 
 /// synth6581 or synth8580 as an instrument.
 #[derive(Clone, Debug)]
 pub struct Midi {
-    chip: Synth6581,
+    chip: synth6581,
 }
 
 impl Midi {
     /// A chip of `model` on `clock`, reset (S6581-36).
     #[must_use]
     pub const fn new(model: Variant, clock: ChipClock) -> Self {
-        Self { chip: Synth6581::new(model, clock) }
+        Self { chip: synth6581::new(model, clock) }
     }
 
     /// The chip.
     #[must_use]
-    pub const fn chip(&self) -> &Synth6581 {
+    pub const fn chip(&self) -> &synth6581 {
         &self.chip
     }
 }

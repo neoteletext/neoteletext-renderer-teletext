@@ -17,25 +17,26 @@ use neoteletext_audio_devices::{synth7, synth8, synth53, synth80, synth106, synt
 
 /// What a device is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 pub enum Device {
     /// A sound chip of three voices and a filter, in either revision.
-    Synth6581(synth6581::Variant),
+    synth6581(synth6581::Variant),
     /// The six-operator FM synthesizer.
-    Synth7,
+    synth7,
     /// The six-voice analogue polysynth, or its earlier sixty.
-    Synth106(synth106::Model),
+    synth106(synth106::Model),
     /// The three-oscillator analogue monosynth.
-    SynthD,
+    synthd,
     /// The five-voice analogue polysynth, in one of three revisions.
-    Synth53(synth53::Model),
+    synth53(synth53::Model),
     /// The eight-voice analogue polysynth with two patches.
-    Synth8,
+    synth8,
     /// The two-channel analogue polysynth with presets.
-    Synth80,
+    synth80,
     /// The bass line synthesizer.
-    Synth303,
+    synth303,
     /// The analogue drum machine.
-    Synth808,
+    synth808,
     /// An effect that plays a recording through itself.
     Effect(Kind),
 }
@@ -55,74 +56,74 @@ pub struct Entry {
 pub const DEVICES: [Entry; 16] = [
     Entry {
         name: "synth6581",
-        device: Device::Synth6581(synth6581::Variant::Synth6581),
+        device: Device::synth6581(synth6581::Variant::synth6581),
         summary: "8-bit home computer sound chip: 3 voices, a resonant filter that bends and distorts",
     },
     Entry {
         name: "synth8580",
-        device: Device::Synth6581(synth6581::Variant::Synth8580),
+        device: Device::synth6581(synth6581::Variant::synth8580),
         summary: "the same chip's later revision: a cleaner, straighter filter",
     },
     Entry {
         name: "synth7",
-        device: Device::Synth7,
-        summary: "six-operator FM synthesizer, 16 voices; reads DX7 voice and 32-voice bank .syx files",
+        device: Device::synth7,
+        summary: "six-operator FM synthesizer, 16 voices; reads synth7 voice and 32-voice bank .syx files",
     },
     Entry {
         name: "synth106",
-        device: Device::Synth106(synth106::Model::Synth106),
+        device: Device::synth106(synth106::Model::synth106),
         summary: "six-voice analogue polysynth, one oscillator a voice with sub, chorus I and II",
     },
     Entry {
         name: "synth60",
-        device: Device::Synth106(synth106::Model::Synth60),
+        device: Device::synth106(synth106::Model::synth60),
         summary: "the same polysynth's earlier model, with its own panel",
     },
     Entry {
         name: "synthd",
-        device: Device::SynthD,
+        device: Device::synthd,
         summary: "three-oscillator analogue monosynth with a ladder filter",
     },
     Entry {
         name: "synth53",
-        device: Device::Synth53(synth53::Model::Synth53),
+        device: Device::synth53(synth53::Model::synth53),
         summary: "five-voice analogue polysynth with poly-mod, later revision",
     },
     Entry {
         name: "synth52",
-        device: Device::Synth53(synth53::Model::Synth52),
+        device: Device::synth53(synth53::Model::synth52),
         summary: "the same polysynth, earlier revisions and their filter chips",
     },
     Entry {
         name: "synth51",
-        device: Device::Synth53(synth53::Model::Synth51),
+        device: Device::synth53(synth53::Model::synth51),
         summary: "the same polysynth, earliest revision (sounds as synth52)",
     },
     Entry {
         name: "synth8",
-        device: Device::Synth8,
+        device: Device::synth8,
         summary: "eight-voice analogue polysynth, two patches split or layered",
     },
     Entry {
         name: "synth80",
-        device: Device::Synth80,
+        device: Device::synth80,
         summary: "eight-voice two-channel analogue polysynth with its factory presets",
     },
     Entry {
         name: "synth303",
-        device: Device::Synth303,
+        device: Device::synth303,
         summary: "monophonic bass line synthesizer with accent and slide",
     },
     Entry {
         name: "synth808",
-        device: Device::Synth808,
+        device: Device::synth808,
         summary: "analogue drum machine: kick, snare, toms, claps, hats, cymbal and more",
     },
-    Entry { name: "tapeecho", device: Device::Effect(Kind::TapeEcho), summary: "tape echo with spring reverb" },
-    Entry { name: "hallreverb", device: Device::Effect(Kind::HallReverb), summary: "hall reverb" },
+    Entry { name: "tapeecho", device: Device::Effect(Kind::tapeecho), summary: "tape echo with spring reverb" },
+    Entry { name: "hallreverb", device: Device::Effect(Kind::hallreverb), summary: "hall reverb" },
     Entry {
         name: "bandvocoder",
-        device: Device::Effect(Kind::BandVocoder),
+        device: Device::Effect(Kind::bandvocoder),
         summary: "channel vocoder: a voice shapes its own carrier, played by notes",
     },
 ];
@@ -199,15 +200,15 @@ impl std::error::Error for DeviceError {}
 #[must_use]
 pub fn parameters(device: Device) -> &'static [PatchField] {
     match device {
-        Device::Synth6581(_) => &synth6581::interface::PARAMETERS,
-        Device::Synth7 => &synth7::interface::PARAMETERS,
-        Device::Synth106(model) => synth106::interface::parameters(model),
-        Device::SynthD => &synthd::interface::PARAMETERS,
-        Device::Synth53(_) => &synth53::interface::PARAMETERS,
-        Device::Synth8 => &synth8::interface::PARAMETERS,
-        Device::Synth80 => &synth80::interface::PARAMETERS,
-        Device::Synth303 => &synth303::interface::PARAMETERS,
-        Device::Synth808 => &synth808::interface::PARAMETERS,
+        Device::synth6581(_) => &synth6581::interface::PARAMETERS,
+        Device::synth7 => &synth7::interface::PARAMETERS,
+        Device::synth106(model) => synth106::interface::parameters(model),
+        Device::synthd => &synthd::interface::PARAMETERS,
+        Device::synth53(_) => &synth53::interface::PARAMETERS,
+        Device::synth8 => &synth8::interface::PARAMETERS,
+        Device::synth80 => &synth80::interface::PARAMETERS,
+        Device::synth303 => &synth303::interface::PARAMETERS,
+        Device::synth808 => &synth808::interface::PARAMETERS,
         Device::Effect(kind) => effect_interface::parameters(kind),
     }
 }
@@ -217,15 +218,15 @@ pub fn parameters(device: Device) -> &'static [PatchField] {
 #[must_use]
 pub fn default_value(device: Device, number: u16) -> Option<i32> {
     match device {
-        Device::Synth6581(_) => synth6581::interface::default_value(number),
-        Device::Synth7 => synth7::interface::default_value(number),
-        Device::Synth106(model) => synth106::interface::default_value(model, number),
-        Device::SynthD => synthd::interface::default_value(number),
-        Device::Synth53(model) => synth53::interface::default_value(model.variant(), number),
-        Device::Synth8 => synth8::interface::default_value(number),
-        Device::Synth80 => synth80::interface::default_value(number),
-        Device::Synth303 => synth303::interface::default_value(number),
-        Device::Synth808 => synth808::interface::default_value(number),
+        Device::synth6581(_) => synth6581::interface::default_value(number),
+        Device::synth7 => synth7::interface::default_value(number),
+        Device::synth106(model) => synth106::interface::default_value(model, number),
+        Device::synthd => synthd::interface::default_value(number),
+        Device::synth53(model) => synth53::interface::default_value(model.variant(), number),
+        Device::synth8 => synth8::interface::default_value(number),
+        Device::synth80 => synth80::interface::default_value(number),
+        Device::synth303 => synth303::interface::default_value(number),
+        Device::synth808 => synth808::interface::default_value(number),
         Device::Effect(kind) => effect_interface::default_value(kind, number),
     }
 }
@@ -234,7 +235,7 @@ pub fn default_value(device: Device, number: u16) -> Option<i32> {
 #[must_use]
 pub fn presets(device: Device) -> Vec<&'static str> {
     match device {
-        Device::Synth80 => synth80::presets::PRESETS.iter().map(|(name, _)| *name).collect(),
+        Device::synth80 => synth80::presets::PRESETS.iter().map(|(name, _)| *name).collect(),
         _ => Vec::new(),
     }
 }
@@ -243,34 +244,34 @@ pub fn presets(device: Device) -> Vec<&'static str> {
 #[must_use]
 pub const fn messages(device: Device) -> &'static str {
     match device {
-        Device::Synth6581(_) => {
-            "Notes do not play it: it is played by ASID system exclusive register writes, as a SID tracker sends them. A patch is one full register update."
+        Device::synth6581(_) => {
+            "Notes do not play it: it is played by ASID system exclusive register writes, as a tracker for the chip sends them. A patch is one full register update."
         }
-        Device::Synth7 => {
-            "16 parts, one a MIDI channel. Notes, velocity, pitch bend, modulation wheel, breath, foot, aftertouch, sustain; program change chooses a voice of the bank; DX7 voice dumps and parameter changes are taken as system exclusive."
+        Device::synth7 => {
+            "16 parts, one a MIDI channel. Notes, velocity, pitch bend, modulation wheel, breath, foot, aftertouch, sustain; program change chooses a voice of the bank; synth7 voice dumps and parameter changes are taken as system exclusive."
         }
-        Device::Synth106(_) => {
+        Device::synth106(_) => {
             "Notes, pitch bend, modulation wheel, sustain, volume; the panel's sliders and switches as its own system exclusive and control changes; program change chooses a patch of the bank."
         }
-        Device::SynthD => {
+        Device::synthd => {
             "One voice on every channel. Notes, pitch bend, modulation wheel, volume, sustain; program change chooses a patch of the bank."
         }
-        Device::Synth53(_) => {
+        Device::synth53(_) => {
             "One part on every channel. Notes, pitch bend, modulation wheel, sustain; program and edit buffer dumps as system exclusive; program change chooses a program of the bank."
         }
-        Device::Synth8 => {
+        Device::synth8 => {
             "Two patches, upper and lower, on channels 1 and 2. Notes, pitch bend, modulation, sustain; program change chooses a patch of the bank."
         }
-        Device::Synth80 => {
+        Device::synth80 => {
             "One instrument on every channel. Notes, velocity, pitch bend, modulation wheel, sustain; program change chooses a patch of the bank; the settings as control changes."
         }
-        Device::Synth303 => {
+        Device::synth303 => {
             "One voice on every channel. Notes (a held note slides into the next), velocity 100 and above accents; the settings as control changes."
         }
-        Device::Synth808 => {
+        Device::synth808 => {
             "Each drum on its own key, the General MIDI drum map's; velocity 100 and above accents; the settings as control changes."
         }
-        Device::Effect(Kind::BandVocoder) => {
+        Device::Effect(Kind::bandvocoder) => {
             "The settings as control changes on any channel. Notes play the vocoder's own carrier, with pitch bend."
         }
         Device::Effect(_) => "The settings as control changes on any channel.",
@@ -466,12 +467,12 @@ pub fn patch_file(device: Device, choice: &Choice<'_>) -> Result<Vec<u8>, Device
 /// The device's patch, settings applied, as patch file bytes, or its bank.
 #[allow(clippy::too_many_lines, reason = "one arm a device, each of the same shape: split, they would be read apart")]
 fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, DeviceError> {
-    if !matches!(device, Device::Synth80) {
+    if !matches!(device, Device::synth80) {
         no_preset(choice)?;
     }
     let ok = |result: Result<(), SettingError>| result;
     Ok(match device {
-        Device::Synth6581(_) => {
+        Device::synth6581(_) => {
             use synth6581::interface::{Patch, check_patch, pack_patch};
             match patch_or_bank(
                 device,
@@ -485,14 +486,14 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 Given::Bank(image) => Given::Bank(image),
             }
         }
-        Device::Synth7 => {
+        Device::synth7 => {
             let (voice, _functions) = synth7_voice(choice)?;
             match voice {
                 Given::Patch(voice) => Given::Patch(synth7::interface::pack_patch(&voice, 0).to_vec()),
                 Given::Bank(image) => Given::Bank(image),
             }
         }
-        Device::Synth106(model) => {
+        Device::synth106(model) => {
             use synth106::interface::{MOST_PATCH_BYTES, check_bank, check_patch, pack_patch, set_parameter};
             match patch_or_bank(
                 device,
@@ -510,7 +511,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 Given::Bank(image) => Given::Bank(image),
             }
         }
-        Device::SynthD => {
+        Device::synthd => {
             use synthd::interface::{DEFAULT_PATCH, PATCH_BYTES, check_bank, check_patch, set_parameter};
             let check = |bytes: &[u8]| {
                 check_patch(bytes)?;
@@ -528,7 +529,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 Given::Bank(image) => Given::Bank(image),
             }
         }
-        Device::Synth53(model) => {
+        Device::synth53(model) => {
             use synth53::interface::{Program, check_bank, check_patch, edit_buffer_dump, set_parameter};
             match patch_or_bank(
                 device,
@@ -542,7 +543,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 Given::Bank(image) => Given::Bank(image),
             }
         }
-        Device::Synth8 => {
+        Device::synth8 => {
             use synth8::interface::{check_bank, check_patch, pack_patch, set_parameter};
             match patch_or_bank(
                 device,
@@ -556,7 +557,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 Given::Bank(image) => Given::Bank(image),
             }
         }
-        Device::Synth80 => {
+        Device::synth80 => {
             use synth80::interface::{check_bank, check_patch, pack_patch, set_parameter};
             let start = match &choice.preset {
                 None => synth80::Patch::DEFAULT,
@@ -574,7 +575,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 Given::Bank(image) => Given::Bank(image),
             }
         }
-        Device::Synth303 => {
+        Device::synth303 => {
             use synth303::interface::{check_bank, check_patch, pack_patch, set_parameter};
             match patch_or_bank(
                 device,
@@ -588,7 +589,7 @@ fn prepare_patch(device: Device, choice: &Choice<'_>) -> Result<Given<Vec<u8>>, 
                 Given::Bank(image) => Given::Bank(image),
             }
         }
-        Device::Synth808 => {
+        Device::synth808 => {
             use synth808::interface::{check_bank, check_patch, pack_patch, set_parameter};
             match patch_or_bank(
                 device,
@@ -638,8 +639,8 @@ fn synth7_voice(
     let mut changes = Vec::new();
     for &(number, value) in &choice.settings {
         let parameter =
-            parameter_of(number).ok_or_else(|| setting_error(Device::Synth7, SettingError::NoSuchSetting, number))?;
-        let byte = u8::try_from(value).map_err(|_| setting_error(Device::Synth7, SettingError::OutOfRange, number))?;
+            parameter_of(number).ok_or_else(|| setting_error(Device::synth7, SettingError::NoSuchSetting, number))?;
+        let byte = u8::try_from(value).map_err(|_| setting_error(Device::synth7, SettingError::OutOfRange, number))?;
         match (&mut given_voice, parameter) {
             (Given::Patch(patch), Parameter::Voice(voice_parameter)) => {
                 match patch.with_parameter(voice_parameter, byte) {
@@ -664,7 +665,7 @@ fn synth7_voice(
 pub fn prepare(device: Device, choice: &Choice<'_>) -> Result<Ready, DeviceError> {
     let mut start = Vec::new();
     let instrument: Box<dyn Instrument> = match device {
-        Device::Synth6581(variant) => {
+        Device::synth6581(variant) => {
             // The chip has no bank: its patch is a register update given
             // at the start.
             if (choice.patch.is_some() || !choice.settings.is_empty())
@@ -678,19 +679,19 @@ pub fn prepare(device: Device, choice: &Choice<'_>) -> Result<Ready, DeviceError
             no_preset(choice)?;
             Box::new(synth6581::midi::Midi::new(variant, synth6581::ChipClock::Pal))
         }
-        Device::Synth7 => return prepare_synth7(choice),
-        Device::Synth106(model) => Box::new(synth106::midi::Midi::new(synth106::Synth106::new(model))),
-        Device::SynthD => Box::new(synthd::midi::Midi::new(synthd::SynthD::new())),
-        Device::Synth53(model) => Box::new(synth53::midi::Midi::new(synth53::Synth53::new(model))),
-        Device::Synth8 => Box::new(synth8::midi::Midi::new(synth8::Synth8::new())),
-        Device::Synth80 => Box::new(synth80::midi::Midi::new(synth80::Synth80::new())),
-        Device::Synth303 => Box::new(synth303::midi::Midi::new(synth303::Synth303::new())),
-        Device::Synth808 => Box::new(synth808::midi::Midi::new(synth808::Synth808::new())),
+        Device::synth7 => return prepare_synth7(choice),
+        Device::synth106(model) => Box::new(synth106::midi::Midi::new(synth106::synth106::new(model))),
+        Device::synthd => Box::new(synthd::midi::Midi::new(synthd::synthd::new())),
+        Device::synth53(model) => Box::new(synth53::midi::Midi::new(synth53::synth53::new(model))),
+        Device::synth8 => Box::new(synth8::midi::Midi::new(synth8::synth8::new())),
+        Device::synth80 => Box::new(synth80::midi::Midi::new(synth80::synth80::new())),
+        Device::synth303 => Box::new(synth303::midi::Midi::new(synth303::synth303::new())),
+        Device::synth808 => Box::new(synth808::midi::Midi::new(synth808::synth808::new())),
         Device::Effect(_) => {
             return Err(DeviceError::NotDone("an effect plays a recording: use `neottx-audio effect`"));
         }
     };
-    if matches!(device, Device::Synth6581(_)) {
+    if matches!(device, Device::synth6581(_)) {
         return Ok(Ready { instrument, images: Vec::new(), start });
     }
     let image = match prepare_patch(device, choice)? {
@@ -728,13 +729,13 @@ fn prepare_synth7(choice: &Choice<'_>) -> Result<Ready, DeviceError> {
 fn bank_of_one(device: Device, bytes: &[u8]) -> Result<Vec<u8>, DeviceError> {
     let fault = |_| DeviceError::NotDone("a bank of one patch");
     match device {
-        Device::Synth106(model) => {
+        Device::synth106(model) => {
             let patch = synth106::interface::check_patch(model, bytes).map_err(|_| DeviceError::NotDone("a patch"))?;
             let mut out = [0; synth106::interface::MOST_PATCH_BYTES];
             let length = synth106::interface::build_bank(model, &[patch], 0, &mut out).map_err(fault)?;
             Ok(out.get(..length).unwrap_or_default().to_vec())
         }
-        Device::Synth53(_) => {
+        Device::synth53(_) => {
             let program = synth53::interface::check_patch(bytes).map_err(|_| DeviceError::NotDone("a program"))?;
             let mut out = [0; synth53::interface::PROGRAM_DUMP_BYTES];
             let length =

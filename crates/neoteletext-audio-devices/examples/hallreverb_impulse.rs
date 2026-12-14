@@ -27,7 +27,7 @@
 )]
 
 use neoteletext_audio_devices::SAMPLE_RATE;
-use neoteletext_audio_devices::effects::hallreverb::{HallReverb, laws};
+use neoteletext_audio_devices::effects::hallreverb::{hallreverb, laws};
 use neoteletext_audio_devices::effects::{CHANNELS, FULL_SCALE, Inputs, Kernel, PULLED_BLOCK_SAMPLES};
 use std::time::Instant;
 
@@ -70,9 +70,9 @@ fn noise(state: &mut u32) -> i32 {
 }
 
 /// A reverb at the settings given.
-fn reverb(settings: &[(u8, u8)]) -> HallReverb<Vec<i16>, Vec<i32>> {
-    let storage = HallReverb::<Vec<i16>, Vec<i32>>::storage(&());
-    let mut reverb = HallReverb::new(&(), vec![0_i16; storage.cells], vec![0_i32; storage.words])
+fn reverb(settings: &[(u8, u8)]) -> hallreverb<Vec<i16>, Vec<i32>> {
+    let storage = hallreverb::<Vec<i16>, Vec<i32>>::storage(&());
+    let mut reverb = hallreverb::new(&(), vec![0_i16; storage.cells], vec![0_i32; storage.words])
         .expect("the storage the kernel asked for");
     for &(controller, value) in settings {
         let _ = reverb.control(controller, value);
@@ -104,7 +104,7 @@ fn main() {
     let mut kernel = reverb(&settings);
     eprintln!(
         "storage {} bytes; pre-delay {} samples; early taps at {:?} samples; tail bound {:?} samples",
-        HallReverb::<Vec<i16>, Vec<i32>>::storage(&()).bytes().unwrap_or(0),
+        hallreverb::<Vec<i16>, Vec<i32>>::storage(&()).bytes().unwrap_or(0),
         kernel.pre_delay(),
         kernel.early_times(),
         kernel.tail()

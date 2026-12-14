@@ -9,8 +9,8 @@
 //! the voltage itself, and the converter's step of a twelfth of a volt is
 //! a semitone.
 //!
-//! The manuals are cited as "TM3" (Sequential Circuits, "Prophet-5
-//! Synthesizer Technical Manual", second edition, TM1000D.2, October
+//! The manuals are cited as "TM3"
+//! (Sequential Circuits, "Prophet-5 Synthesizer Technical Manual", second edition, TM1000D.2, October
 //! 1981, for revisions 3.0 to 3.2), "TM2" (the same for revision 2,
 //! TM1000C, January 1980) and "OM" (the operation manual CM1000D,
 //! February 1982, for revision 3.3), with the page of the scan.
@@ -210,7 +210,8 @@ pub struct Law {
 const ONE_Q30_LEVEL: i32 = 1 << 30;
 
 /// Revision 3: the Curtis chips.
-pub const SYNTH53: Law = Law {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth53: Law = Law {
     // Source: TM3 section 2-12 (page 29): "The DAC's full scale voltage
     // is 10.67V, but most CVs are limited to 10V by the software"; ten
     // volts are 120 steps of a twelfth of a volt.
@@ -328,9 +329,9 @@ pub const SYNTH53: Law = Law {
     // runs from 0.049 Hz, 0.94 octave to the volt, to 33 Hz; the
     // oscillators of the voices trim that resistor between 28.7 and
     // 33.7 kΩ, so one chip and the next differ that much. The manual's
-    // words are kept. Sequential's patch sheet 1-1 has "approximately 5
+    // words are kept. The original patch sheet 1-1 has "approximately 5
     // cycles per second" with the knob drawn at 6.6, but of revisions 1
-    // and 2 ([`SYNTH52`]); here that knob gives 2.5 Hz.
+    // and 2 ([`synth52`]); here that knob gives 2.5 Hz.
     lfo: (40, octaves(909, 12_000), (ONE_Q30_LEVEL as i64 * 108 / 100) as i32),
     // Source: TM3 sheet SD334 (page 47), GLIDE. The unison voltage is
     // followed by a CA3280 (half of U381) that charges C376, 0.1 µF,
@@ -373,7 +374,8 @@ pub const SYNTH53: Law = Law {
 };
 
 /// Revisions 1 and 2: the SSM chips.
-pub const SYNTH52: Law = Law {
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth52: Law = Law {
     // Source: TM2 section 2-12 (page 31): "The 7-bit DAC has a range of
     // 128 steps, thus 0 - 10.583V (127 X 1/12V)"; nothing there limits a
     // voltage below it.
@@ -472,7 +474,7 @@ pub const SYNTH52: Law = Law {
     // 54.9 kΩ over 1 kΩ (R377, R381), 17.9 mV to the volt, an octave
     // (SSM2030 data sheet, page 2, the basic connection's 54.9 kΩ and
     // 1 kΩ): 4/3 octave to the volt, a ninth of an octave a step. Where
-    // on that slope the knob stands is from Sequential's original patch
+    // on that slope the knob stands is from the original patch
     // sheet 1-1, "Brass": the vibrato is "approximately
     // 5 cycles per second" with the knob drawn at 6.6 (the pointer's
     // angle measured on the scan), 79 steps: 11 thousandths of a hertz
@@ -489,7 +491,7 @@ pub const SYNTH52: Law = Law {
     // 7.5 V against the sawtooth's 10 V (section 2-23).
     lfo: (11, octaves(1, 9), (ONE_Q30_LEVEL as i64 * 3 / 4) as i32),
     // Source: TM2 sheet SD312 (page 76), GLIDE, read from the scan
-    // enlarged seven times: revision 3's circuit ([`SYNTH53`]) about a
+    // enlarged seven times: revision 3's circuit ([`synth53`]) about a
     // CA3080 (U379) and C348, 0.1 µF, with R3121, 100 kΩ, over R3122,
     // 2.7 kΩ, at the pair's base and R3125, 100 kΩ, at its collector,
     // but R3123, 15 kΩ, to the emitters: 0.96 mA. Section 2-21 (page

@@ -121,7 +121,7 @@ fn an_instrument_is_no_effect() {
     }
     #[cfg(feature = "synth7")]
     {
-        let code = neoteletext_audio_instruments::midi::family::SYNTH7;
+        let code = neoteletext_audio_instruments::midi::family::synth7;
         let mut held = Local::<Vec<i16>, Vec<i32>>::instrument(code, 0, 0, 0).unwrap();
         let mut plain = Local::new(code, 0, 0, 0).unwrap();
         assert_eq!((held.reads(), held.take()), (0, 0));

@@ -25,7 +25,7 @@ use neoteletext_audio_devices::synth808::law::{
     ACCENTED_MILLIVOLTS, UNACCENTED_MILLIVOLTS, VOICING_MILLIVOLTS, trigger_millivolts, voicing_millivolts,
 };
 use neoteletext_audio_devices::synth808::patch::byte;
-use neoteletext_audio_devices::synth808::{Circuit, Drum, Patch, Synth808};
+use neoteletext_audio_devices::synth808::{Circuit, Drum, Patch, synth808};
 use synth808_support::{
     ACCENTED, CONTROL, FULL_VELOCITY, NOTE_OFF, NOTE_ON, PITCH_BEND, PLAIN, circuit, cycle_frequency_near, hit,
     instrument, key, peak, peak_to_peak, probes, render, rms, samples, with,
@@ -313,7 +313,7 @@ fn dec_7774_a_bass_drum_struck_twice_keeps_ringing() {
 // --- all sound off --------------------------------------------------------------
 
 /// Every circuit struck, accented.
-fn all_struck() -> Synth808 {
+fn all_struck() -> synth808 {
     let mut synth808 = instrument(&Patch::DEFAULT);
     for key in key::ALL {
         synth808.event(NOTE_ON, key, FULL_VELOCITY);
@@ -357,7 +357,7 @@ fn dec_7774_all_sound_off_fades_empties_and_the_next_hit_sounds_from_rest() {
 }
 
 // Verifies the deferral of all sound off (DEC-7774; as synth303's and
-// synthD's, the engine's DEFERRED of 16): messages that come during the
+// synthd's, the engine's DEFERRED of 16): messages that come during the
 // fade are taken, in order, when the sound has gone; a seventeenth ends
 // the fade at once and is taken after the sixteen; with nothing sounding
 // all sound off takes nothing away and defers nothing.

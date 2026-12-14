@@ -1,4 +1,4 @@
-//! synth80's two envelopes against Yamaha's figures: the amplifier's
+//! synth80's two envelopes against the documents' figures: the amplifier's
 //! attack of 1 ms to 1 s with the adjustment procedure's two points, its
 //! decay and release of 10 ms to 10 s and its sustain; the filters'
 //! initial level, attack level and return; the sustain lever and its two
@@ -61,7 +61,7 @@ fn the_attack_is_a_millisecond_to_a_second_through_the_adjustments_two_points() 
         let peak = reaches(&found, 0, 0.99 * FULL, true);
         let taken = peak - start;
         println!(
-            "attack lever {lever}: {:.2} ms for Yamaha's {:.0} ms and the law's {:.2} ms",
+            "attack lever {lever}: {:.2} ms for the documents' {:.0} ms and the law's {:.2} ms",
             taken * 1e3,
             stated * 1e3,
             time(1.0, lever)

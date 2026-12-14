@@ -10,7 +10,7 @@
 #![cfg(feature = "interface")]
 
 use neoteletext_audio_instruments::effects::interface::{
-    BANDVOCODER_PARAMETERS, HALLREVERB_PARAMETERS, REVERB_DEFAULTS, TAPEECHO_PARAMETERS, VOCODER_DEFAULTS, echo,
+    REVERB_DEFAULTS, VOCODER_DEFAULTS, bandvocoder_PARAMETERS, echo, hallreverb_PARAMETERS, tapeecho_PARAMETERS,
 };
 use neoteletext_audio_instruments::midi::{Banks, class, family, status};
 use neoteletext_audio_instruments::watch::{Watched, fields};
@@ -38,10 +38,10 @@ fn setup(controls: &[(u8, u8)]) -> Vec<u8> {
 /// has one (RULE-28: an effect has no variant).
 #[test]
 fn each_effect_code_names_its_table_and_no_other_variant() {
-    assert_eq!(fields(family::TAPEECHO, 0), Some(&TAPEECHO_PARAMETERS[..]));
-    assert_eq!(fields(family::HALLREVERB, 0), Some(&HALLREVERB_PARAMETERS[..]));
-    assert_eq!(fields(family::BANDVOCODER, 0), Some(&BANDVOCODER_PARAMETERS[..]));
-    for code in [family::TAPEECHO, family::HALLREVERB, family::BANDVOCODER] {
+    assert_eq!(fields(family::tapeecho, 0), Some(&tapeecho_PARAMETERS[..]));
+    assert_eq!(fields(family::hallreverb, 0), Some(&hallreverb_PARAMETERS[..]));
+    assert_eq!(fields(family::bandvocoder, 0), Some(&bandvocoder_PARAMETERS[..]));
+    for code in [family::tapeecho, family::hallreverb, family::bandvocoder] {
         assert_eq!(fields(code, 1), None, "{code}");
         assert!(Watched::new(code, 1, &Banks::none()).is_none(), "{code}");
     }
@@ -75,20 +75,20 @@ fn every_field_reads_its_start_before_anything_is_given() {
         .chain(echo::SPRING.map(i32::from))
         .chain([i32::from(echo::TAPE_LENGTH)])
         .collect();
-    assert_eq!(every_field(&Watched::new(family::TAPEECHO, 0, &banks).unwrap()), echo_start);
+    assert_eq!(every_field(&Watched::new(family::tapeecho, 0, &banks).unwrap()), echo_start);
     // The echo's design, section 6: 500 ms, 40 %, head 4 alone, 4.0 s of tape.
     assert_eq!(&echo_start[7..13], [500, 40, 0, 0, 0, 127]);
     assert_eq!(echo_start[25], 7);
 
     let reverb_start: Vec<i32> = COMMON_AT_START.iter().copied().chain(REVERB_DEFAULTS.map(i32::from)).collect();
-    assert_eq!(every_field(&Watched::new(family::HALLREVERB, 0, &banks).unwrap()), reverb_start);
+    assert_eq!(every_field(&Watched::new(family::hallreverb, 0, &banks).unwrap()), reverb_start);
     assert_eq!(&reverb_start[7..], [59, 25, 106, 50, 80, 48, 64, 98, 29]);
 
     // The band count reads as the place of its count, BV-3's 74 being 20
     // bands, the fourth of `8`, `12`, `16`, `20`, `24` and `32`.
     let mut vocoder_start: Vec<i32> = COMMON_AT_START.iter().copied().chain(VOCODER_DEFAULTS.map(i32::from)).collect();
     vocoder_start[9] = 3;
-    assert_eq!(every_field(&Watched::new(family::BANDVOCODER, 0, &banks).unwrap()), vocoder_start);
+    assert_eq!(every_field(&Watched::new(family::bandvocoder, 0, &banks).unwrap()), vocoder_start);
     assert_eq!(&vocoder_start[7..10], [0, 127, 3]);
 }
 
@@ -99,7 +99,7 @@ fn every_field_reads_its_start_before_anything_is_given() {
 #[test]
 fn the_vocoders_band_count_reads_as_the_place_of_its_range() {
     let banks = Banks::none();
-    let mut watched = Watched::new(family::BANDVOCODER, 0, &banks).unwrap();
+    let mut watched = Watched::new(family::bandvocoder, 0, &banks).unwrap();
     let band_count = 9;
     let mut read = Vec::new();
     for value in [0, 21, 22, 42, 43, 63, 64, 84, 85, 105, 106, 127] {
@@ -107,7 +107,7 @@ fn the_vocoders_band_count_reads_as_the_place_of_its_range() {
         read.push(watched.read(class::FIELD, 0, band_count, &banks));
     }
     assert_eq!(read, [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
-    assert_eq!(BANDVOCODER_PARAMETERS[usize::from(band_count)].name, "bands");
+    assert_eq!(bandvocoder_PARAMETERS[usize::from(band_count)].name, "bands");
 }
 
 /// The own carrier's waveform reads as the place of the range controller
@@ -117,7 +117,7 @@ fn the_vocoders_band_count_reads_as_the_place_of_its_range() {
 #[test]
 fn the_vocoders_waveform_reads_as_the_place_of_its_range() {
     let banks = Banks::none();
-    let mut watched = Watched::new(family::BANDVOCODER, 0, &banks).unwrap();
+    let mut watched = Watched::new(family::bandvocoder, 0, &banks).unwrap();
     let waveform = 17;
     let mut read = Vec::new();
     for value in [0, 63, 64, 127, 1] {
@@ -125,7 +125,7 @@ fn the_vocoders_waveform_reads_as_the_place_of_its_range() {
         read.push(watched.read(class::FIELD, 0, waveform, &banks));
     }
     assert_eq!(read, [0, 0, 1, 1, 0]);
-    assert_eq!(BANDVOCODER_PARAMETERS[usize::from(waveform)].name, "waveform");
+    assert_eq!(bandvocoder_PARAMETERS[usize::from(waveform)].name, "waveform");
 }
 
 /// The setup block and a rule's control changes set the fields; the take
@@ -136,7 +136,7 @@ fn the_vocoders_waveform_reads_as_the_place_of_its_range() {
 #[test]
 fn the_setup_and_a_rules_control_changes_set_the_fields() {
     let banks = Banks::none();
-    let mut watched = Watched::new(family::HALLREVERB, 0, &banks).unwrap();
+    let mut watched = Watched::new(family::hallreverb, 0, &banks).unwrap();
     watched.take_block(&setup(&[(7, 100), (21, 90), (24, 31), (25, 64), (102, 127), (104, 0)]), &banks);
     let read = |watched: &Watched, number: u16, part: u8| watched.read(class::FIELD, part, number, &banks);
     assert_eq!(read(&watched, 0, 0), 100);
@@ -163,7 +163,7 @@ fn the_setup_and_a_rules_control_changes_set_the_fields() {
 #[test]
 fn the_echos_time_is_its_pair_and_its_tape_length_the_setups() {
     let banks = Banks::none();
-    let mut watched = Watched::new(family::TAPEECHO, 0, &banks).unwrap();
+    let mut watched = Watched::new(family::tapeecho, 0, &banks).unwrap();
     watched.take_block(&setup(&[(27, 7), (59, 104), (119, 99)]), &banks);
     let time = 7;
     let tape = 25;
@@ -182,7 +182,7 @@ fn the_echos_time_is_its_pair_and_its_tape_length_the_setups() {
 #[test]
 fn the_vocoders_carrier_notes_are_read_as_a_performance() {
     let banks = Banks::none();
-    let mut watched = Watched::new(family::BANDVOCODER, 0, &banks).unwrap();
+    let mut watched = Watched::new(family::bandvocoder, 0, &banks).unwrap();
     watched.channel_message(status::NOTE_ON, 60, 100, &banks);
     watched.channel_message(status::NOTE_ON, 64, 90, &banks);
     assert_eq!(watched.read(class::NOTES, 0, 0, &banks), 2);

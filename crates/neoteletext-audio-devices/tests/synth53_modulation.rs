@@ -78,11 +78,11 @@ fn the_low_frequency_oscillator_runs_at_the_documents_rates() {
     for steps in [72u8, 96, 120] {
         let expected = 0.04 * (f64::from(steps) / 12.0 * 100.0 / 110.0).exp2();
         let (_, _, rate) = swing(&wobble(
-            Model::Synth53,
-            &vibrato(Model::Synth53, Switch::LfoTriangle, steps),
+            Model::synth53,
+            &vibrato(Model::synth53, Switch::LfoTriangle, steps),
             30.0 / expected.max(3.0),
         ));
-        println!("Synth53 at {steps} steps: {rate:.3} Hz (the documents: {expected:.3})");
+        println!("synth53 at {steps} steps: {rate:.3} Hz (the documents: {expected:.3})");
         assert!((rate / expected - 1.0).abs() < 0.01, "{steps}: {rate} for {expected}");
     }
     // Revision 2: the knob's voltage through 75 kΩ into a summer of
@@ -90,12 +90,12 @@ fn the_low_frequency_oscillator_runs_at_the_documents_rates() {
     // (TM2 SD312: R368, R371); and "approximately 5 cycles per second"
     // where patch sheet 1-1 draws the knob, at 6.6, 79 steps.
     let rate = |steps: u8| {
-        let patch = vibrato(Model::Synth52, Switch::LfoTriangle, steps);
-        swing(&wobble(Model::Synth52, &patch, 10.0)).2
+        let patch = vibrato(Model::synth52, Switch::LfoTriangle, steps);
+        swing(&wobble(Model::synth52, &patch, 10.0)).2
     };
     let (low, drawn, high) = (rate(61), rate(79), rate(88));
     println!(
-        "Synth52: {low:.3} Hz at 61 steps, {drawn:.3} at 79, {high:.3} at 88 (two octaves and one between; 5 at 79)"
+        "synth52: {low:.3} Hz at 61 steps, {drawn:.3} at 79, {high:.3} at 88 (two octaves and one between; 5 at 79)"
     );
     assert!((drawn / low / 4.0 - 1.0).abs() < 0.01 && (high / drawn / 2.0 - 1.0).abs() < 0.01, "{low} {drawn} {high}");
     assert!((drawn / 5.0 - 1.0).abs() < 0.05, "{drawn}");
@@ -118,7 +118,7 @@ fn wheel_mod_bends_pitch_through_182_kilohms_and_the_shapes_stand_as_the_chip_ma
     for model in MODELS {
         let unit = 1200.0 * 100.0 / 182.0;
         let (triangle, sawtooth, square) =
-            if model == Model::Synth53 { (0.5, 1.0, 1.08) } else { (0.25, 100.0 / 105.0, 0.75 * 100.0 / 105.0) };
+            if model == Model::synth53 { (0.5, 1.0, 1.08) } else { (0.25, 100.0 / 105.0, 0.75 * 100.0 / 105.0) };
         for (shape, low, high) in [
             (Switch::LfoTriangle, -triangle * unit, triangle * unit),
             (Switch::LfoSawtooth, 0.0, sawtooth * unit),
@@ -167,7 +167,7 @@ fn the_triangle_starts_at_its_foot_on_revision_3_and_at_its_top_on_revision_2() 
     // falls and -5 V at its middle. A new instrument's low-frequency
     // oscillator starts where its sawtooth has just fallen: at 0.17 Hz
     // and 0.21 Hz the first 0.3 s is a sixteenth of a cycle or less.
-    for (model, knob, sharp) in [(Model::Synth53, 27u8, false), (Model::Synth52, 38, true)] {
+    for (model, knob, sharp) in [(Model::synth53, 27u8, false), (Model::synth52, 38, true)] {
         let patch = vibrato(model, Switch::LfoTriangle, knob);
         let mut synth53 = instrument(model, &patch);
         synth53.event(CONTROL, 1, 127);
@@ -221,7 +221,7 @@ fn poly_mod_from_oscillator_b_sweeps_oscillator_a_and_the_filter() {
                 .map(|(time, hertz)| (time, cents(base, hertz)))
                 .collect();
         let (low, high, rate) = swing(&track[track.len() / 4..]);
-        let share = if model == Model::Synth53 { 1.0 } else { (100.0f64 / 105.0).powi(2) };
+        let share = if model == Model::synth53 { 1.0 } else { (100.0f64 / 105.0).powi(2) };
         let expected = 1200.0 * 3.5 / 3.01 * share;
         println!(
             "{model:?}: oscillator B's sawtooth sweeps A from {low:.0} to {high:.0} cents at {rate:.2} Hz (0 to {expected:.0})"
@@ -264,12 +264,12 @@ fn oscillator_bs_triangle_is_as_large_as_its_sawtooth_on_revision_3() {
     // triangle's fundamental is 8 / π² of half the size and the
     // sawtooth's 2 / π of it: 4 / π between them.
     let alone = |shape: Switch| {
-        let patch = plain(Model::Synth53)
+        let patch = plain(Model::synth53)
             .with(Knob::MixerOscA, 0)
             .with(Knob::MixerOscB, 120)
             .with_switch(Switch::OscASawtooth, false)
             .with_switch(shape, true);
-        let signal = play(Model::Synth53, &patch, 60, 1.0, 0.0);
+        let signal = play(Model::synth53, &patch, 60, 1.0, 0.0);
         let steady = &signal[samples(0.2)..];
         amplitude(steady, pitch(steady))
     };
@@ -291,12 +291,12 @@ fn on_revision_2_oscillator_bs_triangle_alone_is_three_quarters_of_itself() {
     // Both are 10 V from peak to peak, so the fundamentals are 4 / π
     // apart but for those shares.
     let alone = |shape: Switch| {
-        let patch = plain(Model::Synth52)
+        let patch = plain(Model::synth52)
             .with(Knob::MixerOscA, 0)
             .with(Knob::MixerOscB, 120)
             .with_switch(Switch::OscASawtooth, false)
             .with_switch(shape, true);
-        let signal = play(Model::Synth52, &patch, 60, 1.0, 0.0);
+        let signal = play(Model::synth52, &patch, 60, 1.0, 0.0);
         let steady = &signal[samples(0.2)..];
         amplitude(steady, pitch(steady))
     };
@@ -381,7 +381,7 @@ fn the_glide_slews_as_its_capacitor_is_charged_and_only_in_unison() {
     // glide 10, "MINIMUM: 5 SECS TO SLEW 5 OCTAVES"; 0, "NO GLIDE";
     // unison off, "NO DETUNING".
     for model in MODELS {
-        let (top, milliamperes) = if model == Model::Synth53 { (120u8, 14.4 / 30.0) } else { (127, 14.4 / 15.0) };
+        let (top, milliamperes) = if model == Model::synth53 { (120u8, 14.4 / 30.0) } else { (127, 14.4 / 15.0) };
         let patch = pure(model).with(Knob::Glide, top).with_switch(Switch::Unison, true);
         // Octaves a second for a knob's number: microamperes over the
         // capacitor's tenth of a microfarad.

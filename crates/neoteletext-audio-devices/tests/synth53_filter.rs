@@ -30,8 +30,8 @@ fn whistled(model: Model, patch: &Patch, key: u8) -> f64 {
 /// oscillation's own flatness.
 fn allowed(model: Model) -> f64 {
     3.0 + match model {
-        Model::Synth53 => 10.0,
-        Model::Synth52 | Model::Synth51 => 15.0,
+        Model::synth53 => 10.0,
+        Model::synth52 | Model::synth51 => 15.0,
     }
 }
 
@@ -42,7 +42,7 @@ fn the_oscillating_filter_is_where_the_factory_tunes_it() {
     // steps), C3 "to resonate at A-440", C5 "exactly two octaves higher".
     // The keyboard's lowest C is MIDI's 36.
     for (model, steps, keys) in
-        [(Model::Synth53, 24, [(81u8, 440.0), (93, 880.0)]), (Model::Synth52, 37, [(72, 440.0), (96, 1760.0)])]
+        [(Model::synth53, 24, [(81u8, 440.0), (93, 880.0)]), (Model::synth52, 37, [(72, 440.0), (96, 1760.0)])]
     {
         for (key, expected) in keys {
             let found = whistled(model, &whistle(model, steps), key);

@@ -31,7 +31,7 @@ use neoteletext_audio_instruments::midi::{Banks, DATA_MAX, Instrument, MOST_EVEN
 use neoteletext_audio_instruments::synth808::interface::{self, BankError, Tracker};
 use neoteletext_audio_instruments::synth808::midi::Midi;
 use neoteletext_audio_instruments::synth808::patch::CIRCUITS;
-use neoteletext_audio_instruments::synth808::{PATCH_BYTES, Patch, PatchFault, Synth808};
+use neoteletext_audio_instruments::synth808::{PATCH_BYTES, Patch, PatchFault, synth808};
 use neoteletext_audio_instruments::watch::Watched;
 
 /// A length's bit that marks the block lost.
@@ -113,12 +113,12 @@ fuzz_target!(|data: &[u8]| {
     read_bank(image);
     let images = [image];
     let banks = Banks::new(&images);
-    let mut midi = Midi::new(Synth808::new());
+    let mut midi = Midi::new(synth808::new());
     let _ = midi.start(&banks);
     check(&midi);
-    let mut local = Local::new(family::SYNTH808, 0, 0, 0).expect("synth808 has a local sound");
+    let mut local = Local::new(family::synth808, 0, 0, 0).expect("synth808 has a local sound");
     let _ = local.start_with(&banks, &[]);
-    let mut watched = Watched::new(family::SYNTH808, 0, &banks).expect("synth808 has fields");
+    let mut watched = Watched::new(family::synth808, 0, &banks).expect("synth808 has fields");
     read_fields(&watched, &banks);
     let mut tracker = Tracker::new();
     let (mut pcm, mut heard) = ([0_i16; BLOCK_SAMPLES], [0_i16; BLOCK_SAMPLES]);

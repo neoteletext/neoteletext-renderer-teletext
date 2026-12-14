@@ -39,8 +39,8 @@ use support::{Family, KINDS, Kind, fields, setting_messages, synth106_model};
 /// other.
 fn parts(kind: Kind) -> &'static [u8] {
     match kind.family {
-        Family::Synth7 => &[0, 9, 15],
-        Family::Synth8 => &[0, 1],
+        Family::synth7 => &[0, 9, 15],
+        Family::synth8 => &[0, 1],
         _ => &[0],
     }
 }
@@ -53,15 +53,16 @@ fn values(field: &PatchField) -> Vec<i32> {
 }
 
 /// An instrument of each family whose settings can be read back from it.
+#[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
 enum Played {
-    Synth7(Box<synth7::midi::Midi>),
-    Synth106(synth106::Model, Box<synth106::midi::Midi>),
-    SynthD(Box<synthd::midi::Midi>),
-    Synth53(Box<synth53::midi::Midi>),
-    Synth8(Box<synth8::midi::Midi>),
-    Synth80(Box<synth80::midi::Midi>),
-    Synth303(Box<synth303::midi::Midi>),
-    Synth808(Box<synth808::midi::Midi>),
+    synth7(Box<synth7::midi::Midi>),
+    synth106(synth106::Model, Box<synth106::midi::Midi>),
+    synthd(Box<synthd::midi::Midi>),
+    synth53(Box<synth53::midi::Midi>),
+    synth8(Box<synth8::midi::Midi>),
+    synth80(Box<synth80::midi::Midi>),
+    synth303(Box<synth303::midi::Midi>),
+    synth808(Box<synth808::midi::Midi>),
 }
 
 impl Played {
@@ -69,21 +70,21 @@ impl Played {
     /// family, whose chip's registers cannot be read back.
     fn of(kind: Kind) -> Option<Self> {
         let mut played = match kind.family {
-            Family::Synth6581 => return None,
-            Family::Synth7 => Self::Synth7(Box::new(synth7::midi::Midi::new())),
-            Family::Synth106 => {
+            Family::synth6581 => return None,
+            Family::synth7 => Self::synth7(Box::new(synth7::midi::Midi::new())),
+            Family::synth106 => {
                 let model = synth106_model(kind);
-                Self::Synth106(model, Box::new(synth106::midi::Midi::new(synth106::Synth106::new(model))))
+                Self::synth106(model, Box::new(synth106::midi::Midi::new(synth106::synth106::new(model))))
             }
-            Family::SynthD => Self::SynthD(Box::new(synthd::midi::Midi::new(synthd::SynthD::new()))),
-            Family::Synth53 => {
+            Family::synthd => Self::synthd(Box::new(synthd::midi::Midi::new(synthd::synthd::new()))),
+            Family::synth53 => {
                 let model = synth53::Model::of(synth53::interface::Variant::from_tag(kind.variant).unwrap());
-                Self::Synth53(Box::new(synth53::midi::Midi::new(synth53::Synth53::new(model))))
+                Self::synth53(Box::new(synth53::midi::Midi::new(synth53::synth53::new(model))))
             }
-            Family::Synth8 => Self::Synth8(Box::new(synth8::midi::Midi::new(synth8::Synth8::new()))),
-            Family::Synth80 => Self::Synth80(Box::new(synth80::midi::Midi::new(synth80::Synth80::new()))),
-            Family::Synth303 => Self::Synth303(Box::new(synth303::midi::Midi::new(synth303::Synth303::new()))),
-            Family::Synth808 => Self::Synth808(Box::new(synth808::midi::Midi::new(synth808::Synth808::new()))),
+            Family::synth8 => Self::synth8(Box::new(synth8::midi::Midi::new(synth8::synth8::new()))),
+            Family::synth80 => Self::synth80(Box::new(synth80::midi::Midi::new(synth80::synth80::new()))),
+            Family::synth303 => Self::synth303(Box::new(synth303::midi::Midi::new(synth303::synth303::new()))),
+            Family::synth808 => Self::synth808(Box::new(synth808::midi::Midi::new(synth808::synth808::new()))),
         };
         played.instrument().start(&Banks::none());
         Some(played)
@@ -91,14 +92,14 @@ impl Played {
 
     fn instrument(&mut self) -> &mut dyn Instrument {
         match self {
-            Self::Synth7(midi) => midi.as_mut(),
-            Self::Synth106(_, midi) => midi.as_mut(),
-            Self::SynthD(midi) => midi.as_mut(),
-            Self::Synth53(midi) => midi.as_mut(),
-            Self::Synth8(midi) => midi.as_mut(),
-            Self::Synth80(midi) => midi.as_mut(),
-            Self::Synth303(midi) => midi.as_mut(),
-            Self::Synth808(midi) => midi.as_mut(),
+            Self::synth7(midi) => midi.as_mut(),
+            Self::synth106(_, midi) => midi.as_mut(),
+            Self::synthd(midi) => midi.as_mut(),
+            Self::synth53(midi) => midi.as_mut(),
+            Self::synth8(midi) => midi.as_mut(),
+            Self::synth80(midi) => midi.as_mut(),
+            Self::synth303(midi) => midi.as_mut(),
+            Self::synth808(midi) => midi.as_mut(),
         }
     }
 
@@ -106,23 +107,23 @@ impl Played {
     /// by the family's `parameter`.
     fn read(&self, part: u8, number: u16) -> Option<i32> {
         match self {
-            Self::Synth7(midi) => {
+            Self::synth7(midi) => {
                 let voice = midi.rack().voice(part)?;
                 let operators_on = voice.parameter(synth7::patch::OPERATOR_SWITCH_PARAMETER)?;
                 synth7::interface::parameter(voice, midi.rack().functions(part)?, operators_on, number)
             }
-            Self::Synth106(model, midi) => synth106::interface::parameter(*model, midi.panel(), number)
+            Self::synth106(model, midi) => synth106::interface::parameter(*model, midi.panel(), number)
                 .or_else(|| synth106::interface::live_parameter(*model, midi.tracker().live(), number)),
-            Self::SynthD(midi) => synthd::interface::parameter(midi.synthd().values(), number),
-            Self::Synth53(midi) => synth53::interface::parameter(midi.family().program(), number),
-            Self::Synth8(midi) => {
+            Self::synthd(midi) => synthd::interface::parameter(midi.synthd().values(), number),
+            Self::synth53(midi) => synth53::interface::parameter(midi.family().program(), number),
+            Self::synth8(midi) => {
                 let patch = if part == 0 { midi.synth().patch() } else { midi.synth().lower_patch() };
                 synth8::interface::parameter(patch, number)
                     .or_else(|| synth8::interface::live_parameter(&midi.synth().live(), number))
             }
-            Self::Synth80(midi) => synth80::interface::parameter(midi.synth80().patch(), number),
-            Self::Synth303(midi) => synth303::interface::parameter(midi.synth303().patch(), number),
-            Self::Synth808(midi) => synth808::interface::parameter(midi.synth808().patch(), number),
+            Self::synth80(midi) => synth80::interface::parameter(midi.synth80().patch(), number),
+            Self::synth303(midi) => synth303::interface::parameter(midi.synth303().patch(), number),
+            Self::synth808(midi) => synth808::interface::parameter(midi.synth808().patch(), number),
         }
     }
 }
@@ -180,7 +181,7 @@ fn every_setting_reads_back_what_its_messages_set() {
 #[test]
 fn every_synth6581_setting_is_one_register_write() {
     let banks = Banks::none();
-    for kind in KINDS.into_iter().filter(|kind| kind.family == Family::Synth6581) {
+    for kind in KINDS.into_iter().filter(|kind| kind.family == Family::synth6581) {
         let mut chip = support::instrument(kind);
         chip.start(&banks);
         for (number, field) in (0_u16..).zip(fields(kind)) {
@@ -224,8 +225,8 @@ fn a_value_out_of_range_an_unknown_setting_and_a_missing_part_are_refused() {
         assert_eq!(setting_messages(kind, 0, u16::MAX, 0), Err(SettingError::NoSuchSetting), "{}", kind.name);
         // The synth6581 family has one part and its messages no channel.
         let missing = match kind.family {
-            Family::Synth6581 => continue,
-            Family::Synth8 => synth8::interface::PARTS,
+            Family::synth6581 => continue,
+            Family::synth8 => synth8::interface::PARTS,
             _ => 16,
         };
         let least = table[0].least;
@@ -235,7 +236,7 @@ fn a_value_out_of_range_an_unknown_setting_and_a_missing_part_are_refused() {
 }
 
 // Verifies S303-17 and S106-24: a switch is sent at its canonical value,
-// the TB-303's square wave at 127 and the Juno-106's chorus II at 64, the
+// synth303's square wave at 127 and synth106's chorus II at 64, the
 // lowest of its band; and SD-18: a pair is its coarse controller with the
 // seven high bits, then its fine with the low seven.
 #[test]
@@ -246,9 +247,9 @@ fn switches_are_sent_at_their_canonical_values_and_pairs_coarse_then_fine() {
     };
     let square = synth303::interface::setting_messages(0, 6, 1).unwrap();
     assert_eq!(first(square, 0), (19, 127));
-    let chorus = synth106::interface::setting_messages(synth106::Model::Synth106, 0, 19, 2).unwrap();
+    let chorus = synth106::interface::setting_messages(synth106::Model::synth106, 0, 19, 2).unwrap();
     assert_eq!(first(chorus, 0), (93, 64));
-    // synthD's cutoff, setting 8, is controllers 19 and 51 (SD-17 table
+    // synthd's cutoff, setting 8, is controllers 19 and 51 (SD-17 table
     // A): 10,000 is 78 × 128 + 16.
     let cutoff = synthd::interface::setting_messages(0, 8, 10_000).unwrap();
     assert_eq!((cutoff.len(), first(cutoff, 0), first(cutoff, 1)), (2, (19, 78), (51, 16)));

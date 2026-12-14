@@ -1,10 +1,10 @@
-//! The exponential converter synthD and synth303 share in form, each in
+//! The exponential converter synthd and synth303 share in form, each in
 //! its own `law::raise`: every interval within a sixty-fourth of an
 //! octave either side of each whole octave a voice reaches gives its power
 //! of two within the hundredth of a cent the converter states. Just below
 //! a whole octave the ratio reached two and its double wrapped to nothing
 //! in a word, so a filter or oscillator whose control stood there stopped:
-//! synthD's square sounded no B (TODO-8182).
+//! synthd's square sounded no B (TODO-8182).
 
 // Without either instrument there is nothing here to test.
 #![cfg(any(feature = "synthd", feature = "synth303"))]
@@ -52,7 +52,7 @@ fn worst(raise: fn(u32, i32) -> u32) -> (f64, i32) {
 fn synthd_raises_by_every_interval_near_a_whole_octave_within_a_hundredth_of_a_cent() {
     let (error, interval) = worst(neoteletext_audio_devices::synthd::law::raise);
     println!(
-        "synthD: worst {error:.5} cents beyond the last unit, at {:.8} octaves",
+        "synthd: worst {error:.5} cents beyond the last unit, at {:.8} octaves",
         f64::from(interval) / f64::from(OCTAVE)
     );
     assert!(error <= CENTS_ALLOWED, "{error} cents at {interval}");

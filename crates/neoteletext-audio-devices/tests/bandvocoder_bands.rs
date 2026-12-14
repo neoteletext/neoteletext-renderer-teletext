@@ -4,7 +4,7 @@
 //! 32), through the analysis bank, which the modulator passes, and the
 //! synthesis bank, which the carrier passes. Each band's response is the
 //! transform of its impulse response, run through the kernel's own band
-//! (`BandVocoder::band_sample`), which gives it exactly at any frequency.
+//! (`bandvocoder::band_sample`), which gives it exactly at any frequency.
 //!
 //! Every test here verifies REQ-7815, the effects, as well as the record
 //! or figure its own comment names.

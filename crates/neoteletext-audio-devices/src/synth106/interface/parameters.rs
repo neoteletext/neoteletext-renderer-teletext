@@ -47,25 +47,24 @@ const PORTAMENTO_TIME: u16 = PORTAMENTO + 1;
 
 /// LFO: Juno-106 manual, page 21; Juno-60 manual, page 17.
 const LFO_SECTION: &str = "LFO";
-/// DCO, which holds the range buttons on the Juno-106 (page 16) and the
-/// sub-oscillator switch on the Juno-60 (page 12).
+/// DCO, which holds the range buttons on synth106 (Juno-106 manual, page 16) and the
+/// sub-oscillator switch on synth60 (Juno-60 manual, page 12).
 const DCO_SECTION: &str = "DCO";
 /// HPF: Juno-106 manual, page 18; Juno-60 manual, page 14.
 const HPF_SECTION: &str = "HPF";
 /// VCF, which holds the envelope's polarity switch: Juno-106 manual, page
 /// 18; Juno-60 manual, page 14.
 const VCF_SECTION: &str = "VCF";
-/// VCA, which holds its control signal selector, ENV or GATE: Juno-106
-/// manual, page 20; Juno-60 manual, page 16.
+/// VCA, which holds its control signal selector, ENV or GATE: Juno-106 manual, page 20;
+/// Juno-60 manual, page 16.
 const VCA_SECTION: &str = "VCA";
 /// ENV: Juno-106 manual, page 20; Juno-60 manual, page 16.
 const ENV_SECTION: &str = "ENV";
 /// CHORUS: Juno-106 manual, the panel fold-out; Juno-60 manual, page 22.
 const CHORUS_SECTION: &str = "CHORUS";
-/// CONTROLLERS, beside the keyboard, where the Juno-60 has its OCTAVE
+/// CONTROLLERS, beside the keyboard, where synth60 has its OCTAVE
 /// TRANSPOSE switch, which synth60's range is (Juno-60 manual, page 18),
-/// and the Juno-106 its PORTAMENTO knob and switch (Juno-106 manual, page
-/// 23).
+/// and synth106 its PORTAMENTO knob and switch (Juno-106 manual, page 23).
 const CONTROLLERS_SECTION: &str = "CONTROLLERS";
 /// ARPEGGIO: Juno-60 manual, page 19.
 const ARPEGGIO_SECTION: &str = "ARPEGGIO";
@@ -108,9 +107,10 @@ pub const PARAMETERS: [PatchField; PORTAMENTO_TIME as usize + 1] = [
 ];
 
 /// synth60's settings, in synth106's units and sections but for the range,
-/// which on the Juno-60 is the OCTAVE TRANSPOSE switch among the
+/// which on synth60 is the OCTAVE TRANSPOSE switch among the
 /// controllers.
-pub const SYNTH60_PARAMETERS: [PatchField; ARPEGGIO_CLOCK as usize + 1] = [
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const synth60_PARAMETERS: [PatchField; ARPEGGIO_CLOCK as usize + 1] = [
     PatchField::range("lfo_rate", 0, 127).group(LFO_SECTION),
     PatchField::range("lfo_delay", 0, 127).group(LFO_SECTION),
     PatchField::range("dco_lfo", 0, 127).group(DCO_SECTION),
@@ -149,8 +149,8 @@ const _: () = assert!(ARPEGGIO_MODES.len() == 3 && ARPEGGIO_CLOCKS.len() == 4);
 #[must_use]
 pub const fn parameters(model: Model) -> &'static [PatchField] {
     match model {
-        Model::Synth106 => &PARAMETERS,
-        Model::Synth60 => &SYNTH60_PARAMETERS,
+        Model::synth106 => &PARAMETERS,
+        Model::synth60 => &synth60_PARAMETERS,
     }
 }
 
@@ -194,8 +194,8 @@ pub fn parameter(model: Model, panel: &Patch, number: u16) -> Option<i32> {
 #[must_use]
 pub fn is_live(model: Model, number: u16) -> bool {
     match model {
-        Model::Synth106 => (PORTAMENTO..=PORTAMENTO_TIME).contains(&number),
-        Model::Synth60 => (ARPEGGIO..=ARPEGGIO_CLOCK).contains(&number),
+        Model::synth106 => (PORTAMENTO..=PORTAMENTO_TIME).contains(&number),
+        Model::synth60 => (ARPEGGIO..=ARPEGGIO_CLOCK).contains(&number),
     }
 }
 
@@ -208,13 +208,13 @@ pub fn live_parameter(model: Model, live: &Live, number: u16) -> Option<i32> {
     }
     let (arpeggio, portamento) = (&live.arpeggio, &live.portamento);
     Some(match (model, number) {
-        (Model::Synth106, PORTAMENTO) => i32::from(portamento.on),
-        (Model::Synth106, PORTAMENTO_TIME) => i32::from(portamento.time),
-        (Model::Synth60, ARPEGGIO) => i32::from(arpeggio.on),
-        (Model::Synth60, ARPEGGIO_MODE) => i32::from(arpeggio.mode),
-        (Model::Synth60, ARPEGGIO_RANGE) => i32::from(arpeggio.octaves),
-        (Model::Synth60, ARPEGGIO_RATE) => i32::from(arpeggio.rate),
-        (Model::Synth60, ARPEGGIO_CLOCK) => i32::from(arpeggio.clock),
+        (Model::synth106, PORTAMENTO) => i32::from(portamento.on),
+        (Model::synth106, PORTAMENTO_TIME) => i32::from(portamento.time),
+        (Model::synth60, ARPEGGIO) => i32::from(arpeggio.on),
+        (Model::synth60, ARPEGGIO_MODE) => i32::from(arpeggio.mode),
+        (Model::synth60, ARPEGGIO_RANGE) => i32::from(arpeggio.octaves),
+        (Model::synth60, ARPEGGIO_RATE) => i32::from(arpeggio.rate),
+        (Model::synth60, ARPEGGIO_CLOCK) => i32::from(arpeggio.clock),
         _ => return None,
     })
 }
@@ -233,13 +233,13 @@ pub fn set_live_parameter(model: Model, live: &mut Live, number: u16, value: i32
     let arpeggio: &mut Arpeggio = &mut live.arpeggio;
     let portamento: &mut Portamento = &mut live.portamento;
     match (model, number) {
-        (Model::Synth106, PORTAMENTO) => portamento.on = value != 0,
-        (Model::Synth106, PORTAMENTO_TIME) => portamento.time = value,
-        (Model::Synth60, ARPEGGIO) => arpeggio.on = value != 0,
-        (Model::Synth60, ARPEGGIO_MODE) => arpeggio.mode = value,
-        (Model::Synth60, ARPEGGIO_RANGE) => arpeggio.octaves = value,
-        (Model::Synth60, ARPEGGIO_RATE) => arpeggio.rate = value,
-        (Model::Synth60, ARPEGGIO_CLOCK) => arpeggio.clock = value,
+        (Model::synth106, PORTAMENTO) => portamento.on = value != 0,
+        (Model::synth106, PORTAMENTO_TIME) => portamento.time = value,
+        (Model::synth60, ARPEGGIO) => arpeggio.on = value != 0,
+        (Model::synth60, ARPEGGIO_MODE) => arpeggio.mode = value,
+        (Model::synth60, ARPEGGIO_RANGE) => arpeggio.octaves = value,
+        (Model::synth60, ARPEGGIO_RATE) => arpeggio.rate = value,
+        (Model::synth60, ARPEGGIO_CLOCK) => arpeggio.clock = value,
         _ => return Err(SettingError::NoSuchSetting),
     }
     Ok(())
@@ -310,7 +310,7 @@ const SWITCHES: [Switch; (SUB_SWITCH + 1 - RANGE) as usize] = [
 ];
 
 /// The message that sets setting `number` of `model` to `value` on part
-/// `part`, the MIDI channel 0 to 15: the control change of the JU-06A
+/// `part`, the MIDI channel 0 to 15: the control change of the panel's
 /// controller that moves the control (S106-25), a slider's value
 /// unchanged (S106-23) and a switch's the canonical value of its position,
 /// the lowest of its band (S106-24).
@@ -341,27 +341,27 @@ pub fn setting_messages(model: Model, part: u8, number: u16, value: i32) -> Resu
 }
 
 /// The controller and its value that set the setting no patch holds
-/// `number` of `model` to `value`: synth106's portamento on the JU-06A's
+/// `number` of `model` to `value`: synth106's portamento on the panel's
 /// 5 and 65, synth60's arpeggio on 102 to 106 (DEC-7904 item 11), a
 /// switch's value the lowest of its position's band (S106-24) and a
 /// slider's unchanged (S106-23).
 fn live_message(model: Model, number: u16, value: u8) -> Option<(u8, u8)> {
-    use super::{arpeggio, ju06a};
+    use super::{arpeggio, panel};
     let two = super::TWO;
     let count = |positions: usize| u8::try_from(positions).ok();
     Some(match (model, number) {
-        (Model::Synth106, PORTAMENTO) => (ju06a::PORTAMENTO_SWITCH, canonical(value, two)),
-        (Model::Synth106, PORTAMENTO_TIME) => (ju06a::PORTAMENTO_TIME, value),
-        (Model::Synth60, ARPEGGIO) => (arpeggio::ON, canonical(value, two)),
-        (Model::Synth60, ARPEGGIO_MODE) => (arpeggio::MODE, canonical(value, count(ARPEGGIO_MODES.len())?)),
-        (Model::Synth60, ARPEGGIO_RANGE) => (arpeggio::RANGE, canonical(value.checked_sub(1)?, ARPEGGIO_OCTAVES)),
-        (Model::Synth60, ARPEGGIO_RATE) => (arpeggio::RATE, value),
-        (Model::Synth60, ARPEGGIO_CLOCK) => (arpeggio::CLOCK, canonical(value, count(ARPEGGIO_CLOCKS.len())?)),
+        (Model::synth106, PORTAMENTO) => (panel::PORTAMENTO_SWITCH, canonical(value, two)),
+        (Model::synth106, PORTAMENTO_TIME) => (panel::PORTAMENTO_TIME, value),
+        (Model::synth60, ARPEGGIO) => (arpeggio::ON, canonical(value, two)),
+        (Model::synth60, ARPEGGIO_MODE) => (arpeggio::MODE, canonical(value, count(ARPEGGIO_MODES.len())?)),
+        (Model::synth60, ARPEGGIO_RANGE) => (arpeggio::RANGE, canonical(value.checked_sub(1)?, ARPEGGIO_OCTAVES)),
+        (Model::synth60, ARPEGGIO_RATE) => (arpeggio::RATE, value),
+        (Model::synth60, ARPEGGIO_CLOCK) => (arpeggio::CLOCK, canonical(value, count(ARPEGGIO_CLOCKS.len())?)),
         _ => return None,
     })
 }
 
-/// The JU-06A controller whose panel control `moves` picks (S106-25).
+/// The panel's controller whose control `moves` picks (S106-25).
 fn moves_of(moves: impl Fn(Control) -> bool) -> Result<u8, SettingError> {
     (0..=DATA_MAX).find(|&number| panel_control(number).is_some_and(&moves)).ok_or(SettingError::NoSuchSetting)
 }

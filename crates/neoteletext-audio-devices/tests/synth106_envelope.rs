@@ -1,5 +1,5 @@
 //! synth106's envelope and low-frequency oscillator against the ranges
-//! Roland's specifications give (TODO-6431).
+//! the service notes' specifications give (TODO-6431).
 
 // Without the feature there is nothing here to test.
 #![cfg(feature = "synth106")]
@@ -44,8 +44,8 @@ fn until(trace: &[f64], from: f64, level: f64, rising: bool) -> f64 {
 /// 1; JUNO-60 service notes, page 1.
 fn specified(model: Model) -> ((f64, f64), (f64, f64)) {
     match model {
-        Model::Synth106 => ((0.0015, 3.0), (0.0015, 12.0)),
-        Model::Synth60 => ((0.001, 3.0), (0.002, 12.0)),
+        Model::synth106 => ((0.0015, 3.0), (0.0015, 12.0)),
+        Model::synth60 => ((0.001, 3.0), (0.002, 12.0)),
     }
 }
 
@@ -65,8 +65,8 @@ fn the_attack_runs_from_the_shortest_to_the_longest_the_specifications_give() {
         // synth60's a capacitor's curve, half way sooner.
         let half = until(&slow, 0.0, 0.5 * full, true) / time;
         match model {
-            Model::Synth106 => assert!((half - 0.5).abs() < 0.02, "{half}"),
-            Model::Synth60 => assert!((0.30..0.40).contains(&half), "{half}"),
+            Model::synth106 => assert!((half - 0.5).abs() < 0.02, "{half}"),
+            Model::synth60 => assert!((0.30..0.40).contains(&half), "{half}"),
         }
 
         let fast = trace(model, 0.1, 0.0, |patch| patch);
@@ -74,7 +74,7 @@ fn the_attack_runs_from_the_shortest_to_the_longest_the_specifications_give() {
         println!("{model:?}: shortest attack {:.1} ms to nine tenths, for {} ms", time * 1e3, shortest * 1e3);
         // synth106's processor writes the level once in 4.2 ms, and
         // 1 ms of resistor and capacitor follows: no attack is shorter.
-        let bound = if model == Model::Synth106 { 0.008 } else { 0.003 };
+        let bound = if model == Model::synth106 { 0.008 } else { 0.003 };
         assert!(time <= bound, "{model:?}: {time}");
     }
 }
@@ -102,7 +102,7 @@ fn the_decay_and_the_release_run_to_twelve_seconds_to_a_tenth() {
             quick * 1e3,
             shortest * 1e3
         );
-        let bound = if model == Model::Synth106 { 0.012 } else { 0.004 };
+        let bound = if model == Model::synth106 { 0.012 } else { 0.004 };
         assert!(fast <= bound && quick <= bound, "{model:?}: {fast} {quick}");
 
         // The sustain level is the slider's share of the level held at
@@ -142,9 +142,9 @@ fn lfo_rate(model: Model, slider: u8, seconds: f64, stretch: f64) -> f64 {
 
 #[test]
 fn the_oscillator_runs_from_the_lowest_to_the_highest_rate_the_specifications_give() {
-    // JUNO-106 service notes, page 1: 0.1 Hz to 30 Hz. JUNO-60 service
-    // notes, page 1: 0.3 Hz to 20 Hz.
-    for (model, lowest, highest, seconds) in [(Model::Synth106, 0.1, 30.0, 24.0), (Model::Synth60, 0.3, 20.0, 9.0)] {
+    // JUNO-106 service notes, page 1: 0.1 Hz to 30 Hz.
+    // JUNO-60 service notes, page 1: 0.3 Hz to 20 Hz.
+    for (model, lowest, highest, seconds) in [(Model::synth106, 0.1, 30.0, 24.0), (Model::synth60, 0.3, 20.0, 9.0)] {
         let (slow, fast) = (lfo_rate(model, 0, seconds, 0.1), lfo_rate(model, 127, 2.0, 0.004));
         println!("{model:?}: oscillator {slow:.4} Hz to {fast:.3} Hz, for {lowest} to {highest}");
         assert!((slow / lowest - 1.0).abs() < 0.02 && (fast / highest - 1.0).abs() < 0.02, "{model:?}");
@@ -153,10 +153,10 @@ fn the_oscillator_runs_from_the_lowest_to_the_highest_rate_the_specifications_gi
 
 #[test]
 fn the_oscillator_waits_for_its_delay_after_a_key() {
-    // JUNO-106 service notes, page 1: "DELAY TIME 0 to 3s". JUNO-60
-    // service notes, adjustment 7-4: at 10, "2 seconds later, begins to
+    // JUNO-106 service notes, page 1: "DELAY TIME 0 to 3s".
+    // JUNO-60 service notes, adjustment 7-4: at 10, "2 seconds later, begins to
     // reappear".
-    for (model, delay) in [(Model::Synth106, 3.0), (Model::Synth60, 2.0)] {
+    for (model, delay) in [(Model::synth106, 3.0), (Model::synth60, 2.0)] {
         let patch =
             flat(model, square()).with(Slider::LfoRate, 100).with(Slider::DcoLfo, 127).with(Slider::LfoDelay, 127);
         let signal = play(model, &patch, 69, delay + 2.5, 0.0);
@@ -181,7 +181,7 @@ fn the_oscillator_waits_for_its_delay_after_a_key() {
         assert!(before < 2.0, "{model:?}: {before}");
         // The whole swing: twice 400 cents on synth106, twice 300 on
         // synth60.
-        let whole = if model == Model::Synth106 { 800.0 } else { 600.0 };
+        let whole = if model == Model::synth106 { 800.0 } else { 600.0 };
         assert!((after / whole - 1.0).abs() < 0.05, "{model:?}: {after}");
     }
 }

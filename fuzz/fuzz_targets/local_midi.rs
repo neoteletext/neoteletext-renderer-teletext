@@ -27,13 +27,13 @@ use neoteletext_audio_instruments::watch::Watched;
 /// DEC-7830 gap N1 revises it): the synth6581 family takes no channel
 /// message, and its clock is its option.
 const FAMILIES: [u8; 7] = [
-    family::SYNTH6581,
-    family::SYNTH7,
-    family::SYNTH106,
-    family::SYNTHD,
-    family::SYNTH53,
-    family::SYNTH8,
-    family::SYNTH80,
+    family::synth6581,
+    family::synth7,
+    family::synth106,
+    family::synthd,
+    family::synth53,
+    family::synth8,
+    family::synth80,
 ];
 /// The variants and key modes tried: one more than any family has.
 const CHOICES: u8 = 4;

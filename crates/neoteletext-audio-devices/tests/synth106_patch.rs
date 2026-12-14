@@ -14,7 +14,7 @@
 use std::cmp::Ordering;
 
 use neoteletext_audio_devices::synth106::patch::{PATCH_BYTES, SLIDERS};
-use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PatchError, PwmSource, Range, Slider, Synth106};
+use neoteletext_audio_devices::synth106::{ChorusMode, Model, Patch, PatchError, PwmSource, Range, Slider, synth106};
 
 /// The patch of the owner's manual's example of the Manual button's
 /// message (MIDI Implementation 3.2).
@@ -106,7 +106,7 @@ fn the_switch_bytes_mean_what_the_table_says() {
     assert_eq!((all.vca_gate, all.envelope_inverted, all.pwm), (true, true, PwmSource::Manual));
 }
 
-// Verifies S106-31: the 18 values a sender writes are the nearest Juno-106
+// Verifies S106-31: the 18 values a sender writes are the nearest synth106
 // patch, I+II as II and the envelope as manual; the sub-oscillator's switch
 // is not among them, and its level is written as it stands.
 #[test]
@@ -130,16 +130,16 @@ fn each_model_starts_on_a_plain_patch_that_is_flat_on_that_model() {
     // differs from it by the high-pass switch alone: 1 is flat on the
     // synth106 and a high-pass filter at 235 Hz on synth60, whose
     // flat position is 0.
-    assert_eq!(Patch::default_for(Model::Synth106), Patch::DEFAULT);
+    assert_eq!(Patch::default_for(Model::synth106), Patch::DEFAULT);
     let mut expected = Patch::DEFAULT;
     expected.hpf = 0;
-    assert_eq!(Patch::default_for(Model::Synth60), expected);
-    for model in [Model::Synth106, Model::Synth60] {
+    assert_eq!(Patch::default_for(Model::synth60), expected);
+    for model in [Model::synth106, Model::synth60] {
         let plain = Patch::default_for(model);
-        assert_eq!(*Synth106::new(model).patch(), plain, "{model:?}");
+        assert_eq!(*synth106::new(model).patch(), plain, "{model:?}");
         // A second of the lowest A, 55 Hz, and the size of its
         // fundamental in the second half.
-        let low_a = |synth106: &mut Synth106| {
+        let low_a = |synth106: &mut synth106| {
             synth106.event(0x90, 33, 100);
             let mut out = vec![0i16; 48_000];
             synth106.render(&mut out);
@@ -152,18 +152,18 @@ fn each_model_starts_on_a_plain_patch_that_is_flat_on_that_model() {
             (out, sine.hypot(cosine))
         };
         // A new instrument plays exactly its model's plain patch.
-        let (new, whole) = low_a(&mut Synth106::new(model));
-        let mut given = Synth106::new(model);
+        let (new, whole) = low_a(&mut synth106::new(model));
+        let mut given = synth106::new(model);
         given.set_patch(&plain);
         assert_eq!(new, low_a(&mut given).0, "{model:?}");
         // And has its bass whole: every position of the switch that
         // cuts leaves less than a third of that fundamental (the
         // synth106's position 0 does not cut, it lifts).
         for position in (0..=3u8).filter(|&position| position != plain.hpf) {
-            if model == Model::Synth106 && position == 0 {
+            if model == Model::synth106 && position == 0 {
                 continue;
             }
-            let mut cutting = Synth106::new(model);
+            let mut cutting = synth106::new(model);
             let mut patch = plain;
             patch.hpf = position;
             cutting.set_patch(&patch);

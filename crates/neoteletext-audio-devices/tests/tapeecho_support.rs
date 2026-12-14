@@ -22,7 +22,7 @@ use std::f64::consts::PI;
 
 use neoteletext_audio_devices::effects::tapeecho::{
     FEEDBACK, FLUTTER_DEPTH_CONTROLLER, HEAD_LEVEL_FIRST, INERTIA, LOW_CUT_CONTROLLER, SATURATION, Setup, TAPE_LENGTH,
-    TIME_COARSE, TIME_FINE, TONE_CONTROLLER, TapeEcho, WOW_DEPTH_CONTROLLER,
+    TIME_COARSE, TIME_FINE, TONE_CONTROLLER, WOW_DEPTH_CONTROLLER, tapeecho,
 };
 use neoteletext_audio_devices::effects::{
     AnyEffect, CHANNELS, FULL_SCALE, Family, Inputs, Kernel, PULLED_BLOCK_SAMPLES,
@@ -35,7 +35,7 @@ pub const RATE: f64 = 48_000.0;
 pub const FULL: f64 = FULL_SCALE as f64;
 
 /// An echo over storage of its own.
-pub type Echo = TapeEcho<Vec<i16>, Vec<i32>>;
+pub type Echo = tapeecho<Vec<i16>, Vec<i32>>;
 
 /// A control change: a controller and its value.
 pub type Setting = (u8, u8);

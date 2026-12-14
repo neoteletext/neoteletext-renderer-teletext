@@ -1,46 +1,46 @@
-//! synthD as a player plays it (MIDI-10, [`crate::midi::Instrument`]):
+//! synthd as a player plays it (MIDI-10, [`crate::midi::Instrument`]):
 //! the common layer ([`crate::midi::common`]) settles what every
-//! synthesizer shares, and synthD's own messages go to its voice, as
+//! synthesizer shares, and synthd's own messages go to its voice, as
 //! `neoteletext-common/docs/audio/synthd.md` says.
 //!
 //! Every channel is the one panel (SD-2): each message is taken as if on
 //! channel 0. A program change sets the panel from patch `program` of bank
 //! index 0, 60 bytes a patch (SD-12, SD-27); registered parameter 0 sets
-//! the pitch wheel's range (SD-6); everything synthD does not take is
+//! the pitch wheel's range (SD-6); everything synthd does not take is
 //! passed over and counted (SD-1).
 
 use crate::midi::common::{Action, Common, Selected};
 use crate::midi::{Banks, Instrument, Message, Outcome, RPN_PITCH_BEND_SENSITIVITY, controller, status};
 
-use super::SynthD;
 use super::interface::{self, COMMON};
+use super::synthd;
 
-/// synthD as a player plays it.
+/// synthd as a player plays it.
 #[derive(Clone, Debug)]
 pub struct Midi {
-    synthd: SynthD,
+    synthd: synthd,
     common: Common,
 }
 
 impl Midi {
     /// `synthd`, behind a fresh common layer.
     #[must_use]
-    pub fn new(synthd: SynthD) -> Self {
+    pub fn new(synthd: synthd) -> Self {
         Self { synthd, common: Common::new(COMMON) }
     }
 
     /// The instrument.
     #[must_use]
-    pub const fn synthd(&self) -> &SynthD {
+    pub const fn synthd(&self) -> &synthd {
         &self.synthd
     }
 
     /// The instrument, to set what no message sets (its drift).
-    pub const fn synthd_mut(&mut self) -> &mut SynthD {
+    pub const fn synthd_mut(&mut self) -> &mut synthd {
         &mut self.synthd
     }
 
-    /// The common layer's state; its channel 0 is synthD's.
+    /// The common layer's state; its channel 0 is synthd's.
     #[must_use]
     pub const fn common(&self) -> &Common {
         &self.common
@@ -66,7 +66,7 @@ impl Instrument for Midi {
     }
 
     fn midi(&mut self, message: &Message<'_>, banks: &Banks<'_>) -> Outcome {
-        // synthD takes no system exclusive (SD-8).
+        // synthd takes no system exclusive (SD-8).
         let Message::Channel(message) = message else { return Outcome::PassedOver };
         let message = interface::on_one_channel(*message);
         // A data entry to no parameter changes nothing and is counted

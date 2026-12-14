@@ -66,38 +66,42 @@ fn give(local: &mut Local, watched: &mut Watched, bytes: &[u8], banks: &Banks<'_
 /// Each family and variant with a patch of its own form, its fields set
 /// away from the default where the form makes that easy.
 fn patches() -> Vec<(u8, u8, Vec<u8>)> {
-    let mut sid = [0_u8; synth6581::interface::FULL_UPDATE_IDS];
-    sid[21] = 0x0F;
+    let mut registers = [0_u8; synth6581::interface::FULL_UPDATE_IDS];
+    registers[21] = 0x0F;
     let synth53_dump = synth53::interface::edit_buffer_dump(&synth53::interface::Program::default_for(
-        synth53::interface::Variant::Synth52,
+        synth53::interface::Variant::synth52,
     ));
     let mut synth106 = [0; synth106::interface::MOST_PATCH_BYTES];
     let synth106_length = synth106::interface::pack_patch(
-        synth106::Model::Synth106,
-        &synth106::interface::default_patch(synth106::Model::Synth106),
+        synth106::Model::synth106,
+        &synth106::interface::default_patch(synth106::Model::synth106),
         0,
         0,
         &mut synth106,
     );
     let mut synth60 = [0; synth106::interface::MOST_PATCH_BYTES];
     let synth60_length = synth106::interface::pack_patch(
-        synth106::Model::Synth60,
-        &synth106::interface::default_patch(synth106::Model::Synth60),
+        synth106::Model::synth60,
+        &synth106::interface::default_patch(synth106::Model::synth60),
         0,
         0,
         &mut synth60,
     );
     vec![
-        (family::SYNTH6581, 1, synth6581::interface::pack_patch(&synth6581::interface::Patch { values: sid }).to_vec()),
-        (family::SYNTH7, 0, synth7::interface::pack_patch(&synth7::Patch::DEFAULT, 0).to_vec()),
-        (family::SYNTH106, 0, synth106[..synth106_length].to_vec()),
-        (family::SYNTH106, 1, synth60[..synth60_length].to_vec()),
-        (family::SYNTH53, 1, synth53_dump.to_vec()),
-        (family::SYNTHD, 0, synthd::interface::pack_patch(&synthd::interface::Patch::default_patch()).to_vec()),
-        (family::SYNTH8, 0, synth8::Patch::DEFAULT.to_bytes().to_vec()),
-        (family::SYNTH80, 0, synth80::Patch::DEFAULT.to_bytes().to_vec()),
-        (family::SYNTH303, 0, synth303::Patch::DEFAULT.to_bytes().to_vec()),
-        (family::SYNTH808, 0, synth808::Patch::DEFAULT.to_bytes().to_vec()),
+        (
+            family::synth6581,
+            1,
+            synth6581::interface::pack_patch(&synth6581::interface::Patch { values: registers }).to_vec(),
+        ),
+        (family::synth7, 0, synth7::interface::pack_patch(&synth7::Patch::DEFAULT, 0).to_vec()),
+        (family::synth106, 0, synth106[..synth106_length].to_vec()),
+        (family::synth106, 1, synth60[..synth60_length].to_vec()),
+        (family::synth53, 1, synth53_dump.to_vec()),
+        (family::synthd, 0, synthd::interface::pack_patch(&synthd::interface::Patch::default_patch()).to_vec()),
+        (family::synth8, 0, synth8::Patch::DEFAULT.to_bytes().to_vec()),
+        (family::synth80, 0, synth80::Patch::DEFAULT.to_bytes().to_vec()),
+        (family::synth303, 0, synth303::Patch::DEFAULT.to_bytes().to_vec()),
+        (family::synth808, 0, synth808::Patch::DEFAULT.to_bytes().to_vec()),
     ]
 }
 
@@ -132,8 +136,8 @@ fn every_familys_patch_gives_the_messages_it_stands_for() {
         assert_eq!(messages(code, variant, &bytes[..bytes.len() - 1], 0), Err(Refused::Patch), "{code}");
         assert_eq!(messages(code, variant, &bytes, 16), Err(Refused::NoPatch));
     }
-    assert_eq!(messages(family::TAPEECHO, 0, &[], 0), Err(Refused::NoPatch));
-    assert_eq!(messages(family::SYNTH7, 1, &patches()[1].2, 0), Err(Refused::NoPatch));
+    assert_eq!(messages(family::tapeecho, 0, &[], 0), Err(Refused::NoPatch));
+    assert_eq!(messages(family::synth7, 1, &patches()[1].2, 0), Err(Refused::NoPatch));
 }
 
 // Verifies MIDI-60: the patch reaches the part its channel names. synth7's
@@ -143,14 +147,14 @@ fn every_familys_patch_gives_the_messages_it_stands_for() {
 #[test]
 fn a_patch_is_sent_to_the_part_its_channel_names() {
     let synth7 = synth7::interface::pack_patch(&synth7::Patch::DEFAULT, 0);
-    let given = messages(family::SYNTH7, 0, &synth7, 5).unwrap();
+    let given = messages(family::synth7, 0, &synth7, 5).unwrap();
     assert_eq!(given.len(), 1);
     assert_eq!(given[0][2], 5, "the dump's channel byte, 0n (S7-38)");
     assert_eq!(given[0][..2], synth7[..2]);
     assert_eq!(given[0][3..], synth7[3..]);
 
     let banks = Banks::none();
-    let mut watched = Watched::new(family::SYNTH8, 0, &banks).unwrap();
+    let mut watched = Watched::new(family::synth8, 0, &banks).unwrap();
     // A slider's field: a range of 0 to 127 read as its byte.
     let (number, param) = (0_u16..)
         .zip(watched.fields())
@@ -162,7 +166,7 @@ fn a_patch_is_sent_to_the_part_its_channel_names() {
     let mut bytes = synth8::Patch::DEFAULT.to_bytes();
     let default = bytes[param.byte()];
     bytes[param.byte()] = (default + 33) % 128;
-    let given = messages(family::SYNTH8, 0, &bytes, 1).unwrap();
+    let given = messages(family::synth8, 0, &bytes, 1).unwrap();
     assert_eq!(given.len(), synth8::PATCH_BYTES);
     assert!(given.iter().all(|message| message[0] == status::CONTROL_CHANGE | 1));
     for message in &given {

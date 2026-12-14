@@ -141,12 +141,12 @@ fn synth7_equals_the_engine() {
 
 #[test]
 fn synth6581_equals_the_engine() {
-    assert_reference(&render("synth6581", "sid.mid", None, &[], TAIL), 96_000, 0xfc6e_1bf9_41f1_6569);
+    assert_reference(&render("synth6581", "synth6581.mid", None, &[], TAIL), 96_000, 0xfc6e_1bf9_41f1_6569);
 }
 
 #[test]
 fn synth8580_equals_the_engine() {
-    assert_reference(&render("synth8580", "sid.mid", None, &[], TAIL), 96_000, 0xe003_124e_c162_b041);
+    assert_reference(&render("synth8580", "synth6581.mid", None, &[], TAIL), 96_000, 0xe003_124e_c162_b041);
 }
 
 /// Plays `input` through effect `name` with `settings` as the command does,

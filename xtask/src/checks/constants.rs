@@ -14,8 +14,8 @@ const CORE_SRC: &str = "crates/neoteletext-core/src";
 const DATA_FILES: &[&str] = &["consts.rs", "consts/", "limits.rs", "charset/", "glyphs/noto.rs"];
 /// Crates that hold no teletext, whose literals are another standard's
 /// values: the audio crates read synthesizer patches and MIDI, where
-/// a byte such as 0x55 is a manufacturer's data byte (Roland's Juno-106
-/// owner's manual, MIDI Implementation 3.1), not the clock run-in; and the
+/// a byte such as 0x55 is a manufacturer's data byte
+/// (Juno-106 owner's manual, MIDI Implementation 3.1), not the clock run-in; and the
 /// HTTP/3 crate holds RFC 7541 appendix B's Huffman code, where 0x27 is the
 /// code of a letter, not the framing code.
 const NOT_TELETEXT: &[&str] = &[

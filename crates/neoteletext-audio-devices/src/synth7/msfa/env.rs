@@ -60,7 +60,7 @@ const STAGE_SUSTAIN: u8 = 3;
 /// are measured.
 ///
 /// Source: music-synthesizer-for-android wiki, `Dx7Hardware.wiki`: "at a
-/// sampling rate of 49096 Hz", and `Dx7Envelope.wiki`: "At a qrate of 0,
+/// sampling rate of 49096 Hz", and music-synthesizer-for-android's `Dx7Envelope.wiki`: "At a qrate of 0,
 /// the amplitude decreases by one step every 4096 samples", which is the
 /// increment `Env::advance` computes; that page's decay rate of 0.2819
 /// decibels a second at qrate 0 is that increment at 49,096 samples a
@@ -169,7 +169,7 @@ impl Default for Progress {
     }
 }
 
-/// DX7 envelope generation.
+/// synth7's envelope generation.
 #[derive(Clone, Copy, Debug)]
 pub struct Env {
     rates: [u8; STAGES],
@@ -177,7 +177,7 @@ pub struct Env {
     outlevel: i32,
     rate_scaling: i32,
     /// Level is stored so that 2^24 is one doubling, ie 16 more bits than
-    /// the DX7 itself (fraction is stored in level rather than separate
+    /// the instrument synth7 models (fraction is stored in level rather than separate
     /// counter).
     level: i32,
     targetlevel: i32,
@@ -212,7 +212,7 @@ impl Env {
     }
 
     /// Starts the envelope with the key down. The rates and levels arrays
-    /// are calibrated to match the Dx7 parameters (ie, value 0..99). The
+    /// are calibrated to match synth7's parameters (ie, value 0..99). The
     /// outlevel parameter is calibrated in microsteps (ie units of approx
     /// .023 dB), with 127 * 32 = nominal full scale (127 being what
     /// [`Env::scaleoutlevel`] makes of 99; the original's comment says

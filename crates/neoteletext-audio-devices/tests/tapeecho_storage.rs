@@ -60,16 +60,16 @@ fn the_storage_is_the_tape_length_times_1_025_in_whole_blocks() {
         let tape = 24_600 * (held + 1);
         let cells = tape.div_ceil(BLOCK_CELLS) * BLOCK_CELLS + BLOCK_CELLS;
         let words = cells / BLOCK_CELLS + SPRING_WORDS;
-        let from_family = Family::TapeEcho.storage(&setup_block(&[(TAPE_LENGTH, value)]));
+        let from_family = Family::tapeecho.storage(&setup_block(&[(TAPE_LENGTH, value)]));
         assert_eq!(from_family, Storage { cells, words }, "controller 119 at {value}");
         let mut setup = Setup::default();
         <Echo as Kernel>::setup(&mut setup, TAPE_LENGTH, value);
         assert_eq!(<Echo as Kernel>::storage(&setup), from_family, "controller 119 at {value}");
     }
     // The design's figures (section 9) and the build's one block more.
-    let default = Family::TapeEcho.storage(&[]);
+    let default = Family::tapeecho.storage(&[]);
     assert_eq!(default.cells, 196_800 + BLOCK_CELLS, "the default 4.0 s tape");
-    let longest = Family::TapeEcho.storage(&setup_block(&[(TAPE_LENGTH, 32)]));
+    let longest = Family::tapeecho.storage(&setup_block(&[(TAPE_LENGTH, 32)]));
     let design_bytes = 1_674_340;
     let bytes = longest.bytes().expect("a size within a word");
     println!("the longest tape: {bytes} bytes (design {design_bytes} without the spring)");
@@ -85,7 +85,7 @@ fn the_storage_is_the_tape_length_times_1_025_in_whole_blocks() {
 // over.
 #[test]
 fn the_longest_tape_is_well_within_the_effect_memory() {
-    let longest = Family::TapeEcho.storage(&setup_block(&[(TAPE_LENGTH, 127)]));
+    let longest = Family::tapeecho.storage(&setup_block(&[(TAPE_LENGTH, 127)]));
     let bytes = longest.bytes().expect("a size within a word");
     assert_eq!(MOST_EFFECT_BYTES, 32 << 20);
     assert!(bytes * 16 < MOST_EFFECT_BYTES, "{bytes} bytes");
@@ -99,7 +99,7 @@ fn the_longest_tape_is_well_within_the_effect_memory() {
 fn storage_of_any_other_size_is_refused() {
     for value in [0_u8, 7, 32] {
         let block = setup_block(&[(TAPE_LENGTH, value)]);
-        let Storage { cells, words } = Family::TapeEcho.storage(&block);
+        let Storage { cells, words } = Family::tapeecho.storage(&block);
         let mut setup = Setup::default();
         <Echo as Kernel>::setup(&mut setup, TAPE_LENGTH, value);
         for (cell_count, word_count, made) in [
@@ -111,7 +111,7 @@ fn storage_of_any_other_size_is_refused() {
         ] {
             let kernel = <Echo as Kernel>::new(&setup, vec![0; cell_count], vec![0; word_count]);
             assert_eq!(kernel.is_some(), made, "kernel, tape {value}: {cell_count} cells, {word_count} words");
-            let family = AnyEffect::new(Family::TapeEcho, &block, vec![0i16; cell_count], vec![0i32; word_count]);
+            let family = AnyEffect::new(Family::tapeecho, &block, vec![0i16; cell_count], vec![0i32; word_count]);
             assert_eq!(family.is_some(), made, "family, tape {value}: {cell_count} cells, {word_count} words");
         }
     }
