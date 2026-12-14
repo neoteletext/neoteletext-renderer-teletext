@@ -199,6 +199,8 @@ fn fallback_order() {
     let a = cell(text(b'A'));
     assert_eq!(lines(&a, &other_set, CellMode::Saa5050), lines(&a, &compiled, CellMode::Saa5050));
     assert!(!compiled.has_fonts() && fonts().has_fonts() && !fonts().without_fonts().has_fonts());
+    // A user's font for a set alone counts as a font, whichever set it is for.
+    assert!(only_user.has_fonts() && other_set.has_fonts());
 }
 
 /// REQ-FNT-005, REQ-SEC-005: row 0 is always drawn in the compiled font.

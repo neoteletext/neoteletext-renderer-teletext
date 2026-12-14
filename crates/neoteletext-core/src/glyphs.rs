@@ -104,6 +104,11 @@ pub struct GlyphSet<'a> {
     pub g3_provenance: &'static str,
     in_use: Option<LoadedFont<'a>>,
     by_set: [Option<LoadedFont<'a>>; FONT_SET_COUNT],
+    /// True when `in_use` or any of `by_set` is a font: worked out once
+    /// when the fonts are set, because the renderer asks for every cell it
+    /// draws, and looking through the 55 places of `by_set` each time
+    /// measured 23 % of drawing a screen (DEC-8201).
+    fonts: bool,
     /// The glyph line cache the renderer consults first (REQ-392).
     #[cfg(feature = "glyph-cache")]
     line_cache: Option<&'a GlyphLineCache>,
@@ -163,6 +168,7 @@ impl GlyphSet<'static> {
             g3_provenance: g3::PROVENANCE,
             in_use: None,
             by_set: [None; FONT_SET_COUNT],
+            fonts: false,
             #[cfg(feature = "glyph-cache")]
             line_cache: None,
         }
@@ -189,6 +195,7 @@ impl<'a> GlyphSet<'a> {
             provenance: self.provenance,
             g3: self.g3,
             g3_provenance: self.g3_provenance,
+            fonts: any_font(in_use.is_some(), &by_set),
             in_use,
             by_set,
             #[cfg(feature = "glyph-cache")]
@@ -221,13 +228,13 @@ impl<'a> GlyphSet<'a> {
     /// (REQ-FNT-001).
     #[must_use]
     pub const fn without_fonts(self) -> Self {
-        Self { in_use: None, by_set: [None; FONT_SET_COUNT], ..self }
+        Self { in_use: None, by_set: [None; FONT_SET_COUNT], fonts: false, ..self }
     }
 
     /// True when a loaded font is set.
     #[must_use]
     pub fn has_fonts(&self) -> bool {
-        self.in_use.is_some() || self.by_set.iter().any(Option::is_some)
+        self.fonts
     }
 
     /// The glyph of a G0 or G2 character from the loaded fonts: the
@@ -337,6 +344,18 @@ impl<'a> GlyphSet<'a> {
         }
         overlaid(*base, &spacing_glyph(lookup, mark).unwrap_or([0; CELL_HEIGHT]))
     }
+}
+
+/// True when `in_use` is set or `by_set` holds a font: [`GlyphSet::has_fonts`],
+/// worked out once by the constructors.
+const fn any_font(in_use: bool, by_set: &[Option<LoadedFont<'_>>]) -> bool {
+    let mut rest = by_set;
+    let mut found = in_use;
+    while let [first, others @ ..] = rest {
+        found |= first.is_some();
+        rest = others;
+    }
+    found
 }
 
 /// A letter with a mark's glyph laid over it (decision E.26).
