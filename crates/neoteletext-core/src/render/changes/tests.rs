@@ -122,3 +122,31 @@ fn change_tracking_in_the_resolved_mode() {
     grid.row_colours[11] = 5;
     assert_eq!(tracker.changed_rows(&grid, large(0)), 1 << 11);
 }
+
+/// REQ-RND-019: a change that alters every row's pixels without changing
+/// any cell reports every row: row 24 becoming the receiver's, which gives
+/// it the receiver's colours (REQ-SEC-024), and a change of the cell mode,
+/// rounding, underline or colour mode. The old tracker hashed neither, and
+/// reported nothing, leaving the old pixels on the screen.
+#[test]
+fn change_tracking_reports_the_receiver_row_and_the_way_of_drawing() {
+    let mut grid = Grid::EMPTY;
+    grid.cells[24][10] = Cell { glyph: text(b'X'), foreground: RED, ..Cell::BLANK };
+    let mut tracker = ChangeTracker::new();
+    tracker.changed_rows(&grid, large(0));
+    let before = screen(&grid, large(0));
+    grid.receiver_row_24 = true;
+    assert_ne!(screen(&grid, large(0)), before, "the receiver's row 24 is drawn in the receiver's colours");
+    assert_eq!(tracker.changed_rows(&grid, large(0)), ALL_ROWS, "row 24 became the receiver's");
+    assert_eq!(tracker.changed_rows(&grid, large(0)), 0);
+    let changes = [
+        ("cell mode", options_with(CellMode::Saa5246a, 0, false)),
+        ("underline", large(0).with_underline(false)),
+        ("rounding", RenderOptions { rounding: false, ..large(0) }),
+        ("colour mode", RenderOptions { colour: ColourMode::Palette, ..large(0) }),
+    ];
+    for (name, changed) in changes {
+        assert_eq!(tracker.changed_rows(&grid, changed), ALL_ROWS, "{name} changed");
+        assert_eq!(tracker.changed_rows(&grid, large(0)), ALL_ROWS, "{name} changed back");
+    }
+}

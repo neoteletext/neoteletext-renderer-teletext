@@ -4,6 +4,7 @@ use super::ALL_ROWS;
 use super::colours::resolved_colours;
 use super::flash::FlashPhase;
 use super::options::{ColourMode, RenderOptions};
+use crate::config::CellMode;
 use crate::consts::ROWS;
 use crate::glyphs::{CharClass, class};
 use crate::level1::{Cell, Glyph, Grid};
@@ -18,6 +19,16 @@ pub struct ChangeTracker {
     reveal: bool,
     flash: FlashPhase,
     primed: bool,
+    /// The way of drawing at the last call: cell mode, rounding, underline
+    /// and whether the colour mode was the palette mode. A change of any of
+    /// them changes every row's pixels, so every row is reported, as
+    /// [`DamageTracker`](super::DamageTracker) reports the whole page.
+    drawing: (CellMode, bool, bool, bool),
+}
+
+/// The way of drawing `options` gives, as [`ChangeTracker`] compares it.
+const fn drawing(options: RenderOptions) -> (CellMode, bool, bool, bool) {
+    (options.mode, options.rounding, options.underline, matches!(options.colour, ColourMode::Palette))
 }
 
 impl Default for ChangeTracker {
@@ -81,13 +92,28 @@ impl ChangeTracker {
     /// A tracker that reports every row as changed on first use.
     #[must_use]
     pub const fn new() -> Self {
-        Self { hashes: [0; ROWS], reveal: false, flash: FlashPhase::STEADY, primed: false }
+        Self {
+            hashes: [0; ROWS],
+            reveal: false,
+            flash: FlashPhase::STEADY,
+            primed: false,
+            drawing: drawing(RenderOptions {
+                mode: CellMode::Saa5050,
+                rounding: false,
+                reveal: false,
+                colour: ColourMode::Palette,
+                underline: false,
+            }),
+        }
     }
 
     /// Rows that changed since the last call, as a bitmask (bit r for row
     /// r), for drawing with `options`. A row changes when its cells, its
-    /// row colour or the page-wide presentation data change, and the row
-    /// below a changed double-height row changes too.
+    /// row colour or the page-wide presentation data change (boxed mode,
+    /// mix, the Colour Map, the screen colour and whether row 24 is the
+    /// receiver's), and the row below a changed double-height row changes
+    /// too. A change of the way of drawing (cell mode, rounding, underline,
+    /// or between the palette and the resolved mode) changes every row.
     ///
     /// - In the palette mode (REQ-RND-023), a change of reveal marks the
     ///   rows holding flashing concealed cells; other flash and reveal
@@ -100,7 +126,10 @@ impl ChangeTracker {
         let reveal = options.reveal;
         let reveal_changed = reveal != self.reveal;
         let mut page = Fnv(FNV_OFFSET);
-        core::hash::Hash::hash(&(grid.boxed_mode, grid.mix, grid.colour_map, grid.screen_colour), &mut page);
+        // Row 24 as the receiver's takes the receiver's colours (REQ-SEC-024,
+        // DEC-2464), so its pixels change with no change of its cells.
+        let page_state = (grid.boxed_mode, grid.mix, grid.colour_map, grid.screen_colour, grid.receiver_row_24);
+        core::hash::Hash::hash(&page_state, &mut page);
         let page = core::hash::Hasher::finish(&page);
         let mut changed = 0u32;
         for (row, stored) in self.hashes.iter_mut().enumerate() {
@@ -122,7 +151,7 @@ impl ChangeTracker {
                 }
             };
             let bit = 1u32.checked_shl(row as u32).unwrap_or(0);
-            if !self.primed || hash != *stored || sensitive {
+            if !self.primed || self.drawing != drawing(options) || hash != *stored || sensitive {
                 changed |= bit;
             }
             *stored = hash;
@@ -136,6 +165,7 @@ impl ChangeTracker {
             ColourMode::Palette => FlashPhase::STEADY,
         };
         self.primed = true;
+        self.drawing = drawing(options);
         changed & ALL_ROWS
     }
 

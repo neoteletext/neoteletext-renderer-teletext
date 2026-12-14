@@ -95,6 +95,9 @@ fn a_flashing_page_redrawn_at_each_phase() {
                 render_screen(grid, rows, &glyphs, options, &mut buffer).unwrap();
             };
             let kept = grid_of(decoder, &config);
+            // The tracker is primed with the options it then draws with: a
+            // change of underline alone redraws every row.
+            let primed = RenderOptions::resolved(&config, false, FlashPhase::at_unit(SLOW_ON)).with_underline(false);
             let (rebuild_all, _) = time(|phase| {
                 let grid = grid_of(decoder, &config);
                 draw(&grid, ALL_ROWS, phase);
@@ -105,7 +108,7 @@ fn a_flashing_page_redrawn_at_each_phase() {
                 ALL_ROWS
             });
             let mut tracker = ChangeTracker::new();
-            let _ = tracker.changed_rows(&kept, RenderOptions::resolved(&config, false, FlashPhase::at_unit(SLOW_ON)));
+            let _ = tracker.changed_rows(&kept, primed);
             let (changed, drawn) = time(|phase| {
                 let options = RenderOptions::resolved(&config, false, phase).with_underline(false);
                 let rows = tracker.changed_rows(&kept, options);
@@ -113,7 +116,7 @@ fn a_flashing_page_redrawn_at_each_phase() {
                 rows
             });
             let mut tracker = ChangeTracker::new();
-            let _ = tracker.changed_rows(&kept, RenderOptions::resolved(&config, false, FlashPhase::at_unit(SLOW_ON)));
+            let _ = tracker.changed_rows(&kept, primed);
             let (rebuild_changed, _) = time(|phase| {
                 let grid = grid_of(decoder, &config);
                 let options = RenderOptions::resolved(&config, false, phase).with_underline(false);
@@ -122,7 +125,7 @@ fn a_flashing_page_redrawn_at_each_phase() {
                 rows
             });
             let mut tracker = ChangeTracker::new();
-            let _ = tracker.changed_rows(&kept, RenderOptions::resolved(&config, false, FlashPhase::at_unit(SLOW_ON)));
+            let _ = tracker.changed_rows(&kept, primed);
             let (tracking, _) = time(|phase| {
                 tracker.changed_rows(&kept, RenderOptions::resolved(&config, false, phase).with_underline(false))
             });
