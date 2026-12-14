@@ -59,10 +59,16 @@ pub fn scale_indices(
         let Some((done, rest)) = out.split_at_mut_checked(start) else { return Err(ScaleError::BufferTooSmall) };
         let Some(target) = rest.get_mut(..out_width) else { return Err(ScaleError::BufferTooSmall) };
         // A line from the same source row as the line above is a copy of
-        // it: with a vertical factor above 1, most lines are.
+        // it: with a vertical factor above 1, most lines are. It is copied
+        // pixel by pixel, which compiles to the same copy, because
+        // `copy_from_slice` keeps a panic path for unequal lengths that
+        // the compiler cannot rule out here, and the bare-metal builds
+        // must have none (REQ-GEN-006, `cargo xtask size`).
         if last_source_line == Some(sy) {
             let above = done.get(start.saturating_sub(out_width)..).ok_or(ScaleError::BufferTooSmall)?;
-            target.copy_from_slice(above);
+            for (pixel, &copied) in target.iter_mut().zip(above) {
+                *pixel = copied;
+            }
             continue;
         }
         last_source_line = Some(sy);
