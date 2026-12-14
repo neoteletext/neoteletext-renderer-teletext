@@ -51,18 +51,48 @@ pub fn scale_indices(
     if out.len() < needed {
         return Err(ScaleError::BufferTooSmall);
     }
+    let mut last_source_line = None;
     for oy in 0..out_height {
         // Map back to the source row; integer arithmetic only.
         let sy = oy.saturating_mul(height).checked_div(out_height).unwrap_or(0).min(height.saturating_sub(1));
-        let source = input.get(sy.saturating_mul(width)..sy.saturating_add(1).saturating_mul(width)).unwrap_or(&[]);
-        let target = out.get_mut(oy.saturating_mul(out_width)..oy.saturating_add(1).saturating_mul(out_width));
-        let Some(target) = target else { return Err(ScaleError::BufferTooSmall) };
-        for (ox, pixel) in target.iter_mut().enumerate() {
-            let sx = ox.saturating_mul(width).checked_div(out_width).unwrap_or(0).min(width.saturating_sub(1));
-            *pixel = source.get(sx).copied().unwrap_or(0);
+        let start = oy.saturating_mul(out_width);
+        let Some((done, rest)) = out.split_at_mut_checked(start) else { return Err(ScaleError::BufferTooSmall) };
+        let Some(target) = rest.get_mut(..out_width) else { return Err(ScaleError::BufferTooSmall) };
+        // A line from the same source row as the line above is a copy of
+        // it: with a vertical factor above 1, most lines are.
+        if last_source_line == Some(sy) {
+            let above = done.get(start.saturating_sub(out_width)..).ok_or(ScaleError::BufferTooSmall)?;
+            target.copy_from_slice(above);
+            continue;
         }
+        last_source_line = Some(sy);
+        let source = input.get(sy.saturating_mul(width)..sy.saturating_add(1).saturating_mul(width)).unwrap_or(&[]);
+        scale_line(source, width, target);
     }
     Ok((out_width, out_height))
+}
+
+/// One line of [`scale_indices`]: output pixel `ox` of `target` is source
+/// pixel `ox * width / target.len()`, rounded down. The source pixel is
+/// stepped along with the output pixel rather than found by a division for
+/// each output pixel, which measured most of the cost of scaling
+/// (DEC-8201).
+fn scale_line(source: &[u8], width: usize, target: &mut [u8]) {
+    let out_width = target.len();
+    // `sx` is `numerator / out_width` throughout, kept as the quotient and
+    // the next multiple of `out_width`, so no pixel divides; `sx` stays
+    // below `width`, as the quotient does.
+    let mut sx = 0usize;
+    let mut numerator = 0usize;
+    let mut next = out_width;
+    for pixel in target.iter_mut() {
+        while numerator >= next && sx.saturating_add(1) < width {
+            sx = sx.saturating_add(1);
+            next = next.saturating_add(out_width);
+        }
+        *pixel = source.get(sx).copied().unwrap_or(0);
+        numerator = numerator.saturating_add(width);
+    }
 }
 
 /// Scales an RGB888 image by whole numbers with a 2 by 2 box filter
@@ -118,7 +148,8 @@ pub fn scale_rgb_smoothed(
 #[allow(
     clippy::indexing_slicing,
     clippy::unwrap_used,
-    reason = "a test reports a failure by panicking, so it uses indexing into data it built to a known size and `unwrap` on results it expects to be good"
+    clippy::arithmetic_side_effects,
+    reason = "a test reports a failure by panicking, so it uses indexing into data it built to a known size, `unwrap` on results it expects to be good and arithmetic on small sizes it chose, where an overflow would also fail it"
 )]
 mod tests {
     use super::*;
@@ -157,5 +188,33 @@ mod tests {
         assert_eq!(scale_indices(&input, 2, 2, 2, 1, true, &mut stretched).unwrap(), (4, 2));
         assert_eq!(&stretched[..4], &[1, 1, 2, 2], "columns map back to the source");
         assert_eq!(scale_indices(&input, 2, 2, 0, 1, false, &mut out), Err(ScaleError::ZeroFactor));
+    }
+
+    /// REQ-399: every pixel of a scaled image is the source pixel the
+    /// nearest-pixel rule names, `(ox * width / out_width, oy * height /
+    /// out_height)` rounded down, for every size, factor and aspect tried.
+    #[test]
+    fn scaled_pixels_are_the_nearest_source_pixels() {
+        for (width, height) in [(1, 1), (2, 3), (7, 5), (13, 2), (40, 3), (480, 2)] {
+            let input: std::vec::Vec<u8> =
+                (0..width * height).map(|index| u8::try_from(index % 251).unwrap()).collect();
+            for (x_factor, y_factor) in [(1, 1), (2, 2), (3, 1), (1, 3), (4, 2)] {
+                for aspect in [false, true] {
+                    let (out_width, out_height) = scaled_size(width, height, x_factor, y_factor, aspect);
+                    let mut out = std::vec![0u8; out_width * out_height];
+                    scale_indices(&input, width, height, x_factor, y_factor, aspect, &mut out).unwrap();
+                    for oy in 0..out_height {
+                        for ox in 0..out_width {
+                            let source = input[(oy * height / out_height) * width + ox * width / out_width];
+                            assert_eq!(
+                                out[oy * out_width + ox],
+                                source,
+                                "{width}x{height} by {x_factor}x{y_factor}, aspect {aspect}, at ({ox}, {oy})"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 }
