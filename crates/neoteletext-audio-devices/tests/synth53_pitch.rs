@@ -14,6 +14,7 @@
 
 mod synth53_support;
 
+use neoteletext_audio_devices::synth53::interface::Program;
 use neoteletext_audio_devices::synth53::{Knob, Model, Patch, Switch, Synth53};
 use synth53_support::{CONTROL, MODELS, NOTE_ON, PITCH_BEND, cents, instrument, pitch, plain, render};
 
@@ -35,6 +36,28 @@ fn allowed(model: Model) -> f64 {
     1.0 + match model {
         Model::Synth53 => 1.5,
         Model::Synth52 | Model::Synth51 => 3.0,
+    }
+}
+
+/// The key S53-6 tunes, the A above middle C, and its pitch in hertz.
+const TUNED_KEY: u8 = 69;
+const TUNED_HERTZ: f64 = 440.0;
+
+// Verifies S53-30 with S53-6: the default program, as the instrument
+// starts and as a program change or a faulty patch sets it, has both
+// frequency knobs at the normal range on each model, and sounds the A
+// above middle C at 440 Hz. It sounded a semitone sharp on synth53, and
+// eight and ten semitones sharp on synth52 and synth51 (TODO-8183).
+#[test]
+fn s53_30_the_default_program_sounds_the_a_above_middle_c_at_440_hertz_on_every_model() {
+    for model in [Model::Synth53, Model::Synth52, Model::Synth51] {
+        let program = Patch::of_program(&Program::default_for(model.variant()), model);
+        for (how, mut synth53) in [("at rest", Synth53::new(model)), ("as a program", instrument(model, &program))] {
+            let found = sounded(&mut synth53, TUNED_KEY);
+            let error = cents(TUNED_HERTZ, found);
+            println!("{model:?}, the default program {how}: {found:.3} Hz, {error:+.2} cents");
+            assert!(error.abs() < allowed(model), "{model:?} {how}: {error} cents");
+        }
     }
 }
 

@@ -101,14 +101,18 @@ fn synth60_equals_the_engine() {
 
 #[test]
 fn synth53_equals_the_engine() {
-    assert_reference(&render("synth53", "poly.mid", None, &[], TAIL), 132_000, 0x035d_866d_80aa_5b44);
+    // Made again on 14 December 2026, when synth53's default panel moved
+    // its frequency knobs from 64 to 60, the normal range (DEC-8222): the
+    // render is a semitone lower.
+    assert_reference(&render("synth53", "poly.mid", None, &[], TAIL), 132_000, 0x4c1a_35b2_86bf_62cd);
 }
 
 #[test]
 fn synth52_equals_the_engine() {
-    // The engine's example starts synth52 on synth53's default panel
-    // unless given a program; it was given synth52's default program, the
-    // one the MIDI interface starts on.
+    // The engine's example started synth52 on synth53's default panel
+    // unless given a program; it was given synth52's default program of
+    // the time, both frequency knobs at 64, which the file keeps: the
+    // default program stands at the normal range since DEC-8222.
     let patch = data("synth52.syx");
     assert_reference(&render("synth52", "poly.mid", Some(&patch), &[], TAIL), 132_000, 0xedf4_1a96_e9a9_352e);
 }

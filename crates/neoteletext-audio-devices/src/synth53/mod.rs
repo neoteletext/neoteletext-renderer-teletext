@@ -170,15 +170,36 @@ impl Model {
 
     /// The number of an oscillator's frequency knob that raises it so
     /// many semitones on this model, whose knobs differ: four octaves on
-    /// revision 3 and five on revisions 1 and 2. Twenty-four semitones
-    /// put the A above middle C at 440 Hz.
+    /// revision 3 and five on revisions 1 and 2. [`NORMAL_RANGE`] puts the
+    /// A above middle C at 440 Hz.
     #[must_use]
-    pub fn frequency_knob(self, semitones: u8) -> u8 {
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the knob is narrowed only once it is held within 0 to KNOB_MAX"
+    )]
+    pub const fn frequency_knob(self, semitones: u8) -> u8 {
         let (times, over, most) = self.law().frequency;
-        let steps = i32::from(semitones).min(most).saturating_mul(over).saturating_add(times.saturating_sub(1));
-        u8::try_from(steps.checked_div(times).unwrap_or(0)).unwrap_or(patch::KNOB_MAX).min(patch::KNOB_MAX)
+        let semitones = if (semitones as i32) < most { semitones as i32 } else { most };
+        let steps = semitones.saturating_mul(over).saturating_add(times.saturating_sub(1));
+        let knob = match steps.checked_div(times) {
+            Some(knob) => knob,
+            None => 0,
+        };
+        if knob <= 0 {
+            0
+        } else if knob >= patch::KNOB_MAX as i32 {
+            patch::KNOB_MAX
+        } else {
+            knob as u8
+        }
     }
 }
+
+/// The semitones above its lowest at which an oscillator's frequency knob
+/// is in the operation manual's "normal range", where key 69 sounds 440
+/// Hz (S53-6): where the default program puts both (S53-30).
+pub const NORMAL_RANGE: u8 = 24;
 
 /// The key of the keyboard's lowest note, its C0.
 ///
@@ -495,8 +516,9 @@ pub struct Synth53 {
 }
 
 impl Synth53 {
-    /// An instrument at rest playing [`Patch::DEFAULT`], with the default
-    /// program's additions (S53-30).
+    /// An instrument at rest playing the model's default panel
+    /// ([`Patch::default_for`]), with the default program's additions
+    /// (S53-30).
     #[must_use]
     pub fn new(model: Model) -> Self {
         let law = model.law();
@@ -512,10 +534,10 @@ impl Synth53 {
         let mut synth53 = Self {
             model,
             program: Program::default_for(model.variant()),
-            patch: Patch::DEFAULT,
-            panel: Patch::DEFAULT,
+            patch: Patch::default_for(model),
+            panel: Patch::default_for(model),
             loop_wait: 0,
-            settings: Settings::new(&Patch::DEFAULT, model),
+            settings: Settings::new(&Patch::default_for(model), model),
             allocator: Allocator::new(Mode::Poly(Assign::Cyclic)),
             voices,
             triggers: [0; VOICES],

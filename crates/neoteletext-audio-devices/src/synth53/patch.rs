@@ -174,20 +174,28 @@ pub struct Patch {
 }
 
 impl Patch {
-    /// A plain starting sound, the panel of the default program (S53-30): oscillator A's sawtooth, two octaves up
-    /// its knob, through an open filter that follows the keys; both
-    /// envelopes at full sustain; the release switch on.
+    /// The panel of synth53's default program (S53-30):
+    /// [`Patch::default_for`] on [`super::Model::Synth53`].
+    pub const DEFAULT: Self = Self::default_for(super::Model::Synth53);
+
+    /// A plain starting sound, the panel of a model's default program
+    /// (S53-30): oscillator A's sawtooth, both frequency knobs at the
+    /// model's normal range, where key 69 sounds 440 Hz (S53-6), through
+    /// an open filter that follows the keys; both envelopes at full
+    /// sustain; the release switch on.
     ///
-    /// Source: own choice.
+    /// Source: own choice; the frequency knobs, S53-6's normal range.
+    #[must_use]
     #[allow(
         clippy::indexing_slicing,
-        reason = "worked out by the compiler: a fault here stops the build, and no program"
+        reason = "every index is a knob's or a switch's byte, a constant below PATCH_BYTES, which the compiler checks"
     )]
-    pub const DEFAULT: Self = {
+    pub const fn default_for(model: super::Model) -> Self {
         let mut bytes = [0u8; PATCH_BYTES];
         let middle = KNOB_MAX / 2 + 1;
-        bytes[Knob::OscAFrequency as usize] = middle;
-        bytes[Knob::OscBFrequency as usize] = middle;
+        let normal = model.frequency_knob(super::NORMAL_RANGE);
+        bytes[Knob::OscAFrequency as usize] = normal;
+        bytes[Knob::OscBFrequency as usize] = normal;
         bytes[Knob::OscAPulseWidth as usize] = middle;
         bytes[Knob::OscBPulseWidth as usize] = middle;
         bytes[Knob::MixerOscA as usize] = KNOB_MAX;
@@ -200,7 +208,7 @@ impl Patch {
         bytes[Switch::LfoTriangle as usize] |= SWITCH_BIT;
         bytes[Switch::Release as usize] |= SWITCH_BIT;
         Self { bytes }
-    };
+    }
 
     /// The panel of its 24 bytes. Every value of every byte is a setting
     /// of a knob and a switch; the top bits of the last two bytes, which

@@ -80,9 +80,10 @@ fn s53_32_the_worked_examples_pack_and_unpack() {
     let packed = pack(&program);
     assert_eq!(packed[..8], [0x25, 0x00, 0x01, 0x7F, 0x00, 0x7F, 0x01, 0x40]);
     assert_eq!(unpack(&packed)[..PROGRAM_BYTES], program);
-    // Example 2: the first packet of the default program on synth53.
+    // Example 2: the first packet of the default program on synth53, its
+    // frequency knobs at the normal range, 60 (S53-6, S53-30).
     let default = pack(Program::default_for(Variant::Synth53).bytes());
-    assert_eq!(default[..8], [0x00, 0x40, 0x40, 0x00, 0x01, 0x00, 0x00, 0x00]);
+    assert_eq!(default[..8], [0x00, 0x3C, 0x3C, 0x00, 0x01, 0x00, 0x00, 0x00]);
     // Example 3: the last packet of any program.
     assert_eq!(default[PACKED_BYTES - 8..], [0; 8]);
     // Every first byte of a packet of a valid program is 0.
