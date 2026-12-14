@@ -491,6 +491,23 @@ pub enum Variant {
 }
 
 impl Variant {
+    /// The value of OSC A FREQUENCY and OSC B FREQUENCY that puts an
+    /// oscillator in the operation manual's normal range, 24 semitones
+    /// above its lowest, where key 69 sounds 440 Hz (S53-6): the default
+    /// program's (S53-30). On synth53 the knob's 60, at two semitones for
+    /// every five steps (`law.rs`, `SYNTH53.frequency`); on synth52 and
+    /// synth51 45, which S53-36 scales to the knob's 48, at a semitone
+    /// for every two steps (`SYNTH52.frequency`). The interface alone has
+    /// neither law, so the values are written here, and
+    /// `tests/synth53_patch.rs` holds them to the laws.
+    #[must_use]
+    pub const fn normal_range(self) -> u8 {
+        match self {
+            Self::Synth53 => 60,
+            Self::Synth52 | Self::Synth51 => 45,
+        }
+    }
+
     /// The number that names the variant (S53-1): 0, 1 or 2.
     #[must_use]
     pub const fn tag(self) -> u8 {
@@ -559,7 +576,8 @@ impl Program {
 
     /// The default program (S53-30), with FILTER REV SELECT written for
     /// the kind (S53-38): oscillator A's sawtooth alone, both frequency
-    /// knobs and both pulse widths at 64, oscillator B on the keyboard,
+    /// knobs at the kind's normal range ([`Variant::normal_range`]), both
+    /// pulse widths at 64, oscillator B on the keyboard,
     /// oscillator A full in the mixer, the cutoff open with full keyboard
     /// tracking, the low-frequency oscillator's triangle, both sustains
     /// full, the release switch on, unison off at five voices, the pitch
@@ -570,8 +588,8 @@ impl Program {
         use parameter as p;
         let mut bytes = [0; PROGRAM_BYTES];
         let middle = 64;
-        bytes[p::OSC_A_FREQUENCY as usize] = middle;
-        bytes[p::OSC_B_FREQUENCY as usize] = middle;
+        bytes[p::OSC_A_FREQUENCY as usize] = variant.normal_range();
+        bytes[p::OSC_B_FREQUENCY as usize] = variant.normal_range();
         bytes[p::OSC_A_SAW as usize] = 1;
         bytes[p::OSC_A_PULSE_WIDTH as usize] = middle;
         bytes[p::OSC_B_PULSE_WIDTH as usize] = middle;

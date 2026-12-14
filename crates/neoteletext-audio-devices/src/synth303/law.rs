@@ -115,6 +115,16 @@ const LN2_Q14: u32 = 11_357;
 /// [`LN2_Q14`], its natural logarithm in Q32.
 const LOG_SHIFT: u32 = OCTAVE_BITS + 14 - 32;
 
+/// The largest ratio below two in Q30, to which [`raise`] holds its ratio
+/// before doubling it into a word. In the last few units of an interval
+/// below a whole octave, the table's rounding and [`LN2_Q14`]'s, which
+/// is rounded up, make the ratio two itself, whose double is nothing in a
+/// word: the step collapsed to zero there, and the oscillator or the
+/// filter whose control stood on it stopped. synthD, whose converter this
+/// is too, was found silent so on every B (TODO-8182).
+const RATIO_BELOW_TWO: u32 = u32::MAX >> 1;
+const _: () = assert!(RATIO_BELOW_TWO as u64 == 2 * ONE_Q30 - 1);
+
 /// 2^(k/64) in Q30 for k from 0 to 63: each is a product of the square
 /// root of two taken one to six times.
 ///
@@ -169,8 +179,9 @@ pub fn raise(step: u32, octaves: i32) -> u32 {
     let rest = fraction & ((1 << REST_BITS) - 1);
     let y = rest.wrapping_mul(LN2_Q14) >> LOG_SHIFT;
     let fine = y.wrapping_add(mul_high_unsigned(y, y) >> 1);
-    // The ratio, from one to two, in Q30; and half the step times it.
-    let ratio = coarse.wrapping_add(mul_high_unsigned(coarse, fine));
+    // The ratio, from one to below two, in Q30; and half the step times
+    // it.
+    let ratio = coarse.wrapping_add(mul_high_unsigned(coarse, fine)).min(RATIO_BELOW_TWO);
     let half = mul_high_unsigned(step, ratio << 1);
     match whole.wrapping_add(1) {
         shift @ 0..=31 => {

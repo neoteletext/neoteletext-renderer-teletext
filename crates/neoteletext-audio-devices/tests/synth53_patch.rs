@@ -9,7 +9,7 @@ use neoteletext_audio_devices::synth53::interface::{KNOB_TOP, PROGRAM_BYTES, Pro
 use neoteletext_audio_devices::synth53::patch::{
     KNOB_MAX, KNOB_PARAMETERS, SWITCH_PARAMETERS, dial, knob_of_value, value_of_knob,
 };
-use neoteletext_audio_devices::synth53::{Knob, Model, Patch, Switch};
+use neoteletext_audio_devices::synth53::{Knob, Model, NORMAL_RANGE, Patch, Switch};
 
 #[test]
 fn setting_keeps_each_knob_in_its_seven_bits_and_each_switch_in_its_one() {
@@ -134,4 +134,20 @@ fn s53_30_the_default_program_is_the_default_patch_on_synth53() {
     for (switch, _) in SWITCH_PARAMETERS {
         assert_eq!(panel.on(switch), Patch::DEFAULT.on(switch), "{switch:?}");
     }
+}
+
+// Verifies S53-30 with S53-6 on every model: the default program's
+// frequency knobs, as the interface writes them and as the panel at rest
+// holds them, are the model's normal range by its own law.
+#[test]
+fn s53_30_the_default_programs_frequency_knobs_are_each_models_normal_range() {
+    for model in [Model::Synth53, Model::Synth52, Model::Synth51] {
+        let normal = model.frequency_knob(NORMAL_RANGE);
+        let programmed = Patch::of_program(&Program::default_for(model.variant()), model);
+        for knob in [Knob::OscAFrequency, Knob::OscBFrequency] {
+            assert_eq!(programmed.get(knob), normal, "{model:?} {knob:?} as a program");
+            assert_eq!(Patch::default_for(model).get(knob), normal, "{model:?} {knob:?} at rest");
+        }
+    }
+    assert_eq!(Patch::DEFAULT, Patch::default_for(Model::Synth53));
 }
