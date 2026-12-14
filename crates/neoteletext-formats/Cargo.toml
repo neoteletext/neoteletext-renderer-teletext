@@ -92,6 +92,10 @@ name = "golden_level25"
 required-features = ["std", "tti"]
 
 [[test]]
+name = "render_cost"
+required-features = ["std", "tti"]
+
+[[test]]
 name = "level25"
 required-features = ["std", "tti"]
 
