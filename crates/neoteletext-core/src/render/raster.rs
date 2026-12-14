@@ -207,12 +207,14 @@ fn g3_line(glyphs: &GlyphSet, code: u8, source: usize, mode: CellMode) -> u16 {
 /// as an ordinary cell. Size, glyphs, mosaics, G3, underline and, in
 /// the resolved mode, invert, flash, conceal and the display planes are
 /// all applied here.
+///
+/// It is not forced inline: the row renderer's 8-bit path, the hot one,
+/// draws from `CellPlan` directly (DEC-8201), and with this inlined too
+/// into every line loop that still calls it, the plan's code was copied
+/// into each and the Level 1.5 build on `thumbv6m-none-eabi` grew past its
+/// 64 kilobyte flash budget (REQ-2850; 65,903 bytes at 3f7fe4d7).
 #[must_use]
-#[allow(
-    clippy::inline_always,
-    reason = "the row renderer calls this for every cell of every line; inlined into its loop it measured 2 times faster (REQ-TST-050, `tests/performance.rs`)"
-)]
-#[inline(always)]
+#[inline]
 pub fn cell_line(
     cell: &Cell,
     grid: &Grid,
@@ -262,7 +264,7 @@ impl<'cell> CellPlan<'cell> {
     /// [`cell_line`] takes them.
     #[allow(
         clippy::inline_always,
-        reason = "part of `cell_line`, which is inlined into the row renderer's loop for its measured gain"
+        reason = "inlined into the 8-bit row renderer's loop: left to the compiler, a whole screen measured 2.3 times slower (render_cost, 103 against 236 microseconds)"
     )]
     #[inline(always)]
     pub(super) fn new(
@@ -296,7 +298,7 @@ impl<'cell> CellPlan<'cell> {
     /// `options` are those the plan was made with.
     #[allow(
         clippy::inline_always,
-        reason = "part of `cell_line`, which is inlined into the row renderer's loop for its measured gain"
+        reason = "inlined into the 8-bit row renderer's loop: left to the compiler, a whole screen measured 2.3 times slower (render_cost, 103 against 236 microseconds)"
     )]
     #[inline(always)]
     pub(super) fn line(&self, line: usize, glyphs: &GlyphSet, options: RenderOptions) -> CellLine {
