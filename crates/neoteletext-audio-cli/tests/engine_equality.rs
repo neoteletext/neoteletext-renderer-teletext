@@ -14,6 +14,12 @@
 //! length in samples and the 64-bit FNV-1a hash of its samples, little
 //! endian, so that the test needs no recordings in the repository; the
 //! inputs are in `tests/data` (`make_inputs.py` writes the MIDI files).
+//!
+//! synth303's references, and the tape echo's and the hall reverb's made
+//! from its render, were made again on 14 December 2026, when its
+//! exponential converter stopped wrapping to nothing just below a whole
+//! octave (TODO-8182): the render differs from 0.71 s on, in 12,681 of
+//! its 112,800 samples, the peak of every 50 ms within 1.4 dB.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a test fails by panicking")]
 
 use std::io;
@@ -67,7 +73,7 @@ fn assert_reference(samples: &[i16], length: usize, hash: u64) {
 
 #[test]
 fn synth303_equals_the_engine() {
-    assert_reference(&render("synth303", "mono.mid", None, &[], TAIL), 112_800, 0x449d_b830_4cc2_1a25);
+    assert_reference(&render("synth303", "mono.mid", None, &[], TAIL), 112_800, 0x6960_fe1e_af69_0ff5);
 }
 
 #[test]
@@ -75,7 +81,7 @@ fn synth303_settings_equal_the_engine_given_the_patch() {
     // The engine's example was given the patch 40 1e 6e 40 40 40 01 7f,
     // which these settings make of the default.
     let settings = [("cutoff", "30"), ("resonance", "110"), ("waveform", "square")];
-    assert_reference(&render("synth303", "mono.mid", None, &settings, TAIL), 112_800, 0x0e6f_7ac2_4253_d4a6);
+    assert_reference(&render("synth303", "mono.mid", None, &settings, TAIL), 112_800, 0x2e77_9994_5d44_c6b9);
 }
 
 #[test]
@@ -175,11 +181,11 @@ fn tapeecho_equals_the_engine() {
     // 59=44: input 0 full, feedback 90, and the time 2 × 128 + 44 = 300 ms.
     let source = render("synth303", "mono.mid", None, &[], TAIL);
     let samples = effect("tapeecho", &source, &[("feedback", "90"), ("time", "300")]);
-    assert_reference(&samples, 160_800, 0x71f1_d017_e3ef_3fe3);
+    assert_reference(&samples, 160_800, 0x0e8b_4ac9_e800_a844);
 }
 
 #[test]
 fn hallreverb_equals_the_engine() {
     let source = render("synth303", "mono.mid", None, &[], TAIL);
-    assert_reference(&effect("hallreverb", &source, &[]), 160_800, 0x969f_6b6a_eb44_b24b);
+    assert_reference(&effect("hallreverb", &source, &[]), 160_800, 0x430d_99d9_78c5_d21c);
 }
