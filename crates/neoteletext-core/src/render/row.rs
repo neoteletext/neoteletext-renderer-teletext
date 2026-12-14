@@ -4,7 +4,7 @@
 
 use super::colours::palette_row_allowed;
 use super::options::{ColourMode, RenderOptions};
-use super::raster::{CELL_LAST_HALF_DOT, cell_line};
+use super::raster::{CELL_LAST_HALF_DOT, CellPlan, cell_line};
 use super::{CellLine, Field, IndexBuffer, IndexFormat, RenderError};
 use crate::consts::{CELL_WIDTH, INDEX_4BIT_MAX, PAGE_WIDTH, ROWS};
 use crate::glyphs::GlyphSet;
@@ -127,21 +127,62 @@ pub fn render_row(
         return Err(RenderError::OutOfRange);
     }
     check_mode(grid, row, options)?;
-    let height = options.row_height();
+    // A stride shorter than a line makes the lines overlap, and then only
+    // drawing line by line leaves the last line on top.
+    if buffer.format == IndexFormat::Bits8 && buffer.stride >= PAGE_WIDTH {
+        return write_row_bits8(grid, row, field, glyphs, options, buffer);
+    }
     let mut target = 0usize;
-    for line in 0..height {
-        let wanted = match field {
-            Field::Both => true,
-            Field::First => line % 2 == 0,
-            Field::Second => line % 2 == 1,
-        };
-        if !wanted {
-            continue;
-        }
+    for line in field_lines(field, options) {
         let start = target.saturating_mul(buffer.stride);
         let slice = buffer.data.get_mut(start..).ok_or(RenderError::BufferTooSmall)?;
         write_line(grid, row, line, glyphs, options, buffer.format, slice)?;
         target = target.saturating_add(1);
+    }
+    Ok(())
+}
+
+/// The lines of a row in `field`: every line, or the even lines of the
+/// first field, or the odd lines of the second (DEC-553, DEC-2458).
+fn field_lines(field: Field, options: RenderOptions) -> impl Iterator<Item = usize> + Clone {
+    (0..options.row_height()).filter(move |line| match field {
+        Field::Both => true,
+        Field::First => line.is_multiple_of(2),
+        Field::Second => !line.is_multiple_of(2),
+    })
+}
+
+/// [`render_row`] in the 8-bit format, the hot path of every port: cell by
+/// cell, each cell's colours and glyph worked out once ([`CellPlan`]) and
+/// the lines of `field` drawn from them, one below the other at the buffer's stride
+/// (DEC-8201). The buffer is checked first to hold every line, so
+/// that it fails exactly where drawing line by line failed; the stride is
+/// at least a line, so that no line overlaps another.
+fn write_row_bits8(
+    grid: &Grid,
+    row: usize,
+    field: Field,
+    glyphs: &GlyphSet,
+    options: RenderOptions,
+    buffer: &mut IndexBuffer<'_>,
+) -> Result<(), RenderError> {
+    let lines = field_lines(field, options);
+    let count = lines.clone().count();
+    let last_start = count.checked_sub(1).map_or(Some(0), |last| last.checked_mul(buffer.stride));
+    let needed = last_start.and_then(|start| start.checked_add(PAGE_WIDTH)).ok_or(RenderError::BufferTooSmall)?;
+    if count > 0 && buffer.data.len() < needed {
+        return Err(RenderError::BufferTooSmall);
+    }
+    let cells = grid.cells.get(row).ok_or(RenderError::OutOfRange)?;
+    for (column, cell) in cells.iter().enumerate() {
+        let plan = CellPlan::new(cell, grid, row, column, glyphs, options);
+        let left = column.saturating_mul(CELL_WIDTH);
+        for (target, line) in lines.clone().enumerate() {
+            let start = target.saturating_mul(buffer.stride).saturating_add(left);
+            let pixels = buffer.data.get_mut(start..start.saturating_add(CELL_WIDTH));
+            let pixels = pixels.and_then(|pixels| <&mut [u8; CELL_WIDTH]>::try_from(pixels).ok());
+            fill_cell(pixels.ok_or(RenderError::BufferTooSmall)?, plan.line(line, glyphs, options));
+        }
     }
     Ok(())
 }

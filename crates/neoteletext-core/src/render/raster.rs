@@ -222,37 +222,105 @@ pub fn cell_line(
     glyphs: &GlyphSet,
     options: RenderOptions,
 ) -> CellLine {
-    let height = options.row_height();
-    let source = source_line(cell.size, line, height);
-    let attributes = cell.attributes;
-    // Level 1 cells have no Level 2.5 attributes: one test skips them all.
-    let plain = attributes == CellAttributes::DEFAULT;
-    let mut mask = match cell.glyph {
-        Glyph::Space => 0,
-        Glyph::Mosaic { pattern, separated } => mosaic_line(pattern, separated, source, height),
-        Glyph::Char(character) => match class(character) {
-            CharClass::Text => {
+    CellPlan::new(cell, grid, row, column, glyphs, options).line(line, glyphs, options)
+}
+
+/// Where a cell's dots come from, the same on every line of the cell.
+#[derive(Clone, Copy)]
+enum Shape {
+    /// A space: no dots.
+    Space,
+    /// A block mosaic.
+    Mosaic { pattern: u8, separated: bool },
+    /// A G0 or G2 character drawn from the compiled font: its glyph, found
+    /// once for the cell.
+    Compiled(GlyphRows),
+    /// A G0 or G2 character a loaded font may draw (REQ-FNT-008).
+    Loaded,
+    /// A G3 character (REQ-RND-037).
+    G3(u8),
+}
+
+/// The part of [`cell_line`] that is the same on every line of a cell: its
+/// colours and the glyph its dots come from. The row renderer works it out
+/// once for each cell of a row and draws the cell's lines from it, where
+/// working it out for each line looked the character up in the font twenty
+/// times and measured most of the cost of a screen of text (DEC-8201).
+/// [`cell_line`] is this and one line of it, so both ways draw the same dots.
+#[derive(Clone, Copy)]
+pub(super) struct CellPlan<'cell> {
+    cell: &'cell Cell,
+    shape: Shape,
+    /// Level 1 cells have no Level 2.5 attributes: one test skips them all.
+    plain: bool,
+    foreground: u8,
+    background: u8,
+}
+
+impl<'cell> CellPlan<'cell> {
+    /// The plan of the cell at text row `row` and column `column` of `grid`, as
+    /// [`cell_line`] takes them.
+    #[allow(
+        clippy::inline_always,
+        reason = "part of `cell_line`, which is inlined into the row renderer's loop for its measured gain"
+    )]
+    #[inline(always)]
+    pub(super) fn new(
+        cell: &'cell Cell,
+        grid: &Grid,
+        row: usize,
+        column: usize,
+        glyphs: &GlyphSet,
+        options: RenderOptions,
+    ) -> Self {
+        let shape = match cell.glyph {
+            Glyph::Space => Shape::Space,
+            Glyph::Mosaic { pattern, separated } => Shape::Mosaic { pattern, separated },
+            Glyph::Char(character) => match class(character) {
                 // REQ-FNT-005, DEC-596: row 0 is the receiver's, always in
                 // the compiled font, so that no loaded font can redraw what the
                 // status area says (REQ-SEC-005).
-                let mask = if glyphs.has_fonts() && row != 0 {
-                    font_or_text_line(cell, glyphs, source, options)
-                } else {
-                    tall_line(&glyphs.glyph(character), source, options.mode)
-                };
-                if plain { mask } else { styled_line(mask, cell, source, height, options.underline) }
-            }
-            CharClass::G3(code) => g3_line(glyphs, code, source, options.mode),
-        },
-    };
-    if !plain {
-        mask = widen_mask(mask, attributes.width());
+                CharClass::Text if glyphs.has_fonts() && row != 0 => Shape::Loaded,
+                CharClass::Text => Shape::Compiled(glyphs.glyph(character)),
+                CharClass::G3(code) => Shape::G3(code),
+            },
+        };
+        let (foreground, background) = match options.colour {
+            ColourMode::Palette => (foreground_index(cell, grid, options.reveal), background_index(cell, grid)),
+            ColourMode::Resolved(flash) => resolved_colours(cell, grid, row, column, flash, options.reveal),
+        };
+        Self { cell, shape, plain: cell.attributes == CellAttributes::DEFAULT, foreground, background }
     }
-    let (foreground, background) = match options.colour {
-        ColourMode::Palette => (foreground_index(cell, grid, options.reveal), background_index(cell, grid)),
-        ColourMode::Resolved(flash) => resolved_colours(cell, grid, row, column, flash, options.reveal),
-    };
-    CellLine { mask, foreground, background }
+
+    /// Line `line` of the cell, as [`cell_line`] gives it; `glyphs` and
+    /// `options` are those the plan was made with.
+    #[allow(
+        clippy::inline_always,
+        reason = "part of `cell_line`, which is inlined into the row renderer's loop for its measured gain"
+    )]
+    #[inline(always)]
+    pub(super) fn line(&self, line: usize, glyphs: &GlyphSet, options: RenderOptions) -> CellLine {
+        let cell = self.cell;
+        let height = options.row_height();
+        let source = source_line(cell.size, line, height);
+        let mut mask = match self.shape {
+            Shape::Space => 0,
+            Shape::Mosaic { pattern, separated } => mosaic_line(pattern, separated, source, height),
+            Shape::Compiled(rows) => {
+                let mask = tall_line(&rows, source, options.mode);
+                if self.plain { mask } else { styled_line(mask, cell, source, height, options.underline) }
+            }
+            Shape::Loaded => {
+                let mask = font_or_text_line(cell, glyphs, source, options);
+                if self.plain { mask } else { styled_line(mask, cell, source, height, options.underline) }
+            }
+            Shape::G3(code) => g3_line(glyphs, code, source, options.mode),
+        };
+        if !self.plain {
+            mask = widen_mask(mask, cell.attributes.width());
+        }
+        CellLine { mask, foreground: self.foreground, background: self.background }
+    }
 }
 
 #[cfg(test)]
