@@ -11,6 +11,7 @@ use alloc::vec::Vec;
 mod cues;
 mod meter;
 mod pulled;
+mod spectrum;
 mod stream;
 mod taps;
 
@@ -19,6 +20,7 @@ pub use cues::{HeardCue, MAX_PENDING_CUE_MARKS};
 
 pub use meter::{PEAK_FULL_SCALE, PEAK_PER_LEVEL, meter_level};
 pub use pulled::{LOCAL_BLOCK_SAMPLES, PULLED_LOOKAHEAD_SAMPLES, PULLED_RATE_HZ, Pull};
+pub use spectrum::SPECTRUM_BANDS;
 pub use taps::{TAKE_MASK_ALL, TAP_SAMPLES, Taps};
 
 /// Voices, one for each channel of the audio profile.
@@ -58,6 +60,11 @@ pub struct Mixer {
     metered: u8,
     /// Each metered voice's peak since it was last asked for.
     peaks: [u16; VOICES],
+    /// The voices whose octave bands are metered, a bit each (DEC-8301
+    /// item 3.2).
+    bands_metered: u8,
+    /// The band filters and their peaks.
+    bands: spectrum::Bank,
     /// Cue marks dropped (RULE-109).
     cue_marks_dropped: u32,
     /// What each voice gave the mix over the last pulled block, for a
@@ -115,6 +122,8 @@ impl Mixer {
             muted: false,
             metered: 0,
             peaks: [0; VOICES],
+            bands_metered: 0,
+            bands: spectrum::Bank::new(rate_hz.max(1)),
             cue_marks_dropped: 0,
             taps: taps::TapRings::new(),
         }
@@ -304,6 +313,11 @@ impl Mixer {
             let value = self.voice_sample(index);
             self.note_peak(index, value);
             *place = value;
+        }
+        // Nothing is metered that nothing watches (RULE-32): with no voice's
+        // bands metered, one test of a byte a sample.
+        if self.bands_metered != 0 {
+            self.note_bands(&values);
         }
         // Kept once every voice has its sample, so that every ring stands at
         // the same output sample whichever voice is pulled (DEC-7022 item 1).
