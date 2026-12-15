@@ -20,6 +20,11 @@
 //! whose direct path its voice replaces, crossfaded by that voice's gain.
 //! The taps are 1,024 bytes inside the [`Mixer`], allocated with it.
 //!
+//! Beside the mixer, [`Stretch`] plays a stream at a rate from 0.5 to 2.0
+//! with its pitch kept (DEC-8301 item 1.5), for the port to run between a
+//! stream's decoder and the mixer. It allocates its buffers when it is made,
+//! 8.9 KiB at 48 kHz and at most 36 KiB, and nothing afterwards.
+//!
 //! # Threads and shared state
 //!
 //! The crate holds no global or static mutable state, and no type in it
@@ -65,6 +70,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod sinc;
+pub mod stretch;
 
 mod mixer;
 mod ramp;
@@ -75,3 +81,7 @@ pub use mixer::{
     PULLED_LOOKAHEAD_SAMPLES, PULLED_RATE_HZ, Pull, Start, TAKE_MASK_ALL, TAP_SAMPLES, Taps, VOICES, meter_level,
 };
 pub use sound::{STREAM_RING_MS, STREAM_TARGET_MS, STREAM_TRIM_PPM, SoundKey};
+pub use stretch::{
+    STRETCH_LEAST_SAMPLE_RATE_HZ, STRETCH_MOST_SAMPLE_RATE_HZ, STRETCH_RATE_LEAST, STRETCH_RATE_MOST,
+    STRETCH_RATE_UNIT, Stretch,
+};
