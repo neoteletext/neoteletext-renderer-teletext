@@ -45,7 +45,7 @@ struct Section {
     layout: Layout,
 }
 
-const SECTIONS: [Section; 13] = [
+const SECTIONS: [Section; 14] = [
     Section {
         heading: "A.1 The synth6581 family (synth6581, synth8580): family code 12",
         code: family::synth6581,
@@ -141,11 +141,23 @@ const SECTIONS: [Section; 13] = [
         note: Some(EFFECT_NOTE),
         layout: Layout::Ranges,
     },
+    Section {
+        heading: "A.14 graphicequaliser, an effect: family code 25",
+        code: family::graphicequaliser,
+        variant: 0,
+        note: Some(EQUALISER_NOTE),
+        layout: Layout::Ranges,
+    },
 ];
 
 /// What the three effects' sections say before their tables
 /// (`neoteletext-audio-instruments`' `effects::interface`).
 const EFFECT_NOTE: &str = "An effect's fields are its settings (`docs/audio/effects.md`): numbers 0 to 6 the common controllers 7 and 20 to 25, then the family's own in controller order from 102. Each reads its controller's value as last given, from the setup block or a `LOCAL_MIDI` command, or its value at the start; `take` reads the mask's low four bits, tapeecho's `time` its controllers 27 and 59 as one 14-bit value in milliseconds, and its `tape_length` the setup's controller 119, which nothing later changes; bandvocoder's `bands` reads the place of the band count its controller 104 chooses, 0 for 8 bands to 5 for 32, whatever value in that count's range chose it (`docs/audio/bandvocoder.md` BV-3: 0 to 21, 22 to 42, 43 to 63, 64 to 84, 85 to 105 and 106 to 127), and starts at 3, 20 bands; its `waveform` likewise reads the place of the waveform its controller 112 chooses, 0 for the sawtooth (0 to 63) and 1 for the pulse (64 to 127), and starts at 0. Every part reads the same.";
+
+/// What the graphic equaliser's section says before its table: its bands
+/// read as their controllers' values (`docs/audio/graphicequaliser.md`
+/// GEQ-10), since a rule's values are unsigned (RULE-44).
+const EQUALISER_NOTE: &str = "An effect's fields as appendix A.13 says, then the ten bands of `docs/audio/graphicequaliser.md` GEQ-3 in controller order from 102. Each band reads its controller's value as last given, which is 64 plus the band's decibels held to 52 to 76 (−12 to +12 decibels; a rule's values are unsigned), and 64, 0 decibels, at the start (DEC-8300 item 6, DEC-8301 item 2).";
 
 /// A field's range as the appendix writes it: `least to greatest`, or an
 /// enumeration's values in order.

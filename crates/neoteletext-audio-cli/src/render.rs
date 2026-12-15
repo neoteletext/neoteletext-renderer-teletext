@@ -253,6 +253,7 @@ const fn family_of(kind: Kind) -> Family {
         Kind::tapeecho => Family::tapeecho,
         Kind::hallreverb => Family::hallreverb,
         Kind::bandvocoder => Family::bandvocoder,
+        Kind::graphicequaliser => Family::graphicequaliser,
     }
 }
 

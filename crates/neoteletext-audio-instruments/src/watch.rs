@@ -78,6 +78,9 @@ pub fn fields(code: u8, variant: u8) -> Option<&'static [PatchField]> {
         (family::synth106, 0) => Some(synth106_patch_fields(synth106::Model::synth106)),
         (family::synth106, SECOND_VARIANT) => Some(synth106_patch_fields(synth106::Model::synth60)),
         (family::synth8, 0) => synth8::PARAMETERS.get(..synth8::PATCH_BYTES),
+        // An effect's rules read the graphic equaliser's bands as their
+        // controllers' values (`graphicequaliser.md` GEQ-10).
+        (code, 0) if effect::kind_of_code(code).is_some() => effect::rule_fields_of_code(code),
         _ => settings(code, variant),
     }
 }
@@ -327,6 +330,9 @@ impl Watched {
     pub fn field(&self, part: u8, number: u16, banks: &Banks<'_>) -> Option<i32> {
         if usize::from(number) >= self.fields().len() {
             return None;
+        }
+        if let Tracker::Effect(tracker) = &self.tracker {
+            return tracker.read_rule(number);
         }
         self.setting(part, number, banks)
     }

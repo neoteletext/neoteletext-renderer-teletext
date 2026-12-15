@@ -108,14 +108,15 @@ const BUILDS: &[Build] = &[
         package: "neoteletext-audio",
         features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,synth808",
     },
-    // The effects' codecs (DEC-7769), each alone and all three with the
+    // The effects' codecs (DEC-7769), each alone and all four with the
     // desktop build's instruments.
     Build { package: "neoteletext-audio", features: "tapeecho" },
     Build { package: "neoteletext-audio", features: "hallreverb" },
     Build { package: "neoteletext-audio", features: "bandvocoder" },
+    Build { package: "neoteletext-audio", features: "graphicequaliser" },
     Build {
         package: "neoteletext-audio",
-        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,synth808,tapeecho,hallreverb,bandvocoder",
+        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,synth808,tapeecho,hallreverb,bandvocoder,graphicequaliser",
     },
     // What a page's rules read of a sound played from blocks (page-rules.md
     // RULE-30): alone it holds nothing, since no family is built; with one
@@ -126,7 +127,7 @@ const BUILDS: &[Build] = &[
     Build { package: "neoteletext-audio", features: "tapeecho,watch" },
     Build {
         package: "neoteletext-audio",
-        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,synth808,tapeecho,hallreverb,bandvocoder,watch",
+        features: "idl,opus,synth6581,synth7,synth106,synthd,synth53,synth8,synth80,synth303,synth808,tapeecho,hallreverb,bandvocoder,graphicequaliser,watch",
     },
     Build { package: "neoteletext-audio-instruments", features: "" },
     Build { package: "neoteletext-audio-instruments", features: "synth6581" },
@@ -153,12 +154,13 @@ const BUILDS: &[Build] = &[
     Build { package: "neoteletext-audio-instruments", features: "effects" },
     // The effects' readable settings with the framework, as the watched
     // state builds them beside the kernels (page-rules.md appendix A.11 to
-    // A.13); the interface row above builds them without it.
+    // A.14); the interface row above builds them without it.
     Build { package: "neoteletext-audio-instruments", features: "effects,interface" },
     Build { package: "neoteletext-audio-instruments", features: "tapeecho" },
     Build { package: "neoteletext-audio-instruments", features: "spring" },
     Build { package: "neoteletext-audio-instruments", features: "hallreverb" },
     Build { package: "neoteletext-audio-instruments", features: "bandvocoder" },
+    Build { package: "neoteletext-audio-instruments", features: "graphicequaliser" },
     // synth808 (TODO-7019).
     Build { package: "neoteletext-audio-instruments", features: "synth808" },
     Build { package: "neoteletext-opus", features: "" },

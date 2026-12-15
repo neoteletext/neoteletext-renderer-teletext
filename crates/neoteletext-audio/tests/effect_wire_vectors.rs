@@ -1,11 +1,18 @@
 //! The wire vectors' rows for the effects (neoteletext-common's
 //! `wire-vectors.tsv`; `docs/audio/effects.md` section 4; rdm DEC-7769
-//! item 4, TODO-7019 step 8): each a local sound of its codec, 22 to 24,
-//! naming no bank, as the encoder writes it.
+//! item 4, TODO-7019 step 8; `docs/audio/graphicequaliser.md` GEQ-1,
+//! DEC-8301 item 2): each a local sound of its codec, 22 to 25, naming no
+//! bank, as the encoder writes it.
 //!
 //! These tests verify REQ-7815.
 
-#![cfg(all(feature = "encode", feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder"))]
+#![cfg(all(
+    feature = "encode",
+    feature = "tapeecho",
+    feature = "hallreverb",
+    feature = "bandvocoder",
+    feature = "graphicequaliser"
+))]
 
 use neoteletext_audio::Codec;
 use neoteletext_audio::encode::Sound;
@@ -36,6 +43,7 @@ fn each_effects_wire_vector_is_a_local_sound_of_its_codec_with_no_bank() {
         ("tapeecho_local", Codec::tapeecho, 22, setup(&[(20, 127), (27, 2), (59, 119), (102, 50)])),
         ("hallreverb_local", Codec::hallreverb, 23, setup(&[(20, 127), (21, 127), (102, 80)])),
         ("bandvocoder_local", Codec::bandvocoder, 24, setup(&[(20, 127), (24, 1), (102, 0), (104, 127)])),
+        ("graphicequaliser_local", Codec::graphicequaliser, 25, setup(&[(20, 127), (24, 1), (102, 70), (111, 58)])),
     ];
     for (name, codec, code, bytes) in rows {
         assert_eq!(codec.code(), code, "{name}");

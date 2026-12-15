@@ -18,6 +18,7 @@
     feature = "tapeecho",
     feature = "hallreverb",
     feature = "bandvocoder",
+    feature = "graphicequaliser",
     feature = "interface"
 ))]
 #![allow(
@@ -42,7 +43,7 @@ use neoteletext_audio_instruments::watch::{Watched, accepts};
 /// The samples rendered to hear a write: one block of 20 milliseconds.
 const BLOCK: usize = 960;
 /// The effects' codes.
-const EFFECTS: [u8; 3] = [family::tapeecho, family::hallreverb, family::bandvocoder];
+const EFFECTS: [u8; 4] = [family::tapeecho, family::hallreverb, family::bandvocoder, family::graphicequaliser];
 
 /// A full register update, the bytes after its `0xF0` (S6581-50), that
 /// sounds voice 1: a frequency near 440 Hz on the PAL clock, a sawtooth

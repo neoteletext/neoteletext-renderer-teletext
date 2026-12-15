@@ -36,7 +36,7 @@ const FAMILIES: [u8; 9] = [
     family::synth808,
 ];
 /// The effects, whose fields a step may set.
-const EFFECTS: [u8; 3] = [family::tapeecho, family::hallreverb, family::bandvocoder];
+const EFFECTS: [u8; 4] = [family::tapeecho, family::hallreverb, family::bandvocoder, family::graphicequaliser];
 /// The variants and options tried: one more than any family has.
 const CHOICES: u8 = 4;
 /// The length byte of a step that sets an effect's field.

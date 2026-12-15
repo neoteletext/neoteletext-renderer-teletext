@@ -39,7 +39,7 @@ const GENERATION: u16 = 1;
 /// family's codec), so a variant's name gives its family's bank. The
 /// effects follow, which are local sounds only and name no bank
 /// (effects.md section 4, DEC-7769 item 4).
-const FAMILIES: [(&str, Codec, Option<u8>); 14] = [
+const FAMILIES: [(&str, Codec, Option<u8>); 15] = [
     ("synth7", Codec::synth7, None),
     ("synth106", Codec::synth106, None),
     ("synth60", Codec::synth106, Some(neoteletext_audio::record::VARIANT_synth60)),
@@ -54,6 +54,7 @@ const FAMILIES: [(&str, Codec, Option<u8>); 14] = [
     ("tapeecho", Codec::tapeecho, None),
     ("hallreverb", Codec::hallreverb, None),
     ("bandvocoder", Codec::bandvocoder, None),
+    ("graphicequaliser", Codec::graphicequaliser, None),
 ];
 
 /// `neottx sound pack`.
@@ -330,6 +331,7 @@ fn codec_name(codec: Codec) -> &'static str {
         Codec::tapeecho => "tapeecho",
         Codec::hallreverb => "hallreverb",
         Codec::bandvocoder => "bandvocoder",
+        Codec::graphicequaliser => "graphicequaliser",
     }
 }
 

@@ -144,6 +144,7 @@ fn midi_8_only_synth8_and_synth60_take_the_clock() {
         (family::tapeecho, 0),
         (family::hallreverb, 0),
         (family::bandvocoder, 0),
+        (family::graphicequaliser, 0),
     ];
     for (code, variant) in kinds {
         let arpeggiator = code == family::synth8 || (code == family::synth106 && variant == 1);

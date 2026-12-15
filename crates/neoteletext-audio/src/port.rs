@@ -87,7 +87,7 @@ pub struct LocalStart<'a> {
     /// The sound.
     pub sound: SoundId,
     /// The family: the code of its codec, 12 to 18, 20 or 21, or an
-    /// effect's, 22 to 24 ([`crate::Codec::code`];
+    /// effect's, 22 to 25 ([`crate::Codec::code`];
     /// `neoteletext-common/docs/audio/effects.md`), which has no banks and
     /// makes its samples from the audio channels numbered below `channel`.
     pub family: u8,

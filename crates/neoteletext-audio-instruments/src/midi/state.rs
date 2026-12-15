@@ -46,6 +46,10 @@ pub mod family {
     pub const hallreverb: u8 = 23;
     /// The channel vocoder, `bandvocoder` (DEC-7772): an effect.
     pub const bandvocoder: u8 = 24;
+    /// The ten-band graphic equaliser, `graphicequaliser` (DEC-8300 item 6,
+    /// DEC-8301 item 2): an effect, the next code free after the
+    /// vocoder's (`neoteletext-common/docs/audio/graphicequaliser.md` GEQ-1).
+    pub const graphicequaliser: u8 = 25;
 }
 
 /// The classes of value a rule reads of a synthesizer's state, the low byte

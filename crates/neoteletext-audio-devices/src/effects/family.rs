@@ -6,6 +6,8 @@
 
 #[cfg(feature = "bandvocoder")]
 use super::bandvocoder::bandvocoder;
+#[cfg(feature = "graphicequaliser")]
+use super::graphicequaliser::graphicequaliser;
 #[cfg(feature = "hallreverb")]
 use super::hallreverb::hallreverb;
 use super::interface::Kind;
@@ -31,6 +33,9 @@ pub enum Family {
     /// The channel vocoder ([`super::bandvocoder`]).
     #[cfg(feature = "bandvocoder")]
     bandvocoder,
+    /// The ten-band graphic equaliser ([`super::graphicequaliser`]).
+    #[cfg(feature = "graphicequaliser")]
+    graphicequaliser,
 }
 
 /// Every family this build has.
@@ -42,6 +47,8 @@ pub const FAMILIES: &[Family] = &[
     Family::hallreverb,
     #[cfg(feature = "bandvocoder")]
     Family::bandvocoder,
+    #[cfg(feature = "graphicequaliser")]
+    Family::graphicequaliser,
 ];
 
 impl Family {
@@ -57,6 +64,8 @@ impl Family {
             Self::hallreverb => Some(Kind::hallreverb),
             #[cfg(feature = "bandvocoder")]
             Self::bandvocoder => Some(Kind::bandvocoder),
+            #[cfg(feature = "graphicequaliser")]
+            Self::graphicequaliser => Some(Kind::graphicequaliser),
         }
     }
 
@@ -71,6 +80,8 @@ impl Family {
             Self::hallreverb => "hallreverb",
             #[cfg(feature = "bandvocoder")]
             Self::bandvocoder => "bandvocoder",
+            #[cfg(feature = "graphicequaliser")]
+            Self::graphicequaliser => "graphicequaliser",
         }
     }
 
@@ -99,6 +110,10 @@ impl Family {
             Self::bandvocoder => {
                 bandvocoder::<[i16; 0], [i32; 0]>::storage(&setup_of::<bandvocoder<[i16; 0], [i32; 0]>>(setup))
             }
+            #[cfg(feature = "graphicequaliser")]
+            Self::graphicequaliser => graphicequaliser::<[i16; 0], [i32; 0]>::storage(&setup_of::<
+                graphicequaliser<[i16; 0], [i32; 0]>,
+            >(setup)),
         }
     }
 }
@@ -129,6 +144,9 @@ pub enum AnyEffect<C, W> {
     /// The channel vocoder.
     #[cfg(feature = "bandvocoder")]
     bandvocoder(Effect<bandvocoder<C, W>>),
+    /// The ten-band graphic equaliser.
+    #[cfg(feature = "graphicequaliser")]
+    graphicequaliser(Effect<graphicequaliser<C, W>>),
 }
 
 /// Does `$then` with the [`Effect`] `$value` holds, bound to `$effect`.
@@ -142,6 +160,8 @@ macro_rules! with_effect {
             AnyEffect::hallreverb($effect) => $then,
             #[cfg(feature = "bandvocoder")]
             AnyEffect::bandvocoder($effect) => $then,
+            #[cfg(feature = "graphicequaliser")]
+            AnyEffect::graphicequaliser($effect) => $then,
         }
     };
 }
@@ -167,6 +187,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
             Family::hallreverb => made::<hallreverb<C, W>>(setup, cells, words).map(Self::hallreverb),
             #[cfg(feature = "bandvocoder")]
             Family::bandvocoder => made::<bandvocoder<C, W>>(setup, cells, words).map(Self::bandvocoder),
+            #[cfg(feature = "graphicequaliser")]
+            Family::graphicequaliser => made::<graphicequaliser<C, W>>(setup, cells, words).map(Self::graphicequaliser),
         }
     }
 
@@ -181,6 +203,8 @@ impl<C: AsMut<[i16]>, W: AsMut<[i32]>> AnyEffect<C, W> {
             Self::hallreverb(_) => Family::hallreverb,
             #[cfg(feature = "bandvocoder")]
             Self::bandvocoder(_) => Family::bandvocoder,
+            #[cfg(feature = "graphicequaliser")]
+            Self::graphicequaliser(_) => Family::graphicequaliser,
         }
     }
 

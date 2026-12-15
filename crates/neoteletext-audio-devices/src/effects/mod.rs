@@ -1,6 +1,6 @@
 //! The effect path (`neoteletext-common/docs/audio/effects.md`, DEC-7769):
 //! what every effect shares, on which the echo, the reverb and the vocoder are
-//! built (DEC-7770, DEC-7771, DEC-7772).
+//! built (DEC-7770, DEC-7771, DEC-7772, DEC-8301).
 //!
 //! An effect has [`CHANNELS`] inputs, and makes its samples from theirs:
 //! each input has a level (controllers 20 to 23), and the take mask
@@ -24,6 +24,8 @@
 //! - `tapeecho` (feature `tapeecho`): the tape echo (DEC-7770).
 //! - `hallreverb` (feature `hallreverb`): the hall reverb (DEC-7771).
 //! - `bandvocoder` (feature `bandvocoder`): the channel vocoder (DEC-7772).
+//! - `graphicequaliser` (feature `graphicequaliser`): the ten-band graphic
+//!   equaliser (DEC-8301 item 2).
 //! - [`passthrough`]: a kernel that hands its input on, behind a delay a
 //!   setup controller sizes, for testing the path.
 //!
@@ -53,6 +55,8 @@ pub mod bandvocoder;
 pub mod common;
 mod effect;
 pub mod family;
+#[cfg(feature = "graphicequaliser")]
+pub mod graphicequaliser;
 #[cfg(feature = "hallreverb")]
 pub mod hallreverb;
 #[cfg(any(feature = "interface", feature = "effects"))]

@@ -52,6 +52,9 @@ pub enum Codec {
     hallreverb,
     /// The channel vocoder, `bandvocoder` (code 24, DEC-7772): an effect.
     bandvocoder,
+    /// The ten-band graphic equaliser, `graphicequaliser` (code 25,
+    /// DEC-8301 item 2; `graphicequaliser.md` GEQ-1): an effect.
+    graphicequaliser,
 }
 
 impl Codec {
@@ -110,6 +113,7 @@ impl Codec {
             22 if cfg!(feature = "tapeecho") => Some(Self::tapeecho),
             23 if cfg!(feature = "hallreverb") => Some(Self::hallreverb),
             24 if cfg!(feature = "bandvocoder") => Some(Self::bandvocoder),
+            25 if cfg!(feature = "graphicequaliser") => Some(Self::graphicequaliser),
             _ => None,
         }
     }
@@ -134,6 +138,7 @@ impl Codec {
             Self::tapeecho => 22,
             Self::hallreverb => 23,
             Self::bandvocoder => 24,
+            Self::graphicequaliser => 25,
         }
     }
 
@@ -143,7 +148,7 @@ impl Codec {
     /// sound output stage.
     #[must_use]
     pub const fn is_effect(self) -> bool {
-        matches!(self, Self::tapeecho | Self::hallreverb | Self::bandvocoder)
+        matches!(self, Self::tapeecho | Self::hallreverb | Self::bandvocoder | Self::graphicequaliser)
     }
 
     /// Whether `code` names a family that has banks, built into this
@@ -193,7 +198,7 @@ impl Codec {
     }
 
     /// Whether a block of the codec is an event list (MIDI-23): the nine
-    /// synthesizer codecs, 12 to 18, 20 and 21, and the effects', 22 to 24,
+    /// synthesizer codecs, 12 to 18, 20 and 21, and the effects', 22 to 25,
     /// whose one block is the setup (effects.md section 4 item 2).
     #[must_use]
     pub const fn is_event(self) -> bool {
@@ -233,7 +238,8 @@ impl Codec {
             | Self::synth808
             | Self::tapeecho
             | Self::hallreverb
-            | Self::bandvocoder => bytes as usize <= MOST_EVENT_BLOCK_BYTES,
+            | Self::bandvocoder
+            | Self::graphicequaliser => bytes as usize <= MOST_EVENT_BLOCK_BYTES,
             // A piece of a bank image: at most what a DATA record carries
             // (MIDI-55).
             Self::Bank => bytes >= 1 && bytes as usize <= BANK_PIECE_BYTES,
@@ -366,10 +372,11 @@ const _: () = {
     assert!(Codec::tapeecho.code() == family::tapeecho);
     assert!(Codec::hallreverb.code() == family::hallreverb);
     assert!(Codec::bandvocoder.code() == family::bandvocoder);
+    assert!(Codec::graphicequaliser.code() == family::graphicequaliser);
 };
 // An effect hears the profile's audio channels (effects.md section 1), and
 // a channel mask holds one bit for each.
-#[cfg(any(feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder"))]
+#[cfg(any(feature = "tapeecho", feature = "hallreverb", feature = "bandvocoder", feature = "graphicequaliser"))]
 const _: () = assert!(neoteletext_audio_instruments::effects::CHANNELS == crate::CHANNELS as usize);
 // The variants tag 5 names are the instruments' own (S53-1).
 #[cfg(feature = "synth53")]

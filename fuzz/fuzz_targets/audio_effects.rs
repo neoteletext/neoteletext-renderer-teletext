@@ -1,7 +1,7 @@
 //! The effect path (`neoteletext-common/docs/audio/effects.md`, DEC-7769)
 //! from arbitrary setups, control changes, notes and taps, for every effect
 //! family this build has: the pass-through, the tape echo with its spring,
-//! the hall reverb and the channel vocoder. The first byte chooses the family and the next two the length
+//! the hall reverb, the channel vocoder and the graphic equaliser. The first byte chooses the family and the next two the length
 //! of the setup block taken from the input, whose control changes size the
 //! effect's memory. The rest is read as steps of four bytes: a status and
 //! two data bytes given as a `LOCAL_MIDI` command's message, and a count of

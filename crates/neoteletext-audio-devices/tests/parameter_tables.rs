@@ -18,7 +18,8 @@
     feature = "synth808",
     feature = "tapeecho",
     feature = "hallreverb",
-    feature = "bandvocoder"
+    feature = "bandvocoder",
+    feature = "graphicequaliser"
 ))]
 #![allow(clippy::panic, reason = "a test fails by panicking")]
 

@@ -55,6 +55,9 @@ tapeecho = ["effects", "neoteletext-audio-devices/tapeecho"]
 spring = ["tapeecho", "neoteletext-audio-devices/spring"]
 hallreverb = ["effects", "neoteletext-audio-devices/hallreverb"]
 bandvocoder = ["effects", "neoteletext-audio-devices/bandvocoder"]
+# The ten-band graphic equaliser, code 25 (DEC-8301 item 2), a local sound
+# only. Not on by default.
+graphicequaliser = ["effects", "neoteletext-audio-devices/graphicequaliser"]
 # synth808 (TODO-7019), codec 21. Not on by default.
 synth808 = ["analog", "neoteletext-audio-devices/synth808"]
 

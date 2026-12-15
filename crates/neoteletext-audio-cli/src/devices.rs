@@ -53,7 +53,7 @@ pub struct Entry {
 }
 
 /// Every device, in the order `neottx-audio list` gives them.
-pub const DEVICES: [Entry; 16] = [
+pub const DEVICES: [Entry; 17] = [
     Entry {
         name: "synth6581",
         device: Device::synth6581(synth6581::Variant::synth6581),
@@ -125,6 +125,11 @@ pub const DEVICES: [Entry; 16] = [
         name: "bandvocoder",
         device: Device::Effect(Kind::bandvocoder),
         summary: "channel vocoder: a voice shapes its own carrier, played by notes",
+    },
+    Entry {
+        name: "graphicequaliser",
+        device: Device::Effect(Kind::graphicequaliser),
+        summary: "ten-band graphic equaliser, 31.5 Hz to 16 kHz, each band -12 to +12 dB",
     },
 ];
 

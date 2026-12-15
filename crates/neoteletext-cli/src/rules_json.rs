@@ -65,7 +65,7 @@ const synth6581_LAST_VOICE: i64 = 3;
 
 /// The family names of the `synth` value (RULE-28): each family's codec
 /// code and variant, as the OBJECT record's variant tags choose them.
-const FAMILIES: [(&str, u8, u8); 16] = [
+const FAMILIES: [(&str, u8, u8); 17] = [
     ("synth6581", family::synth6581, 0),
     ("synth8580", family::synth6581, 1),
     ("synth7", family::synth7, 0),
@@ -82,6 +82,7 @@ const FAMILIES: [(&str, u8, u8); 16] = [
     ("tapeecho", family::tapeecho, 0),
     ("hallreverb", family::hallreverb, 0),
     ("bandvocoder", family::bandvocoder, 0),
+    ("graphicequaliser", family::graphicequaliser, 0),
 ];
 
 /// One command of a group: its record type, its body and its bindings.

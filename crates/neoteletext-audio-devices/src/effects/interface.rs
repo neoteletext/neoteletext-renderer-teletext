@@ -21,7 +21,12 @@
 //! its own carrier's waveform are choices of their named positions, the
 //! place of the range their controller's value falls in, each sent as its
 //! range's first value (BV-3), as synth106's switch is sent as the first
-//! value of its position's band (S106-24). A setting's number is its place in
+//! value of its position's band (S106-24); and the graphic equaliser's bands
+//! are decibels, −12 to +12, each sent as its controller's centre, 64, plus
+//! the decibels (`graphicequaliser.md` GEQ-3). A page's rules read a band as
+//! its controller's value, 52 to 76, since a rule's values are unsigned
+//! (GEQ-10, RULE-44): [`rule_fields`] is the table they read, the same as
+//! [`parameters`] but for the bands. A setting's number is its place in
 //! its family's table and is never reused or reordered; new settings are
 //! added at the end.
 
@@ -88,7 +93,18 @@ pub enum Source {
     /// The slice is each range's first value, rising from 0; the last runs
     /// to 127. The vocoder's band count, controller 104 (BV-3).
     Ranges(u8, &'static [u8]),
+    /// One controller centred at [`CENTRED_AT`]: the field's value is the
+    /// controller's less 64, held to the field's range, and a value is
+    /// sent as 64 plus it. The graphic equaliser's bands, controllers 102
+    /// to 111, in decibels from −12 to +12 (`graphicequaliser.md` GEQ-3).
+    /// The setting's `start` is the controller's value at the start.
+    Centred(u8),
 }
+
+/// The controller value a [`Source::Centred`] field reads as zero: 64,
+/// a 7-bit controller's centre (`graphicequaliser.md` GEQ-3: "sent as 64
+/// plus the decibels").
+pub const CENTRED_AT: u8 = 64;
 
 /// The place of the range `value` falls in, of the ranges starting at
 /// `firsts` ([`Source::Ranges`]).
@@ -110,6 +126,17 @@ pub struct Setting {
 }
 
 impl Setting {
+    /// Its value at the start in the field's own scale: [`Setting::start`],
+    /// or for a field centred on its controller ([`Source::Centred`]) the
+    /// controller's value at the start less [`CENTRED_AT`].
+    #[must_use]
+    pub const fn start_value(self) -> i32 {
+        match self.source {
+            Source::Centred(_) => (self.start as i32).saturating_sub(CENTRED_AT as i32),
+            _ => self.start as i32,
+        }
+    }
+
     /// Whether a message after the start still sets it: every setting but
     /// the tape length, which sizes the effect's memory and is set only
     /// before the start.
@@ -507,6 +534,143 @@ const bandvocoder: [Setting; bandvocoder_FIELDS] = {
     ]
 };
 
+/// The graphic equaliser's bands, each named by its ISO 266 nominal centre
+/// in hertz (`graphicequaliser.md` GEQ-3), controllers 102 to 111.
+pub const EQUALISER_BANDS: [&str; EQUALISER_OWN] = [
+    "band_31_5",
+    "band_63",
+    "band_125",
+    "band_250",
+    "band_500",
+    "band_1000",
+    "band_2000",
+    "band_4000",
+    "band_8000",
+    "band_16000",
+];
+/// The graphic equaliser's own controllers, 102 to 111.
+const EQUALISER_OWN: usize = 10;
+/// The most decibels a band is raised or cut (GEQ-3): its field reads
+/// −12 to +12.
+pub const EQUALISER_MOST_DECIBELS: i32 = 12;
+/// The graphic equaliser's section of settings: `graphicequaliser.md`'s
+/// table of GEQ-3 names them bands.
+const BANDS: &str = "Bands";
+
+/// A band of the graphic equaliser as a script sets and reads it: decibels,
+/// −12 to +12.
+const fn band(name: &'static str) -> PatchField {
+    PatchField::range(name, -EQUALISER_MOST_DECIBELS, EQUALISER_MOST_DECIBELS).unit(Unit::Decibels).group(BANDS)
+}
+
+/// A band of the graphic equaliser as a page's rules read it: its
+/// controller's value, 64 plus the decibels, 52 to 76 (GEQ-10).
+const fn rule_band(name: &'static str) -> PatchField {
+    PatchField::range(
+        name,
+        (CENTRED_AT as i32).saturating_sub(EQUALISER_MOST_DECIBELS),
+        (CENTRED_AT as i32).saturating_add(EQUALISER_MOST_DECIBELS),
+    )
+    .group(BANDS)
+}
+
+/// The graphic equaliser's fields as a script names them: the common ones,
+/// then its ten bands in controller order
+/// (`neoteletext-common/docs/audio/graphicequaliser.md` GEQ-3).
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const graphicequaliser_PARAMETERS: [PatchField; graphicequaliser_FIELDS] = {
+    let common = common_fields!();
+    let [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9] = EQUALISER_BANDS;
+    [
+        common[0],
+        common[1],
+        common[2],
+        common[3],
+        common[4],
+        common[5],
+        common[6],
+        band(b0),
+        band(b1),
+        band(b2),
+        band(b3),
+        band(b4),
+        // The middle band is the one a small panel shows alone, as the
+        // published tables say (neoteletext-common
+        // `api/schemas/nt-audio.tables.json`).
+        band(b5).main(),
+        band(b6),
+        band(b7),
+        band(b8),
+        band(b9),
+    ]
+};
+
+/// The graphic equaliser's fields as a page's rules read them (appendix
+/// A.14 of `page-rules.md`, GEQ-10): [`graphicequaliser_PARAMETERS`] with
+/// each band its controller's value, 52 to 76.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+pub const graphicequaliser_RULE_FIELDS: [PatchField; graphicequaliser_FIELDS] = {
+    let common = common_fields!();
+    let [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9] = EQUALISER_BANDS;
+    [
+        common[0],
+        common[1],
+        common[2],
+        common[3],
+        common[4],
+        common[5],
+        common[6],
+        rule_band(b0),
+        rule_band(b1),
+        rule_band(b2),
+        rule_band(b3),
+        rule_band(b4),
+        rule_band(b5).main(),
+        rule_band(b6),
+        rule_band(b7),
+        rule_band(b8),
+        rule_band(b9),
+    ]
+};
+/// How many fields the graphic equaliser has.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const graphicequaliser_FIELDS: usize = COMMON_FIELDS + EQUALISER_OWN;
+
+/// Each band's controller value at the start: 64, 0 dB (GEQ-3, the column
+/// "At the start"). Asserted equal to the kernel's
+/// `graphicequaliser::defaults` where it is built.
+pub const EQUALISER_DEFAULTS: [u8; EQUALISER_OWN] = [CENTRED_AT; EQUALISER_OWN];
+
+/// A band of the graphic equaliser: controller `controller`, centred.
+const fn centred(controller: u8, start: u8) -> Setting {
+    Setting { source: Source::Centred(controller), start: start as u16 }
+}
+
+/// The graphic equaliser's settings at the start, field by field.
+#[allow(non_upper_case_globals, reason = "DEC-8236: a device's name is always lower case")]
+const graphicequaliser: [Setting; graphicequaliser_FIELDS] = {
+    let [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9] = EQUALISER_DEFAULTS;
+    [
+        COMMON[0],
+        COMMON[1],
+        COMMON[2],
+        COMMON[3],
+        COMMON[4],
+        COMMON[5],
+        COMMON[6],
+        centred(FAMILY_FIRST, b0),
+        centred(FAMILY_FIRST + 1, b1),
+        centred(FAMILY_FIRST + 2, b2),
+        centred(FAMILY_FIRST + 3, b3),
+        centred(FAMILY_FIRST + 4, b4),
+        centred(FAMILY_FIRST + 5, b5),
+        centred(FAMILY_FIRST + 6, b6),
+        centred(FAMILY_FIRST + 7, b7),
+        centred(FAMILY_FIRST + 8, b8),
+        centred(FAMILY_FIRST + 9, b9),
+    ]
+};
+
 /// An effect family, as its settings know it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[allow(non_camel_case_types, reason = "DEC-8236: a device's name is always lower case")]
@@ -517,10 +681,12 @@ pub enum Kind {
     hallreverb,
     /// The channel vocoder, `bandvocoder`.
     bandvocoder,
+    /// The ten-band graphic equaliser, `graphicequaliser`.
+    graphicequaliser,
 }
 
 /// Every effect family, in the order a listing shows them.
-pub const KINDS: [Kind; 3] = [Kind::tapeecho, Kind::hallreverb, Kind::bandvocoder];
+pub const KINDS: [Kind; 4] = [Kind::tapeecho, Kind::hallreverb, Kind::bandvocoder, Kind::graphicequaliser];
 
 impl Kind {
     /// The family's name, which a person names it by.
@@ -530,6 +696,7 @@ impl Kind {
             Self::tapeecho => "tapeecho",
             Self::hallreverb => "hallreverb",
             Self::bandvocoder => "bandvocoder",
+            Self::graphicequaliser => "graphicequaliser",
         }
     }
 
@@ -548,6 +715,19 @@ pub const fn parameters(kind: Kind) -> &'static [PatchField] {
         Kind::tapeecho => &tapeecho_PARAMETERS,
         Kind::hallreverb => &hallreverb_PARAMETERS,
         Kind::bandvocoder => &bandvocoder_PARAMETERS,
+        Kind::graphicequaliser => &graphicequaliser_PARAMETERS,
+    }
+}
+
+/// The fields of effect family `kind` as a page's rules read them (RULE-29,
+/// appendix A of `page-rules.md`): [`parameters`], but for the graphic
+/// equaliser's bands, which a rule reads as their controllers' values
+/// (GEQ-10), since a rule's values are unsigned (RULE-44).
+#[must_use]
+pub const fn rule_fields(kind: Kind) -> &'static [PatchField] {
+    match kind {
+        Kind::graphicequaliser => &graphicequaliser_RULE_FIELDS,
+        _ => parameters(kind),
     }
 }
 
@@ -560,6 +740,7 @@ pub const fn settings(kind: Kind) -> &'static [Setting] {
         Kind::tapeecho => &tapeecho,
         Kind::hallreverb => &hallreverb,
         Kind::bandvocoder => &bandvocoder,
+        Kind::graphicequaliser => &graphicequaliser,
     }
 }
 
@@ -568,7 +749,7 @@ pub const fn settings(kind: Kind) -> &'static [Setting] {
 /// the table.
 #[must_use]
 pub fn default_value(kind: Kind, number: u16) -> Option<i32> {
-    Some(i32::from(settings(kind).get(usize::from(number))?.start))
+    Some(settings(kind).get(usize::from(number))?.start_value())
 }
 
 /// The number and setting of the setting named `name` of effect family
@@ -589,7 +770,8 @@ pub const MOST_SET_MESSAGES: usize = 2;
 /// [`parameters`] give): one control change, or for the tape echo's time
 /// the coarse controller with the seven high bits and then the fine one
 /// with the low seven; a choice read in ranges is sent as its range's
-/// first value ([`Source::Ranges`]). Each is on MIDI channel 1, since every channel
+/// first value ([`Source::Ranges`]), and a centred one as 64 plus the value
+/// ([`Source::Centred`]). Each is on MIDI channel 1, since every channel
 /// addresses an effect (effects.md EFX-3). `None` for a setting past
 /// the family's table and a value outside the setting's range. The tape
 /// length is given too, for the setup before the start: after the start
@@ -601,13 +783,21 @@ pub fn set_messages(kind: Kind, number: u16, value: i32) -> Option<([ChannelMess
     if value < field.least || value > field.greatest {
         return None;
     }
+    let source = settings(kind).get(place)?.source;
+    // A centred field's value is a distance from the controller's centre.
+    let value = match source {
+        Source::Centred(_) => value.checked_add(i32::from(CENTRED_AT))?,
+        _ => value,
+    };
     let value = u16::try_from(value).ok()?;
     let control = |controller: u8, value: u16| -> Option<ChannelMessage> {
         Some(ChannelMessage { status: status::CONTROL_CHANGE, data1: controller, data2: u8::try_from(value).ok()? })
     };
     let unused = ChannelMessage { status: status::CONTROL_CHANGE, data1: 0, data2: 0 };
-    match settings(kind).get(place)?.source {
-        Source::Controller(controller) => Some(([control(controller, value)?, unused], 1)),
+    match source {
+        Source::Controller(controller) | Source::Centred(controller) => {
+            Some(([control(controller, value)?, unused], 1))
+        }
         Source::Tape => Some(([control(ECHO_TAPE_LENGTH, value)?, unused], 1)),
         Source::Ranges(controller, firsts) => {
             Some(([control(controller, u16::from(*firsts.get(usize::from(value))?))?, unused], 1))
@@ -642,7 +832,7 @@ pub fn accepts(kind: Kind, message: &Message<'_>) -> bool {
             let controller = message.data1;
             matches!(controller, ALL_SOUND_OFF | RESET_ALL_CONTROLLERS | ALL_NOTES_OFF | OMNI_OFF..=POLY_ON)
                 || settings(kind).iter().any(|setting| match setting.source {
-                    Source::Controller(own) | Source::Ranges(own, _) => own == controller,
+                    Source::Controller(own) | Source::Ranges(own, _) | Source::Centred(own) => own == controller,
                     Source::Time => controller == ECHO_TIME_COARSE || controller == ECHO_TIME_FINE,
                     Source::Tape => controller == ECHO_TAPE_LENGTH,
                 })
@@ -653,7 +843,7 @@ pub fn accepts(kind: Kind, message: &Message<'_>) -> bool {
 }
 
 /// Whether two lists of values are the same, for the assertions below.
-#[cfg(any(feature = "hallreverb", feature = "bandvocoder"))]
+#[cfg(any(feature = "hallreverb", feature = "bandvocoder", feature = "graphicequaliser"))]
 const fn same(one: &[u8], other: &[u8]) -> bool {
     let (mut one, mut other) = (one, other);
     loop {
@@ -748,4 +938,14 @@ const _: () = {
     assert!(kernel::BANDS == FAMILY_FIRST + 2);
     assert!(kernel::PULSE_FROM == WAVEFORM_RANGES_FROM[1]);
     assert!(kernel::WAVEFORM == FAMILY_FIRST + 10);
+};
+#[cfg(feature = "graphicequaliser")]
+const _: () = {
+    use super::graphicequaliser::{self as kernel, defaults};
+    assert!(kernel::BAND_FIRST == FAMILY_FIRST);
+    assert!(kernel::BAND_LAST == FAMILY_FIRST + EQUALISER_OWN as u8 - 1);
+    assert!(kernel::BANDS == EQUALISER_OWN);
+    assert!(kernel::CENTRE == CENTRED_AT);
+    assert!(kernel::MOST_DECIBELS as i32 == EQUALISER_MOST_DECIBELS);
+    assert!(same(&defaults::BANDS, &EQUALISER_DEFAULTS));
 };

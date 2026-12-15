@@ -24,8 +24,8 @@
 //!   synth52 and synth51), `synth8`, `synth80`, `synth303` and `synth808`,
 //!   each made from those blocks;
 //! - `effects`: what every effect shares, and the features `tapeecho` (with
-//!   `spring`, its optional spring), `hallreverb` and `bandvocoder`, which
-//!   build the three effects;
+//!   `spring`, its optional spring), `hallreverb`, `bandvocoder` and
+//!   `graphicequaliser`, which build the four effects;
 //! - `interface`: every family's interface without its synthesis, for a
 //!   program that writes or checks patches and messages but plays nothing:
 //!   which messages a family takes, its patch's packer and check, its bank

@@ -315,7 +315,7 @@ impl Sound {
     /// A local sound (page-rules.md, RULE-60) of `codec`, a synthesizer
     /// family (codes 12 to 18, 20 and 21; the synth6581 family's chip and
     /// clock set afterwards as a stored sound's are) or an effect (codes 22
-    /// to 24, which name no banks; `neoteletext-common/docs/audio/effects.md`
+    /// to 25, which name no banks; `neoteletext-common/docs/audio/effects.md`
     /// section 4 item 2): a stored sound of one block, its
     /// `setup`, an event list of at most [`MOST_EVENT_BLOCK_BYTES`] bytes
     /// with every event at tick 0, announced with

@@ -27,8 +27,8 @@
 //!
 //! The features name the core's own: `analog`, each family's (`synth106`,
 //! `synthd`, `synth53`, `synth8`, `synth80`, `synth303`, `synth808`), the
-//! effect path (`effects`, with `tapeecho`, `spring`, `hallreverb` and
-//! `bandvocoder`), and `interface`, which is what the server needs of every
+//! effect path (`effects`, with `tapeecho`, `spring`, `hallreverb`,
+//! `bandvocoder` and `graphicequaliser`), and `interface`, which is what the server needs of every
 //! family without its synthesis (`server.md`, SRV-87, SRV-88).
 //!
 //! # Whose code this is

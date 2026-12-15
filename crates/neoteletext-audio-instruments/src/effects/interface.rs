@@ -17,6 +17,7 @@ pub const fn kind_of_code(code: u8) -> Option<Kind> {
         family::tapeecho => Some(Kind::tapeecho),
         family::hallreverb => Some(Kind::hallreverb),
         family::bandvocoder => Some(Kind::bandvocoder),
+        family::graphicequaliser => Some(Kind::graphicequaliser),
         _ => None,
     }
 }
@@ -28,6 +29,7 @@ pub const fn code_of_kind(kind: Kind) -> u8 {
         Kind::tapeecho => family::tapeecho,
         Kind::hallreverb => family::hallreverb,
         Kind::bandvocoder => family::bandvocoder,
+        Kind::graphicequaliser => family::graphicequaliser,
     }
 }
 
@@ -37,6 +39,18 @@ pub const fn code_of_kind(kind: Kind) -> u8 {
 pub const fn parameters_of_code(code: u8) -> Option<&'static [PatchField]> {
     match kind_of_code(code) {
         Some(kind) => Some(parameters(kind)),
+        None => None,
+    }
+}
+
+/// The fields of the effect family of codec code `code` as a page's rules
+/// read them ([`rule_fields`]: the graphic equaliser's bands as their
+/// controllers' values, `graphicequaliser.md` GEQ-10); `None` for a code
+/// that is no effect's.
+#[must_use]
+pub const fn rule_fields_of_code(code: u8) -> Option<&'static [PatchField]> {
+    match kind_of_code(code) {
+        Some(kind) => Some(rule_fields(kind)),
         None => None,
     }
 }
@@ -75,7 +89,11 @@ pub fn accepts_of_code(code: u8, message: &Message<'_>) -> bool {
 
 /// The most fields of any effect family: the tracker's room.
 const MOST_FIELDS: usize = tapeecho_PARAMETERS.len();
-const _: () = assert!(hallreverb_PARAMETERS.len() <= MOST_FIELDS && bandvocoder_PARAMETERS.len() <= MOST_FIELDS);
+const _: () = assert!(
+    hallreverb_PARAMETERS.len() <= MOST_FIELDS
+        && bandvocoder_PARAMETERS.len() <= MOST_FIELDS
+        && graphicequaliser_PARAMETERS.len() <= MOST_FIELDS
+);
 /// The bits of the take mask's value that are kept: one for each of the
 /// four input channels, the low bits of a channel number (effects.md
 /// EFX-3).
@@ -86,9 +104,12 @@ const FINE_BITS: u32 = 7;
 const FINE_MASK: u16 = (1 << FINE_BITS) - 1;
 const _: () = assert!(FINE_MASK == DATA_MAX as u16);
 
-/// One effect's settings as a page's rules read them: every field's value,
-/// from the setup block and every control change given since, as the
-/// effect takes them.
+/// One effect's settings as a page's rules and its script read them: every
+/// field's value, from the setup block and every control change given
+/// since, as the effect takes them. A field centred on its controller
+/// ([`Source::Centred`]) keeps the controller's value, which a rule reads
+/// ([`Tracker::read_rule`]) and a script reads as its distance from the
+/// centre ([`Tracker::read`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tracker {
     kind: Kind,
@@ -131,7 +152,7 @@ impl Tracker {
             let Some(kept) = self.values.get_mut(place) else { return };
             match setting.source {
                 Source::Controller(TAKE_MASK) if controller == TAKE_MASK => *kept = u16::from(value & TAKE_BITS),
-                Source::Controller(own) if own == controller => *kept = u16::from(value),
+                Source::Controller(own) | Source::Centred(own) if own == controller => *kept = u16::from(value),
                 Source::Ranges(own, firsts) if own == controller => *kept = range_of(firsts, value),
                 Source::Time if controller == ECHO_TIME_COARSE => *kept = u16::from(value) << FINE_BITS,
                 Source::Time if controller == ECHO_TIME_FINE => *kept = (*kept & !FINE_MASK) | u16::from(value),
@@ -143,12 +164,32 @@ impl Tracker {
         }
     }
 
-    /// The present value of field `number`; `None` past the family's
-    /// table.
+    /// The present value of field `number` as a script reads it, in the
+    /// field's own scale ([`parameters`]); `None` past the family's table.
     #[must_use]
     pub fn read(&self, number: u16) -> Option<i32> {
         let place = usize::from(number);
         let field = parameters(self.kind).get(place)?;
-        Some(field.hold(i32::from(*self.values.get(place)?)))
+        let kept = i32::from(*self.values.get(place)?);
+        let value = match settings(self.kind).get(place)?.source {
+            Source::Centred(_) => kept.saturating_sub(i32::from(CENTRED_AT)),
+            _ => kept,
+        };
+        Some(field.hold(value))
+    }
+
+    /// The present value of field `number` as a page's rules read it
+    /// ([`rule_fields`]): [`Tracker::read`], but a field centred on its
+    /// controller reads the controller's value held to the field's range
+    /// for a rule, the graphic equaliser's bands 52 to 76
+    /// (`graphicequaliser.md` GEQ-10); `None` past the family's table.
+    #[must_use]
+    pub fn read_rule(&self, number: u16) -> Option<i32> {
+        let place = usize::from(number);
+        let field = rule_fields(self.kind).get(place)?;
+        match settings(self.kind).get(place)?.source {
+            Source::Centred(_) => Some(field.hold(i32::from(*self.values.get(place)?))),
+            _ => self.read(number),
+        }
     }
 }

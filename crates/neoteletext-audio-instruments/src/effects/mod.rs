@@ -26,6 +26,8 @@ pub const fn family_of_code(code: u8) -> Option<Family> {
         crate::midi::family::hallreverb => Some(Family::hallreverb),
         #[cfg(feature = "bandvocoder")]
         crate::midi::family::bandvocoder => Some(Family::bandvocoder),
+        #[cfg(feature = "graphicequaliser")]
+        crate::midi::family::graphicequaliser => Some(Family::graphicequaliser),
         _ => None,
     }
 }

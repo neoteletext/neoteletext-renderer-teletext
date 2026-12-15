@@ -546,15 +546,16 @@ fn effect_reading(family: &str, field: &str) -> String {
     )
 }
 
-/// RULE-28 and RULE-29 (DEC-7769 item 4, TODO-7019 step 8): the effect
-/// families `tapeecho`, `hallreverb` and `bandvocoder` and each of their
-/// settings' field names resolve (page-rules.md appendix A.11 to A.13),
+/// RULE-28 and RULE-29 (DEC-7769 item 4, TODO-7019 step 8; DEC-8301 item
+/// 2): the effect families `tapeecho`, `hallreverb`, `bandvocoder` and
+/// `graphicequaliser` and each of their settings' field names resolve
+/// (page-rules.md appendix A.11 to A.14),
 /// into a table the receiver's decoder takes; a name a family lacks is
 /// refused.
 #[test]
 fn the_effects_and_their_field_names_resolve() {
     const COMMON: [&str; 7] = ["return", "input_0", "input_1", "input_2", "input_3", "take", "mix"];
-    let families: [(&str, &[&str]); 3] = [
+    let families: [(&str, &[&str]); 4] = [
         (
             "tapeecho",
             &[
@@ -599,6 +600,21 @@ fn the_effects_and_their_field_names_resolve() {
                 "waveform",
                 "detune",
                 "carrier_noise",
+            ],
+        ),
+        (
+            "graphicequaliser",
+            &[
+                "band_31_5",
+                "band_63",
+                "band_125",
+                "band_250",
+                "band_500",
+                "band_1000",
+                "band_2000",
+                "band_4000",
+                "band_8000",
+                "band_16000",
             ],
         ),
     ];

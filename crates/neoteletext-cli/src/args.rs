@@ -1442,7 +1442,7 @@ const SOUND_PACK: Spec = Spec::new(
             "LABEL=FAMILY,BANK[+BANK...],FILE",
             "A local sound named LABEL of FAMILY (RULE-60), or of the variant synth60, synth52 or synth51 \
             (MIDI-48), naming the banks labelled BANK, its setup an event list from FILE with every event \
-            at tick 0; or an effect, LABEL=EFFECT,FILE (tapeecho, hallreverb or bandvocoder), which names \
+            at tick 0; or an effect, LABEL=EFFECT,FILE (tapeecho, hallreverb, bandvocoder or graphicequaliser), which names \
             no bank (effects.md)",
         )
         .many(),

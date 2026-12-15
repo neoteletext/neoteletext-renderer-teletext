@@ -74,7 +74,7 @@ synth80 = ["analog", "neoteletext-audio-instruments/synth80"]
 # synth303 (codec 20).
 synth303 = ["analog", "neoteletext-audio-instruments/synth303"]
 # The effects (neoteletext-common docs/audio/effects.md, DEC-7769), each a
-# codec that is always a local sound (codes 22 to 24): an OBJECT of one is
+# codec that is always a local sound (codes 22 to 25): an OBJECT of one is
 # read and its play gives the sink a local start, which the port's sound
 # output stage renders from the lower audio channels. None is a default.
 # The tape echo (codec 22, DEC-7770).
@@ -83,6 +83,8 @@ tapeecho = ["midi", "neoteletext-audio-instruments/tapeecho"]
 hallreverb = ["midi", "neoteletext-audio-instruments/hallreverb"]
 # The channel vocoder (codec 24, DEC-7772).
 bandvocoder = ["midi", "neoteletext-audio-instruments/bandvocoder"]
+# The ten-band graphic equaliser (codec 25, DEC-8301 item 2).
+graphicequaliser = ["midi", "neoteletext-audio-instruments/graphicequaliser"]
 # synth808 (codec 21).
 synth808 = ["analog", "neoteletext-audio-instruments/synth808"]
 # What a page's rules read of a synthesizer sound played from blocks

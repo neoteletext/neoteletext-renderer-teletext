@@ -408,8 +408,8 @@ fn effect_setup(controls: &[(u8, u8)]) -> Vec<u8> {
 
 // DEC-7769 item 4 and TODO-7019 step 8: `sound pack --local` writes an
 // effect of each family as a local sound that names no bank
-// (`LABEL=EFFECT,FILE`), which the receiver reads as codec 22, 23 or 24,
-// local; `sound check` names each; an effect given a bank, a bank of an
+// (`LABEL=EFFECT,FILE`), which the receiver reads as codec 22, 23, 24 or
+// 25 (graphicequaliser.md GEQ-1, DEC-8301 item 2), local; `sound check` names each; an effect given a bank, a bank of an
 // effect and an effect as an event sound are refused (effects.md section
 // 4 items 1 and 2).
 #[test]
@@ -418,11 +418,13 @@ fn an_effect_of_each_family_packs_as_a_local_sound_with_no_bank() {
 
     let folder = folder("sound-pack-effects");
     // The echo's time at 250 ms (27 and 59), input level 127 from channel
-    // 0, take mask 1; the reverb's decay; the vocoder's 32 bands.
+    // 0, take mask 1; the reverb's decay; the vocoder's 32 bands; the
+    // equaliser's 1 kHz band 3 dB up.
     let setups = [
         ("echo", "tapeecho", effect_setup(&[(20, 127), (24, 1), (27, 1), (59, 122)])),
         ("hall", "hallreverb", effect_setup(&[(20, 127), (102, 80)])),
         ("voice", "bandvocoder", effect_setup(&[(20, 127), (24, 3), (104, 127)])),
+        ("tone", "graphicequaliser", effect_setup(&[(20, 127), (24, 1), (107, 67)])),
     ];
     let mut arguments = vec!["sound".to_owned(), "pack".to_owned(), text(&folder.join("effects.ttau")).to_owned()];
     for (label, family, setup) in &setups {
@@ -450,14 +452,20 @@ fn an_effect_of_each_family_packs_as_a_local_sound_with_no_bank() {
         [
             (1, Codec::tapeecho, true, vec![]),
             (2, Codec::hallreverb, true, vec![]),
-            (3, Codec::bandvocoder, true, vec![])
+            (3, Codec::bandvocoder, true, vec![]),
+            (4, Codec::graphicequaliser, true, vec![])
         ]
     );
 
     let checked = run(&["sound", "check", text(&output)]);
     assert!(checked.status.success(), "{}", stderr(&checked));
     let listing = String::from_utf8_lossy(&checked.stdout);
-    for line in ["echo: tapeecho, local", "hall: hallreverb, local", "voice: bandvocoder, local"] {
+    for line in [
+        "echo: tapeecho, local",
+        "hall: hallreverb, local",
+        "voice: bandvocoder, local",
+        "tone: graphicequaliser, local",
+    ] {
         assert!(listing.contains(line), "{line}: {listing}");
     }
 

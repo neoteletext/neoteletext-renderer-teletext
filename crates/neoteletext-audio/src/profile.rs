@@ -150,6 +150,13 @@ pub const fn local_charge(codec: crate::Codec) -> Option<u64> {
         Codec::synth6581 => 752_000,
         // tapeecho, at its heaviest, with the spring.
         Codec::tapeecho => 734_994,
+        // graphicequaliser, every band away from 0 dB: at +12 dB, the most
+        // of +12, +5 and −12 dB, which differ by under 0.2 % (every band at
+        // 0 dB, the path alone: 55,290). Counted on 15 December 2026 on
+        // foundintelquiet4060 with valgrind's callgrind, the instructions of
+        // 2,200 blocks less those of 200 over 2,000, since perf's counters
+        // are now closed to users there and oldvga was unreachable.
+        Codec::graphicequaliser => 185_056,
         Codec::Pcm16 | Codec::ImaAdpcm | Codec::Opus | Codec::Bank => return None,
     })
 }

@@ -31,6 +31,7 @@ neoteletext-audio = { path = "../crates/neoteletext-audio", features = [
     "tapeecho",
     "hallreverb",
     "bandvocoder",
+    "graphicequaliser",
 ] }
 # The synthesizers' event-list reader and every family's front end
 # (midi-architecture.md, MIDI-124).

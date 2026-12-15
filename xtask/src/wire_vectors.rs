@@ -553,8 +553,9 @@ fn object(rows: &mut Vec<Row>) -> Result<(), String> {
 /// local sounds have (each row stands alone).
 const EFFECT_LOCAL: u8 = 5;
 
-/// The OBJECTs of the three effects, codecs 22 to 24 (effects.md section
-/// 4, DEC-7769 item 4): each a local sound with no bank, its setup a few
+/// The OBJECTs of the four effects, codecs 22 to 25 (effects.md section
+/// 4, DEC-7769 item 4; graphicequaliser.md GEQ-1, DEC-8301 item 2): each a
+/// local sound with no bank, its setup a few
 /// of its settings as control changes at tick 0 on MIDI channel 1.
 fn effects(rows: &mut Vec<Row>) -> Result<(), String> {
     /// A control change on MIDI channel 1, at tick 0 (MIDI-23).
@@ -580,6 +581,12 @@ fn effects(rows: &mut Vec<Row>) -> Result<(), String> {
             Codec::bandvocoder,
             setup(&[(20, 127), (24, 1), (102, 0), (104, 127)]),
             "a local sound of bandvocoder, codec 24: handle=5 generation=1, no banks; its setup hears channel 0 at full level (20), takes its direct sound (24: mask 1), names it the modulator (102: 0) and asks 32 bands (104: 127)",
+        ),
+        (
+            "graphicequaliser_local",
+            Codec::graphicequaliser,
+            setup(&[(20, 127), (24, 1), (102, 70), (111, 58)]),
+            "a local sound of graphicequaliser, codec 25: handle=5 generation=1, no banks; its setup hears channel 0 at full level (20), takes its direct sound (24: mask 1), raises the 31.5 Hz band 6 dB (102: 70) and cuts the 16 kHz band 6 dB (111: 58)",
         ),
     ];
     for (name, codec, bytes, meaning) in effects {

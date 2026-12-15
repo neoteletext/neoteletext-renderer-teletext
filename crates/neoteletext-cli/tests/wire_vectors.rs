@@ -388,7 +388,12 @@ fn object_row(vector: &Vector<'_>) {
         "synth303_bank" | "synth808_bank" => (2, 1, 1),
         "synth303_stored" | "synth808_stored" => (3, 1, 1),
         "synth303_live" | "synth808_live" => (4, 1, 0),
-        "synth303_local" | "synth808_local" | "tapeecho_local" | "hallreverb_local" | "bandvocoder_local" => (5, 1, 1),
+        "synth303_local"
+        | "synth808_local"
+        | "tapeecho_local"
+        | "hallreverb_local"
+        | "bandvocoder_local"
+        | "graphicequaliser_local" => (5, 1, 1),
         other => panic!("no OBJECT row is named {other}"),
     };
     let record = bytes(vector.value);

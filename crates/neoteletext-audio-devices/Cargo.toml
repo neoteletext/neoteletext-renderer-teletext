@@ -65,6 +65,9 @@ tapeecho = ["effects"]
 spring = ["tapeecho"]
 hallreverb = ["effects"]
 bandvocoder = ["effects"]
+# The ten-band graphic equaliser (DEC-8300 item 6, DEC-8301 item 2), codec
+# 25: its kernel, then a row of `effects::Family`. Not on by default.
+graphicequaliser = ["effects"]
 # synth808, made from the analogue building blocks (TODO-7019). Not on by
 # default.
 synth808 = ["analog"]
@@ -137,6 +140,10 @@ required-features = ["bandvocoder"]
 [[example]]
 name = "bandvocoder_demo"
 required-features = ["bandvocoder"]
+
+[[example]]
+name = "graphicequaliser_tables"
+required-features = ["graphicequaliser"]
 
 [lints]
 workspace = true

@@ -1,6 +1,7 @@
 //! The effects in the audio profile (rdm DEC-7769,
 //! `neoteletext-common/docs/audio/effects.md` section 4; TODO-7797 items 10
-//! to 12): codecs 22 `tapeecho`, 23 `hallreverb` and 24 `bandvocoder`, the
+//! to 12; `graphicequaliser.md` GEQ-1, DEC-8301 item 2): codecs 22
+//! `tapeecho`, 23 `hallreverb`, 24 `bandvocoder` and 25 `graphicequaliser`, the
 //! OBJECT rule that makes an effect always a local sound, the receiver's
 //! start of one as a page's local sound, and the encoder that writes it.
 //! What a build without the effects does is tested in the crate's own
@@ -10,6 +11,7 @@
     feature = "tapeecho",
     feature = "hallreverb",
     feature = "bandvocoder",
+    feature = "graphicequaliser",
     feature = "synth303"
 ))]
 #![allow(
@@ -28,8 +30,10 @@ use neoteletext_audio::record::{
 };
 use neoteletext_audio::{Codec, INSTRUMENT_BLOCK_SAMPLES, INSTRUMENT_RATE, local_charge, rate_code};
 
-/// The three effects, by code and name (effects.md section 4 item 1).
-const EFFECTS: [(Codec, u8); 3] = [(Codec::tapeecho, 22), (Codec::hallreverb, 23), (Codec::bandvocoder, 24)];
+/// The four effects, by code and name (effects.md section 4 item 1;
+/// graphicequaliser.md GEQ-1).
+const EFFECTS: [(Codec, u8); 4] =
+    [(Codec::tapeecho, 22), (Codec::hallreverb, 23), (Codec::bandvocoder, 24), (Codec::graphicequaliser, 25)];
 /// An effect's setup block (MIDI-23): input level 127 from channel 0
 /// (controller 20), take mask 1 (24), at tick 0.
 const SETUP: [u8; 8] = [0x00, 0xB0, 20, 127, 0x00, 0xB0, 24, 1];
@@ -159,7 +163,8 @@ fn receiver_with_bank<'a>(arena: &'a mut [u8], sink: &mut Recorder) -> Receiver<
 }
 
 // Verifies DEC-7769, effects.md section 4 item 1 (TODO-7797 item 10): codes
-// 22, 23 and 24 are the three effects, each code round trips, and each is
+// 22, 23, 24 and 25 are the four effects (graphicequaliser.md GEQ-1), each
+// code round trips, and each is
 // an effect whose block is an event list, with no banks, one variant and
 // only the instruments' rate, 48,000 Hz.
 #[test]
@@ -173,10 +178,10 @@ fn the_effect_codecs() {
         assert_eq!(RATES.iter().filter(|&&hz| codec.allows_rate(hz)).collect::<Vec<_>>(), [&48_000]);
     }
     // No other codec is an effect.
-    for code in (0..=u8::MAX).filter(|code| !(22..=24).contains(code)) {
+    for code in (0..=u8::MAX).filter(|code| !(22..=25).contains(code)) {
         assert!(Codec::from_code(code).is_none_or(|codec| !codec.is_effect()), "{code}");
     }
-    assert_eq!(Codec::from_code(25), None, "25 is reserved");
+    assert_eq!(Codec::from_code(26), None, "26 is reserved");
 }
 
 // Verifies DEC-7769, effects.md section 4 item 2 (TODO-7797 item 10): an

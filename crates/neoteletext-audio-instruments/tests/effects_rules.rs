@@ -1,6 +1,7 @@
 //! What a page's rules read of an effect (`neoteletext-common/docs/page-rules.md`
-//! RULE-28 to RULE-30, appendix A.11 to A.13; `docs/audio/effects.md`;
-//! rdm DEC-7769 item 4, TODO-7019 step 8): the effects' readable settings
+//! RULE-28 to RULE-30, appendix A.11 to A.14; `docs/audio/effects.md`;
+//! `docs/audio/graphicequaliser.md` GEQ-10; rdm DEC-7769 item 4, TODO-7019
+//! step 8, DEC-8301 item 2): the effects' readable settings
 //! through the watched state, from the setup block and the messages a
 //! page's rules send.
 //!
@@ -10,7 +11,8 @@
 #![cfg(feature = "interface")]
 
 use neoteletext_audio_instruments::effects::interface::{
-    REVERB_DEFAULTS, VOCODER_DEFAULTS, bandvocoder_PARAMETERS, echo, hallreverb_PARAMETERS, tapeecho_PARAMETERS,
+    EQUALISER_BANDS, REVERB_DEFAULTS, VOCODER_DEFAULTS, bandvocoder_PARAMETERS, echo, graphicequaliser_PARAMETERS,
+    graphicequaliser_RULE_FIELDS, hallreverb_PARAMETERS, tapeecho_PARAMETERS,
 };
 use neoteletext_audio_instruments::midi::{Banks, class, family, status};
 use neoteletext_audio_instruments::watch::{Watched, fields};
@@ -41,11 +43,13 @@ fn each_effect_code_names_its_table_and_no_other_variant() {
     assert_eq!(fields(family::tapeecho, 0), Some(&tapeecho_PARAMETERS[..]));
     assert_eq!(fields(family::hallreverb, 0), Some(&hallreverb_PARAMETERS[..]));
     assert_eq!(fields(family::bandvocoder, 0), Some(&bandvocoder_PARAMETERS[..]));
-    for code in [family::tapeecho, family::hallreverb, family::bandvocoder] {
+    // The equaliser's rules read its bands' controller values (GEQ-10).
+    assert_eq!(fields(family::graphicequaliser, 0), Some(&graphicequaliser_RULE_FIELDS[..]));
+    for code in [family::tapeecho, family::hallreverb, family::bandvocoder, family::graphicequaliser] {
         assert_eq!(fields(code, 1), None, "{code}");
         assert!(Watched::new(code, 1, &Banks::none()).is_none(), "{code}");
     }
-    assert_eq!(fields(25, 0), None);
+    assert_eq!(fields(26, 0), None);
 }
 
 /// Every field reads its value at the start before anything is given: the
@@ -90,6 +94,37 @@ fn every_field_reads_its_start_before_anything_is_given() {
     vocoder_start[9] = 3;
     assert_eq!(every_field(&Watched::new(family::bandvocoder, 0, &banks).unwrap()), vocoder_start);
     assert_eq!(&vocoder_start[7..10], [0, 127, 3]);
+
+    // Each of the equaliser's bands reads 64, 0 dB, as a controller value
+    // (GEQ-10).
+    let equaliser_start: Vec<i32> = COMMON_AT_START.iter().copied().chain([64; 10]).collect();
+    assert_eq!(every_field(&Watched::new(family::graphicequaliser, 0, &banks).unwrap()), equaliser_start);
+}
+
+/// A rule reads each of the equaliser's bands as its controller's value,
+/// 64 plus the band's decibels held to 52 to 76, from the setup and from
+/// what a rule sends after it, on every part; a script reads the same band
+/// in decibels, −12 to +12 (GEQ-3 and GEQ-10, appendix A.14).
+#[test]
+fn the_equalisers_bands_read_as_controller_values_for_a_rule_and_decibels_for_a_script() {
+    let banks = Banks::none();
+    let mut watched = Watched::new(family::graphicequaliser, 0, &banks).unwrap();
+    watched.take_block(&setup(&[(102, 70), (111, 40)]), &banks);
+    watched.channel_message(status::CONTROL_CHANGE, 107, 127, &banks);
+    watched.channel_message(status::CONTROL_CHANGE, 106, 61, &banks);
+    let rule: Vec<i32> = (7..17).map(|number| watched.read(class::FIELD, 0, number, &banks)).collect();
+    assert_eq!(rule, [70, 64, 64, 64, 61, 76, 64, 64, 64, 52]);
+    let script: Vec<i32> = (7..17).map(|number| watched.setting(0, number, &banks).unwrap()).collect();
+    assert_eq!(script, [6, 0, 0, 0, -3, 12, 0, 0, 0, -12]);
+    for part in 1..4 {
+        assert_eq!(watched.read(class::FIELD, part, 7, &banks), 70, "part {part}");
+    }
+    for (number, name) in (7..).zip(EQUALISER_BANDS) {
+        let rule_field = &graphicequaliser_RULE_FIELDS[number];
+        let script_field = &graphicequaliser_PARAMETERS[number];
+        assert_eq!((rule_field.name, rule_field.least, rule_field.greatest), (name, 52, 76));
+        assert_eq!((script_field.name, script_field.least, script_field.greatest), (name, -12, 12));
+    }
 }
 
 /// The vocoder's band count reads as the place of the range controller

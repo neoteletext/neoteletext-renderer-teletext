@@ -12,7 +12,7 @@ name = "neottx-audio"
 path = "src/main.rs"
 
 [dependencies]
-neoteletext-audio-devices = { workspace = true, features = ["synth6581", "synth7", "synth106", "synthd", "synth53", "synth8", "synth80", "synth303", "synth808", "tapeecho", "spring", "hallreverb", "bandvocoder"] }
+neoteletext-audio-devices = { workspace = true, features = ["synth6581", "synth7", "synth106", "synthd", "synth53", "synth8", "synth80", "synth303", "synth808", "tapeecho", "spring", "hallreverb", "bandvocoder", "graphicequaliser"] }
 
 [lints]
 workspace = true

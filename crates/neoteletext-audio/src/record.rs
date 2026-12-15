@@ -294,7 +294,7 @@ pub const TAG_TOTAL_BYTES: u8 = 8;
 /// [`LOCAL_SOUND`], on the synthesizers' codecs 12 to 18, 20 and 21 (the
 /// synth6581 family's among them, played by ASID register data messages
 /// alone, `synth6581-synth8580.md` S6581-2), and required on the effects'
-/// codecs 22 to 24, which are always local
+/// codecs 22 to 25, which are always local
 /// (`neoteletext-common/docs/audio/effects.md` section 4 item 2): the
 /// sound is an instrument the page keeps open and its rules and scripts
 /// play, announced as a stored sound of one block, its setup
