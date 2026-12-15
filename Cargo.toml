@@ -69,9 +69,9 @@ embedded-io = { version = "0.7.1", default-features = false }
 # the application crates' picture drawing. Pinned at commits of their
 # `livedevelopment` through `file://` sources until those are pushed, then
 # at the same commits on GitHub (TODO-6786).
-regis = { git = "https://github.com/neoteletext/neoteletext-renderer-regis", rev = "49a3de081b04ba22e4e60151196c1e87aeccd074" }
-regis-fonts = { git = "https://github.com/neoteletext/neoteletext-renderer-regis", rev = "49a3de081b04ba22e4e60151196c1e87aeccd074" }
-regis-minify = { git = "https://github.com/neoteletext/neoteletext-renderer-regis", rev = "49a3de081b04ba22e4e60151196c1e87aeccd074" }
+regis = { git = "https://github.com/neoteletext/neoteletext-renderer-regis", rev = "4f00e050911837e5d8022d2e6948f7fb59a542df" }
+regis-fonts = { git = "https://github.com/neoteletext/neoteletext-renderer-regis", rev = "4f00e050911837e5d8022d2e6948f7fb59a542df" }
+regis-minify = { git = "https://github.com/neoteletext/neoteletext-renderer-regis", rev = "4f00e050911837e5d8022d2e6948f7fb59a542df" }
 naplps = { git = "https://github.com/neoteletext/neoteletext-renderer-naplps", rev = "390e71daf38376dc915a03c01adddff4aeb45d83" }
 naplps-fonts = { git = "https://github.com/neoteletext/neoteletext-renderer-naplps", rev = "390e71daf38376dc915a03c01adddff4aeb45d83" }
 

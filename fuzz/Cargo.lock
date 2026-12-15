@@ -836,17 +836,17 @@ dependencies = [
 [[package]]
 name = "regis"
 version = "0.1.0"
-source = "git+https://github.com/neoteletext/neoteletext-renderer-regis?rev=49a3de081b04ba22e4e60151196c1e87aeccd074#49a3de081b04ba22e4e60151196c1e87aeccd074"
+source = "git+https://github.com/neoteletext/neoteletext-renderer-regis?rev=4f00e050911837e5d8022d2e6948f7fb59a542df#4f00e050911837e5d8022d2e6948f7fb59a542df"
 
 [[package]]
 name = "regis-fonts"
 version = "0.1.0"
-source = "git+https://github.com/neoteletext/neoteletext-renderer-regis?rev=49a3de081b04ba22e4e60151196c1e87aeccd074#49a3de081b04ba22e4e60151196c1e87aeccd074"
+source = "git+https://github.com/neoteletext/neoteletext-renderer-regis?rev=4f00e050911837e5d8022d2e6948f7fb59a542df#4f00e050911837e5d8022d2e6948f7fb59a542df"
 
 [[package]]
 name = "regis-minify"
 version = "0.1.0"
-source = "git+https://github.com/neoteletext/neoteletext-renderer-regis?rev=49a3de081b04ba22e4e60151196c1e87aeccd074#49a3de081b04ba22e4e60151196c1e87aeccd074"
+source = "git+https://github.com/neoteletext/neoteletext-renderer-regis?rev=4f00e050911837e5d8022d2e6948f7fb59a542df#4f00e050911837e5d8022d2e6948f7fb59a542df"
 dependencies = [
  "regis",
 ]
