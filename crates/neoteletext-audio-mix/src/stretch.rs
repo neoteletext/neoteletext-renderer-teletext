@@ -5,14 +5,14 @@
 //! 1993), written for this project.
 //!
 //! The output is made of frames of the input, two hops long, overlapped by
-//! half under a raised-cosine window ([`tables::CROSSFADE`]): each hop of
+//! half under a raised-cosine window (`tables::CROSSFADE`): each hop of
 //! output fades the second half of the frame before out and the first
 //! half of the next frame in. The next frame is taken from the input near
 //! its nominal place, which moves on by the analysis hop, the synthesis
 //! hop times the rate, while the output moves on by the synthesis hop; so
 //! the output is the input's length divided by the rate, and since each
 //! frame is a piece of the input played at its own speed, the pitch is the
-//! input's. Of the places within [`SEARCH_MS`] of the nominal one, the
+//! input's. Of the places within `SEARCH_MS` of the nominal one, the
 //! frame is taken where its first half best matches the natural
 //! continuation of the frame before (the input that followed it), so that
 //! the two halves faded into each other are alike and the waveform runs
@@ -209,7 +209,7 @@ impl Stretch {
     /// At the rate [`STRETCH_RATE_UNIT`] with nothing held it is
     /// [`Stretch::taken`]. While stretching it moves on by the rate for
     /// every output sample; on a return to [`STRETCH_RATE_UNIT`] it moves
-    /// to the place the output runs on from, within [`SEARCH_MS`] and a
+    /// to the place the output runs on from, within `SEARCH_MS` and a
     /// hop of where it was.
     #[must_use]
     pub fn position(&self) -> u64 {
