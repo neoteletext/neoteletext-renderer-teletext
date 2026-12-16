@@ -6,10 +6,15 @@ use landlock::{
     ABI, Access, AccessFs, AccessNet, LandlockStatus, PathBeneath, PathFd, Ruleset, RulesetAttr, RulesetCreatedAttr,
     RulesetStatus,
 };
+#[cfg(not(target_arch = "arm"))]
 use seccompiler::{
     BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter, SeccompRule, TargetArch,
 };
+#[cfg(not(target_arch = "arm"))]
 use std::collections::BTreeMap;
+
+#[cfg(any(target_arch = "arm", test))]
+mod arm;
 
 /// The newest Landlock ABI used: version 4 adds TCP restrictions.
 const LANDLOCK_ABI: ABI = ABI::V4;
@@ -62,8 +67,10 @@ fn landlock(policy: Policy<'_>) -> Result<Network, SandboxError> {
     }
 }
 
+#[cfg(not(target_arch = "arm"))]
 /// The architectures seccompiler can write filters for; `None` on the
-/// others, such as 32-bit Arm (IMPLEMENTATION-LOG.md decision 38).
+/// others (IMPLEMENTATION-LOG.md decision 38). 32-bit Arm's filter is
+/// written by hand (`arm`).
 fn target_arch() -> Option<TargetArch> {
     if cfg!(target_arch = "x86_64") {
         Some(TargetArch::x86_64)
@@ -76,12 +83,14 @@ fn target_arch() -> Option<TargetArch> {
     }
 }
 
+#[cfg(not(target_arch = "arm"))]
 /// A system call number as seccompiler's rule key.
 #[allow(clippy::useless_conversion, reason = "c_long is 64 bits here but 32 bits on 32-bit Arm")]
 fn number(syscall: libc::c_long) -> i64 {
     i64::from(syscall)
 }
 
+#[cfg(any(not(target_arch = "arm"), test))]
 /// Whether a process may run where no seccomp filter exists for the
 /// architecture (REQ-SEC-017, DEC-2351 version 3): a sandbox that cannot
 /// keep a process with no network rights off the network is not applied,
@@ -94,6 +103,14 @@ fn unfiltered(policy_network: bool, network: Network) -> Result<(), SandboxError
     if policy_network { Ok(()) } else { Err(SandboxError::NetworkUnrestricted) }
 }
 
+/// The seccomp filter for `policy`: 32-bit Arm's written by hand (`arm`,
+/// TODO-7861 item 2), seccompiler's elsewhere.
+#[cfg(target_arch = "arm")]
+fn seccomp(policy: Policy<'_>, _landlock_network: Network) -> Result<(), SandboxError> {
+    seccompiler::apply_filter(&arm::filter(policy.network)).map_err(seccomp_failed)
+}
+
+#[cfg(not(target_arch = "arm"))]
 fn seccomp(policy: Policy<'_>, network: Network) -> Result<(), SandboxError> {
     let Some(arch) = target_arch() else {
         unfiltered(policy.network, network)?;
