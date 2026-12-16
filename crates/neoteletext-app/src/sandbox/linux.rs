@@ -82,14 +82,21 @@ fn number(syscall: libc::c_long) -> i64 {
     i64::from(syscall)
 }
 
+/// Whether a process may run where no seccomp filter exists for the
+/// architecture (REQ-SEC-017, DEC-2351 version 3): a sandbox that cannot
+/// keep a process with no network rights off the network is not applied,
+/// so the program refuses unless told to continue. Landlock's network
+/// rules, even when in force (`network`), cover TCP connect and bind
+/// alone, so they do not keep such a process off the network: UDP and raw
+/// sockets stay open without the filter (TODO-7861).
+fn unfiltered(policy_network: bool, network: Network) -> Result<(), SandboxError> {
+    let _ = network;
+    if policy_network { Ok(()) } else { Err(SandboxError::NetworkUnrestricted) }
+}
+
 fn seccomp(policy: Policy<'_>, network: Network) -> Result<(), SandboxError> {
     let Some(arch) = target_arch() else {
-        // REQ-SEC-017: a sandbox that cannot keep a process with no network
-        // rights off the network is not applied, so the program refuses
-        // unless told to continue (DEC-2351).
-        if !policy.network && network == Network::Unrestricted {
-            return Err(SandboxError::NetworkUnrestricted);
-        }
+        unfiltered(policy.network, network)?;
         eprintln!(
             "neottx: note: no seccomp filter exists for this architecture; only the Landlock sandbox applies (REQ-SEC-017)"
         );
@@ -133,4 +140,30 @@ fn seccomp(policy: Policy<'_>, network: Network) -> Result<(), SandboxError> {
 pub(super) fn apply(policy: Policy<'_>) -> Result<(), SandboxError> {
     let network = landlock(policy)?;
     seccomp(policy, network)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// DEC-2351 version 3 (TODO-7861): where no seccomp filter exists, a
+    /// process with no network rights is refused even when Landlock 4 or
+    /// later restricts TCP, since Landlock's network rules cover TCP
+    /// connect and bind alone and leave UDP and raw sockets open; a
+    /// process the policy lets onto the network runs.
+    #[test]
+    fn no_filter_refuses_a_process_without_the_network_whatever_landlock_does() {
+        assert!(
+            matches!(unfiltered(false, Network::Restricted), Err(SandboxError::NetworkUnrestricted)),
+            "Landlock 4 and later"
+        );
+        assert!(
+            matches!(unfiltered(false, Network::Unrestricted), Err(SandboxError::NetworkUnrestricted)),
+            "older Landlock"
+        );
+        assert!(
+            unfiltered(true, Network::Restricted).is_ok() && unfiltered(true, Network::Unrestricted).is_ok(),
+            "the network allowed"
+        );
+    }
 }
