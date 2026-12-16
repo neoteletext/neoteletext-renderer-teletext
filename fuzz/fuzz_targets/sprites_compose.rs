@@ -118,7 +118,7 @@ fn sprites_of(record: &sprites_record::SpritesRecord<'_>) -> Sprites {
     let mut frames = Vec::new();
     for read in record.sprites() {
         let first = u16::try_from(frames.len()).expect("a record's frames fit the pool");
-        let count = u8::try_from(read.frame_count()).expect("at most 255 frames");
+        let count = u16::try_from(read.frame_count()).expect("at most 4,083 frames");
         for reference in read.frames() {
             frames.push(FrameRef::from_reference(reference.bits()).expect("the reader checked each reference"));
         }

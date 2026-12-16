@@ -84,7 +84,7 @@ impl World for FuzzWorld<'_> {
         Some(TargetState {
             shown: flags & 2 != 0,
             cycling: flags & 4 != 0,
-            frame: self.byte(at + 4),
+            frame: u16::from(self.byte(at + 4)),
             look: self.byte(at + 5),
             layer: self.byte(at + 6),
             order: self.byte(at + 7).cast_signed(),

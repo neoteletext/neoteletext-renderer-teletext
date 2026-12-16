@@ -588,12 +588,14 @@ fn renderer_object(labelled: &neoteletext_web::records::naplps_objects::Labelled
 /// `page` and `sub`, read into the renderer's objects.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NaplpsObjectsFile {
-    /// The objects; exactly one with `one`.
+    /// The objects; at least one with `merge`.
     pub objects: Vec<naplps::Object>,
-    /// The picture's title, never with `one`.
+    /// The picture's title, never with `merge`.
     pub title: Option<String>,
-    /// The record redefines the one object given, keeping the others.
-    pub one: bool,
+    /// The records merge the objects given into the set, each replacing
+    /// the object of its number or added, keeping the others (DEC-8346
+    /// item 4).
+    pub merge: bool,
 }
 
 /// An object as the record's writer takes it.
@@ -668,15 +670,24 @@ pub fn picture_packets(
     }
     if let Some(file) = objects {
         let labelled: Vec<naplps_objects::LabelledObject<'_>> = file.objects.iter().map(record_object).collect();
-        let contents = match (file.one, labelled.as_slice()) {
-            (true, [only]) => naplps_objects::Contents::One(*only),
-            (true, _) => return Err("`one` redefines exactly one object".to_owned()),
-            (false, all) => naplps_objects::Contents::Whole { objects: all, title: file.title.as_deref() },
-        };
-        let mut write = |packet: neoteletext_core::packet::Packet| out.extend_from_slice(&packet.bytes);
+        if file.merge && labelled.is_empty() {
+            return Err("`merge` merges at least one object".to_owned());
+        }
+        // A set larger than one record is a whole record and merging
+        // records after it (DEC-8346 item 4); merged objects are merging
+        // records alone.
         let place = (page, subcode, STATIC_GENERATION);
-        naplps_objects::encode_contents(place, &contents, RECORD_SERVICE, record_id, &mut write).map_err(fault)?;
-        record_id = record_id.wrapping_add(1);
+        for contents in naplps_objects::records_of(&labelled, file.title.as_deref()) {
+            let contents = match contents {
+                naplps_objects::Contents::Whole { objects, .. } if file.merge => {
+                    naplps_objects::Contents::Merge(objects)
+                }
+                contents => contents,
+            };
+            let mut write = |packet: neoteletext_core::packet::Packet| out.extend_from_slice(&packet.bytes);
+            naplps_objects::encode_contents(place, &contents, RECORD_SERVICE, record_id, &mut write).map_err(fault)?;
+            record_id = record_id.wrapping_add(1);
+        }
     }
     if !links.is_empty() {
         let links: Vec<drawing_links::DrawingLink<'_>> =
@@ -780,7 +791,7 @@ impl PictureStore {
                             title: objects.title.map(str::to_owned),
                         });
                     }
-                    Scope::One => {
+                    Scope::Merge => {
                         let kept = source.objects.get_or_insert_with(|| ObjectLayer {
                             generation: objects.generation,
                             ..ObjectLayer::default()

@@ -50,7 +50,7 @@ pub fn sprites_of(record: &sprites::SpritesRecord<'_>) -> Result<Sprites, String
     let mut frames = Vec::new();
     for read in record.sprites() {
         let first = u16::try_from(frames.len()).map_err(|_| "more frames than a sub-page holds")?;
-        let count = u8::try_from(read.frame_count()).map_err(|_| "more frames than a sprite has")?;
+        let count = u16::try_from(read.frame_count()).map_err(|_| "more frames than a sprite has")?;
         for reference in read.frames() {
             frames.push(FrameRef::from_reference(reference.bits()).ok_or("an object reference is refused")?);
         }
@@ -82,14 +82,14 @@ mod tests {
     #[test]
     fn an_animate_records_operations_are_the_cores() {
         let body = [
-            &[0x01, 0x50, 0x00, 0x02, 9, 0][..],
+            &[0x01, 0x50, 0x00, 0x02, 0, 9][..],
             &[5, 2, 0, 10],
             &[6, 1, 0, 3],
             &[7, 2, 0, 10, 3],
             &[15, 2, 0, 10, 1, 0xFF, 0xF8, 0x00, 0x08],
             &[16, 2, 0, 10, 255, 0x80],
-            &[17, 2, 0, 10, 15],
-            &[18, 2, 0, 10, 0, 3, 0x0E, 0x10, 1],
+            &[17, 2, 0, 10, 0, 15],
+            &[18, 2, 0, 10, 0, 0, 0, 3, 0x0E, 0x10, 1],
             &[19, 2, 0, 10],
             &[20, 1, 0, 32],
         ]
@@ -119,7 +119,7 @@ mod tests {
         let passive_local: u16 = 0b01 << 11 | 0b11 << 9;
         let one = |number: u16, flags: u8| {
             let mut bytes = number.to_be_bytes().to_vec();
-            bytes.extend_from_slice(&[flags, 2, 0xFF, 0xD9, 24, 40, 25, 2]);
+            bytes.extend_from_slice(&[flags, 2, 0xFF, 0xD9, 24, 40, 25, 0, 2]);
             bytes.extend_from_slice(&passive_local.to_be_bytes());
             bytes.extend_from_slice(&(passive_local | 0x1FF).to_be_bytes());
             bytes

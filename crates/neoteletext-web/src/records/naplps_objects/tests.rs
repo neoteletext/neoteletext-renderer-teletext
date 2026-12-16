@@ -73,16 +73,16 @@ fn a_naplps_objects_record_is_its_bytes() {
     assert_eq!(seen, 1);
     #[rustfmt::skip]
     let body: &[u8] = &[
-        0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 1, 0,
+        0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 1, 0,
         // Object 301: a macro object, shown and detectable, layer 2,
         // order −3, at dot (−10, 300), 480 by 500 dots, origin (5, −6), two
         // frames, no cover, looks 2/1, none and 7/15, reserved.
         0x01, 0x2D, 1, 3, 2, 0xFD, 0xFF, 0xF6, 0x01, 0x2C, 0x01, 0xE0, 0x01, 0xF4, 0x00, 0x05, 0xFF, 0xFA,
-        2, 0, 0x21, 0, 0x7F, 0,
+        0, 2, 0, 0x21, 0, 0x7F, 0,
         0x20, 0x7F,
     ];
     assert_eq!(read(body).unwrap().objects().collect::<Vec<_>>(), [objects[0]]);
-    assert_eq!(read(&[0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 0]).unwrap().objects().count(), 0);
+    assert_eq!(read(&[0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 0, 0]).unwrap().objects().count(), 0);
 }
 
 /// ANIM-11, ANIM-16 (REQ-6529): what the reader refuses.
@@ -111,7 +111,7 @@ fn anything_else_is_refused() {
         (NaplpsObject { looks: [0x1F, 0, 0], ..good }, "a look below 2/0"),
         (NaplpsObject { looks: [0, 0, 0x80], ..good }, "a look above 7/15"),
         (macro_object(1, &[]), "a macro object with no frame"),
-        (macro_object(1, &over), "256 frames, more than the frame count's byte says"),
+        (macro_object(1, &over), "more frames than the record's body holds beside the object"),
         (macro_object(1, &[0x1F]), "a frame that is no macro's code"),
         (NaplpsObject { frames: &[0x40], ..region(1) }, "a region with a frame"),
         (NaplpsObject { origin: (1, 0), ..region(1) }, "a region with an origin"),
@@ -125,17 +125,18 @@ fn anything_else_is_refused() {
     // Reserved bytes and bits, a kind not listed, and the body's length.
     let mut body = Vec::new();
     encode((page, subcode, generation), &[good], 3, 0, &mut |_| {}).unwrap();
-    body.extend([0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 1, 0]);
-    body.extend([0, 1, 1, 3, 2, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0x40]);
+    body.extend([0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 1, 0]);
+    body.extend([0, 1, 1, 3, 2, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0x40]);
     assert!(read(&body).is_ok());
     for (at, value, what) in [
-        (6, 2, "a count past the objects given"),
-        (7, 4, "a reserved flag of the record"),
-        (7, ONE | TITLED, "one object redefined with a title"),
-        (10, 0, "kind 0"),
-        (10, 3, "kind 3"),
-        (11, 4, "a reserved flag"),
-        (31, 1, "a label longer than the bytes left"),
+        (7, 2, "a count past the objects given"),
+        (6, 1, "a count of 257 past the objects given"),
+        (8, 4, "a reserved flag of the record"),
+        (8, MERGE | TITLED, "objects merged with a title"),
+        (11, 0, "kind 0"),
+        (11, 3, "kind 3"),
+        (12, 4, "a reserved flag"),
+        (33, 1, "a label longer than the bytes left"),
     ] {
         let mut bad = body.clone();
         bad[at] = value;
@@ -147,38 +148,35 @@ fn anything_else_is_refused() {
     assert_eq!(MAX_BYTES, neoteletext_audio::MAX_FRAMED_BODY);
 }
 
-/// ANIM-11, ANIM-16 (DEC-7745, TODO-7749 step 9, DEC-8009): a record holds
-/// as many objects as its bytes and its one-byte count allow, with no
-/// count of its own: 255 regions are taken, a 256th cannot be counted, and
-/// objects whose bytes pass the record frame's largest body are refused;
-/// a macro object takes 255 frames.
+/// ANIM-11, ANIM-16 (DEC-7745, TODO-7749 step 9, DEC-8009, DEC-8346 item
+/// 4): a record holds as many objects as its bytes allow, with no count of
+/// its own: 327 regions are taken, a 328th passes the body, and objects
+/// whose bytes pass the record frame's largest body are refused; a macro
+/// object takes as many frames as the body holds.
 #[test]
 fn the_objects_are_bounded_by_the_records_bytes() {
     let (page, subcode, generation) = place();
-    let all: Vec<NaplpsObject<'_>> = (1..=256).map(region).collect();
-    assert!(encode((page, subcode, generation), &all[..65], 3, 7, &mut |_| {}).is_ok(), "a 65th object");
+    assert_eq!((MOST_IN_A_RECORD, MAX_OBJECT_FRAMES), (327, 8_150));
+    let all: Vec<NaplpsObject<'_>> = (1..=328).map(region).collect();
+    assert!(encode((page, subcode, generation), &all[..256], 3, 7, &mut |_| {}).is_ok(), "a 256th object");
     let mut read_back = None;
     let mut reader = RecordReader::new();
-    encode((page, subcode, generation), &all[..255], 3, 7, &mut |packet| {
+    encode((page, subcode, generation), &all[..327], 3, 7, &mut |packet| {
         if let Read::Record(ChannelRecord::NaplpsObjects(record)) = reader.push(&packet) {
             read_back = Some(record.objects().count());
         }
     })
     .unwrap();
-    assert_eq!(read_back, Some(255), "255 objects, every count the byte gives");
-    assert_eq!(
-        encode((page, subcode, generation), &all, 3, 7, &mut |_| {}),
-        Err(RecordFault::BadValue("naplps object count")),
-        "a 256th object"
-    );
+    assert_eq!(read_back, Some(327), "327 objects, as many regions as the body holds");
+    assert_eq!(encode((page, subcode, generation), &all, 3, 7, &mut |_| {}), Err(RecordFault::Length), "a 328th");
     // Objects of the longest labels pass the frame's body long before the
-    // count: each takes 24 + 255 bytes and one frame, so 29 fit.
+    // count: each takes 25 + 255 bytes and one frame, so 29 fit.
     let label = "x".repeat(MAX_LABEL_BYTES);
     let frames = [0x40];
     let long: Vec<LabelledObject<'_>> =
         (1..=30).map(|number| labelled(macro_object(number, &frames), &label)).collect();
     let mut body = vec![0_u8; MAX_BYTES];
-    let fits = (MAX_BYTES - 8) / (24 + 1 + MAX_LABEL_BYTES);
+    let fits = (MAX_BYTES - 9) / (25 + 1 + MAX_LABEL_BYTES);
     assert_eq!(fits, 29);
     let whole = |objects: &[LabelledObject<'_>], body: &mut [u8]| {
         write_contents(place(), &Contents::Whole { objects, title: None }, body)
@@ -189,11 +187,11 @@ fn the_objects_are_bounded_by_the_records_bytes() {
     let mut longer = body.clone();
     longer.push(0);
     assert_eq!(read(&longer), Err(RecordFault::Length));
-    // 255 frames of a macro object, and a frame count of 255 read back.
-    let frames = [0x40; 255];
+    // 8,150 frames of a macro object, and a frame count of 8,150 read back.
+    let frames = [0x40; MAX_OBJECT_FRAMES];
     let length = write_body(place(), &[macro_object(1, &frames)], &mut body).unwrap();
     let record = read(&body[..length]).unwrap();
-    assert_eq!(record.objects().next().unwrap().frames.len(), 255);
+    assert_eq!(record.objects().next().unwrap().frames.len(), MAX_OBJECT_FRAMES);
 }
 
 /// ANIM-11, RULE-119 (REQ-6529, REQ-6612): the body alone, as a group of
@@ -207,16 +205,16 @@ fn a_naplps_objects_body_is_written_alone() {
     let length = write_body(place(), &objects, &mut body).unwrap();
     #[rustfmt::skip]
     let expected: &[u8] = &[
-        0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 1, 0,
+        0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 1, 0,
         0x01, 0x2D, 1, 3, 2, 0xFD, 0xFF, 0xF6, 0x01, 0x2C, 0x01, 0xE0, 0x01, 0xF4, 0x00, 0x05, 0xFF, 0xFA,
-        2, 0, 0x21, 0, 0x7F, 0,
+        0, 2, 0, 0x21, 0, 0x7F, 0,
         0x20, 0x7F,
     ];
     assert_eq!(&body[..length], expected);
     assert_eq!(read(&body[..length]).unwrap().objects().collect::<Vec<_>>(), objects);
     let facts = crate::records::body_check(TYPE_NAPLPS_OBJECTS, &body[..length]).unwrap();
     assert_eq!((facts.page, facts.sub), (Some(0x160), Some(0x0001)));
-    let mut short = [0_u8; 33];
+    let mut short = [0_u8; 35];
     assert_eq!(write_body(place(), &objects, &mut short), Err(RecordFault::Length));
 }
 
@@ -225,7 +223,7 @@ fn labelled<'a>(object: NaplpsObject<'a>, label: &'a str) -> LabelledObject<'a> 
 }
 
 /// TODO-6657 (DEC-6638 items 3 and 6, REQ-6643, REQ-6644): each object's
-/// label follows its frame bytes, its length in byte 23, and the
+/// label follows its frame bytes, its length in byte 24, and the
 /// picture's title follows the last object when the flag TITLED is set;
 /// both read back, through the packets too, and a record without them
 /// reads as before, with no label and no title.
@@ -237,11 +235,11 @@ fn labels_and_a_title_are_their_bytes() {
     let length = write_contents(place(), &contents, &mut body).unwrap();
     #[rustfmt::skip]
     let expected: &[u8] = &[
-        0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 2, TITLED,
+        0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 2, TITLED,
         0x01, 0x2D, 1, 3, 2, 0xFD, 0xFF, 0xF6, 0x01, 0x2C, 0x01, 0xE0, 0x01, 0xF4, 0x00, 0x05, 0xFF, 0xFA,
-        1, 0, 0x21, 0, 0x7F, 4,
+        0, 1, 0, 0x21, 0, 0x7F, 4,
         0x20, b'P', b'l', b'a', b'y',
-        0x00, 0x07, 2, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0,
+        0x00, 0x07, 2, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0,
         6, 0xC3, 0x89, b'c', b'r', b'a', b'n',
     ];
     assert_eq!(&body[..length], expected);
@@ -262,7 +260,7 @@ fn labels_and_a_title_are_their_bytes() {
     .unwrap();
     assert_eq!(seen, Some((Some("Écran".to_owned()), vec!["Play".to_owned(), String::new()])));
     // The writer without labels writes what it wrote before.
-    let plain = read(&[0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 0]).unwrap();
+    let plain = read(&[0x01, 0x60, 0x00, 0x01, 0x00, 0x09, 0, 0, 0]).unwrap();
     assert_eq!((plain.scope, plain.title), (Scope::Whole, None));
 }
 
@@ -305,33 +303,64 @@ fn a_label_or_a_title_out_of_bounds_is_refused() {
         assert!(read(&bad).is_err(), "{what}");
     }
     let mut over_label = good.clone();
-    over_label[8 + 23] = 255;
+    over_label[9 + 24] = 255;
     assert!(read(&over_label).is_err(), "a label length past the bytes left");
 }
 
-/// TODO-6657 (DEC-6638 item 3, REQ-6645): a record with the flag ONE
-/// redefines one object: it holds exactly one, never a title, and reads
-/// back as [`Scope::One`].
+/// TODO-6657 (DEC-6638 item 3, REQ-6645), DEC-8346 item 4: a record with
+/// the flag MERGE merges its objects into the set: it holds one or more,
+/// never a title, and reads back as [`Scope::Merge`].
 #[test]
-fn one_object_is_redefined_alone() {
+fn objects_are_merged_into_the_set() {
     let object = labelled(macro_object(301, &[0x20]), "Stop");
     let mut body = [0_u8; MAX_BYTES];
-    let length = write_contents(place(), &Contents::One(object), &mut body).unwrap();
-    assert_eq!(body[6..8], [1, ONE]);
+    let length = write_contents(place(), &Contents::Merge(&[object]), &mut body).unwrap();
+    assert_eq!(body[6..9], [0, 1, MERGE]);
     let record = read(&body[..length]).unwrap();
-    assert_eq!((record.scope, record.title, record.count), (Scope::One, None, 1));
+    assert_eq!((record.scope, record.title, record.count), (Scope::Merge, None, 1));
     assert_eq!(record.labelled_objects().collect::<Vec<_>>(), [object]);
     let facts = crate::records::body_check(TYPE_NAPLPS_OBJECTS, &body[..length]).unwrap();
     assert_eq!((facts.page, facts.sub), (Some(0x160), Some(0x0001)), "a group may hold it");
     let mut none = body[..length].to_vec();
-    none[6] = 0;
-    none.truncate(8);
-    assert!(read(&none).is_err(), "ONE with no object");
+    none[7] = 0;
+    none.truncate(9);
+    assert!(read(&none).is_err(), "MERGE with no object");
     let two = [labelled(region(1), ""), labelled(region(2), "")];
-    let length = write_contents(place(), &Contents::Whole { objects: &two, title: None }, &mut body).unwrap();
-    let mut both = body[..length].to_vec();
-    both[7] = ONE;
-    assert!(read(&both).is_err(), "ONE with two objects");
+    let length = write_contents(place(), &Contents::Merge(&two), &mut body).unwrap();
+    let record = read(&body[..length]).unwrap();
+    assert_eq!((record.scope, record.count), (Scope::Merge, 2), "two objects merged");
+    assert_eq!(record.labelled_objects().collect::<Vec<_>>(), two);
+}
+
+/// DEC-8346 item 4: a set of any size is one whole record, with the title,
+/// and merging records after it, each as full as its bytes allow, in the
+/// set's order.
+#[test]
+fn a_set_larger_than_a_record_is_cut_into_records() {
+    let regions: Vec<LabelledObject<'_>> = (1..=700).map(|number| labelled(region(number), "")).collect();
+    let records: Vec<Contents<'_>> = records_of(&regions, Some("Map")).collect();
+    let mut given = 0;
+    let mut body = [0_u8; MAX_BYTES];
+    for (index, contents) in records.iter().enumerate() {
+        let length = write_contents(place(), contents, &mut body).unwrap();
+        let record = read(&body[..length]).unwrap();
+        assert_eq!(record.scope == Scope::Whole, index == 0, "record {index}");
+        assert_eq!(record.title, if index == 0 { Some("Map") } else { None });
+        let count = usize::from(record.count);
+        assert!(record.labelled_objects().eq(regions[given..given + count].iter().copied()), "record {index}");
+        given += count;
+    }
+    // 326 regions beside the title's 4 bytes, then 327, then the 47 left.
+    let counts: Vec<usize> = records
+        .iter()
+        .map(|contents| match contents {
+            Contents::Whole { objects, .. } | Contents::Merge(objects) => objects.len(),
+        })
+        .collect();
+    assert_eq!(counts, [326, 327, 47]);
+    assert_eq!(given, regions.len());
+    // No objects: one whole record, empty.
+    assert_eq!(records_of(&[], None).count(), 1);
 }
 
 /// RAS-4 (DEC-7716 items 1 and 7, REQ-6529): an object's rectangle is in
@@ -346,4 +375,53 @@ fn an_object_is_at_most_the_raster() {
     assert!(written(whole).is_ok());
     assert!(written(NaplpsObject { width: RASTER_WIDTH + 1, ..whole }).is_err());
     assert!(written(NaplpsObject { height: RASTER_HEIGHT + 1, ..whole }).is_err());
+}
+
+/// The body of one `NAPLPS_OBJECTS` record as DEC-8346 item 4 lays it out
+/// (a two-byte count, a two-byte frame count): `flags`, then `objects`
+/// regions numbered from 1, then one macro object of `frames` frames when
+/// `frames` is not 0.
+fn objects_body(flags: u8, regions: u16, frames: u16) -> Vec<u8> {
+    let count = regions + u16::from(frames != 0);
+    let mut body = vec![0x01, 0x60, 0x00, 0x01, 0x00, 0x09];
+    body.extend_from_slice(&count.to_be_bytes());
+    body.push(flags);
+    let fixed = |body: &mut Vec<u8>, number: u16, kind: u8, frames: u16| {
+        body.extend_from_slice(&number.to_be_bytes());
+        body.extend_from_slice(&[kind, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0]);
+        body.extend_from_slice(&frames.to_be_bytes());
+        body.extend_from_slice(&[0, 0, 0, 0, 0]);
+    };
+    for number in 1..=regions {
+        fixed(&mut body, number, 2, 0);
+    }
+    if frames != 0 {
+        fixed(&mut body, regions + 1, 1, frames);
+        body.extend((0..frames).map(|frame| FIRST_MACRO + (frame % 96) as u8));
+    }
+    body
+}
+
+/// DEC-8346 item 4 (REQ-6529): a record carries more than 255 objects, and
+/// a macro object more than 255 frames; a record of the flag bit 0 merges
+/// several objects into the set.
+#[test]
+fn more_than_255_objects_and_frames_are_carried() {
+    let body = objects_body(0, 300, 0);
+    let record = read(&body).unwrap();
+    assert_eq!(usize::from(record.count), 300);
+    let numbers: Vec<u16> = record.objects().map(|object| object.number).collect();
+    assert_eq!(numbers, (1..=300).collect::<Vec<u16>>());
+    let body = objects_body(0, 0, 300);
+    let object = read(&body).unwrap().objects().next().unwrap();
+    assert_eq!(object.frames.len(), 300);
+    assert_eq!((object.frames[255], object.frames[299]), (FIRST_MACRO + 63, FIRST_MACRO + 11));
+    // The most one record holds: 327 regions; a macro object of 8,150 frames.
+    assert_eq!(usize::from(read(&objects_body(0, 327, 0)).unwrap().count), 327);
+    assert_eq!(read(&objects_body(0, 0, 8_150)).unwrap().objects().next().unwrap().frames.len(), 8_150);
+    assert_eq!(read(&objects_body(0, 0, 8_151)), Err(RecordFault::Length));
+    let merged = objects_body(1, 2, 0);
+    let record = read(&merged).unwrap();
+    assert_ne!(record.scope, Scope::Whole);
+    assert_eq!(record.objects().map(|object| object.number).collect::<Vec<_>>(), [1, 2]);
 }

@@ -1,5 +1,5 @@
 //! The rows magazine music adds to the wire vectors (REQ-6927, DEC-6953):
-//! HELLO of protocol version 11 offering `MAGAZINE_SOUND_CAP`, bit 26,
+//! HELLO of protocol version 12 offering `MAGAZINE_SOUND_CAP`, bit 26,
 //! with the bits of the `hello` row, and WELCOME agreeing them. Both are
 //! the engine's own writers'.
 
@@ -13,7 +13,7 @@ use super::{RECORD_ID, Row, SERVICE, hexadecimal, message};
 /// The bits of the `hello` row, CURSOR and SELECT, with magazine music.
 const CAPS: u32 = CURSOR_CAP | SELECT_CAP | MAGAZINE_SOUND_CAP;
 // What the rows' meanings say.
-const _: () = assert!(CAPS == 71_434_240 && VERSION == 11);
+const _: () = assert!(CAPS == 71_434_240 && VERSION == 12);
 
 /// HELLO offering magazine music (REQ-6927 item 1).
 pub fn hello(rows: &mut Vec<Row>) -> Result<(), String> {
@@ -22,7 +22,7 @@ pub fn hello(rows: &mut Vec<Row>) -> Result<(), String> {
         kind: "input",
         name: "hello_magazine",
         value: message(&hello)?,
-        meaning: "hello version=11 caps=71434240",
+        meaning: "hello version=12 caps=71434240",
     });
     Ok(())
 }
@@ -36,7 +36,7 @@ pub fn welcome(rows: &mut Vec<Row>) -> Result<(), String> {
         kind: "record",
         name: "welcome_magazine",
         value: hexadecimal(&packet.bytes),
-        meaning: "welcome version=11 caps=71434240 record=0",
+        meaning: "welcome version=12 caps=71434240 record=0",
     });
     Ok(())
 }

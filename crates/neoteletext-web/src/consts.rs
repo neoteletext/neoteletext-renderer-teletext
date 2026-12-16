@@ -351,15 +351,15 @@ pub const INVALID_PACKET_REPORT_SECONDS: u64 = 20;
 /// DEC-1759 lesson 14): `neottx.` and the input protocol's
 /// version, `neoteletext_input::VERSION`. The wire vectors' test asserts
 /// that the two agree, and the server imports this one.
-pub const PUSH_SUBPROTOCOL: &str = "neottx.11";
+pub const PUSH_SUBPROTOCOL: &str = "neottx.12";
 /// The subprotocol of the oldest version still spoken,
 /// `neoteletext_input::OLDEST_VERSION` (REQ-6927 item 2, DEC-6953 item 1).
-pub const PUSH_SUBPROTOCOL_OLDEST: &str = "neottx.10";
+pub const PUSH_SUBPROTOCOL_OLDEST: &str = "neottx.12";
 /// What a receiver offers in `Sec-WebSocket-Protocol` (DEC-6953 item 1):
-/// every subprotocol it speaks, the newest first. A channel answers with
+/// every subprotocol it speaks, the newest first; since DEC-8346 one. A channel answers with
 /// the newest of them it speaks, and the name it answers with is the
 /// connection's version ([`push_version`]).
-pub const PUSH_SUBPROTOCOLS: &str = "neottx.11, neottx.10";
+pub const PUSH_SUBPROTOCOLS: &str = "neottx.12";
 // A response's subprotocol is kept in room for one name.
 const _: () = assert!(PUSH_SUBPROTOCOL_OLDEST.len() == PUSH_SUBPROTOCOL.len());
 

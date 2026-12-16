@@ -9,7 +9,7 @@
 //! a page's objects.
 
 use crate::Fault;
-use crate::limits::{KEEP_LAYER, MAX_CONTROL, MAX_CYCLE_PERIOD, MAX_LAYER, MAX_LOOK};
+use crate::limits::{KEEP_LAYER, MAX_CONTROL, MAX_CYCLE_PERIOD, MAX_FRAMED_BODY, MAX_LAYER, MAX_LOOK};
 use crate::table::{TARGET_BYTES, Target, TargetKind};
 use crate::wire::{Reader, Writer};
 
@@ -35,9 +35,12 @@ pub mod code {
     pub const RESET: u8 = 20;
 }
 
+/// The bytes of a frame number in an operation (DEC-8346 item 1): two, so
+/// that an object may show frames past its 256th.
+const FRAME_BYTES: usize = 2;
 /// The most bytes an operation takes: `cycle`, its code, its target, two
 /// frames, a period and its flags.
-pub const MAX_OPERATION_BYTES: usize = 1 + TARGET_BYTES + 1 + 1 + 2 + 1;
+pub const MAX_OPERATION_BYTES: usize = 1 + TARGET_BYTES + FRAME_BYTES + FRAME_BYTES + 2 + 1;
 
 /// The flag of `move` that makes it relative, and of `cycle` that makes
 /// it run once: bit 0. Every other bit is 0.
@@ -70,14 +73,14 @@ pub enum OperationKind {
         /// −128 to 127.
         order: i8,
     },
-    /// Shows one frame of an object, 0 to 255, and stops any cycle.
-    Frame(u8),
+    /// Shows one frame of an object, 0 to 65,535, and stops any cycle.
+    Frame(u16),
     /// Starts cycling an object's frames (ANIM-14).
     Cycle {
         /// The first frame.
-        first: u8,
-        /// The last frame: `first ≤ last ≤ 15`.
-        last: u8,
+        first: u16,
+        /// The last frame: `first ≤ last ≤ MAX_FRAME`.
+        last: u16,
         /// Ticks a frame, 1 to 65,535 (`MAX_CYCLE_PERIOD`, every period
         /// the operation's 16 bits carry).
         period: u16,
@@ -137,8 +140,8 @@ impl Operation {
         let fields = match self.kind {
             OperationKind::Look(look) => look <= MAX_LOOK,
             OperationKind::Order { layer, .. } => layer <= MAX_LAYER || layer == KEEP_LAYER,
-            // A frame, and a cycle's first and last, may be any the byte
-            // holds (`MAX_FRAME`, 255).
+            // A frame, and a cycle's first and last, may be any the two
+            // bytes hold (`MAX_FRAME`, 65,535).
             OperationKind::Cycle { first, last, period, .. } => {
                 first <= last && (1..=MAX_CYCLE_PERIOD).contains(&period)
             }
@@ -167,9 +170,9 @@ impl Operation {
                 OperationKind::Move { relative, x: reader.i16()?, y: reader.i16()? }
             }
             code::ORDER => OperationKind::Order { layer: reader.u8()?, order: reader.i8()? },
-            code::FRAME => OperationKind::Frame(reader.u8()?),
+            code::FRAME => OperationKind::Frame(reader.u16()?),
             code::CYCLE => {
-                let (first, last, period) = (reader.u8()?, reader.u8()?, reader.u16()?);
+                let (first, last, period) = (reader.u16()?, reader.u16()?, reader.u16()?);
                 OperationKind::Cycle { first, last, period, once: flag(reader.u8()?, "cycle flags")? }
             }
             code::STOP_CYCLE => OperationKind::StopCycle,
@@ -199,10 +202,10 @@ impl Operation {
                 writer.u8(layer)?;
                 writer.i8(order)
             }
-            OperationKind::Frame(frame) => writer.u8(frame),
+            OperationKind::Frame(frame) => writer.u16(frame),
             OperationKind::Cycle { first, last, period, once } => {
-                writer.u8(first)?;
-                writer.u8(last)?;
+                writer.u16(first)?;
+                writer.u16(last)?;
                 writer.u16(period)?;
                 writer.u8(if once { FLAG } else { 0 })
             }
@@ -226,27 +229,43 @@ pub const OPERATION_FIXED: usize = 1 + TARGET_BYTES;
 pub const fn length_of(code: u8) -> Option<usize> {
     match code {
         code::SHOW | code::HIDE | code::STOP_CYCLE | code::RESET => Some(OPERATION_FIXED),
-        code::LOOK | code::FRAME => Some(OPERATION_FIXED + 1),
+        code::LOOK => Some(OPERATION_FIXED + 1),
+        code::FRAME => Some(OPERATION_FIXED + FRAME_BYTES),
         code::ORDER => Some(OPERATION_FIXED + 2),
         code::MOVE => Some(OPERATION_FIXED + 1 + 2 + 2),
-        code::CYCLE => Some(OPERATION_FIXED + 1 + 1 + 2 + 1),
+        code::CYCLE => Some(OPERATION_FIXED + FRAME_BYTES + FRAME_BYTES + 2 + 1),
         _ => None,
     }
 }
 
 /// The bytes of an `ANIMATE` record's body before its operations
-/// (ANIM-6): the page, the sub-code, the count and a reserved byte.
-pub const RECORD_FIXED: usize = 2 + 2 + 1 + 1;
-/// The place of the count of operations in an `ANIMATE` record's body.
+/// (ANIM-6): the page, the sub-code and the two-byte count.
+pub const RECORD_FIXED: usize = 2 + 2 + 2;
+/// The place of the two-byte count of operations in an `ANIMATE` record's
+/// body ([`record_count`]).
 pub const RECORD_COUNT_AT: usize = 4;
-/// The most operations one `ANIMATE` record carries (ANIM-6): every count
-/// its one-byte count field holds, 255. REQ-7743 item 4, imposed by the
-/// format. It bounds the server's record alone: a script's step names its
-/// operations in no record, and is bounded by its bytes and the decoder's
-/// output rate (DEC-8009 item 1).
-pub const MAX_RECORD_OPERATIONS: usize = u8::MAX as usize;
-/// The most bytes of an `ANIMATE` record's body.
-pub const MAX_RECORD_BYTES: usize = RECORD_FIXED + MAX_RECORD_OPERATIONS * MAX_OPERATION_BYTES;
+/// The most bytes of an `ANIMATE` record's body: the record frame's
+/// largest body, 8,184 (DEC-8346 item 2; REQ-7743 item 4, imposed by the
+/// record frame). It was 2,301, what 255 operations of 9 bytes took.
+pub const MAX_RECORD_BYTES: usize = MAX_FRAMED_BODY;
+/// The most operations one `ANIMATE` record carries (ANIM-6, DEC-8346
+/// item 2): as many of the smallest, 4 bytes (a code and a target), as its
+/// body holds after the fixed fields, (8,184 − 6) ÷ 4 = 2,044. Its count
+/// is two bytes, so the bytes are the bound; it was 255, every count of a
+/// one-byte field. It bounds the server's record alone: a script's step
+/// names its operations in no record, and is bounded by its bytes and the
+/// decoder's output rate (DEC-8009 item 1).
+pub const MAX_RECORD_OPERATIONS: usize = (MAX_RECORD_BYTES - RECORD_FIXED) / OPERATION_FIXED;
+const _: () = assert!(MAX_RECORD_OPERATIONS <= u16::MAX as usize, "the count's two bytes say every count");
+
+/// The count of operations an `ANIMATE` record's body says (ANIM-6), or
+/// `None` when the body is too short to say one.
+#[must_use]
+pub fn record_count(body: &[u8]) -> Option<u16> {
+    let end = RECORD_COUNT_AT.checked_add(2)?;
+    let bytes: [u8; 2] = body.get(RECORD_COUNT_AT..end)?.try_into().ok()?;
+    Some(u16::from_be_bytes(bytes))
+}
 
 /// What an `ANIMATE` record's body says before its operations (ANIM-6).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -256,8 +275,8 @@ pub struct RecordHeader {
     /// The sub-code, `0x0000` to `0x3F7E`: the first form's `0x3F7F`,
     /// "whichever sub-page is shown", is refused (DEC-6599).
     pub sub: u16,
-    /// How many operations, 1 to 255.
-    pub count: u8,
+    /// How many operations, 1 to [`MAX_RECORD_OPERATIONS`].
+    pub count: u16,
 }
 
 /// Reads an `ANIMATE` record's body (ANIM-6), checking every operation,
@@ -265,17 +284,18 @@ pub struct RecordHeader {
 /// one after another.
 ///
 /// # Errors
-/// A page or a sub-code outside its range, a count of 0, a reserved byte that is not 0, an operation
-/// [`read`] refuses, or bytes after the last operation.
+/// A body longer than [`MAX_RECORD_BYTES`], a page or a sub-code outside
+/// its range, a count of 0, an operation [`read`] refuses, or bytes after
+/// the last operation.
 pub fn read_record(body: &[u8]) -> Result<(RecordHeader, &[u8]), Fault> {
+    if body.len() > MAX_RECORD_BYTES {
+        return Err(Fault::Range("animate length"));
+    }
     let mut reader = Reader::new(body);
     let (page, sub) = crate::command::read_page(&mut reader)?;
-    let count = reader.u8()?;
+    let count = reader.u16()?;
     if count == 0 {
         return Err(Fault::Range("animate count"));
-    }
-    if reader.u8()? != 0 {
-        return Err(Fault::Reserved("animate"));
     }
     let operations = body.get(reader.used()..).ok_or(Fault::Short)?;
     let mut rest = operations;
@@ -293,12 +313,11 @@ pub fn read_record(body: &[u8]) -> Result<(RecordHeader, &[u8]), Fault> {
 /// What [`read_record`] refuses, and [`Fault::Full`] when `out` is too
 /// small.
 pub fn write_record(page: u16, sub: u16, operations: &[Operation], out: &mut [u8]) -> Result<usize, Fault> {
-    let count = u8::try_from(operations.len()).map_err(|_| Fault::Range("animate count"))?;
+    let count = u16::try_from(operations.len()).map_err(|_| Fault::Range("animate count"))?;
     let mut writer = Writer::new(out);
     writer.u16(page)?;
     writer.u16(sub)?;
-    writer.u8(count)?;
-    writer.u8(0)?;
+    writer.u16(count)?;
     for operation in operations {
         operation.write(&mut writer)?;
     }
@@ -347,9 +366,9 @@ pub fn write(operation: &Operation, out: &mut [u8]) -> Result<usize, Fault> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Cycle {
     /// The first frame.
-    pub first: u8,
+    pub first: u16,
     /// The last frame.
-    pub last: u8,
+    pub last: u16,
     /// Ticks a frame.
     pub period: u16,
     /// Whether it stops at `last`.
@@ -365,14 +384,14 @@ impl Cycle {
     /// `min(first + (t − s) ÷ p, last)`, and the cycle ends when `last` is
     /// reached. Before the start the frame is `first`.
     #[must_use]
-    pub fn frame_at(&self, tick: u32) -> (u8, bool) {
+    pub fn frame_at(&self, tick: u32) -> (u16, bool) {
         let elapsed = tick.saturating_sub(self.start);
         let steps = elapsed.checked_div(u32::from(self.period)).unwrap_or(0);
         let span = u32::from(self.last.saturating_sub(self.first));
         let count = span.saturating_add(1);
         let (offset, ended) =
             if self.once { (steps.min(span), steps >= span) } else { (steps.checked_rem(count).unwrap_or(0), false) };
-        (self.first.saturating_add(u8::try_from(offset).unwrap_or(u8::MAX)).min(self.last), ended)
+        (self.first.saturating_add(u16::try_from(offset).unwrap_or(u16::MAX)).min(self.last), ended)
     }
 }
 
@@ -389,8 +408,8 @@ pub struct AnimationState {
     pub layer: Option<u8>,
     /// The order within the layer; `None` for the object's own.
     pub order: Option<i8>,
-    /// The frame shown, 0 to 255, while no cycle runs.
-    pub frame: u8,
+    /// The frame shown, 0 to 65,535, while no cycle runs.
+    pub frame: u16,
     /// The cycle in force.
     pub cycle: Option<Cycle>,
     /// The forced look: 0 none, 1 hover, 2 pressed, 3 alternative.
@@ -435,7 +454,7 @@ impl AnimationState {
 
     /// The frame in force at tick `tick` (ANIM-14).
     #[must_use]
-    pub fn frame_at(&self, tick: u32) -> u8 {
+    pub fn frame_at(&self, tick: u32) -> u16 {
         self.cycle.map_or(self.frame, |cycle| cycle.frame_at(tick).0)
     }
 

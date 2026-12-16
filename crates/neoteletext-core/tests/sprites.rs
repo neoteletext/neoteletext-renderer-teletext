@@ -246,7 +246,7 @@ fn pooled(planned: &[Planned]) -> Sprites {
     let list: Vec<Sprite> = planned
         .iter()
         .map(|(sprite, own)| {
-            let span = FrameSpan::new(u16::try_from(frames.len()).unwrap(), u8::try_from(own.len()).unwrap());
+            let span = FrameSpan::new(u16::try_from(frames.len()).unwrap(), u16::try_from(own.len()).unwrap());
             frames.extend_from_slice(own);
             Sprite { frames: span, ..*sprite }
         })
@@ -693,7 +693,7 @@ fn damaged_rendering_equals_whole_rendering() {
                 3 | 4 => Operation::Move { relative: true, x: random.next(5) as i16 - 2, y: random.next(5) as i16 - 2 },
                 5 => Operation::Move { relative: false, x: random.next(50) as i16 - 5, y: random.next(30) as i16 - 3 },
                 6 => Operation::order(random.next(4) as u8, random.next(7) as i8 - 3).unwrap(),
-                7 => Operation::Frame(random.next(4) as u8),
+                7 => Operation::Frame(random.next(4) as u16),
                 8 => {
                     Operation::Cycle { first: 0, last: 2, period: 1 + random.next(3) as u16, once: random.next(2) == 0 }
                 }

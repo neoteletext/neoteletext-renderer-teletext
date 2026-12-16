@@ -57,16 +57,19 @@ fn parse_links(path: &Path, bytes: &[u8]) -> Result<Vec<(u16, Vec<u8>)>, Failure
     Ok(links)
 }
 
-/// The largest objects file read: a record's body is at most the record
-/// frame's 8,184 bytes (`naplps_objects::MAX_BYTES`), and each of its bytes
-/// is at most six characters of JSON (a frame's code, or a label's byte
-/// escaped), with each object's field names besides: under 128 KiB, so
-/// this has room to spare.
-const MAX_OBJECTS_FILE_BYTES: usize = 262_144;
+/// The largest objects file read. A set may span several records
+/// (DEC-8346 item 4), so the file is bounded by what the NAPLPS renderer
+/// holds of a set, `naplps::limits::MAX_OBJECT_STATE_BYTES`: every object
+/// it holds costs it more than 100 bytes, and one object's JSON is under
+/// 1,600 characters with its 18 field names, beside six for each byte of
+/// its frames and label (a code, or a label's byte escaped), each of
+/// which the renderer also holds; 16 times the renderer's bytes covers
+/// both. It was 262,144, sized for one record.
+const MAX_OBJECTS_FILE_BYTES: usize = 16 * naplps::limits::MAX_OBJECT_STATE_BYTES;
 
 /// The keys of the objects file: the `naplps_objects` message's, without
 /// `type`, `connections`, `page` and `sub` (the program protocol's schema).
-const OBJECTS_KEYS: [&str; 3] = ["objects", "one", "title"];
+const OBJECTS_KEYS: [&str; 3] = ["objects", "merge", "title"];
 /// The keys of one object (the schema's `NaplpsObject`).
 const OBJECT_KEYS: [&str; 18] = [
     "number",
@@ -100,9 +103,9 @@ fn parse_objects(path: &Path, bytes: &[u8]) -> Result<NaplpsObjectsFile, Failure
     }
     let items =
         file.get("objects").and_then(serde_json::Value::as_array).ok_or_else(|| refused("`objects` is an array"))?;
-    let one = match file.get("one") {
+    let merge = match file.get("merge") {
         None => false,
-        Some(value) => value.as_bool().ok_or_else(|| refused("`one` is true or false"))?,
+        Some(value) => value.as_bool().ok_or_else(|| refused("`merge` is true or false"))?,
     };
     let title = match file.get("title") {
         None | Some(serde_json::Value::Null) => None,
@@ -112,7 +115,7 @@ fn parse_objects(path: &Path, bytes: &[u8]) -> Result<NaplpsObjectsFile, Failure
     for item in items {
         objects.push(parse_object(item).map_err(|why| refused(&why))?);
     }
-    Ok(NaplpsObjectsFile { objects, title, one })
+    Ok(NaplpsObjectsFile { objects, title, merge })
 }
 
 /// One object of an objects file.

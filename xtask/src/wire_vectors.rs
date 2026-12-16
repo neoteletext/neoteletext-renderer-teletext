@@ -471,12 +471,13 @@ fn records(rows: &mut Vec<Row>) -> Result<(), String> {
         meaning: "page 101 sub 0001 generation 1: macro object 301 as naplps_objects, labelled Play, the picture titled Jukebox",
     });
     let moved = naplps_objects::NaplpsObject { x: 200, ..object };
-    let one = naplps_objects::Contents::One(naplps_objects::LabelledObject { object: moved, label: NAPLPS_LABEL });
+    let merged = [naplps_objects::LabelledObject { object: moved, label: NAPLPS_LABEL }];
+    let one = naplps_objects::Contents::Merge(&merged);
     rows.push(Row {
         kind: "records",
-        name: "naplps_objects_one",
+        name: "naplps_objects_merge",
         value: packets(|out| naplps_objects::encode_contents((page, sub, 1), &one, SERVICE, RECORD_ID, out))?,
-        meaning: "page 101 sub 0001 generation 1: object 301 alone redefined at raster dot (200,50), labelled Play; the other objects and the title kept",
+        meaning: "page 101 sub 0001 generation 1: object 301 merged, redefined at raster dot (200,50), labelled Play; the other objects and the title kept",
     });
     let bytes = sheet::SheetRecord {
         page,
