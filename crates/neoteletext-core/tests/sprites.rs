@@ -677,9 +677,12 @@ fn damaged_rendering_equals_whole_rendering() {
         let mut random = Random(0x5EED);
         let mut animation = Animation::NONE;
         let mut tracker = DamageTracker::new();
+        let mut row_tracker = DamageTracker::new();
         let mut pixels = vec![0xEEu8; PAGE_WIDTH * PAGE_HEIGHT];
+        let mut row_pixels = vec![0xEEu8; PAGE_WIDTH * PAGE_HEIGHT];
         let (mut tick, mut reveal) = (0u32, false);
         let mut damaged_cells = 0u32;
+        let mut row_damaged_cells = 0u32;
         for step in 0..400 {
             let target = if random.next(5) == 0 {
                 Target::Control(1 + random.next(2) as u16)
@@ -715,12 +718,25 @@ fn damaged_rendering_equals_whole_rendering() {
                     damaged_cells += rect.area();
                 }
             }
-            assert!(
-                pixels == raster(&grid, &glyphs, options),
-                "step {step}: {operation:?} on {target:?}, damage {damage:?}"
-            );
+            // TODO-8375: the rows' spans, given no sprites apart, as the
+            // browser's decoder gives them: the grid compared holds them.
+            let rows = row_tracker.damage_rows(&grid, options, None);
+            for span in rows.rects() {
+                let mut buffer = IndexBuffer { format: IndexFormat::Bits8, data: &mut row_pixels, stride: PAGE_WIDTH };
+                render_rect(&grid, span, &glyphs, options, &mut buffer).unwrap();
+                if step > 0 {
+                    row_damaged_cells += span.area();
+                }
+            }
+            let expected = raster(&grid, &glyphs, options);
+            assert!(pixels == expected, "step {step}: {operation:?} on {target:?}, damage {damage:?}");
+            assert!(row_pixels == expected, "step {step}: {operation:?} on {target:?}, row damage {rows:?}");
         }
         assert!(damaged_cells < 399 * 1000 / 2, "the rectangles are smaller than the page: {damaged_cells} cells");
+        assert!(
+            row_damaged_cells < damaged_cells,
+            "the rows' spans are fewer cells than the rectangles: {row_damaged_cells} against {damaged_cells}"
+        );
     });
 }
 
