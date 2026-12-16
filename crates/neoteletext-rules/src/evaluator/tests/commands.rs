@@ -135,7 +135,7 @@ fn amounts_are_resolved_when_a_command_runs() {
     assert_eq!(given[1].1[6], 0, "no key fired the rule");
     // Object 1 plus the firing's target, 300; x 100 plus the row's `p`;
     // and control 1 plus `p`, which is -2: no control.
-    assert_eq!(given[2], (TYPE_ANIMATE, std::vec![1, 1, 0, 1, 1, 0, 15, 2, 0x01, 0x2D, 0, 0, 97, 0, 0]));
+    assert_eq!(given[2], (TYPE_ANIMATE, std::vec![1, 1, 0, 1, 0, 1, 15, 2, 0x01, 0x2D, 0, 0, 97, 0, 0]));
     assert_eq!(evaluator.counters().skipped, 1);
     world.log.clear();
     evaluator.handle(Event::Input(press_key(2, 'C')), &mut world);

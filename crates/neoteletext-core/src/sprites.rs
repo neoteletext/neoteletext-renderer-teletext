@@ -36,7 +36,7 @@ const _: () = assert!(MAX_SPRITES == OBJECT_INVOCATIONS_PER_TYPE as usize);
 // ANIM-7 (DEC-8017): a span's first entry and count name every frame of
 // the pool and every frame a sprite may have.
 const _: () = assert!(MAX_POOLED_FRAMES <= u16::MAX as usize + 1);
-const _: () = assert!(MAX_OBJECT_FRAMES <= u8::MAX as usize);
+const _: () = assert!(MAX_OBJECT_FRAMES <= u16::MAX as usize);
 
 /// Where the source lies in a sprite's 16-bit object reference: bits 12 and
 /// 11 (ANIM-7).
@@ -109,13 +109,13 @@ pub struct FrameSpan {
     /// The pool's entry of frame 0.
     pub first: u16,
     /// How many frames, 1 to [`MAX_OBJECT_FRAMES`].
-    pub count: u8,
+    pub count: u16,
 }
 
 impl FrameSpan {
     /// The span of `count` frames from entry `first`.
     #[must_use]
-    pub const fn new(first: u16, count: u8) -> Self {
+    pub const fn new(first: u16, count: u16) -> Self {
         Self { first, count }
     }
 
@@ -307,7 +307,7 @@ impl Sprites {
     /// Frame `frame` of `sprite`, one of these sprites: a frame number
     /// beyond its frames gives its last (ANIM-14).
     #[must_use]
-    pub fn frame(&self, sprite: &Sprite, frame: u8) -> Option<FrameRef> {
+    pub fn frame(&self, sprite: &Sprite, frame: u16) -> Option<FrameRef> {
         let last = sprite.frames.count.checked_sub(1)?;
         let entry = usize::from(sprite.frames.first).saturating_add(usize::from(frame.min(last)));
         self.pool.as_slice().get(entry).copied().and_then(FrameRef::from_reference)
@@ -369,9 +369,9 @@ impl ForcedLook {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub struct Cycle {
     /// The first frame.
-    pub first: u8,
-    /// The last frame, `first` to 255.
-    pub last: u8,
+    pub first: u16,
+    /// The last frame, `first` to 65,535.
+    pub last: u16,
     /// Ticks a frame is shown, 1 to 65,535.
     pub period: u16,
     /// Run from `first` to `last` once and end there, instead of looping.
@@ -386,7 +386,7 @@ impl Cycle {
     /// or with `once`, `min(first + (t − s) ÷ p, last)`. A tick before the
     /// start shows `first`.
     #[must_use]
-    pub const fn frame_at(&self, tick: u32) -> u8 {
+    pub const fn frame_at(&self, tick: u32) -> u16 {
         let steps = match (tick.saturating_sub(self.start)).checked_div(self.period as u32) {
             Some(steps) => steps,
             None => 0,
@@ -401,7 +401,7 @@ impl Cycle {
             }
         };
         // `ahead` is at most `span`, so the sum is at most `last`.
-        self.first.saturating_add(ahead as u8)
+        self.first.saturating_add(ahead as u16)
     }
 
     /// True when a cycle that runs once has reached its last frame, and so
@@ -439,9 +439,9 @@ pub struct AnimationState {
     pub layer: Option<u8>,
     /// The order within the layer; `None`, the object's own.
     pub order: Option<i8>,
-    /// The frame in force, 0 to 255: a frame beyond an object's frames
+    /// The frame in force, 0 to 65,535: a frame beyond an object's frames
     /// shows its last (ANIM-14).
-    pub frame: u8,
+    pub frame: u16,
     /// The cycle that changes the frame by itself; `None`, not cycling.
     pub cycle: Option<Cycle>,
     /// The forced look.
@@ -482,14 +482,14 @@ pub enum Operation {
         /// The order within the layer.
         order: i8,
     },
-    /// `frame` (17): objects; 0 to 255, and stops a cycle.
-    Frame(u8),
+    /// `frame` (17): objects; 0 to 65,535, and stops a cycle.
+    Frame(u16),
     /// `cycle` (18): objects.
     Cycle {
         /// The first frame.
-        first: u8,
-        /// The last frame, `first` to 255.
-        last: u8,
+        first: u16,
+        /// The last frame, `first` to 65,535.
+        last: u16,
         /// Ticks a frame, 1 to 65,535.
         period: u16,
         /// Run once and end at `last`.
@@ -523,8 +523,8 @@ impl Operation {
     const fn in_range(self) -> bool {
         match self {
             Self::Order { layer: Some(layer), .. } => layer <= LAST_LAYER,
-            // A frame, and a cycle's first and last, may be any the byte holds
-            // (`LAST_FRAME`, 255).
+            // A frame, and a cycle's first and last, may be any the two bytes
+            // hold (`LAST_FRAME`, 65,535).
             Self::Cycle { first, last, period, .. } => first <= last && matches!(period, 1..=MAX_CYCLE_PERIOD),
             _ => true,
         }

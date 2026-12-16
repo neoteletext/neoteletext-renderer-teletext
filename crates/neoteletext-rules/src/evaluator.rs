@@ -124,8 +124,9 @@ pub struct TargetState {
     pub shown: bool,
     /// Whether it is cycling.
     pub cycling: bool,
-    /// The frame in force, 0 to 255 (`MAX_FRAME`, every value of its byte).
-    pub frame: u8,
+    /// The frame in force, 0 to 65,535 (`MAX_FRAME`, every value of its two
+    /// bytes).
+    pub frame: u16,
     /// The look in force: 0 normal, 1 hover, 2 pressed, 3 alternative.
     pub look: u8,
     /// Its layer, 0 to 3.

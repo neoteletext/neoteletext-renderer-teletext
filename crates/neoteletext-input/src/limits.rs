@@ -17,15 +17,21 @@ use crate::{control, wire};
 /// record and the rule table's trigger 22, `painted`, which a receiver of
 /// version 10 would refuse a whole table for, so a channel sends neither
 /// on a connection of version 10 (DEC-7031, DEC-7074 items 1 and 2).
-/// Nothing else differs. It is the newest version spoken;
-/// [`OLDEST_VERSION`] is the oldest, and the WebSocket subprotocol the
-/// channel answers with says which of them a connection speaks (DEC-6953
-/// item 1). Every other version is refused both ways.
-pub const VERSION: u32 = 11;
+/// Version 12 is version 11 with frame numbers and counts of the
+/// animation records in two bytes (DEC-8346): the `frame` and `cycle`
+/// operations' frames, in the ANIMATE record and the rule table's commands
+/// and bindings; the ANIMATE record's count; the SPRITES record's frame
+/// count; the `NAPLPS_OBJECTS` record's count and frame count, and its
+/// flag bit 0 MERGE in place of ONE; and an object's frame in `PAGE_STATE`.
+/// Nothing else differs. It is the only version spoken: those records'
+/// bytes changed in place, so versions 10 and 11 are not kept (the owner's
+/// rule for formats in development; RULE-49), and [`OLDEST_VERSION`] is
+/// the same. Every other version is refused both ways.
+pub const VERSION: u32 = 12;
 /// The oldest protocol version spoken (REQ-6927 item 2, DEC-6953 item 1):
 /// a receiver still connects to a channel of this version, and a channel
-/// still takes a receiver of it.
-pub const OLDEST_VERSION: u32 = 10;
+/// still takes a receiver of it. Version 12 alone since DEC-8346.
+pub const OLDEST_VERSION: u32 = 12;
 const _: () = assert!(OLDEST_VERSION <= VERSION);
 
 /// Whether `version` is a protocol version this crate speaks:

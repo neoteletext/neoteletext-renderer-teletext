@@ -1,7 +1,7 @@
 //! The ANIMATE record (animation.md ANIM-6, ANIM-23; REQ-6529,
-//! REQ-TST-040): the reader never panics, holds a record to the 255
-//! operations its count byte gives, and accepts only what its writer can
-//! write.
+//! REQ-TST-040): the reader never panics, holds a record to the
+//! operations its two-byte count gives and its bytes hold, and accepts
+//! only what its writer can write.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

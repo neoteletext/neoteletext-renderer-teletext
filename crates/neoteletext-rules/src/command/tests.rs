@@ -337,7 +337,14 @@ fn each_bound_field_takes_the_sum_held_to_its_range() {
             32_767,
             20,
         ),
-        (operation(OperationKind::Frame(3)).bound(Binding::of_operation(0, field::FRAME, variable)), 10, 1, 0, 255, 3),
+        (
+            operation(OperationKind::Frame(3)).bound(Binding::of_operation(0, field::FRAME, variable)),
+            10,
+            2,
+            0,
+            65_535,
+            3,
+        ),
         (operation(OperationKind::Look(1)).bound(Binding::of_operation(0, field::LOOK, variable)), 10, 1, 0, 3, 1),
         (
             operation(OperationKind::Order { layer: 1, order: 5 }).bound(Binding::of_operation(
@@ -354,7 +361,7 @@ fn each_bound_field_takes_the_sum_held_to_its_range() {
         (
             operation(OperationKind::Cycle { first: 0, last: 3, period: 30, once: false })
                 .bound(Binding::of_operation(0, field::PERIOD, variable)),
-            12,
+            14,
             2,
             1,
             i32::from(MAX_CYCLE_PERIOD),
@@ -426,12 +433,12 @@ fn a_bound_target_number_is_an_identity() {
     // Control 1 plus 201 is control 202, the last (`MAX_CONTROL`); plus
     // 202 is none.
     let (body, skipped) = resolved(&by_row, 201);
-    assert_eq!((body[4], &body[6..10], skipped), (2, &[7, 1, 0, 202][..], 0));
+    assert_eq!((body[5], &body[6..10], skipped), (2, &[7, 1, 0, 202][..], 0));
     let (body, skipped) = resolved(&by_row, 202);
     assert_eq!(skipped, 1);
-    assert_eq!(body, [0x01, 0x01, 0x00, 0x01, 1, 0, 5, 2, 0, 7], "the other operation stands");
+    assert_eq!(body, [0x01, 0x01, 0x00, 0x01, 0, 1, 5, 2, 0, 7], "the other operation stands");
     let (body, skipped) = resolved(&by_row, -1);
-    assert_eq!((body[4], skipped), (1, 1));
+    assert_eq!((body[5], skipped), (1, 1));
     // The only operation left out leaves nothing to apply.
     let one = animated(&[Operation { target: Target::object(7), kind: OperationKind::Show }])
         .bound(Binding::of_operation(0, field::TARGET, Source::Parameter));

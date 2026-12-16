@@ -34,18 +34,16 @@ fn signed_under(
 }
 
 /// VS-203 item 2, DEC-6953 item 2: the bytes name the connection's version,
-/// so a proof made under version 10 is no proof under 11, and a version not
-/// spoken signs nothing.
+/// so a proof made under one version is no proof under another, and a
+/// version not spoken (since DEC-8346 every one but 12) signs nothing.
 #[test]
 fn the_signed_bytes_name_the_connections_version() {
     let challenge = counting_challenge();
     let under = |version| signed_under(version, Lifetime::Visit, &challenge, "https://example.org/news/");
-    let (newest, oldest) = (under(11).unwrap(), under(10).unwrap());
+    let newest = under(12).unwrap();
     let version_at = SIGNED_DOMAIN.len() + 1;
-    assert_eq!((newest[version_at], oldest[version_at]), (11, 10));
-    assert_eq!(newest[..version_at], oldest[..version_at]);
-    assert_eq!(newest[version_at + 1..], oldest[version_at + 1..]);
-    for version in [0, 9, 12, 266] {
+    assert_eq!(newest[version_at], 12);
+    for version in [0, 9, 10, 11, 13, 266] {
         assert_eq!(under(version), Err(StateError::Version), "{version}");
     }
 }

@@ -144,7 +144,7 @@ fn the_body_check_is_the_records_own_readers() {
     let placed = Some(BodyFacts { page: Some(PAGE), sub: Some(SUB), sequence: 0, after_current: false });
     assert_eq!(body_check(TYPE_SPRITES, &none), placed, "a SPRITES record that takes every sprite away");
     assert_eq!(body_check(TYPE_SPRITES, &[0x01, 0x01, 0x00, 0x01, 1, 0]), None, "a sprite cut short");
-    assert_eq!(body_check(TYPE_NAPLPS_OBJECTS, &[0x01, 0x01, 0x00, 0x01, 0, 1, 0, 0]), placed);
+    assert_eq!(body_check(TYPE_NAPLPS_OBJECTS, &[0x01, 0x01, 0x00, 0x01, 0, 1, 0, 0, 0]), placed);
     assert_eq!(body_check(TYPE_NAPLPS_OBJECTS, &none), None);
     for kind in [0, 1, 2, 23, 28, 33] {
         assert_eq!(body_check(kind, &body), None, "type {kind} is not the body check's");

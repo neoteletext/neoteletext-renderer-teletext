@@ -15,7 +15,7 @@ use crate::wire::{Reader, Writer};
 
 /// The bytes of one target's report: its kind and number, its flags, its
 /// look, its frame, x, y, its layer and its order.
-pub const TARGET_BYTES: usize = TARGET_NAME_BYTES + 1 + 1 + 1 + 2 + 2 + 1 + 1;
+pub const TARGET_BYTES: usize = TARGET_NAME_BYTES + 1 + 1 + 2 + 2 + 2 + 1 + 1;
 /// The bytes of one timer's entry: its flags and its elapsed ticks.
 pub const TIMER_BYTES: usize = 1 + 4;
 /// The bytes of one sequence's entry: its flags, its passes and its
@@ -79,8 +79,9 @@ pub struct TargetReport {
     pub cycling: bool,
     /// The look in force, 0 to 3.
     pub look: u8,
-    /// The frame in force, 0 to 255 (`MAX_FRAME`, every value of its byte).
-    pub frame: u8,
+    /// The frame in force, 0 to 65,535 (`MAX_FRAME`, every value of its two
+    /// bytes, DEC-8346 item 1).
+    pub frame: u16,
     /// Its position.
     pub x: i16,
     /// See `x`.
@@ -197,7 +198,8 @@ fn write_table(table: &TableState, writer: &mut Writer<'_>) -> Result<(), Fault>
             | (if report.cycling { CYCLING } else { 0 });
         writer.u8(report.target.kind.code())?;
         writer.u16(report.target.number)?;
-        writer.bytes(&[flags, report.look, report.frame])?;
+        writer.bytes(&[flags, report.look])?;
+        writer.u16(report.frame)?;
         writer.i16(report.x)?;
         writer.i16(report.y)?;
         writer.u8(report.layer)?;
@@ -282,7 +284,7 @@ pub fn decode(bytes: &[u8]) -> Result<PageState, Fault> {
 fn read_target(reader: &mut Reader<'_>) -> Result<TargetReport, Fault> {
     let kind = TargetKind::from_code(reader.u8()?).ok_or(Fault::Range("target kind"))?;
     let target = Target { kind, number: reader.u16()? };
-    let (flags, look, frame) = (reader.u8()?, reader.u8()?, reader.u8()?);
+    let (flags, look, frame) = (reader.u8()?, reader.u8()?, reader.u16()?);
     let (x, y, layer, order) = (reader.i16()?, reader.i16()?, reader.u8()?, reader.i8()?);
     if flags & !(EXISTS | SHOWN | CYCLING) != 0 {
         return Err(Fault::Reserved("target flags"));

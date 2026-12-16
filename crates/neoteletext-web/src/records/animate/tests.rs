@@ -9,6 +9,7 @@ use super::*;
 use crate::records::{ChannelRecord, Read, RecordReader};
 use neoteletext_rules::animate::OperationKind;
 use neoteletext_rules::table::Target;
+use std::vec;
 use std::vec::Vec;
 
 fn page() -> PageAddress {
@@ -48,7 +49,7 @@ fn an_animate_record_is_its_bytes() {
     assert_eq!(seen, operations);
     #[rustfmt::skip]
     let body: &[u8] = &[
-        0x01, 0x50, 0x3F, 0x7E, 2, 0,
+        0x01, 0x50, 0x3F, 0x7E, 0, 2,
         // move object 10 by (−8, 0); reset control 3.
         15, 2, 0, 10, 1, 0xFF, 0xF8, 0, 0,
         20, 1, 0, 3,
@@ -72,34 +73,34 @@ fn an_animate_record_is_its_bytes() {
 fn anything_else_is_refused() {
     let show = on(Target::object(1), OperationKind::Show);
     assert_eq!(encode(page(), SubCode::new(0), &[], 3, 7, &mut |_| {}), Err(RecordFault::BadValue("animate")));
-    // ANIM-6 (DEC-8009, REQ-7743 item 4): every count the record's count
-    // byte holds, 255 operations; a 256th cannot be counted.
-    assert!(encode(page(), SubCode::new(0), &[show; 65], 3, 7, &mut |_| {}).is_ok(), "a 65th operation");
+    // ANIM-6 (DEC-8009, DEC-8346 item 2, REQ-7743 item 4): as many
+    // operations as the record frame's body holds, 2,044 of four bytes;
+    // a 2,045th passes the body.
+    assert!(encode(page(), SubCode::new(0), &[show; 256], 3, 7, &mut |_| {}).is_ok(), "a 256th operation");
     let mut read_back = None;
     let mut reader = RecordReader::new();
-    encode(page(), SubCode::new(0), &[show; 255], 3, 7, &mut |packet| {
+    encode(page(), SubCode::new(0), &vec![show; 2_044], 3, 7, &mut |packet| {
         if let Read::Record(ChannelRecord::Animate(record)) = reader.push(&packet) {
             read_back = Some(record.operations().count());
         }
     })
     .unwrap();
-    assert_eq!(read_back, Some(255));
-    assert!(encode(page(), SubCode::new(0), &[show; 256], 3, 7, &mut |_| {}).is_err(), "a 256th operation");
-    // TODO-7749 step 14: frame 255 is a frame; a cycle's first after its
+    assert_eq!(read_back, Some(2_044));
+    assert!(encode(page(), SubCode::new(0), &vec![show; 2_045], 3, 7, &mut |_| {}).is_err(), "a 2,045th operation");
+    // DEC-8346 item 1: frame 65,535 is a frame; a cycle's first after its
     // last is refused.
-    let last = on(Target::object(1), OperationKind::Frame(255));
-    assert!(encode(page(), SubCode::new(0), &[last], 3, 7, &mut |_| {}).is_ok(), "frame 255");
+    let last = on(Target::object(1), OperationKind::Frame(u16::MAX));
+    assert!(encode(page(), SubCode::new(0), &[last], 3, 7, &mut |_| {}).is_ok(), "frame 65,535");
     let bad = on(Target::object(1), OperationKind::Cycle { first: 2, last: 1, period: 1, once: false });
     assert_eq!(encode(page(), SubCode::new(0), &[bad], 3, 7, &mut |_| {}), Err(RecordFault::BadValue("animate")));
-    let good = [0x01, 0x50, 0x00, 0x02, 1, 0, 5, 2, 0, 1];
+    let good = [0x01, 0x50, 0x00, 0x02, 0, 1, 5, 2, 0, 1];
     assert!(read(&good).is_ok());
     for (at, value, what) in [
         (0, 0x00, "a page that does not exist"),
         (2, 0x40, "a sub-code with a bit a sub-code has not"),
-        (4, 0, "no operation"),
-        (4, 2, "an operation short"),
-        (4, 255, "more operations than the bytes hold"),
-        (5, 1, "the reserved byte"),
+        (5, 0, "no operation"),
+        (5, 2, "an operation short"),
+        (4, 1, "257 operations, more than the bytes hold"),
         (6, 4, "a code that is no operation's"),
         (7, 0, "the page as a target"),
         (9, 0, "any object"),

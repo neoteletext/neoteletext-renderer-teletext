@@ -46,7 +46,7 @@ fn a_sprites_record_is_its_bytes() {
         0x01, 0x50, 0x00, 0x01, 1, 0,
         // Sprite 10: shown and detectable, layer 2, order −1, column −39,
         // row 24, 40 by 25 cells, two frames.
-        0, 10, 3, 2, 0xFF, 0xD9, 24, 40, 25, 2, 0x0A, 0x05, 0x1D, 0xFF,
+        0, 10, 3, 2, 0xFF, 0xD9, 24, 40, 25, 0, 2, 0x0A, 0x05, 0x1D, 0xFF,
     ];
     assert_eq!(read(body).unwrap().sprites().collect::<Vec<_>>(), [walker]);
     // No sprite takes every sprite away.
@@ -58,7 +58,7 @@ fn a_sprites_record_is_its_bytes() {
 /// sprite.
 #[test]
 fn anything_else_is_refused() {
-    let good = [0x01, 0x50, 0x00, 0x01, 1, 0, 0, 10, 3, 2, 0xFF, 0xD9, 24, 40, 25, 1, 0x0A, 0x05];
+    let good = [0x01, 0x50, 0x00, 0x01, 1, 0, 0, 10, 3, 2, 0xFF, 0xD9, 24, 40, 25, 0, 1, 0x0A, 0x05];
     assert!(read(&good).is_ok());
     for (at, value, what) in [
         (5, 1, "the reserved byte"),
@@ -74,11 +74,12 @@ fn anything_else_is_refused() {
         (13, 41, "41 cells wide"),
         (14, 0, "no height"),
         (14, 26, "26 cells tall"),
-        (15, 0, "no frame"),
-        (15, 2, "two frames, one given"),
-        (16, 0x2A, "a reserved bit of the reference"),
-        (16, 0x02, "source 0"),
-        (16, 0x08, "type 0"),
+        (16, 0, "no frame"),
+        (16, 2, "two frames, one given"),
+        (15, 1, "257 frames, one given"),
+        (17, 0x2A, "a reserved bit of the reference"),
+        (17, 0x02, "source 0"),
+        (17, 0x08, "type 0"),
     ] {
         let mut body = good;
         body[at] = value;
@@ -110,16 +111,17 @@ fn body_of(counts: &[usize]) -> Vec<u8> {
     let mut body = vec![0x01, 0x50, 0x00, 0x01, u8::try_from(counts.len()).unwrap(), 0];
     for (index, count) in counts.iter().enumerate() {
         body.extend_from_slice(&(u16::try_from(index).unwrap() + 1).to_be_bytes());
-        body.extend_from_slice(&[1, 2, 0, 0, 0, 1, 1, u8::try_from(*count).unwrap()]);
+        body.extend_from_slice(&[1, 2, 0, 0, 0, 1, 1]);
+        body.extend_from_slice(&u16::try_from(*count).unwrap().to_be_bytes());
         body.extend(std::iter::repeat_n([0x0A, 0x05], *count).flatten());
     }
     body
 }
 
-/// ANIM-7 (DEC-8017): a sprite has as many frames as its count byte says,
-/// 255; the sprites of a record carry together as many frames as its bytes
-/// hold, 4,009, which is the receiver's frame pool; one frame more is
-/// refused.
+/// ANIM-7 (DEC-8017, DEC-8346 item 3): a sprite has as many frames as the
+/// receiver's frame pool holds; the sprites of a record carry together as
+/// many frames as its bytes hold, 4,083 for one sprite, which is that
+/// pool; one frame more is refused.
 #[test]
 fn the_frames_are_bounded_by_the_records_bytes() {
     let (page, subcode) = place();
@@ -134,17 +136,24 @@ fn the_frames_are_bounded_by_the_records_bytes() {
     })
     .unwrap();
     assert_eq!(read_back, Some(255), "255 frames");
-    // Fifteen sprites of 255 frames and one of 184 fill the bytes.
+    // Fifteen sprites of 255 frames and one of 176 fill the bytes: 4,001
+    // frames; one frame more is refused.
     let mut counts = vec![255; 15];
-    counts.push(184);
+    counts.push(176);
     let most = body_of(&counts);
     assert_eq!(most.len(), MAX_BYTES);
     let record = read(&most).unwrap();
     let carried: usize = record.sprites().map(|sprite| sprite.frames().count()).sum();
-    // The receiver's frame pool, `neoteletext_core::limits::MAX_POOLED_FRAMES`.
-    assert_eq!(carried, 4_009);
-    *counts.last_mut().unwrap() = 185;
-    assert_eq!(read(&body_of(&counts)), Err(RecordFault::Length), "one frame over");
+    assert_eq!(carried, 4_001);
+    *counts.last_mut().unwrap() = 177;
+    assert_eq!(read(&body_of(&counts)), Err(RecordFault::Length), "one frame over the bytes");
+    // One sprite carries the most, the receiver's frame pool,
+    // `neoteletext_core::limits::MAX_POOLED_FRAMES`.
+    let most = body_of(&[4_083]);
+    assert_eq!(most.len(), MAX_BYTES - 1);
+    assert_eq!(read(&most).unwrap().sprites().next().unwrap().frames().count(), MAX_OBJECT_FRAMES);
+    assert_eq!(MAX_OBJECT_FRAMES, neoteletext_core::limits::MAX_POOLED_FRAMES);
+    assert_eq!(read(&body_of(&[4_084])), Err(RecordFault::Length), "one frame over");
 }
 
 /// ANIM-7, RULE-119 (REQ-6529, REQ-6612): the body alone, as a group of a
@@ -160,15 +169,45 @@ fn a_sprites_body_is_written_alone() {
     #[rustfmt::skip]
     let expected: &[u8] = &[
         0x01, 0x50, 0x00, 0x01, 1, 0,
-        0, 10, 3, 2, 0xFF, 0xD9, 24, 40, 25, 2, 0x0A, 0x05, 0x1D, 0xFF,
+        0, 10, 3, 2, 0xFF, 0xD9, 24, 40, 25, 0, 2, 0x0A, 0x05, 0x1D, 0xFF,
     ];
     assert_eq!(&body[..length], expected);
     assert_eq!(read(&body[..length]).unwrap().sprites().collect::<Vec<_>>(), [walker]);
     let facts = crate::records::body_check(TYPE_SPRITES, &body[..length]).unwrap();
     assert_eq!((facts.page, facts.sub), (Some(0x150), Some(0x0001)));
-    let mut short = [0_u8; 19];
+    let mut short = [0_u8; 20];
     assert_eq!(write_body(page, subcode, &[walker], &mut short), Err(RecordFault::Length));
     // What the reader refuses, the writer refuses too.
     let unplaced = Sprite::new(0, true, true, 2, -1, (0, 0), (1, 1), &FRAMES);
     assert!(write_body(page, subcode, &[unplaced], &mut body).is_err());
+}
+
+/// The body of one SPRITES record of one sprite of `frames` frames, as
+/// DEC-8346 item 3 lays it out: the sprite's frame count in two bytes;
+/// frame `n` is local passive object `n` modulo 512.
+fn one_sprite_of(frames: u16) -> Vec<u8> {
+    let mut body = vec![0x01, 0x50, 0x00, 0x01, 1, 0, 0, 10, 1, 1, 0, 0, 0, 1, 1];
+    body.extend_from_slice(&frames.to_be_bytes());
+    for frame in 0..frames {
+        body.extend_from_slice(&((1_u16 << 11) | (3 << 9) | (frame % 512)).to_be_bytes());
+    }
+    body
+}
+
+/// DEC-8346 item 3 (REQ-6529): a sprite carries more than 255 frames, up
+/// to the whole frame pool one record holds, 4,083; one more passes the
+/// record's bytes.
+#[test]
+fn a_sprite_carries_more_than_255_frames() {
+    let body = one_sprite_of(300);
+    let record = read(&body).unwrap();
+    let sprite = record.sprites().next().unwrap();
+    assert_eq!(sprite.frame_count(), 300);
+    let frames: Vec<u16> = sprite.frames().map(ObjectReference::number).collect();
+    assert_eq!(frames.len(), 300);
+    assert_eq!((frames[255], frames[299]), (255, 299));
+    let most = one_sprite_of(4_083);
+    assert_eq!(most.len(), MAX_BYTES - 1);
+    assert_eq!(read(&most).unwrap().sprites().next().unwrap().frame_count(), 4_083);
+    assert_eq!(read(&one_sprite_of(4_084)), Err(RecordFault::Length));
 }

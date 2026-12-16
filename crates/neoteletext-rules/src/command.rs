@@ -823,8 +823,8 @@ impl Place {
 /// Only each operation's length is read, never its fields, so a bound
 /// field's constant may be anything (RULE-106).
 fn operation_at(body: &[u8], item: u8) -> Option<(usize, u8, u8)> {
-    let count = body.get(animate::RECORD_COUNT_AT).copied()?;
-    if item >= count {
+    let count = animate::record_count(body)?;
+    if u16::from(item) >= count {
         return None;
     }
     let mut at = animate::RECORD_FIXED;
@@ -882,15 +882,16 @@ fn place_of(kind: u8, body: &[u8], binding: Binding) -> Result<Place, Fault> {
                 (field::Y, animate::code::MOVE) => {
                     place(own.saturating_add(3), Form::I16, i32::from(i16::MIN), i32::from(i16::MAX))
                 }
-                (field::FRAME, animate::code::FRAME) => place(own, Form::U8, 0, i32::from(MAX_FRAME)),
+                (field::FRAME, animate::code::FRAME) => place(own, Form::U16, 0, i32::from(MAX_FRAME)),
                 (field::LOOK, animate::code::LOOK) => place(own, Form::U8, 0, i32::from(MAX_LOOK)),
                 // `order`: the layer, then the order.
                 (field::ORDER, animate::code::ORDER) => {
                     place(own.saturating_add(1), Form::I8, i32::from(i8::MIN), i32::from(i8::MAX))
                 }
-                // `cycle`: the first and the last frame, then the period.
+                // `cycle`: the first and the last frame, two bytes each
+                // (DEC-8346 item 1), then the period.
                 (field::PERIOD, animate::code::CYCLE) => {
-                    place(own.saturating_add(2), Form::U16, 1, i32::from(MAX_CYCLE_PERIOD))
+                    place(own.saturating_add(4), Form::U16, 1, i32::from(MAX_CYCLE_PERIOD))
                 }
                 _ => Err(Fault::Binding("field of this operation")),
             }
@@ -982,8 +983,8 @@ fn fill(kind: u8, body: &[u8], bindings: &[Binding], fill: &Fill<'_>, out: &mut 
         return Bound { length: body.len(), skipped: 0 };
     }
     // Close the record up over the operations left out.
-    let count = body.get(animate::RECORD_COUNT_AT).copied().unwrap_or(0);
-    let (mut from, mut to, mut kept) = (animate::RECORD_FIXED, animate::RECORD_FIXED, 0_u8);
+    let count = animate::record_count(body).unwrap_or(0);
+    let (mut from, mut to, mut kept) = (animate::RECORD_FIXED, animate::RECORD_FIXED, 0_u16);
     for item in 0..count {
         let length = out.get(from).copied().and_then(animate::length_of).unwrap_or(0);
         if dropped.checked_shr(u32::from(item)).unwrap_or(0) & 1 == 0 {
@@ -998,8 +999,8 @@ fn fill(kind: u8, body: &[u8], bindings: &[Binding], fill: &Fill<'_>, out: &mut 
         }
         from = from.saturating_add(length);
     }
-    if let Some(slot) = out.get_mut(animate::RECORD_COUNT_AT) {
-        *slot = kept;
+    if let Some(slot) = out.get_mut(animate::RECORD_COUNT_AT..animate::RECORD_FIXED) {
+        slot.copy_from_slice(&kept.to_be_bytes());
     }
     let skipped = usize::from(count.saturating_sub(kept));
     Bound { length: if kept == 0 { 0 } else { to }, skipped }
@@ -1008,7 +1009,7 @@ fn fill(kind: u8, body: &[u8], bindings: &[Binding], fill: &Fill<'_>, out: &mut 
 // RULE-106: an `ANIMATE` operation's place has a bit in the word that
 // marks those left out. A command's body is at most `MAX_COMMAND_BYTES`,
 // and every operation takes at least its code and its target, so a group's
-// `ANIMATE` holds at most 62 operations, whatever its count byte could
+// `ANIMATE` holds at most 62 operations, whatever its two-byte count could
 // say (an `ANIMATE` record the server sends is never bound).
 const _: () = assert!((MAX_COMMAND_BYTES - animate::RECORD_FIXED) / animate::OPERATION_FIXED <= u64::BITS as usize);
 

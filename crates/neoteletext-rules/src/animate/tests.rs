@@ -7,6 +7,7 @@
 )]
 
 use super::*;
+use crate::limits::MAX_FRAME;
 
 const OBJECT: Target = Target::object(0x1234);
 
@@ -25,10 +26,10 @@ fn each_operation_is_its_bytes() {
         (OperationKind::Look(2), &[7, 2, 0x12, 0x34, 2]),
         (OperationKind::Move { relative: true, x: -8, y: 300 }, &[15, 2, 0x12, 0x34, 1, 0xFF, 0xF8, 0x01, 0x2C]),
         (OperationKind::Order { layer: 255, order: -1 }, &[16, 2, 0x12, 0x34, 255, 0xFF]),
-        (OperationKind::Frame(15), &[17, 2, 0x12, 0x34, 15]),
+        (OperationKind::Frame(15), &[17, 2, 0x12, 0x34, 0, 15]),
         (
             OperationKind::Cycle { first: 1, last: 4, period: 3600, once: true },
-            &[18, 2, 0x12, 0x34, 1, 4, 0x0E, 0x10, 1],
+            &[18, 2, 0x12, 0x34, 0, 1, 0, 4, 0x0E, 0x10, 1],
         ),
         (OperationKind::StopCycle, &[19, 2, 0x12, 0x34]),
         (OperationKind::Reset, &[20, 2, 0x12, 0x34]),
@@ -44,7 +45,7 @@ fn each_operation_is_its_bytes() {
         }
         assert!(is_code(expected[0]));
     }
-    assert_eq!(MAX_OPERATION_BYTES, 9);
+    assert_eq!(MAX_OPERATION_BYTES, 11);
     for code in [0, 4, 8, 14, 21] {
         assert!(!is_code(code));
         assert_eq!(read(&[code, 2, 0, 1, 0, 0, 0, 0, 0]), Err(Fault::Range("operation code")));
@@ -63,14 +64,19 @@ fn operations_are_bounded() {
     let [high, low] = MAX_CONTROL.to_be_bytes();
     assert_eq!(read(&[5, 1, high, low]).map(|read| read.0.target), Ok(Target::control(MAX_CONTROL)));
     let [high, low] = (MAX_CONTROL + 1).to_be_bytes();
-    for refused in
-        [[5, 1, high, low, 0], [5, 1, 0, 0, 0], [5, 2, 0, 0, 0], [5, 0, 0, 0, 0], [5, 3, 0, 0, 0], [17, 1, 0, 1, 0]]
-    {
+    for refused in [
+        [5, 1, high, low, 0, 0],
+        [5, 1, 0, 0, 0, 0],
+        [5, 2, 0, 0, 0, 0],
+        [5, 0, 0, 0, 0, 0],
+        [5, 3, 0, 0, 0, 0],
+        [17, 1, 0, 1, 0, 0],
+    ] {
         assert_eq!(read(&refused), Err(Fault::Range("operation's target")), "{refused:?}");
     }
     assert_eq!(read(&[5, 4, 0, 1]), Err(Fault::Range("operation's target")));
     assert_eq!(read(&[15, 2, 0, 1, 2, 0, 0, 0, 0]), Err(Fault::Reserved("move flags")));
-    assert_eq!(read(&[18, 2, 0, 1, 0, 1, 0, 1, 0x80]), Err(Fault::Reserved("cycle flags")));
+    assert_eq!(read(&[18, 2, 0, 1, 0, 0, 0, 1, 0, 1, 0x80]), Err(Fault::Reserved("cycle flags")));
     for bad in [
         OperationKind::Look(4),
         OperationKind::Order { layer: 4, order: 0 },
@@ -96,17 +102,19 @@ fn operations_are_bounded() {
     assert_eq!(read(&out[..length]).map(|read| read.0), Ok(slowest));
 }
 
-/// ANIM-6, ANIM-14 (TODO-7749 step 14, DEC-8009): a frame number is any
-/// the operation's byte holds, 0 to 255, for `frame` and for a cycle's
+/// ANIM-6, ANIM-14 (DEC-8346 item 1): a frame number is any the
+/// operation's two bytes hold, 0 to 65,535, for `frame` and for a cycle's
 /// first and last, written and read back whole.
 #[test]
-fn every_frame_number_the_byte_holds_is_one() {
+fn every_frame_number_the_two_bytes_hold_is_one() {
+    assert_eq!(MAX_FRAME, u16::MAX);
     for kind in [
         OperationKind::Frame(16),
-        OperationKind::Frame(u8::MAX),
+        OperationKind::Frame(256),
+        OperationKind::Frame(MAX_FRAME),
         OperationKind::Cycle { first: 0, last: 16, period: 1, once: false },
-        OperationKind::Cycle { first: 0, last: u8::MAX, period: 1, once: true },
-        OperationKind::Cycle { first: u8::MAX, last: u8::MAX, period: 1, once: false },
+        OperationKind::Cycle { first: 0, last: MAX_FRAME, period: 1, once: true },
+        OperationKind::Cycle { first: MAX_FRAME, last: MAX_FRAME, period: 1, once: false },
     ] {
         let operation = Operation { target: OBJECT, kind };
         assert_eq!(operation.check(), Ok(()), "{kind:?}");
@@ -115,9 +123,9 @@ fn every_frame_number_the_byte_holds_is_one() {
         assert_eq!(read(&out[..length]).map(|read| read.0), Ok(operation), "{kind:?}");
     }
     let mut state = AnimationState::default();
-    state.apply(OperationKind::Cycle { first: 250, last: u8::MAX, period: 1, once: true }, (0, 0), 0);
+    state.apply(OperationKind::Cycle { first: MAX_FRAME - 5, last: MAX_FRAME, period: 1, once: true }, (0, 0), 0);
     assert!(state.advance(10));
-    assert_eq!((state.frame, state.cycle), (u8::MAX, None), "a cycle runs to frame 255 and ends there");
+    assert_eq!((state.frame, state.cycle), (MAX_FRAME, None), "a cycle runs to frame 65,535 and ends there");
 }
 
 /// ANIM-6 (REQ-6529): each operation's effect on the state, and the fold
@@ -181,7 +189,7 @@ fn the_frame_formulas_hold_at_their_edges() {
     }
     // The last tick there is.
     let steps = (u32::MAX - 100) / 30;
-    assert_eq!(looping.frame_at(u32::MAX).0, 3 + u8::try_from(steps % 4).unwrap());
+    assert_eq!(looping.frame_at(u32::MAX).0, 3 + u16::try_from(steps % 4).unwrap());
     // Once: min(first + (t − s) ÷ p, last), ended when last is reached.
     let once = Cycle { once: true, ..looping };
     for (tick, frame, ended) in [(100, 3, false), (130, 4, false), (189, 5, false), (190, 6, true), (5000, 6, true)] {
@@ -252,11 +260,11 @@ fn the_animate_record_names_one_page() {
     let mut out = [0_u8; MAX_RECORD_BYTES];
     let length = write_record(0x101, 0x0002, &operations, &mut out).unwrap();
     let body = &out[..length];
-    assert_eq!(body, [0x01, 0x01, 0x00, 0x02, 2, 0, 5, 2, 0x12, 0x34, 7, 1, 0, 3, 1]);
+    assert_eq!(body, [0x01, 0x01, 0x00, 0x02, 0, 2, 5, 2, 0x12, 0x34, 7, 1, 0, 3, 1]);
     let (header, bytes) = read_record(body).unwrap();
     assert_eq!(header, RecordHeader { page: 0x101, sub: 0x0002, count: 2 });
     assert!(super::operations(bytes).eq(operations));
-    for (code, length) in [(5, 4), (6, 4), (7, 5), (15, 9), (16, 6), (17, 5), (18, 9), (19, 4), (20, 4)] {
+    for (code, length) in [(5, 4), (6, 4), (7, 5), (15, 9), (16, 6), (17, 6), (18, 11), (19, 4), (20, 4)] {
         assert_eq!(length_of(code), Some(length), "{code}");
     }
     assert_eq!(length_of(8), None);
@@ -265,14 +273,61 @@ fn the_animate_record_names_one_page() {
     any[2..4].copy_from_slice(&[0x3F, 0x7F]);
     assert_eq!(read_record(&any), Err(Fault::Range("sub-code")));
     let mut none = body.to_vec();
-    none[4] = 0;
+    none[5] = 0;
     assert_eq!(read_record(&none), Err(Fault::Range("animate count")));
-    let mut reserved = body.to_vec();
-    reserved[5] = 1;
-    assert_eq!(read_record(&reserved), Err(Fault::Reserved("animate")));
+    // The count is two bytes (DEC-8346 item 2): 258 operations are not
+    // there.
+    let mut more = body.to_vec();
+    more[4] = 1;
+    assert_eq!(read_record(&more), Err(Fault::Short));
     let mut long = body.to_vec();
     long.push(0);
     assert_eq!(read_record(&long), Err(Fault::Trailing));
     assert_eq!(read_record(&body[..length - 1]), Err(Fault::Short));
     assert_eq!(write_record(0x101, 0, &[], &mut out), Err(Fault::Range("animate count")));
+}
+
+/// DEC-8346 items 1 and 2 (REQ-6529): an ANIMATE record counts its
+/// operations in two bytes, and `frame` and `cycle` name frames in two
+/// bytes, so an operation shows an object's 256th frame and beyond.
+#[test]
+fn frames_past_the_255th_are_named_in_two_bytes() {
+    #[rustfmt::skip]
+    let body: &[u8] = &[
+        0x01, 0x01, 0x00, 0x01, 0x00, 0x02,
+        17, 2, 0x12, 0x34, 0x01, 0x2C,
+        18, 2, 0x12, 0x34, 0x01, 0x00, 0x01, 0x2B, 0x00, 0x03, 1,
+    ];
+    let (header, bytes) = read_record(body).unwrap();
+    assert_eq!(usize::from(header.count), 2);
+    let kinds: std::vec::Vec<OperationKind> = operations(bytes).map(|operation| operation.kind).collect();
+    assert_eq!(kinds.len(), 2);
+    assert!(matches!(kinds[0], OperationKind::Frame(frame) if u32::from(frame) == 300), "{kinds:?}");
+    assert!(
+        matches!(kinds[1], OperationKind::Cycle { first, last, period: 3, once: true }
+            if u32::from(first) == 256 && u32::from(last) == 299),
+        "{kinds:?}"
+    );
+    // The state holds the frame in force: the 300th frame's number, 299,
+    // once the cycle has run its course.
+    let state = fold(AnimationState::default(), kinds.iter().copied(), (0, 0), 0);
+    assert_eq!(u32::from(state.frame_at(1 + 3 * 43)), 299);
+}
+
+/// ANIM-6 (DEC-8346 item 2): an ANIMATE record carries as many operations
+/// as its 8,184 bytes hold, 2,044 of the smallest, so more than 255
+/// objects change together; one more passes the bytes and is refused.
+#[test]
+fn a_record_carries_as_many_operations_as_its_bytes_hold() {
+    assert_eq!((MAX_RECORD_BYTES, MAX_RECORD_OPERATIONS), (8_184, 2_044));
+    let show = |number: u16| Operation { target: Target::object(number), kind: OperationKind::Show };
+    let most: std::vec::Vec<Operation> = (1..=2_044).map(show).collect();
+    let mut out = [0_u8; MAX_RECORD_BYTES + 4];
+    let length = write_record(0x101, 0, &most, &mut out).unwrap();
+    assert_eq!(length, 6 + 2_044 * 4);
+    let (header, bytes) = read_record(&out[..length]).unwrap();
+    assert_eq!(header.count, 2_044);
+    assert!(operations(bytes).eq(most.iter().copied()));
+    let over: std::vec::Vec<Operation> = (1..=2_045).map(show).collect();
+    assert_eq!(write_record(0x101, 0, &over, &mut out), Err(Fault::Range("animate length")));
 }

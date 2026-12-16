@@ -117,7 +117,7 @@ fn sprites_record(sprites: &[SpriteFields<'_>]) -> String {
     for &(number, layer, (row, column), (height, width), frames) in sprites {
         body.extend_from_slice(&number.to_be_bytes());
         body.extend_from_slice(&[0b01, layer, 0, column.to_be_bytes()[0], row.to_be_bytes()[0], width, height]);
-        body.push(u8::try_from(frames.len()).unwrap());
+        body.extend_from_slice(&u16::try_from(frames.len()).unwrap().to_be_bytes());
         for letter in frames {
             let designation = LETTERS.iter().find(|(_, held)| held == letter).unwrap().0;
             // A local Passive object: source 01, type 11, then its number.
@@ -250,7 +250,7 @@ fn golden_script() -> String {
     // ANIMATE inside a frame: move sprite 2 down two rows and hide sprite 1,
     // both seen at the frame's end and neither before it.
     let animate =
-        hexadecimal(&[&[0x01, 0x00, 0x00, 0x00, 2, 0][..], &[15, 2, 0, 2, 1, 0, 0, 0, 2], &[6, 2, 0, 1]].concat());
+        hexadecimal(&[&[0x01, 0x00, 0x00, 0x00, 0, 2][..], &[15, 2, 0, 2, 1, 0, 0, 0, 2], &[6, 2, 0, 1]].concat());
     let begin = hexadecimal(&[0x01, 0x00, 0x00, 0x00, 1, 0, 0, 7]);
     let end = hexadecimal(&[0x01, 0x00, 0x00, 0x00, 2, 0, 0, 7]);
     format!(

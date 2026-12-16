@@ -583,33 +583,34 @@ const ANIMATED_CONTROLS: usize = 202;
 /// state count never binds before either (DEC-8009 item 3). Asserted in
 /// `controls` to be their sum.
 pub const MAX_ANIMATED_OBJECTS: usize = MAX_SPRITES + ANIMATED_CONTROLS;
-/// The frames of a sprite (ANIM-7, ANIM-14, ANIM-16): every count the
-/// SPRITES record's one-byte frame count carries, 255 (REQ-7743 item 4,
-/// imposed by the format; the owner's DEC-8017). A sprite's frames lie in
-/// its sub-page's frame pool, so what they cost in memory is bounded by
-/// [`MAX_POOLED_FRAMES`], not by this count times the sprites. A frame
-/// number beyond a sprite's frames shows its last.
-pub const MAX_OBJECT_FRAMES: usize = 255;
-const _: () = assert!(MAX_OBJECT_FRAMES == u8::MAX as usize, "every frame count the record's byte carries");
 /// The frames all the sprites of a sub-page hold together, in its one frame
-/// pool (ANIM-7, DEC-8017): the most one SPRITES record can carry within
-/// the record frame's largest body, 8,184 bytes. A record is 6 fixed bytes,
-/// then 10 a sprite and 2 a frame, and a sprite has at most 255 frames. So
-/// 16 sprites carry the most, 4,009 frames (6 + 16 × 10 + 4,009 × 2 = 8,184
-/// bytes): 15 carry at most 15 × 255 = 3,825, and each sprite beyond 16
-/// takes the room of five frames. REQ-7743 item 2: this is the memory the
-/// sprites' frames take, two bytes each, bounded by the bytes that carry
-/// them. This module depends on nothing, so the SPRITES record's module in
-/// `neoteletext-web` derives the figure from its layout and the frame's
-/// body and asserts it equal.
-pub const MAX_POOLED_FRAMES: usize = 4_009;
-const _: () = assert!(MAX_POOLED_FRAMES >= MAX_OBJECT_FRAMES, "one sprite's frames fit the pool");
+/// pool (ANIM-7, DEC-8017, DEC-8346 item 3): the most one SPRITES record
+/// can carry within the record frame's largest body, 8,184 bytes. A record
+/// is 6 fixed bytes, then 11 a sprite (its frame count is two bytes) and 2
+/// a frame, so one sprite carries the most, 4,083 frames (6 + 11 + 4,083 ×
+/// 2 = 8,183 bytes); each sprite more takes the room of its 11 bytes.
+/// REQ-7743 item 2: this is the memory the sprites' frames take, two bytes
+/// each, held inline in `Sprites` on every target, Cortex-M0 included
+/// (8,166 bytes; 4,009 frames before DEC-8346, 148 bytes less), bounded by
+/// the bytes that carry them. This module depends on nothing, so the
+/// SPRITES record's module in `neoteletext-web` derives the figure from
+/// its layout and the frame's body and asserts it equal.
+pub const MAX_POOLED_FRAMES: usize = 4_083;
+/// The frames of a sprite (ANIM-7, ANIM-14, ANIM-16): the whole frame
+/// pool, [`MAX_POOLED_FRAMES`], which one record's one sprite carries
+/// (DEC-8346 item 3; it was 255, the SPRITES record's one-byte frame
+/// count, DEC-8017). The record's two-byte count carries more, so the
+/// pool, which is memory, is the bound. A frame number beyond a sprite's
+/// frames shows its last.
+pub const MAX_OBJECT_FRAMES: usize = MAX_POOLED_FRAMES;
+const _: () = assert!(MAX_OBJECT_FRAMES <= u16::MAX as usize, "every frame count the record's two bytes carry");
 /// The highest frame number an operation names (ANIM-6): every value of
-/// the byte that holds it (REQ-7743 item 4, imposed by the format;
-/// TODO-7749 step 14). The rules crate's `MAX_FRAME` is asserted equal
-/// where both are linked.
-pub const LAST_FRAME: u8 = 255;
-const _: () = assert!(LAST_FRAME == u8::MAX, "every frame number the operation's byte carries");
+/// the two bytes that hold it, 65,535 (DEC-8346 item 1; REQ-7743 item 4,
+/// imposed by the format; it was 255, one byte, TODO-7749 step 14). A
+/// frame number costs nothing beyond its field: the frames an object
+/// holds are bounded by its renderer's memory. The rules crate's
+/// `MAX_FRAME` is asserted equal where both are linked.
+pub const LAST_FRAME: u16 = u16::MAX;
 const _: () = assert!(MAX_OBJECT_FRAMES <= LAST_FRAME as usize + 1, "an operation names every frame of a sprite");
 /// The longest period of a cycle, in ticks (ANIM-6): every period the
 /// ANIMATE record's 16-bit field carries, 65,535 ticks, about 18 minutes.

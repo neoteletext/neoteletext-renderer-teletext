@@ -372,7 +372,7 @@ mod tests {
             ("5 move 1 2 3 absolute", "where only \"relative\" may stand"),
             ("5 order 1 4 0", "the layer is 0 to 3"),
             ("5 order 1 keep 128", "the order is not a number in its range"),
-            ("5 frame 1 256", "the frame is not a number in its range"),
+            ("5 frame 1 65536", "the frame is not a number in its range"),
             ("5 cycle 1 0 3", "the period is missing"),
             ("5 cycle 1 0 3 6 twice", "where only \"once\" may stand"),
             ("5 record RULES 00", "is not a record a script applies"),

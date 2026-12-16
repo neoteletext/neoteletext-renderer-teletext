@@ -1,9 +1,8 @@
 //! The `NAPLPS_OBJECTS` record (animation.md ANIM-11, ANIM-23; REQ-6529,
 //! REQ-TST-040; TODO-6657): the reader never panics, holds a record to the
-//! record frame's bytes, with objects of distinct numbers and at most 255
-//! frames each, labels and a title to their bounds of plain text, one
-//! object redefined to exactly one, and accepts only what its writer can
-//! write.
+//! record frame's bytes, with objects of distinct numbers, labels and a
+//! title to their bounds of plain text, merged objects one or more and
+//! never titled, and accepts only what its writer can write.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -29,9 +28,9 @@ fuzz_target!(|data: &[u8]| {
     assert!(record.title.is_none_or(|title| !title.is_empty() && title.len() <= MAX_TITLE_BYTES));
     let contents = match record.scope {
         Scope::Whole => Contents::Whole { objects: &objects, title: record.title },
-        Scope::One => {
-            assert!(objects.len() == 1 && record.title.is_none(), "one object, no title");
-            Contents::One(objects[0])
+        Scope::Merge => {
+            assert!(!objects.is_empty() && record.title.is_none(), "one or more objects, no title");
+            Contents::Merge(&objects)
         }
     };
     let mut reader = RecordReader::new();

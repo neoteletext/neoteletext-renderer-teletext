@@ -55,10 +55,11 @@ fn a_state_is_its_bytes() {
     assert_eq!(bytes[sequences..sequences + 10], [2, 1, 0, 0, 0, 3, 0, 0, 0, 12]);
     assert_eq!(bytes[sequences + 1 + SEQUENCE_BYTES], 2);
     let targets = sequences + 1 + 2 * SEQUENCE_BYTES;
-    // One target of twelve bytes, one value of twelve.
-    assert_eq!(bytes[targets..targets + 13], [1, 2, 0x01, 0x2D, 3, 0, 2, 0x02, 0xBC, 0xFE, 0x84, 2, 0xFF]);
-    assert_eq!(bytes[targets + 13..], [1, 5, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 41]);
-    assert_eq!(TARGET_BYTES, 12);
+    // One target of thirteen bytes, its frame in two (DEC-8346 item 1),
+    // one value of twelve.
+    assert_eq!(bytes[targets..targets + 14], [1, 2, 0x01, 0x2D, 3, 0, 0, 2, 0x02, 0xBC, 0xFE, 0x84, 2, 0xFF]);
+    assert_eq!(bytes[targets + 14..], [1, 5, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 41]);
+    assert_eq!(TARGET_BYTES, 13);
     // Cut short anywhere, it is refused; a byte more is trailing.
     for cut in 0..length {
         assert!(decode(&bytes[..cut]).is_err(), "{cut}");
@@ -125,6 +126,6 @@ fn a_state_is_bounded() {
     assert_eq!(refused(targets + 1, 3), Err(Fault::Range("target")));
     assert_eq!(refused(targets + 4, 8), Err(Fault::Reserved("target flags")));
     assert_eq!(refused(targets + 5, 4), Err(Fault::Range("target")));
-    assert_eq!(refused(targets + 13, 65), Err(Fault::Limit("MAX_TABLE_VALUES")));
-    assert_eq!(refused(targets + 14, 9), Err(Fault::Range("value's space")));
+    assert_eq!(refused(targets + 14, 65), Err(Fault::Limit("MAX_TABLE_VALUES")));
+    assert_eq!(refused(targets + 15, 9), Err(Fault::Range("value's space")));
 }

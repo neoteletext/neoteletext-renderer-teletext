@@ -733,7 +733,7 @@ impl Names<'_> {
                         .unwrap_or(0),
                 },
                 operation::FRAME => OperationKind::Frame(
-                    u8::try_from(small("frame", field::FRAME, 0, i64::from(MAX_FRAME), binder)?).unwrap_or(0),
+                    u16::try_from(small("frame", field::FRAME, 0, i64::from(MAX_FRAME), binder)?).unwrap_or(0),
                 ),
                 _ => OperationKind::Cycle {
                     first: bounded(op.get("first"), 0, i64::from(MAX_FRAME), &format!("{path}.first"))?,

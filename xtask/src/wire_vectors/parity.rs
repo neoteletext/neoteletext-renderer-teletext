@@ -51,7 +51,7 @@ pub fn hello(rows: &mut Vec<Row>) -> Result<(), String> {
         kind: "input",
         name: "hello_pictures",
         value: message(&hello)?,
-        meaning: "hello version=11 caps=12713984",
+        meaning: "hello version=12 caps=12713984",
     });
     Ok(())
 }
@@ -65,7 +65,7 @@ pub fn welcome(rows: &mut Vec<Row>) -> Result<(), String> {
         kind: "record",
         name: "welcome_pictures",
         value: hexadecimal(&packet.bytes),
-        meaning: "welcome version=11 caps=12713984 record=0",
+        meaning: "welcome version=12 caps=12713984 record=0",
     });
     Ok(())
 }

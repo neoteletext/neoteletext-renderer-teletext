@@ -215,13 +215,14 @@ impl Index {
     /// operation's length is read, since a bound field's constant may be
     /// anything (RULE-106).
     fn operations(&mut self, command: &CommandRef<'_>) -> Result<(), Fault> {
-        let count = command.body.get(animate::RECORD_COUNT_AT).copied().unwrap_or(0);
+        let count = animate::record_count(command.body).unwrap_or(0);
         let mut at = animate::RECORD_FIXED;
         for item in 0..count {
             let byte = |offset: usize| command.body.get(at.saturating_add(offset)).copied();
             let (Some(code), Some(kind), Some(high), Some(low)) = (byte(0), byte(1), byte(2), byte(3)) else { break };
             let Some(length) = animate::length_of(code) else { break };
-            let bound = command.bindings().any(|binding| binding.item == item && binding.field == field::TARGET);
+            let bound =
+                command.bindings().any(|binding| u16::from(binding.item) == item && binding.field == field::TARGET);
             if let (false, Some(kind)) = (bound, TargetKind::from_code(kind)) {
                 self.name(Target { kind, number: u16::from_be_bytes([high, low]) })?;
             }

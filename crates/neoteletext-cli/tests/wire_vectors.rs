@@ -422,7 +422,13 @@ fn every_row_of_the_wire_vectors_holds() {
             }
             "version" if vector.name == "subprotocols" => {
                 assert_eq!(vector.value, PUSH_SUBPROTOCOLS);
-                assert_eq!(PUSH_SUBPROTOCOLS, format!("{PUSH_SUBPROTOCOL}, {PUSH_SUBPROTOCOL_OLDEST}"));
+                // DEC-8346: one name while the newest version is the
+                // oldest, two otherwise.
+                if PUSH_SUBPROTOCOL == PUSH_SUBPROTOCOL_OLDEST {
+                    assert_eq!(PUSH_SUBPROTOCOLS, PUSH_SUBPROTOCOL);
+                } else {
+                    assert_eq!(PUSH_SUBPROTOCOLS, format!("{PUSH_SUBPROTOCOL}, {PUSH_SUBPROTOCOL_OLDEST}"));
+                }
             }
             "version" => {
                 assert_eq!(vector.name, "subprotocol");
