@@ -104,8 +104,16 @@ pub const MAX_TABLE_TARGETS: usize = 64;
 pub const MAX_WATCHED: usize = 32;
 /// Distinct drawings a table's `painted` triggers name, by a constant or
 /// by a row's `p` (DEC-7031 item 4): what the ReGIS renderer watches at
-/// once, asserted equal to its limit where both are linked.
-pub const MAX_PAINT_WATCHED: usize = 32;
+/// once, asserted equal to its `MAX_WATCHED_PAINTINGS` where both are
+/// linked. 1,024 is the renderer's measured figure (DEC-8353, renderer
+/// commit 24399b5; DEC-8338): its watch walks the drawings' shared chains
+/// once a pass, 0.246 milliseconds a tick at 1,024 on foundintelquiet4060,
+/// and holds 4 bytes a watched drawing; here the index holds 2. A table
+/// itself names at most `MAX_TRIGGERS_PER_RULE` drawings on each of
+/// `MAX_RULE_ROWS` rows (a rule without rows counting one), 512, so the
+/// bound does not bind a table; scripts meet the figure through the
+/// browser's protocol, and the rule table retires (TODO-7749).
+pub const MAX_PAINT_WATCHED: usize = 1_024;
 /// A table's image (RULE-41).
 pub const MAX_TABLE_BYTES: usize = 32_768;
 /// Image bytes in one RULES record (RULE-41): the record frame's largest
@@ -362,7 +370,7 @@ mod tests {
             ("MAX_TABLE_VALUES", 64),
             ("MAX_TABLE_TARGETS", 64),
             ("MAX_WATCHED", 32),
-            ("MAX_PAINT_WATCHED", 32),
+            ("MAX_PAINT_WATCHED", 1_024),
             ("MAX_TABLE_BYTES", 32_768),
             ("MAX_TABLE_FRAGMENT", 8172),
             ("MAX_STATE_BYTES", 1800),

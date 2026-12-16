@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::evaluator::Evaluator;
-use crate::limits::{MAX_PAINT_WATCHED, MAX_TABLE_TARGETS, MAX_TRIGGERS_PER_RULE, value_of};
+use crate::limits::{MAX_PAINT_WATCHED, MAX_ROWS, MAX_RULE_ROWS, MAX_TABLE_TARGETS, MAX_TRIGGERS_PER_RULE, value_of};
 
 /// A table of one group, a `REPORT`, and the rows `rows`.
 fn with_rows(rows: &[Row]) -> Box<Table> {
@@ -146,54 +146,43 @@ fn a_painted_trigger_is_refused_for_every_other_target() {
     assert_eq!(table.check(body_check), Ok(()));
 }
 
-/// DEC-7031 item 4 (RULE-57): a table's `painted` triggers name at most
-/// `MAX_PAINT_WATCHED` distinct drawings, by constants or by rows; one
-/// more is refused by that name, in the table and in its image.
+/// DEC-7031 item 4 (RULE-57), DEC-8338: `MAX_PAINT_WATCHED` is the ReGIS
+/// renderer's 1,024, above the most distinct drawings a table can name,
+/// `MAX_TRIGGERS_PER_RULE` on each of `MAX_RULE_ROWS` rows: a table that
+/// names all 512, four row triggers on each of two rules over the 64 rows,
+/// is taken whole, by the checks, its image and an evaluator.
 #[test]
-fn a_table_names_at_most_max_paint_watched_drawings() {
-    assert_eq!(MAX_PAINT_WATCHED, 32);
-    assert_eq!(value_of("MAX_PAINT_WATCHED"), Some(32), "a limit of RULE-57");
-    let by_constant = |count: u16| {
-        let mut table = with_rows(&[]);
-        naming_painted(&mut table, &(1..=count).collect::<Vec<u16>>());
-        table
-    };
-    let watched = u16::try_from(MAX_PAINT_WATCHED).unwrap();
-    let full = by_constant(watched);
-    assert_eq!(full.check(body_check), Ok(()));
-    assert_eq!(Index::of(&full).unwrap().painted.as_slice(), (1..=watched).collect::<Vec<u16>>());
-    assert_eq!(decoded(&image(&full)).map(|_| ()), Ok(()));
-    let over = by_constant(watched + 1);
-    assert_eq!(over.check(body_check), Err(Fault::Limit("MAX_PAINT_WATCHED")));
-    // Its image, made from one whose last trigger names drawing 1 again.
-    let mut again = by_constant(watched);
-    again.rules.push(rule_of(&[painted_object(1)], None)).unwrap();
-    let number = (watched + 1).to_be_bytes();
-    let bytes = patched(&again, [2, 0, 1], [2, number[0], number[1]]);
-    assert_eq!(decoded(&bytes).err(), Some(Fault::Limit("MAX_PAINT_WATCHED")));
-    assert!(Evaluator::new(&over, 1, body_check).is_err(), "an evaluator refuses it too");
-
-    // By rows: one rule over rows whose `p` is each drawing's number.
-    let by_rows = |count: u16| {
-        let rows: Vec<Row> = (1..=i32::from(count)).collect();
-        let mut table = with_rows(&rows);
-        let run = RowRun { first: 0, count: u8::try_from(count).unwrap() };
-        table.rules.push(rule_of(&[painted(TriggerTarget::row(TargetKind::Object, 0))], Some(run))).unwrap();
-        table
-    };
-    assert_eq!(by_rows(watched).check(body_check), Ok(()));
-    assert_eq!(by_rows(watched + 1).check(body_check), Err(Fault::Limit("MAX_PAINT_WATCHED")));
-    // The whole picture is no drawing, and takes no place among them.
-    let mut with_page = by_constant(watched);
-    with_page.rules.push(rule_of(&[painted(TriggerTarget::PAGE)], None)).unwrap();
-    assert_eq!(with_page.check(body_check), Ok(()));
+fn a_table_names_every_drawing_its_triggers_and_rows_can() {
+    assert_eq!(MAX_PAINT_WATCHED, 1_024);
+    assert_eq!(value_of("MAX_PAINT_WATCHED"), Some(1_024), "a limit of RULE-57");
+    let most = MAX_TRIGGERS_PER_RULE * MAX_RULE_ROWS;
+    assert!(most <= MAX_PAINT_WATCHED, "no table reaches the bound");
+    assert_eq!(MAX_RULE_ROWS, 2 * MAX_ROWS, "two rules over every row fill the rows a table may name");
+    let rows: Vec<Row> = (1..=i32::try_from(MAX_ROWS).unwrap()).collect();
+    let mut table = with_rows(&rows);
+    let run = Some(RowRun { first: 0, count: u8::try_from(MAX_ROWS).unwrap() });
+    for rule in 0..2 {
+        let triggers: Vec<Trigger> = (0..MAX_TRIGGERS_PER_RULE)
+            .map(|trigger| {
+                let plus = i16::try_from((rule * MAX_TRIGGERS_PER_RULE + trigger) * MAX_ROWS).unwrap();
+                painted(TriggerTarget::row(TargetKind::Object, plus))
+            })
+            .collect();
+        table.rules.push(rule_of(&triggers, run)).unwrap();
+    }
+    assert_eq!(table.check(body_check), Ok(()));
+    let mut named = Index::of(&table).unwrap().painted.as_slice().to_vec();
+    named.sort_unstable();
+    assert_eq!(named, (1..=u16::try_from(most).unwrap()).collect::<Vec<u16>>());
+    assert_eq!(decoded(&image(&table)).map(|_| ()), Ok(()));
+    assert!(Evaluator::new(&table, 1, body_check).is_ok(), "an evaluator takes it too");
 }
 
 /// DEC-7031 item 4: a drawing named by a constant and again by a row, and
 /// twice by constants, is one drawing of `MAX_PAINT_WATCHED`.
 #[test]
 fn the_same_drawing_by_a_constant_and_by_a_row_is_counted_once() {
-    let watched = u16::try_from(MAX_PAINT_WATCHED).unwrap();
+    let watched = 32_u16;
     // Drawings 1 to 32 by constants; 5 again by a constant, and 5 and 32
     // again by the rows 4 and 31 plus 1.
     let mut table = with_rows(&[4, 31]);
