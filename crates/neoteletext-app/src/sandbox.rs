@@ -39,9 +39,9 @@ pub enum SandboxError {
     /// cannot be opened among them) or the restriction of the process:
     /// what Landlock or the kernel said.
     Landlock(String),
-    /// No seccomp filter exists for this architecture, and the kernel's
-    /// Landlock cannot restrict the network either, so a process meant to
-    /// have no network would keep it (DEC-2351).
+    /// No seccomp filter exists for this architecture, so a process meant
+    /// to have no network would keep it: Landlock's network rules cover TCP
+    /// alone (DEC-2351 version 3).
     NetworkUnrestricted,
     /// The seccomp filter could not be built or loaded: what seccompiler
     /// or the kernel said.
@@ -61,7 +61,7 @@ impl core::fmt::Display for SandboxError {
             Self::Landlock(why) => write!(formatter, "cannot apply the Landlock sandbox: {why} {NO_SANDBOX_HINT}"),
             Self::NetworkUnrestricted => write!(
                 formatter,
-                "cannot apply the seccomp sandbox: no seccomp filter exists for this architecture, and this kernel's Landlock cannot restrict the network {NO_SANDBOX_HINT}"
+                "cannot apply the seccomp sandbox: no seccomp filter exists for this architecture, so nothing keeps this process off the network {NO_SANDBOX_HINT}"
             ),
             Self::Seccomp(why) => write!(formatter, "cannot apply the seccomp sandbox: {why} {NO_SANDBOX_HINT}"),
         }
@@ -141,7 +141,7 @@ mod tests {
         );
         assert_eq!(
             SandboxError::NetworkUnrestricted.to_string(),
-            "cannot apply the seccomp sandbox: no seccomp filter exists for this architecture, and this kernel's Landlock cannot restrict the network (use --no-sandbox to run without it)"
+            "cannot apply the seccomp sandbox: no seccomp filter exists for this architecture, so nothing keeps this process off the network (use --no-sandbox to run without it)"
         );
         assert_eq!(
             SandboxError::Seccomp("refused".into()).to_string(),
