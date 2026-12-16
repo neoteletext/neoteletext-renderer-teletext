@@ -144,6 +144,42 @@ fn the_cells_sprites_covered_and_cover_are_damaged() {
     assert_eq!(tracker.damage(&grid, options, None), None);
 }
 
+/// TODO-8375: row by row, two cells changed in distant rows are two spans,
+/// and the rows between them are not damaged; a changed double-height
+/// character damages its own row and the cell below; the sprites' cells
+/// are damaged in each row they cover; the whole page is every row whole.
+#[test]
+fn row_damage_holds_each_rows_own_span() {
+    let mut grid = Grid::EMPTY;
+    let mut tracker = DamageTracker::new();
+    let options = resolved(0, false);
+    let first = tracker.damage_rows(&grid, options, None);
+    let whole_rows: Vec<CellRect> = (0..ROWS as u8).map(|row| rect(row, 0, 1, COLUMNS as u8)).collect();
+    assert_eq!(first.rects().collect::<Vec<_>>(), whole_rows, "first use");
+    assert_eq!(first, RowDamage::page());
+    assert!(tracker.damage_rows(&grid, options, None).is_empty());
+    grid.cells[2][3].glyph = text(b'X');
+    grid.cells[20][30].glyph = text(b'Y');
+    grid.cells[20][33].foreground = RED;
+    let damage = tracker.damage_rows(&grid, options, None);
+    assert_eq!(damage.rects().collect::<Vec<_>>(), vec![rect(2, 3, 1, 1), rect(20, 30, 1, 4)]);
+    assert_eq!(damage.row(2), Some(rect(2, 3, 1, 1)));
+    assert_eq!(damage.row(11), None, "a row between them");
+    assert_eq!(damage.row(ROWS), None, "past the last row");
+    assert_eq!(damage.union(), Some(rect(2, 3, 19, 31)), "the one rectangle of `damage`");
+    grid.cells[5][8].size = Size::DoubleTop;
+    let damage = tracker.damage_rows(&grid, options, Some(rect(9, 1, 2, 3)));
+    assert_eq!(
+        damage.rects().collect::<Vec<_>>(),
+        vec![rect(5, 8, 1, 1), rect(6, 8, 1, 1), rect(9, 1, 1, 3), rect(10, 1, 1, 3)],
+        "double height reaches the row below; the sprites cover two rows"
+    );
+    let damage = tracker.damage_rows(&grid, options, None);
+    assert_eq!(damage.rects().collect::<Vec<_>>(), vec![rect(9, 1, 1, 3), rect(10, 1, 1, 3)], "covered before");
+    grid.screen_colour = BLUE;
+    assert_eq!(tracker.damage_rows(&grid, options, None), RowDamage::page(), "the page-wide state");
+}
+
 /// ANIM-4: the damage repaint writes the rectangle's cells and no other
 /// pixel, in both pixel formats, and refuses a rectangle off the page.
 #[test]
@@ -239,18 +275,31 @@ proptest! {
         let glyphs = GlyphSet::noto_teletext();
         let mut grid = Grid::EMPTY;
         let mut tracker = DamageTracker::new();
+        let mut row_tracker = DamageTracker::new();
         let mut pixels = vec![0xEEu8; PAGE_WIDTH * PAGE_HEIGHT];
+        let mut row_pixels = vec![0xEEu8; PAGE_WIDTH * PAGE_HEIGHT];
         for (changes, unit, level_1, reveal) in steps {
             for one in changes {
                 apply(&mut grid, one);
             }
             let phase = FlashPhase::at_unit(unit).with_level_1(level_1);
             let options = RenderOptions { colour: ColourMode::Resolved(phase), ..resolved(0, reveal) };
-            if let Some(damage) = tracker.damage(&grid, options, None) {
+            let damage = tracker.damage(&grid, options, None);
+            if let Some(damage) = damage {
                 let mut buffer = IndexBuffer { format: IndexFormat::Bits8, data: &mut pixels, stride: PAGE_WIDTH };
                 render_rect(&grid, damage, &glyphs, options, &mut buffer).unwrap();
             }
-            prop_assert!(pixels == whole(&grid, options));
+            // TODO-8375: row by row, the same cells, and the same dots.
+            let rows = row_tracker.damage_rows(&grid, options, None);
+            prop_assert_eq!(rows.union(), damage);
+            for span in rows.rects() {
+                prop_assert_eq!(span.rows, 1);
+                let mut buffer = IndexBuffer { format: IndexFormat::Bits8, data: &mut row_pixels, stride: PAGE_WIDTH };
+                render_rect(&grid, span, &glyphs, options, &mut buffer).unwrap();
+            }
+            let expected = whole(&grid, options);
+            prop_assert!(pixels == expected);
+            prop_assert!(row_pixels == expected, "the rows' spans drawn");
         }
     }
 }

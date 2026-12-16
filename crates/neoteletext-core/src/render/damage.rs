@@ -1,6 +1,6 @@
 //! Damage-only repaint (animation.md ANIM-4, REQ-6529): which rectangle of
-//! a page changed since it was last rendered, and the rendering of that
-//! rectangle alone.
+//! a page changed since it was last rendered, or which span of each row,
+//! and the rendering of that rectangle alone.
 
 use super::changes::flash_changes;
 use super::options::{ColourMode, RenderOptions};
@@ -31,6 +31,76 @@ pub struct DamageTracker {
 impl Default for DamageTracker {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// The damage of a page row by row: for each of its 25 rows, the span of
+/// that row's cells that changed, as a rectangle one row tall, or none
+/// (TODO-8375). Two cells changed in distant rows cost their own spans,
+/// not the rows between them, which the one rectangle of
+/// [`DamageTracker::damage`] would hold; that rectangle is [`RowDamage::union`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RowDamage {
+    rows: [Option<CellRect>; ROWS],
+}
+
+impl RowDamage {
+    /// Nothing changed.
+    pub const NONE: Self = Self { rows: [None; ROWS] };
+
+    /// Every row whole.
+    #[must_use]
+    pub fn page() -> Self {
+        let mut damage = Self::NONE;
+        damage.add_rect(Some(CellRect::PAGE));
+        damage
+    }
+
+    /// The span of `row` that changed; `None` when none did, or past the
+    /// last row.
+    #[must_use]
+    pub fn row(&self, row: usize) -> Option<CellRect> {
+        self.rows.get(row).copied().flatten()
+    }
+
+    /// The span of each row that changed, top row first.
+    pub fn rects(&self) -> impl Iterator<Item = CellRect> + '_ {
+        self.rows.iter().flatten().copied()
+    }
+
+    /// The smallest rectangle holding every row's span: what
+    /// [`DamageTracker::damage`] reports.
+    #[must_use]
+    pub fn union(&self) -> Option<CellRect> {
+        self.rects().fold(None, |union, rect| CellRect::join(union, Some(rect)))
+    }
+
+    /// Whether nothing changed.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.rows.iter().all(Option::is_none)
+    }
+
+    /// Adds the cell at `row`, `column`; a cell off the page is no cell.
+    fn add_cell(&mut self, row: usize, column: usize) {
+        let (Ok(row_number), Ok(column)) = (u8::try_from(row), u8::try_from(column)) else { return };
+        if usize::from(column) >= COLUMNS {
+            return;
+        }
+        if let Some(span) = self.rows.get_mut(row) {
+            *span = CellRect::join(*span, Some(CellRect::cell(row_number, column)));
+        }
+    }
+
+    /// Adds the cells of `rect`, each row's to that row.
+    fn add_rect(&mut self, rect: Option<CellRect>) {
+        let Some(rect) = rect else { return };
+        for row in rect.row..=rect.last_row() {
+            if let Some(span) = self.rows.get_mut(usize::from(row)) {
+                let cells = CellRect { row, column: rect.column, rows: 1, columns: rect.columns };
+                *span = CellRect::join(*span, Some(cells));
+            }
+        }
     }
 }
 
@@ -73,17 +143,28 @@ impl DamageTracker {
     /// receiver's colours and row 24) or the way of drawing (cell mode,
     /// rounding, underline, colour mode) changed.
     pub fn damage(&mut self, grid: &Grid, options: RenderOptions, sprites: Option<CellRect>) -> Option<CellRect> {
-        let damage = self.compare(grid, options);
-        let damage = CellRect::join(CellRect::join(damage, self.sprites), sprites);
+        self.damage_rows(grid, options, sprites).union()
+    }
+
+    /// What changed since the last call, as [`DamageTracker::damage`]
+    /// finds it, row by row: in each row the span of the cells that the
+    /// rules of [`DamageTracker::damage`] name in that row (TODO-8375).
+    /// Every row is whole when [`DamageTracker::damage`] would report the
+    /// whole page. Drawing each row's span with [`render_rect`] gives, dot
+    /// for dot, what rendering the whole page gives.
+    pub fn damage_rows(&mut self, grid: &Grid, options: RenderOptions, sprites: Option<CellRect>) -> RowDamage {
+        let mut damage = self.compare(grid, options);
+        damage.add_rect(self.sprites);
+        damage.add_rect(sprites);
         self.last = *grid;
         self.options = Some(options);
         self.sprites = sprites;
         damage
     }
 
-    /// The rectangle of the cells that differ from the grid last seen.
-    fn compare(&self, grid: &Grid, options: RenderOptions) -> Option<CellRect> {
-        let Some(before) = self.options else { return Some(CellRect::PAGE) };
+    /// The cells that differ from the grid last seen, row by row.
+    fn compare(&self, grid: &Grid, options: RenderOptions) -> RowDamage {
+        let Some(before) = self.options else { return RowDamage::page() };
         let last = &self.last;
         let same_drawing = (before.mode, before.rounding, before.underline)
             == (options.mode, options.rounding, options.underline)
@@ -94,7 +175,7 @@ impl DamageTracker {
             && last.receiver_colours == grid.receiver_colours
             && last.screen_colour == grid.screen_colour;
         if !same_drawing || !same_page {
-            return Some(CellRect::PAGE);
+            return RowDamage::page();
         }
         let reveal_changed = before.reveal != options.reveal;
         let phases = match (before.colour, options.colour) {
@@ -102,13 +183,8 @@ impl DamageTracker {
             _ => None,
         };
         let resolved = !matches!(options.colour, ColourMode::Palette);
-        let mut damage = None;
-        let mut add = |row: usize, column: usize| {
-            let (Ok(row), Ok(column)) = (u8::try_from(row), u8::try_from(column)) else { return };
-            if usize::from(row) < ROWS && usize::from(column) < COLUMNS {
-                damage = CellRect::join(damage, Some(CellRect::cell(row, column)));
-            }
-        };
+        let mut damage = RowDamage::NONE;
+        let mut add = |row: usize, column: usize| damage.add_cell(row, column);
         for (row, (cells, old_cells)) in grid.cells.iter().zip(&last.cells).enumerate() {
             if grid.row_colours.get(row) != last.row_colours.get(row) {
                 add(row, 0);
