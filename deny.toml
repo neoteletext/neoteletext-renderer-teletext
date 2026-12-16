@@ -49,4 +49,6 @@ unknown-git = "deny"
 allow-git = [
     "https://github.com/neoteletext/neoteletext-renderer-regis",
     "https://github.com/neoteletext/neoteletext-renderer-naplps",
+    "file:///Users/andrewstuart/devel/neoteletext-renderer-regis",
+    "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps",
 ]
