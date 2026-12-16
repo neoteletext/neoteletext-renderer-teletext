@@ -423,10 +423,11 @@ fn a_bound_target_number_is_an_identity() {
         let by_other = two.clone().bound(Binding::of_operation(0, field::TARGET, source));
         assert_eq!(check_built(&by_other), refusal, "{source:?}");
     }
-    // Control 1 plus 31 is control 32, the last; plus 32 is none.
-    let (body, skipped) = resolved(&by_row, 31);
-    assert_eq!((body[4], &body[6..10], skipped), (2, &[7, 1, 0, 32][..], 0));
-    let (body, skipped) = resolved(&by_row, 32);
+    // Control 1 plus 201 is control 202, the last (`MAX_CONTROL`); plus
+    // 202 is none.
+    let (body, skipped) = resolved(&by_row, 201);
+    assert_eq!((body[4], &body[6..10], skipped), (2, &[7, 1, 0, 202][..], 0));
+    let (body, skipped) = resolved(&by_row, 202);
     assert_eq!(skipped, 1);
     assert_eq!(body, [0x01, 0x01, 0x00, 0x01, 1, 0, 5, 2, 0, 7], "the other operation stands");
     let (body, skipped) = resolved(&by_row, -1);

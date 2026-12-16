@@ -90,17 +90,28 @@ fn a_control_that_breaks_a_rule_is_dropped_and_counted() {
     assert_eq!(controls(&header).dropped, 1);
 }
 
-/// REQ-INT-118: at most `MAX_CONTROLS`.
+/// REQ-INT-118 (DEC-8338): `MAX_CONTROLS` is every control a page's local
+/// triplets can declare, so a page that fills all 208 with controls, 40 a
+/// row on six rows, keeps every one and drops none: 202, the last on the
+/// sixth row.
 #[test]
-fn a_page_has_at_most_max_controls() {
+fn every_control_the_triplets_can_declare_is_kept() {
     let mut triplets = Vec::new();
-    for at in 1..=17u8 {
-        triplets.extend([row(at), control(0, 10, false), control(20, 10, false)]);
+    for at in 1..=u8::MAX {
+        let room = usize::from(LOCAL_TRIPLETS) - triplets.len();
+        if room < 2 {
+            break;
+        }
+        triplets.push(row(at));
+        triplets.extend((0_u8..).take((room - 1).min(COLUMNS)).map(|column| control(column, 1, false)));
     }
+    assert_eq!(triplets.len(), usize::from(LOCAL_TRIPLETS), "every local triplet used");
     let all = controls(&page_with(&triplets));
-    assert_eq!(all.list.len(), MAX_CONTROLS);
-    assert_eq!(all.dropped, 34 - 32, "17 rows of two: the last two dropped");
-    assert_eq!(all.list.as_slice()[MAX_CONTROLS - 1].row, 16);
+    assert_eq!((all.list.len(), all.dropped), (202, 0));
+    assert_eq!(MAX_CONTROLS, 202);
+    let last = all.list.as_slice()[MAX_CONTROLS - 1];
+    assert_eq!((last.row, last.column, last.width, last.height), (6, 1, 1, 1));
+    assert_eq!(all.at(6, 1), Some(MAX_CONTROLS - 1), "the hit test finds the last");
 }
 
 /// REQ-INT-117: the local enhancement data ends at a Termination Marker,

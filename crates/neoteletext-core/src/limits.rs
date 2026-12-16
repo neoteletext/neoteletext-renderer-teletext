@@ -572,8 +572,12 @@ pub const FIRST_SPRITE_LAYER: u8 = 1;
 /// so `sprites` asserts it equal to `consts::OBJECT_INVOCATIONS_PER_TYPE`.
 pub const MAX_SPRITES: usize = 127;
 /// The controls of a page that may hold animation state: every one of
-/// them, `controls::MAX_CONTROLS`, which `controls` asserts equal.
-const ANIMATED_CONTROLS: usize = 32;
+/// them, `controls::MAX_CONTROLS`, which `controls` asserts equal. That is
+/// every control a page's 208 local triplets can declare: 208 less the six
+/// Set Active Position triplets its controls' rows need at 40 controls a
+/// row, 202 (DEC-8338). This module depends on nothing, so the figure is
+/// derived where `controls` is.
+const ANIMATED_CONTROLS: usize = 202;
 /// The sprites and controls of a sub-page that hold animation state at
 /// once (ANIM-6, ANIM-16): every sprite and every control, so that the
 /// state count never binds before either (DEC-8009 item 3). Asserted in

@@ -222,7 +222,7 @@ impl TargetKind {
 pub struct Target {
     /// What kind of thing.
     pub kind: TargetKind,
-    /// Which: 0 for the page; a control 1 to 32; an object 1 to 65,535; a
+    /// Which: 0 for the page; a control 1 to `MAX_CONTROL`; an object 1 to 65,535; a
     /// rectangle 0 to 15.
     pub number: u16,
 }

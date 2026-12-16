@@ -21,7 +21,7 @@
 use crate::acq::StoredPage;
 use crate::consts::{
     ADJACENT_CLUT_FLIP, COLUMNS, CONTROL_JOINED, CONTROL_WIDTH_MASK, LOCAL_TRIPLETS, MODE_CONTROL, PACKET_FIRST_ROW,
-    PACKET_LAST_TEXT_ROW, ROW_ADDRESS_LAST,
+    PACKET_LAST_TEXT_ROW, ROW_ADDRESS_BASE, ROW_ADDRESS_LAST,
 };
 use crate::level1::{Cell, Grid};
 use crate::objects::{Body, Fetch, row_of};
@@ -29,11 +29,32 @@ use crate::packet::TripletFunction;
 use crate::sprites::{Animation, ForcedLook, SpriteCells, Target};
 use crate::types::{CellRect, DotRect, FixedVec};
 
-/// The most controls a page has: a control triplet beyond them is dropped
-/// (REQ-INT-118). A page's 208 local triplets could declare more, one a
-/// triplet, but a page of 23 rows holds no more distinct things to press
-/// than a list down it and a row of buttons.
-pub const MAX_CONTROLS: usize = 32;
+/// The most controls a page has: every control its local enhancement data
+/// can declare, so that the count never binds before the triplets do
+/// (REQ-INT-118; DEC-8338, the owner's "permissive" limits). A control is
+/// one triplet, whose address is its first column, 0 to 39 (Table 29's
+/// column addresses), and the controls of one row share that row's one
+/// Set Active Position triplet (REQ-L25-003). Controls may not overlap, so
+/// a row holds at most `COLUMNS` of them, one cell each, and each row
+/// address carries at most `COLUMNS` controls: `COLUMNS + 1` triplets. The
+/// page's `LOCAL_TRIPLETS` (208) then hold five full rows and a sixth row
+/// address with two controls, 208 less 6 row addresses: 202. No
+/// Termination Marker is needed when the data fills every triplet and no
+/// Object Definition follows (EN 300 706 Annex A.3: it separates the local
+/// data from the objects); a page that ends with one reaches 201.
+///
+/// Measured on 16 December 2026 against 32 (DEC-8338): on Cortex-M0
+/// (`thumbv6m-none-eabi`) `Controls` grows from 136 to 816 bytes and
+/// `Animation`, a state for every sprite and control
+/// (`limits::MAX_ANIMATED_OBJECTS`), from 5,096 to 10,536; flash is
+/// unchanged (`cargo xtask size`, `level15` 65,255 of 65,536 bytes). On
+/// an x86-64 host the pointer's hit test ([`Controls::at`]) over every
+/// control takes 280 nanoseconds (33 before), and reading a page that
+/// fills its triplets with controls 40 microseconds (10 before).
+pub const MAX_CONTROLS: usize = LOCAL_TRIPLETS as usize - (LOCAL_TRIPLETS as usize).div_ceil(COLUMNS + 1);
+// Table 29: addresses below the first row address are the columns, so a
+// row's controls start at no more places than it has columns.
+const _: () = assert!(ROW_ADDRESS_BASE as usize == COLUMNS);
 // ANIM-6 (DEC-8009 item 3): every sprite and every control can hold
 // animation state at once, so the state count never binds before either.
 // Asserted here, since `controls` may use `sprites` and not the reverse
@@ -107,8 +128,9 @@ pub struct Controls {
     /// The controls, in the order their first triplets come.
     pub list: FixedVec<Control, MAX_CONTROLS>,
     /// Triplets dropped (REQ-INT-118): outside rows 1 to 23 or past column
-    /// 39, of no width, a control over another control, joined to nothing
-    /// above, or beyond [`MAX_CONTROLS`].
+    /// 39, of no width, a control over another control, or joined to
+    /// nothing above. [`MAX_CONTROLS`] is every control a page's triplets
+    /// can declare, so none is dropped for the count.
     pub dropped: u16,
 }
 

@@ -123,15 +123,15 @@ fn a_rule_event_out_of_range_is_refused() {
     assert!(!with(&|event| event.body = RuleBody::Value { value: fired, reading: 97 }));
     // A firing with no event and a value name no target.
     assert!(with(&|event| event.target = Target::object(1)));
-    let unchecked = Value::target(TargetKind::Control, 33, TARGET_SHOWN);
+    let unchecked = Value::target(TargetKind::Control, MAX_CONTROL + 1, TARGET_SHOWN);
     assert!(with(&|event| event.body = RuleBody::Value { value: unchecked, reading: 0 }));
     assert!(with(&|event| event.body = RuleBody::Value { value: Value::NONE, reading: 0 }));
     let key = bytes(&key_a());
     let input = |body: &[u8], target| refused(&report(target, RuleBody::Input(body)));
     assert!(!input(&key, Target::NONE));
-    assert!(!input(&key, Target::control(32)));
+    assert!(!input(&key, Target::control(MAX_CONTROL)));
     assert!(!input(&key, Target::rect(15)));
-    assert!(input(&key, Target::control(33)));
+    assert!(input(&key, Target::control(MAX_CONTROL + 1)));
     assert!(input(&key, Target::control(0)));
     assert!(input(&key, Target::object(0)));
     assert!(input(&key, Target::rect(16)));

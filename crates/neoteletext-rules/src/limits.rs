@@ -222,8 +222,9 @@ pub const LAST_SUBCODE: u16 = SUBCODE_MASK - 1;
 /// The first generation of a table (RULE-40); 0 is no table.
 pub const FIRST_GENERATION: u16 = 1;
 /// The highest teletext control a target names (RULE-12): the engine
-/// core's control limit, asserted equal where both are linked.
-pub const MAX_CONTROL: u16 = 32;
+/// core's control limit, every control a page's 208 local triplets can
+/// declare (202, DEC-8338), asserted equal where both are linked.
+pub const MAX_CONTROL: u16 = 202;
 /// The timer identifier of the page timer (RULE-15).
 pub const PAGE_TIMER: u8 = 255;
 /// The button that matches any button (RULE-9).

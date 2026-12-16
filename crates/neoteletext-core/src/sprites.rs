@@ -319,7 +319,7 @@ impl Sprites {
 /// them, or an animation object, here a sprite by its number.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Target {
-    /// A teletext control (`controls::Controls`), 1 to 32.
+    /// A teletext control (`controls::Controls`), 1 to `controls::MAX_CONTROLS`.
     Control(u16),
     /// A sprite, 1 to 65,535.
     Object(u16),

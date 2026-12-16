@@ -357,21 +357,21 @@ fn cycles_advance_by_the_tick() {
 
 /// ANIM-6, ANIM-7, ANIM-14, ANIM-16 (REQ-6529; DEC-8009 item 3,
 /// TODO-7749 step 14): a sub-page's 127 sprites, EN 300 706 Annex A.8's
-/// invocations of one type, all cycle at once, and with its 32 controls
+/// invocations of one type, all cycle at once, and with its 202 controls
 /// every one holds state; the state count binds only a target that is
 /// neither.
 #[test]
 fn every_sprite_and_control_holds_state_and_cycles_at_once() {
     let many: Vec<Sprite> = (1..=127).map(|number| with_frames(number, 2)).collect();
     let sprites = set(&many).unwrap();
-    let controls = 32;
+    let controls = crate::controls::MAX_CONTROLS;
     let mut animation = Animation::NONE;
     let cycle = Operation::Cycle { first: 0, last: 1, period: 1, once: false };
     for number in 1..=127 {
         assert_eq!(animation.apply(object(number), cycle, 0, &sprites, controls), Applied::Done, "sprite {number}");
     }
     assert_eq!((animation.cycling(), animation.skipped), (127, 0), "no cycle is refused");
-    for number in 1..=32 {
+    for number in 1..=u16::try_from(controls).unwrap() {
         let control = Target::Control(number);
         assert_eq!(animation.apply(control, Operation::Hide, 0, &sprites, controls), Applied::Done, "control {number}");
     }
@@ -387,10 +387,10 @@ fn every_sprite_and_control_holds_state_and_cycles_at_once() {
     assert_eq!(animation.apply(object(128), Operation::Hide, 0, &sprites, controls), Applied::NoTarget);
     assert!(!animation.control_shown(1));
     animation.clear_objects();
-    assert_eq!(animation.states().len(), 32, "a SPRITES record forgets the sprites' state; controls keep theirs");
+    assert_eq!(animation.states().len(), controls, "a SPRITES record forgets the sprites' state; controls keep theirs");
     assert_eq!(animation.apply(object(1), Operation::Hide, 0, &sprites, controls), Applied::Done);
     animation.clear_objects();
-    assert_eq!(animation.states().len(), 32);
+    assert_eq!(animation.states().len(), controls);
     animation.clear_all();
     assert_eq!(animation.states(), &[]);
 }

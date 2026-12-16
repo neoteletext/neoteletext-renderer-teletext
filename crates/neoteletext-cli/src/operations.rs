@@ -10,7 +10,7 @@ use neoteletext_rules::table::TargetKind;
 // ANIM-1: the two crates' ticks are one clock's.
 const _: () =
     assert!(neoteletext_core::consts::PRESENTATION_TICKS_PER_SECOND == neoteletext_rules::limits::TICKS_PER_SECOND);
-// RULE-13: a rule names the controls a teletext page can have, 1 to 32.
+// RULE-13: a rule names the controls a teletext page can have, 1 to 202.
 // The web crate may not use the core's `controls` (the layer table), so
 // the two figures are held equal here, where both are linked.
 const _: () = assert!(neoteletext_core::controls::MAX_CONTROLS == neoteletext_rules::limits::MAX_CONTROL as usize);

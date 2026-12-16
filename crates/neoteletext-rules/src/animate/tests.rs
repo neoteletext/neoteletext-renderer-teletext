@@ -60,9 +60,11 @@ fn operations_are_bounded() {
     assert_eq!(reset.check(), Ok(()));
     assert_eq!(read(&[20, 2, 0, 1]).map(|read| read.0.kind), Ok(OperationKind::Reset));
     // A control takes show, hide, look and reset only.
-    assert_eq!(read(&[5, 1, 0, 32]).map(|read| read.0.target), Ok(Target::control(32)));
+    let [high, low] = MAX_CONTROL.to_be_bytes();
+    assert_eq!(read(&[5, 1, high, low]).map(|read| read.0.target), Ok(Target::control(MAX_CONTROL)));
+    let [high, low] = (MAX_CONTROL + 1).to_be_bytes();
     for refused in
-        [[5, 1, 0, 33, 0], [5, 1, 0, 0, 0], [5, 2, 0, 0, 0], [5, 0, 0, 0, 0], [5, 3, 0, 0, 0], [17, 1, 0, 1, 0]]
+        [[5, 1, high, low, 0], [5, 1, 0, 0, 0], [5, 2, 0, 0, 0], [5, 0, 0, 0, 0], [5, 3, 0, 0, 0], [17, 1, 0, 1, 0]]
     {
         assert_eq!(read(&refused), Err(Fault::Range("operation's target")), "{refused:?}");
     }
