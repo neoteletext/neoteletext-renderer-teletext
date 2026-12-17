@@ -589,12 +589,12 @@ dependencies = [
 [[package]]
 name = "naplps"
 version = "0.1.0"
-source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=b3fff3da53089f3b0540738a5f3ab662b41f0b4d#b3fff3da53089f3b0540738a5f3ab662b41f0b4d"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=095cd2c858d5bc29fb0a3144bc3d980164168852#095cd2c858d5bc29fb0a3144bc3d980164168852"
 
 [[package]]
 name = "naplps-fonts"
 version = "0.1.0"
-source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=b3fff3da53089f3b0540738a5f3ab662b41f0b4d#b3fff3da53089f3b0540738a5f3ab662b41f0b4d"
+source = "git+file:///Users/andrewstuart/devel/neoteletext-renderer-naplps?rev=095cd2c858d5bc29fb0a3144bc3d980164168852#095cd2c858d5bc29fb0a3144bc3d980164168852"
 
 [[package]]
 name = "neoteletext-app"

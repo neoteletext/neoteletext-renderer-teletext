@@ -72,8 +72,8 @@ embedded-io = { version = "0.7.1", default-features = false }
 regis = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "4a9476ac1bef6f171a87f56a788c3ff5c912d356" }
 regis-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "4a9476ac1bef6f171a87f56a788c3ff5c912d356" }
 regis-minify = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-regis", rev = "4a9476ac1bef6f171a87f56a788c3ff5c912d356" }
-naplps = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "b3fff3da53089f3b0540738a5f3ab662b41f0b4d" }
-naplps-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "b3fff3da53089f3b0540738a5f3ab662b41f0b4d" }
+naplps = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "095cd2c858d5bc29fb0a3144bc3d980164168852" }
+naplps-fonts = { git = "file:///Users/andrewstuart/devel/neoteletext-renderer-naplps", rev = "095cd2c858d5bc29fb0a3144bc3d980164168852" }
 
 [workspace.lints.rust]
 # REQ-SEC-015: only the C interface crate (REQ-GEN-018) may contain unsafe
